@@ -1,0 +1,328 @@
+# MSRP Architecture
+
+Product behaviour is described in [REQUIREMENTS.md](REQUIREMENTS.md). This document describes how it is implemented.
+
+## 1. Overview
+
+```mermaid
+flowchart TB
+    CW[citizen-web] --> GW[api-gateway]
+    SP[service-portal] --> GW
+    AP[admin-panel] --> GW
+
+    GW --> ID[identity-service]
+    GW --> GEO[geo-service]
+    GW --> CAT[catalog-service]
+    GW --> CMP[complaint-service]
+    GW --> MED[media-service]
+    GW --> ANL[analytics-service]
+
+    CMP -. HTTP .-> GEO
+    CMP -. HTTP .-> CAT
+    CMP -. HTTP .-> MED
+
+    ID --> MQ{{RabbitMQ}}
+    GEO --> MQ
+    CAT --> MQ
+    CMP --> MQ
+    MED --> MQ
+    ANL --> MQ
+    MQ --> CMP
+    MQ --> ANL
+    MQ --> NOT[notification-service]
+    NOT --> MAIL[Email provider]
+    MED --> S3[(S3)]
+```
+
+## 2. Stack
+
+| Layer | Technology |
+|---|---|
+| Language | TypeScript, strict mode |
+| Backend | Node.js LTS, NestJS |
+| Frontend | React, Vite, TanStack Query, React Router |
+| Map | MapLibre GL, vector tiles in PMTiles |
+| Database | PostgreSQL + PostGIS |
+| Database access | Drizzle, geospatial queries in SQL |
+| Message broker | RabbitMQ |
+| Cache and rate limits | Redis |
+| Files | S3-compatible storage, MinIO locally |
+| Monorepo | pnpm workspaces, Turborepo |
+| Observability | OpenTelemetry, Prometheus, Grafana, Loki |
+| Deployment | Docker Compose locally, Kubernetes in production |
+
+## 3. Services
+
+| Service | Owns |
+|---|---|
+| `api-gateway` | Single entry point, session check, rate limits. No business logic |
+| `identity-service` | Residents, staff, access requests, roles, 2FA, sessions |
+| `geo-service` | Cities, districts, objects, OSM import, address search |
+| `catalog-service` | Categories, departments, units, routes, settings, help articles |
+| `complaint-service` | Complaints, statuses, deadlines, log, subscriptions, moderation |
+| `media-service` | File upload, validation, processing and delivery |
+| `notification-service` | Templates, email sending, retries |
+| `analytics-service` | Metrics, thresholds, export |
+
+### Rules
+
+1. Each service has its own database. Reading another service's database is forbidden.
+2. Only `complaint-service` owns the state of a complaint. The resident application and the portal read the same data, so no synchronisation between them is needed.
+3. Services use HTTP between themselves only when an immediate answer is needed. Everything else goes through events.
+4. Events are published through a transactional outbox: the database change and the event are saved in one transaction.
+5. Consumers are idempotent: processed `eventId` values are stored.
+6. A message that still fails after retries goes to a dead-letter queue and triggers an alert.
+
+## 4. Repository structure
+
+```text
+msrp/
+├── apps/
+│   ├── citizen-web/
+│   ├── service-portal/
+│   └── admin-panel/
+├── services/
+│   ├── api-gateway/
+│   ├── identity-service/
+│   ├── geo-service/
+│   ├── catalog-service/
+│   ├── complaint-service/
+│   ├── media-service/
+│   ├── notification-service/
+│   └── analytics-service/
+├── packages/
+│   ├── ui/              # components and Storybook
+│   ├── contracts/       # OpenAPI, event schemas, generated types
+│   ├── map/             # shared map components
+│   ├── i18n/            # uk, en
+│   └── config/          # eslint, tsconfig, prettier
+├── tests/
+│   └── api/             # Playwright API
+├── tools/
+│   └── osm-import/
+├── infra/
+│   ├── compose/
+│   └── k8s/
+└── docs/
+    └── help/            # initial help articles: uk, en
+```
+
+Inside a service:
+
+```text
+src/
+├── domain/          # entities and rules, no NestJS or database
+├── application/     # use cases
+├── infrastructure/  # database, broker, HTTP clients
+└── api/             # controllers and DTOs
+```
+
+## 5. Data
+
+### identity-service
+- `citizen`: id, email, email_verified_at, password_hash?, locale, deleted_at?
+- `citizen_identity`: citizen_id, provider (`google`, `diia`), subject
+- `staff`: id, email, password_hash, name, status, totp_secret (encrypted)
+- `staff_role`: staff_id, role, city_id?, unit_id?
+- `access_request`: id, form data, status, decided_by?, decided_at?
+- `session`: id, account_id, account_type, expires_at, revoked_at?
+
+### geo-service
+- `city`: id, name (uk, en), timezone, boundary, status
+- `district`: id, city_id, name (uk, en), boundary, version, status
+- `geo_object`: id, city_id, district_id, type (`BUILDING`, `STREET_SEGMENT`, `AREA`), address, geometry, status
+- `geo_object_source`: object_id, osm_type, osm_id, imported_at
+- `geo_object_lineage`: old_object_id, new_object_id, reason
+
+### catalog-service
+- `category`: id, city_id, name (uk, en), examples (uk, en), status
+- `department`: id, city_id, name (uk, en), status
+- `unit`: id, department_id, district_id
+- `routing_rule`: category_id, district_id, unit_id; category_id + district_id is unique
+- `setting`: city_id, key, value, updated_by, updated_at
+- `help_article`: slug, role, locale, body, version
+
+### complaint-service
+- `complaint`: id, number, author_id?, city_id, district_id, object_id, object_snapshot, category_id, unit_id?, assignee_id?, description, status, moderation_status, is_priority, sla_started_at, due_at, created_at, closed_at?, version
+- `complaint_media`: complaint_id, media_id, kind (`REPORT`, `EVIDENCE`), resolution_no?, is_hidden
+- `complaint_log`: id, complaint_id, actor_type, actor_id?, action, from_status, to_status, payload, created_at
+- `complaint_subscriber`: complaint_id, citizen_id; the pair is unique
+- `outbox`, `processed_event`
+
+`object_snapshot` stores the object's address and type at the time of submission. `unit_id` is empty if no route is configured. `version` is used for optimistic locking.
+
+### media-service
+- `media`: id, owner_id, type, status (`UPLOADING`, `PROCESSING`, `READY`, `FAILED`), size, checksum, original_key, public_key, preview_key
+
+### analytics-service
+- `complaint_fact`: complaint facts built from events, without resident data
+- `threshold_state`: unit_id, is_exceeded, notified_at
+- `export_job`: id, params, format, status, file_key
+
+## 6. Map
+
+### City import
+
+1. Download the OpenStreetMap extract for the city.
+2. Get the city and district boundaries.
+3. Import building outlines with addresses.
+4. Build street segments:
+   - split street lines at intersections;
+   - divide segments longer than 300 m;
+   - turn lines into polygons using the width of the road class;
+   - subtract building outlines.
+5. Import parks, courtyards and transport stops. Turn stops that are points into circles.
+6. Assign each object to the district that contains the largest share of its area.
+7. Show the admin a report: buildings without an address, objects outside districts, overlaps.
+8. After confirmation, build and publish the tiles.
+
+### Repeated import
+
+- Each object has its own UUID. The OSM ID is stored separately because it can change.
+- Objects are matched by OSM ID first, then by geometry overlap.
+- An object that has disappeared is hidden, not deleted. Its history is preserved.
+- The import does not overwrite manual edits by an admin.
+
+### Tiles
+
+- City: a separate lightweight layer with districts.
+- District: building, street and area layers, loaded when the district is opened.
+- Tiles are served from our own storage. Public OSM servers are not used in production.
+
+## 7. Files
+
+1. The client requests an upload; `media-service` checks the limits and issues a temporary S3 link.
+2. The client uploads the file directly to S3 and confirms the upload.
+3. The service checks the file's actual type and size and scans it for malicious content.
+4. The service removes metadata, creates a preview and converts video to MP4.
+5. The file gets status `READY`.
+
+A complaint can be submitted while its files are still being processed. It can be closed only with evidence in status `READY`. If processing fails for all of a complaint's files, the author sees this in "My complaints" and can upload them again.
+
+Files are private by default. Access is granted through a short-lived link after a permission check. Unattached files are deleted after 24 hours.
+
+## 8. API
+
+The prefix is `/api/v1`. The format is described in OpenAPI, and client types are generated.
+
+### Resident
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/auth/register`, `/auth/login`, `/auth/logout` | Account |
+| GET | `/auth/google`, `/auth/google/callback` | Google sign-in |
+| POST | `/auth/diia` | Stub, `501` |
+| GET | `/cities`, `/cities/{id}/districts` | Cities and districts |
+| GET | `/objects/{id}`, `/objects/search` | Objects |
+| GET | `/objects/{id}/complaints` | Public history |
+| GET | `/cities/{id}/categories` | Categories |
+| POST | `/media/uploads`, `/media/{id}/complete` | File upload |
+| POST | `/complaints` | Submit a complaint |
+| GET | `/complaints/{id}` | Complaint page; contents depend on permissions |
+| GET | `/me/complaints` | My complaints, `objectId` filter |
+| PUT | `/complaints/{id}/subscription` | "I have the same problem" |
+| POST | `/complaints/{id}/reopen` | Reopen |
+| DELETE | `/me` | Delete the account |
+
+### Portal
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/staff/access-requests` | Request access |
+| POST | `/staff/access-requests/{id}/decision` | Decide on a request |
+| POST | `/staff/auth/login`, `/staff/auth/2fa` | Sign-in |
+| GET | `/staff/complaints` | Queue |
+| POST | `/staff/complaints/{id}/take` | Take |
+| POST | `/staff/complaints/{id}/release` | Return to the queue |
+| POST | `/staff/complaints/{id}/transfer` | Transfer |
+| POST | `/staff/complaints/{id}/reject` | Reject |
+| POST | `/staff/complaints/{id}/close` | Close with `evidenceMediaIds` |
+| POST | `/staff/complaints/{id}/moderation` | Moderator's decision |
+| GET | `/staff/analytics/summary` | Metrics |
+| POST | `/staff/analytics/exports` | Start an export |
+| GET | `/staff/analytics/exports/{id}` | Status and link |
+
+### Admin panel
+
+`/admin/cities`, `/admin/districts`, `/admin/objects`, `/admin/map-drafts`, `/admin/categories`, `/admin/departments`, `/admin/units`, `/admin/routing-rules`, `/admin/settings`, `/admin/staff`, `/admin/audit-log`, `/admin/help-articles`
+
+### General rules
+
+- Errors use `application/problem+json` with a `code` field.
+- Lists use cursor pagination.
+- `POST /complaints` requires an `Idempotency-Key` header.
+- Status changes require `version`. A mismatch returns `409`.
+- There is no endpoint for setting an arbitrary status.
+
+| Code | HTTP | When |
+|---|---|---|
+| `EVIDENCE_REQUIRED` | 422 | Closing without ready evidence |
+| `INVALID_TRANSITION` | 409 | The transition is forbidden |
+| `VERSION_CONFLICT` | 409 | The complaint has already been changed |
+| `REOPEN_WINDOW_EXPIRED` | 409 | More than 7 days have passed |
+| `DAILY_LIMIT_REACHED` | 429 | The complaint limit is exceeded |
+| `MEDIA_LIMIT_EXCEEDED` | 422 | File limits are violated |
+| `CATEGORY_DISABLED` | 422 | The category is disabled |
+
+## 9. Events
+
+```json
+{
+  "eventId": "uuid",
+  "type": "complaint.closed.v1",
+  "occurredAt": "2026-12-24T11:00:00Z",
+  "correlationId": "uuid",
+  "data": {}
+}
+```
+
+| Event | Consumers |
+|---|---|
+| `complaint.created.v1` | notification, analytics |
+| `complaint.taken.v1`, `complaint.released.v1` | analytics |
+| `complaint.transferred.v1` | analytics |
+| `complaint.closed.v1`, `complaint.rejected.v1` | notification, analytics |
+| `complaint.reopened.v1` | analytics |
+| `complaint.overdue.v1` | analytics |
+| `media.ready.v1`, `media.failed.v1` | complaint |
+| `staff.blocked.v1`, `citizen.deleted.v1` | complaint |
+| `staff.access-decided.v1` | notification |
+| `catalog.changed.v1`, `geo.changed.v1` | analytics |
+| `threshold.exceeded.v1` | notification |
+
+Events contain no email addresses or complaint text. `notification-service` gets the address from `identity-service` by ID at the time of sending. An incompatible change to an event requires a new version.
+
+## 10. Resolution deadline
+
+- `due_at` is calculated on submission and reopening and stored in UTC.
+- Every 5 minutes, a job finds active complaints with `due_at <= now()` and `is_priority = false`, sets the priority and publishes `complaint.overdue.v1`.
+- The job is safe to run in several instances: `FOR UPDATE SKIP LOCKED`.
+- Time comes from a `Clock` interface so that tests can control it.
+
+## 11. Security
+
+- **Passwords:** Argon2id.
+- **Sessions:** cookies with `HttpOnly`, `Secure`, `SameSite=Lax` and CSRF protection. Resident and staff sessions are separate.
+- **2FA:** TOTP. The secret is encrypted, and recovery codes are stored as hashes.
+- **Sign-in:** attempts are limited by account and IP address.
+- **Providers:** a shared `IdentityProvider` interface with `google`, `password` and `diia-stub` implementations. OIDC for staff is added later.
+- **Permissions:** the gateway checks the session, and each service checks the role, city and unit.
+- **Public responses:** separate DTOs. Never return the internal model with fields removed.
+- **Logs:** no passwords, tokens, email addresses or complaint text.
+- **Secrets:** only from a secret store, never from the repository.
+
+## 12. Observability
+
+- `correlationId` passes through HTTP, events and logs.
+- Every service has `/health/live` and `/health/ready`.
+- Alerts: rising errors, a non-empty dead-letter queue, outbox lag, email errors, a stopped deadline job.
+
+## 13. Key decisions
+
+| Decision | Reason | Cost |
+|---|---|---|
+| One owner of complaint state | The resident application and portal cannot get out of sync | `complaint-service` is critical and needs replicas |
+| Street segments are generated | OSM usually represents streets as lines | An admin must check the result |
+| Analytics is built from events | Heavy reports do not slow down complaint submission | Data is up to 5 minutes behind |
+| Direct upload to S3 | Video does not pass through the services | Unattached files need cleanup |
+| 8 services | The requirements call for microservices | Higher maintenance cost than a modular monolith |

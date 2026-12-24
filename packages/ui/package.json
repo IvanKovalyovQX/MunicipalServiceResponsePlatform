@@ -1,0 +1,35 @@
+{
+  "name": "@msrp/ui",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/tokens.css"
+  },
+  "scripts": {
+    "storybook": "storybook dev -p 6006 --no-open",
+    "build:storybook": "storybook build --quiet",
+    "typecheck": "tsc -p .",
+    "test:storybook": "pnpm build:storybook && node .storybook/run-tests.mjs"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@msrp/config": "workspace:*",
+    "@msrp/i18n": "workspace:*",
+    "@storybook/addon-a11y": "^10.6.11",
+    "@storybook/react-vite": "^10.6.11",
+    "@storybook/test-runner": "^0.26.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@vitejs/plugin-react": "^6.4.0",
+    "axe-playwright": "^2.2.2",
+    "playwright": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "storybook": "^10.6.11",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.6"
+  }
+}

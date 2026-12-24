@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - services/*
+  - packages/*
+  - tests/*
+  - tools/*
+onlyBuiltDependencies:
+  - '@pact-foundation/pact-core'
+  - '@swc/core'
+  - esbuild
+peerDependencyRules:
+  allowedVersions:
+    # openapi-typescript only uses compiler APIs that are unchanged in TypeScript 6.
+    'openapi-typescript>typescript': '6'
+overrides:
+  # GHSA-42h4-gpjh-8xhf, through @storybook/test-runner.
+  domutils@<4.1.0: ^4.1.0

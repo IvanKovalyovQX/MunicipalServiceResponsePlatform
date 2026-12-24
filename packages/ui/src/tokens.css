@@ -1,0 +1,38 @@
+:root {
+  --ink: #17303a;
+  --ink-soft: #47606a;
+  --ground: #f7f8f5;
+  --surface: #ffffff;
+  --line: #cfd8d4;
+  --accent: #0f5a63;
+  --accent-soft: #dcebe9;
+  --danger: #9c2f1f;
+  --radius: 6px;
+  color-scheme: light;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    16px/1.5 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+h1 {
+  font-size: 1.375rem;
+  line-height: 1.25;
+  margin: 0;
+  text-wrap: balance;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}

@@ -1,0 +1,235 @@
+# MSRP Requirements
+
+Every requirement has an ID that tests, tasks and pull requests refer to. A mark such as `(A5)` points to an assumption in the [README](README.md#assumptions).
+
+## 1. Terms
+
+| Term | Meaning |
+|---|---|
+| Object | A building, street segment or other area that can receive a complaint |
+| Category | The type of problem chosen by the resident |
+| Department | The service that handles problems in certain categories |
+| Unit | A department in a specific district, for example "Electrical, Podilskyi district" |
+| Evidence | A photo or video of the fixed problem |
+| Active complaint | A complaint in status `OPEN` or `IN_PROGRESS` |
+| Overdue complaint | An active complaint whose resolution deadline has passed |
+
+## 2. Roles
+
+| Action | Guest | Resident | Executor | Controller | Portal admin | Platform admin |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| View the map and public history (A8) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Submit a complaint | | ✓ | | | | |
+| View "My complaints" | | ✓ | | | | |
+| Reopen own complaint | | ✓ | | | | |
+| View complaints in the portal | | | Own unit | City | City | All cities |
+| Take and close | | | Own unit | | | |
+| Transfer and reject | | | Own unit | | City | |
+| Moderate | | | | | City | |
+| View and export statistics | | | | City | City | All cities |
+| Approve executors and controllers | | | | | City | All cities |
+| Approve admins | | | | | | ✓ |
+| Change the map, categories and settings | | | | | | ✓ |
+
+- **ROLE-01.** "Viewer-controller" is one role: it sees everything in its city but cannot change complaints.
+- **ROLE-02.** The server checks permissions. Hiding a button in the interface is not enough.
+- **ROLE-03.** An executor can be assigned to several units.
+- **ROLE-04.** Resident and staff accounts are separate. To submit a complaint, a staff member signs in as a resident.
+
+## 3. Resident application
+
+### 3.1. Authentication
+
+- **AUTH-01.** Sign-in with Google, or with email and password.
+- **AUTH-02.** For password registration, the email address is confirmed by a message. Complaints cannot be submitted before confirmation.
+- **AUTH-03.** Password recovery uses a one-time link. The system responds identically whether or not the email exists.
+- **AUTH-04.** The Diia button shows a "Coming soon" message. The code is isolated behind a provider interface.
+- **AUTH-05.** If a guest clicks "Submit a complaint", they return to the same object after signing in.
+- **AUTH-06.** Google sign-in is linked to an existing account only if the email is confirmed on both sides.
+
+### 3.2. Map
+
+- **MAP-01.** The first screen shows the city divided into districts, without building or street detail.
+- **MAP-02.** Clicking a district opens its detailed map.
+- **MAP-03.** The district map has three types of clickable objects: buildings, street segments and other areas (parks, courtyards, transport stops).
+- **MAP-04.** Clicking an object highlights it and opens a modal window.
+- **MAP-05.** When objects overlap, the priority is building, other area, street segment.
+- **MAP-06.** Address search opens the right district and highlights the object.
+- **MAP-07.** Keyboard and screen reader users have an alternative to the map: a list of districts and object search by address.
+- **MAP-08.** From a district map, the user can return to the city map or choose another city.
+- **MAP-09.** The map credits OpenStreetMap contributors.
+
+### 3.3. Submitting a complaint
+
+- **CMP-01.** The modal window has two tabs, "Object history" and "My complaints", and a "Submit a complaint" button.
+- **CMP-02.** Required fields: category, description (10–2000 characters) and at least one photo or video.
+- **CMP-03.** Limits: up to 5 photos of 10 MB each and 1 video of up to 100 MB. Photos: JPEG, PNG, WebP, HEIC. Video: MP4, MOV, WebM.
+- **CMP-04.** An error in one file does not erase the text or the other files.
+- **CMP-05.** If the object has active complaints in the same category, the form shows them and offers an "I have the same problem" button.
+- **CMP-06.** "I have the same problem" subscribes the resident to emails about that complaint. No new complaint is created, and pressing it again changes nothing.
+- **CMP-07.** After submission, the user sees: "Your complaint has been submitted. We will email you about the outcome."
+- **CMP-08.** After closing the message, the resident returns to the map of the district where the complaint was submitted.
+- **CMP-09.** Resubmitting the same form because of a double click or network failure does not create a second complaint.
+- **CMP-10.** A resident can submit up to 10 complaints per day. The limit is configurable in the admin panel.
+
+### 3.4. History
+
+- **HIS-01.** Any visitor can view the history of any object.
+- **HIS-02.** Resolved complaints (`CLOSED`) come first, followed by unresolved ones (`OPEN`, `IN_PROGRESS`).
+- **HIS-03.** Resolved complaints are sorted by closing date and unresolved ones by submission date, newest first.
+- **HIS-04.** Resolved complaints show their evidence.
+- **HIS-05.** The "My complaints" tab in the object window shows only the resident's complaints about that object.
+- **HIS-06.** A separate "My complaints" page shows the resident's complaints about all objects, including rejected ones with the reason.
+- **HIS-07.** Rejected complaints are not visible in the public history.
+
+### 3.5. Privacy and moderation
+
+- **PRV-01.** The author of a complaint is never shown publicly. The public API does not return their data.
+- **PRV-02.** Before moderation, only the category, status and date are public. The text and media are hidden (A7).
+- **PRV-03.** The author and the unit's staff see the full complaint immediately. Moderation does not delay the work.
+- **PRV-04.** The moderator can approve the complaint, hide its text or hide individual files.
+- **PRV-05.** Metadata, including geolocation, is removed from all files.
+- **PRV-06.** The executor's evidence is published immediately. The portal admin can hide a file from the public; the complaint's author can still see it.
+- **PRV-07.** A resident can delete their account. Their complaints remain but are no longer linked to them.
+
+## 4. Complaint lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> OPEN: submitted
+    OPEN --> IN_PROGRESS: taken
+    IN_PROGRESS --> OPEN: released to queue
+    OPEN --> OPEN: transferred
+    IN_PROGRESS --> OPEN: transferred
+    IN_PROGRESS --> CLOSED: evidence attached
+    OPEN --> REJECTED: reason given
+    IN_PROGRESS --> REJECTED: reason given
+    CLOSED --> OPEN: reopened within 7 days
+    REJECTED --> [*]
+    CLOSED --> [*]
+```
+
+Any transition not shown in the diagram is forbidden.
+
+- **LIF-01.** A new complaint gets status `OPEN` and a unit based on category and district.
+- **LIF-02.** If no route is configured, the complaint is not lost: it goes to the portal admin's "Unrouted" queue.
+- **LIF-03.** The executor clicks "Take": the status becomes `IN_PROGRESS`, and the executor becomes the assignee.
+- **LIF-04.** If two executors take a complaint at the same time, only one gets it. The other sees a clear message.
+- **LIF-05.** A complaint can be closed only from `IN_PROGRESS`, only by the assignee and only with at least one processed evidence file. A comment is optional. File limits are the same as in CMP-03.
+- **LIF-06.** No role and no API can close a complaint without evidence.
+- **LIF-07.** Rejection requires a reason from the list and a comment. Reasons: spam, not a municipal problem, duplicate, insufficient information.
+- **LIF-08.** A transfer requires a new category or district and a comment. The resolution deadline is not reset.
+- **LIF-09.** The author can reopen a closed complaint within 7 days by giving a reason (A6). Earlier evidence stays in the history.
+- **LIF-10.** Every action is recorded in the complaint log: who, when and what changed. Entries cannot be changed or deleted.
+- **LIF-11.** The controller sees the share of rejected complaints, so that rejection does not become a way around the evidence requirement.
+
+## 5. Deadline and priority
+
+- **SLA-01.** The resolution deadline is 14 days (14 × 24 hours) after submission.
+- **SLA-02.** An active complaint past its deadline becomes a priority within 15 minutes.
+- **SLA-03.** Priority complaints are at the top of the queue and are marked with text and an icon, not colour alone.
+- **SLA-04.** Reopening restarts the deadline and removes the priority.
+- **SLA-05.** The deadline is configurable in the admin panel. Changes apply only to new and reopened complaints.
+
+## 6. Notifications
+
+| ID | Event | Recipient |
+|---|---|---|
+| **NOT-01** | Complaint received | Author |
+| **NOT-02** | Complaint closed, with a link to the evidence | Author and subscribers |
+| **NOT-03** | Complaint rejected, with the reason | Author and subscribers |
+| **NOT-04** | Overdue threshold exceeded | Controllers of the city |
+| **NOT-05** | Decision on an access request | Staff member |
+
+- **NOT-06.** The link leads to the complaint page. It contains no sign-in tokens or personal data.
+- **NOT-07.** An email failure does not prevent a complaint from being closed. Sending is retried, and duplicate emails are not sent.
+- **NOT-08.** Emails are sent in the language chosen by the user.
+
+## 7. Municipal service portal
+
+### 7.1. Staff access
+
+- **STF-01.** A staff member fills in a form: name, work email, city, requested role and unit.
+- **STF-02.** There is no access until the request is approved.
+- **STF-03.** The approver assigns the role, city and units, and can change what was requested.
+- **STF-04.** Sign-in uses email and password with mandatory 2FA through an authenticator app.
+- **STF-05.** At first sign-in, the staff member sets up 2FA and receives one-time recovery codes.
+- **STF-06.** When a staff member is blocked, all their sessions end and their complaints in progress return to the queue.
+- **STF-07.** SSO is added in stage 3. Roles are still assigned in MSRP.
+- **STF-08.** The first platform admin is created by an installation command, not through the form.
+
+### 7.2. Working with complaints
+
+- **PRT-01.** The queue can be filtered by status, category, district, date and priority.
+- **PRT-02.** Default order: priority complaints, then the oldest.
+- **PRT-03.** The complaint card contains the object on the map, description, media, deadline, log and number of subscribers.
+- **PRT-04.** Residents see status changes without any manual synchronisation.
+
+### 7.3. Initial categories
+
+| Category | Department | Examples |
+|---|---|---|
+| Public amenities | Public amenities | Broken fence, litter, trees |
+| Plumbing problems | Plumbing service | No hot water, leak |
+| Electrical problems | Electrical service | Broken street light, no light in the stairwell |
+| Road surfacing | Road service | Pothole, problem on the roadway |
+| Repair works | Repair service | Broken elevator, damaged facade (A9) |
+
+The form shows examples under each category name to help residents choose correctly.
+
+## 8. Analytics
+
+- **ANL-01.** Statistics are available by city, district and department.
+- **ANL-02.** Periods: month, quarter and year, with a comparison to the previous period of the same length.
+- **ANL-03.** Period boundaries use the city's time zone.
+- **ANL-04.** The overdue threshold is set in the admin panel for each district and department. The initial value is 20% (A10).
+- **ANL-05.** If the overdue share is above the threshold, the dashboard shows an alert and an email is sent. Another email can be sent only after the figure has returned to normal.
+- **ANL-06.** Any report can be exported to XLSX, CSV and PDF with the current filters.
+- **ANL-07.** Exports contain no resident data.
+- **ANL-08.** Dashboard data is at most 5 minutes behind. The update time is shown.
+
+| Metric | Calculation |
+|---|---|
+| Submitted | Complaints submitted in the period |
+| Closed | Closures in the period. A repeated closure counts separately |
+| Rejected, % | Rejected ÷ (closed + rejected) in the period |
+| Average resolution time | Average from submission or reopening to closure |
+| Closed on time, % | Closed before the deadline ÷ all closed in the period |
+| Reopened, % | Closed in the period and later reopened ÷ closed in the period |
+| Overdue, % | Overdue ÷ all active at the current moment |
+
+If the denominator is zero, a dash is shown instead of 0%.
+
+## 9. Admin panel
+
+- **ADM-01.** Add, edit and disable cities: name, time zone, languages, boundaries.
+- **ADM-02.** Edit districts and boundaries on an interactive map.
+- **ADM-03.** The system does not save self-intersecting boundaries, and it shows overlaps and gaps between districts.
+- **ADM-04.** New boundaries apply to new complaints. Existing complaints keep their district, so statistics for past periods stay stable.
+- **ADM-05.** Edit objects: split, merge, rename, hide. Complaint history is preserved.
+- **ADM-06.** Add, edit and delete categories, departments and routes.
+- **ADM-07.** A category that has complaints can only be disabled. New complaints cannot use it, and old ones are preserved.
+- **ADM-08.** Portal settings: resolution deadline, reopening window, overdue threshold, file and complaint limits, rejection reasons, email templates.
+- **ADM-09.** Manage all staff and roles.
+- **ADM-10.** All changes are recorded in an audit log with the old and new values.
+- **ADM-11.** Boundary edits are first saved as a draft. Before publishing, the admin sees which objects will change district.
+
+## 10. Documentation
+
+- **DOC-01.** The portal and admin panel have a "Help" section with complete documentation.
+- **DOC-02.** Content is divided by role: executor, controller, portal admin, platform admin.
+- **DOC-03.** Documentation is available in Ukrainian and English and is searchable.
+- **DOC-04.** Complex screens link to the relevant article.
+- **DOC-05.** A feature is not done until its documentation is updated.
+
+## 11. Non-functional requirements
+
+The figures below are targets, to be verified by load measurements before launch.
+
+- **NFR-01.** The interface is in Ukrainian and English, with Ukrainian as the default. Text is not hard-coded.
+- **NFR-02.** All applications work on screens from 360 px wide.
+- **NFR-03.** Accessibility: WCAG 2.2 level AA.
+- **NFR-04.** 95% of API read requests complete in under 500 ms, excluding file downloads.
+- **NFR-05.** A district map becomes interactive within 3 seconds on a 4G connection.
+- **NFR-06.** If analytics or email is unavailable, complaints can still be submitted and closed.
+- **NFR-07.** The database and files are backed up daily. Recovery is tested once a quarter.

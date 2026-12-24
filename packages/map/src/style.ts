@@ -1,0 +1,88 @@
+import type { StyleSpecification } from 'maplibre-gl';
+import { MAP_COLOURS } from './colours.ts';
+
+const ATTRIBUTION =
+  '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
+
+const source = (tilesUrl: string) => ({
+  type: 'vector' as const,
+  url: `pmtiles://${tilesUrl}`,
+  attribution: ATTRIBUTION,
+});
+const background = {
+  id: 'background',
+  type: 'background' as const,
+  paint: { 'background-color': MAP_COLOURS.land },
+};
+
+/** No `glyphs` URL: labels use fonts of the device, so no external font server is needed. */
+export function cityStyle(tilesUrl: string, locale: 'uk' | 'en'): StyleSpecification {
+  return {
+    version: 8,
+    sources: { city: { ...source(tilesUrl), promoteId: 'id' } },
+    layers: [
+      background,
+      {
+        id: 'districts',
+        type: 'fill',
+        source: 'city',
+        'source-layer': 'districts',
+        paint: {
+          'fill-color': [
+            'case',
+            ['boolean', ['feature-state', 'hover'], false],
+            MAP_COLOURS.districtHover,
+            MAP_COLOURS.district,
+          ],
+        },
+      },
+      {
+        id: 'district-outlines',
+        type: 'line',
+        source: 'city',
+        'source-layer': 'districts',
+        paint: { 'line-color': MAP_COLOURS.outline, 'line-width': 1.5 },
+      },
+      {
+        id: 'district-labels',
+        type: 'symbol',
+        source: 'city',
+        'source-layer': 'district_labels',
+        layout: {
+          'text-field': ['get', `name_${locale}`],
+          'text-size': 13,
+          'text-max-width': 7,
+        },
+        paint: {
+          'text-color': MAP_COLOURS.label,
+          'text-halo-color': MAP_COLOURS.halo,
+          'text-halo-width': 1.5,
+        },
+      },
+    ],
+  };
+}
+
+/**
+ * Layers are ordered from bottom to top as street, area, building. The topmost object is the one
+ * a click selects, which gives the priority building, area, street segment.
+ */
+export function districtStyle(tilesUrl: string): StyleSpecification {
+  const layer = (name: string, fill: string, outline: string) => ({
+    id: name,
+    type: 'fill' as const,
+    source: 'district',
+    'source-layer': name,
+    paint: { 'fill-color': fill, 'fill-outline-color': outline },
+  });
+  return {
+    version: 8,
+    sources: { district: { ...source(tilesUrl), promoteId: 'id' } },
+    layers: [
+      background,
+      layer('streets', MAP_COLOURS.street, MAP_COLOURS.streetOutline),
+      layer('areas', MAP_COLOURS.area, MAP_COLOURS.areaOutline),
+      layer('buildings', MAP_COLOURS.building, MAP_COLOURS.buildingOutline),
+    ],
+  };
+}

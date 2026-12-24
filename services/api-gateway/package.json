@@ -1,0 +1,32 @@
+{
+  "name": "api-gateway",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=../../.env src/main.ts",
+    "start": "tsx --env-file-if-exists=../../.env src/main.ts",
+    "typecheck": "tsc -p .",
+    "test:unit": "vitest run src",
+    "test:contract": "vitest run test/contract/consumer.spec.ts && vitest run test/contract/provider.spec.ts"
+  },
+  "dependencies": {
+    "@msrp/contracts": "workspace:*",
+    "@msrp/service-kit": "workspace:*",
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/core": "^12.7.6",
+    "@nestjs/platform-express": "^12.7.6",
+    "express": "^5.0.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@msrp/config": "workspace:*",
+    "@pact-foundation/pact": "^17.1.6",
+    "@types/express": "^5.0.0",
+    "@types/node": "^26.6.12",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

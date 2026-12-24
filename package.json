@@ -1,0 +1,36 @@
+{
+  "name": "msrp",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.32.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "env:start": "pnpm infra:up && pnpm db:migrate && pnpm db:seed && pnpm map:import kyiv --if-missing --publish && pnpm dev",
+    "infra:up": "node scripts/ensure-env.mjs && docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --wait && docker build -q -t msrp-tippecanoe infra/tippecanoe",
+    "infra:down": "docker compose --env-file .env -f infra/compose/docker-compose.yml down",
+    "db:migrate": "pnpm --filter geo-service db:migrate",
+    "db:seed": "pnpm --filter osm-import seed",
+    "map:import": "pnpm --filter osm-import start",
+    "contracts:generate": "pnpm --filter @msrp/contracts generate",
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "turbo run typecheck",
+    "test:unit": "turbo run test:unit",
+    "test:contract": "turbo run test:contract",
+    "test:integration": "turbo run test:integration",
+    "test:api": "pnpm --filter api-tests test:api",
+    "storybook": "pnpm --filter @msrp/ui storybook",
+    "test:storybook": "pnpm --filter @msrp/ui test:storybook"
+  },
+  "devDependencies": {
+    "@msrp/config": "workspace:*",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.17",
+    "typescript": "~6.0.3"
+  }
+}

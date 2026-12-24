@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  "globalDependencies": [".env", "packages/config/**"],
+  "tasks": {
+    "dev": { "cache": false, "persistent": true },
+    "build": { "dependsOn": ["^build"], "outputs": ["dist/**"], "env": ["VITE_*"] },
+    "typecheck": { "dependsOn": ["^typecheck"] },
+    "test:unit": { "dependsOn": ["^test:unit"] },
+    "test:integration": { "cache": false },
+    "test:contract": { "cache": false },
+    "api-gateway#test:contract": { "cache": false, "dependsOn": ["citizen-web#test:contract"] },
+    "geo-service#test:contract": { "cache": false, "dependsOn": ["api-gateway#test:contract"] }
+  }
+}

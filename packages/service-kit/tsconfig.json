@@ -1,0 +1,1 @@
+{ "extends": "@msrp/config/tsconfig/service.json", "include": ["src"] }

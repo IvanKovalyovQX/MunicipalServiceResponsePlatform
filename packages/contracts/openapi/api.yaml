@@ -1,0 +1,127 @@
+openapi: 3.1.0
+info:
+  title: MSRP API
+  version: 0.1.0
+  description: Public API of the platform, served by api-gateway.
+servers:
+  - url: /api/v1
+paths:
+  /cities:
+    get:
+      operationId: listCities
+      summary: Published cities
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of cities
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CityPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /cities/{cityId}/districts:
+    get:
+      operationId: listDistricts
+      summary: Active districts of a city
+      parameters:
+        - name: cityId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of districts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DistrictPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+components:
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque value from `nextCursor` of the previous page
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    LocalizedText:
+      type: object
+      additionalProperties: false
+      required: [uk, en]
+      properties:
+        uk: { type: string }
+        en: { type: string }
+    BoundingBox:
+      description: West, south, east, north in WGS 84 degrees
+      type: array
+      items: { type: number }
+      minItems: 4
+      maxItems: 4
+    City:
+      type: object
+      additionalProperties: false
+      required: [id, name, timezone, bbox, tilesUrl]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        timezone: { type: string, examples: [Europe/Kyiv] }
+        bbox: { $ref: '#/components/schemas/BoundingBox' }
+        tilesUrl:
+          description: PMTiles archive with the `districts` and `district_labels` layers
+          type: string
+          format: uri
+    District:
+      type: object
+      additionalProperties: false
+      required: [id, cityId, name, bbox, tilesUrl]
+      properties:
+        id: { type: string, format: uuid }
+        cityId: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        bbox: { $ref: '#/components/schemas/BoundingBox' }
+        tilesUrl:
+          description: PMTiles archive with the `buildings`, `streets` and `areas` layers
+          type: string
+          format: uri
+    CityPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/City' } }
+        nextCursor: { type: [string, 'null'] }
+    DistrictPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/District' } }
+        nextCursor: { type: [string, 'null'] }
+    ProblemCode:
+      type: string
+      enum: [VALIDATION_FAILED, NOT_FOUND, UPSTREAM_UNAVAILABLE, INTERNAL_ERROR]
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { $ref: '#/components/schemas/ProblemCode' }
+        detail: { type: string }
+        correlationId: { type: string }

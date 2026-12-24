@@ -1,0 +1,21 @@
+{
+  "name": "@msrp/contracts",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/generated/api.ts",
+    "./openapi.yaml": "./openapi/api.yaml"
+  },
+  "scripts": {
+    "generate": "openapi-typescript openapi/api.yaml -o src/generated/api.ts --array-length",
+    "check:generated": "openapi-typescript openapi/api.yaml -o src/generated/api.ts --array-length --check",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@msrp/config": "workspace:*",
+    "@types/node": "^26.6.12",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "~6.0.3"
+  }
+}

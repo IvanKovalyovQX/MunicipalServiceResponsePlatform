@@ -1,0 +1,44 @@
+.screen {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+}
+.body {
+  display: grid;
+  grid-template-rows: 60dvh auto;
+}
+.map {
+  min-width: 0;
+  background: #edf0ea;
+}
+.panel {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--surface);
+}
+.panel p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+}
+@media (min-width: 768px) {
+  .screen {
+    height: 100dvh;
+  }
+  .body {
+    grid-template: 1fr / 320px 1fr;
+    min-height: 0;
+  }
+  .panel {
+    grid-area: 1 / 1;
+    overflow-y: auto;
+    border-right: 1px solid var(--line);
+  }
+}
