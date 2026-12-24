@@ -1,0 +1,20 @@
+export type DomainErrorCode =
+  | 'CATEGORY_DISABLED'
+  | 'DAILY_LIMIT_REACHED'
+  | 'EVIDENCE_REQUIRED'
+  | 'FORBIDDEN'
+  | 'INVALID_TRANSITION'
+  | 'MEDIA_LIMIT_EXCEEDED'
+  | 'REOPEN_WINDOW_EXPIRED'
+  | 'VALIDATION_FAILED'
+  | 'VERSION_CONFLICT';
+
+/** `detail` is for developers and must not contain user input. */
+export class DomainError extends Error {
+  constructor(
+    readonly code: DomainErrorCode,
+    readonly detail: string,
+  ) {
+    super(`${code}: ${detail}`);
+  }
+}
