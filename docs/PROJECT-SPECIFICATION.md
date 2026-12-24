@@ -2,7 +2,7 @@
 
 This document describes what the Municipal Service Response Platform does **now**. It is not the target product: [REQUIREMENTS.md](app-core/REQUIREMENTS.md) defines required behaviour and wins any conflict, and [ARCHITECTURE.md](app-core/ARCHITECTURE.md) describes the target design. Differences are listed in [Open points](#12-open-points-and-drift), not resolved here.
 
-State on 2026-12-24: stage 0 (foundation) and stage 1 step 1, sign-in (`stage1-sign-in`, including Change 1) and step 2, map objects and search (`stage1-map-objects`), are built and accepted.
+State on 2026-12-25: stage 0 (foundation) and stage 1 step 1, sign-in (`stage1-sign-in`, including Change 1), step 2, map objects and search (`stage1-map-objects`), and step 3, the catalog (`stage1-catalog`), are built and accepted.
 
 ## 1. Overview
 
@@ -12,14 +12,15 @@ State on 2026-12-24: stage 0 (foundation) and stage 1 step 1, sign-in (`stage1-s
 | `service-portal`       | Staff access request, sign-in with 2FA, request decisions, staff administration                            |
 | `api-gateway`          | Single public entry: forwards listed routes, CSRF check, session check                                     |
 | `geo-service`          | Published cities and districts, map objects, search, map releases                                          |
-| `identity-service`     | Accounts, access requests, roles, 2FA, sessions, one-time links, attempt limits, units                     |
+| `identity-service` | Accounts, access requests, roles, 2FA, sessions, one-time links, attempt limits |
+| `catalog-service` | Categories, departments, units, routes, settings and rejection reasons of each city; public categories and units |
 | `notification-service` | Sends account and access-decision emails                                                                   |
 | `complaint-service`    | Domain model only: no API, database or events                                                              |
 | `tools/osm-import`     | Imports and updates a city from OpenStreetMap, names objects, seeds a test city, publishes map tiles       |
 | `tools/google-double`  | Local stand-in for Google in development and tests                                                         |
 | Shared packages        | Contracts, UI components and Storybook, map, i18n, service kit, test kit, configuration                    |
 
-Not built: complaint submission, object history, "My complaints", media, catalog (categories, departments, routes, settings), complaint queue, analytics, admin panel (including the map editor), SSO, real Diia.
+Not built: complaint submission, object history, "My complaints", media, any change of the catalog (API or screen), complaint queue, analytics, admin panel (including the map editor), SSO, real Diia.
 
 ## 2. Public map
 
@@ -76,7 +77,34 @@ Loading, empty, not-found and error states are shown. The map is replaced by a m
 - A street is one result per district; a street with one section there opens that section. Order: exact house number, streets, objects with their own address or name, generated labels. 10 results, then "Show more"; no total.
 - Hidden objects are not found. The query stays out of the page address and logs and is lost on reload.
 
-## 3. Complaint domain model
+## 3. Catalog and complaint rules
+
+### 3.1 Catalog data
+
+Detail: [catalog feature spec](specs/stage1-catalog/spec.md). `catalog-service` has its own `catalog` database. Every published city, test cities included, gets its own copy once:
+
+- **Categories and departments (ADM-06, section 7.3).** Public amenities, plumbing, electrical, road and repair, in that order, with names and examples in `uk` and `en`. Each category has a main department of the same code. All are enabled.
+- **Units and routes (LIF-01, LIF-02).** A unit of every department in every active district, and a route from each category in that district to the unit of its main department. A missing route is a normal state; a route to an inactive unit counts as none. A new district gets its units and routes automatically.
+- **Settings.** Resolution deadline 336 hours, reopening window 168 hours, 10 complaints per calendar day, 5 photos of 10,485,760 bytes, 1 video of 104,857,600 bytes. The database refuses an unknown key or a negative number.
+- **Rejection reasons (LIF-07).** `SPAM`, `NOT_MUNICIPAL`, `DUPLICATE`, `INSUFFICIENT_INFORMATION`, with `uk` and `en` texts.
+
+Unit, department and category IDs are computed (UUIDv5) from the district or city ID and the code, so they are permanent; unit IDs are the same as before the catalog existed. A unit is **active** when its city is published and its district is active. Units are never deleted. A synchronisation never overwrites or recreates data given earlier, including values changed directly in the database.
+
+**Stored, not used yet:** departments, routes, settings and rejection reasons have no API and no reader. Nothing applies a limit, the deadline or a route. Nothing can change the catalog, so ADM-06, ADM-07, ADM-08, SLA-05 and the configurable limit of CMP-10 are met only in part.
+
+### 3.2 Public catalog API
+
+- `GET /api/v1/cities/{cityId}/categories`: ID, name and examples in `uk` and `en`, `enabled`; disabled categories are listed too.
+- `GET /api/v1/cities/{cityId}/units`: active units only, named "department, district", ordered by district ID and department.
+- Both are public and read-only, with cursor pagination as in section 2.1. 400 for a malformed ID, a bad `limit` or an unknown cursor; 404 for an unknown, disabled or unpublished city; 503 before the first synchronisation or for a city whose districts were never read; 502 when the service does not answer.
+
+### 3.3 Learning cities and districts
+
+The catalog reads the public API of `geo-service` every 60 s (every 5 s until the first success), one run at a time across instances, and answers requests only from its own database. A new, renamed, hidden or returned city or district is reflected within 2 minutes. A renamed district keeps its unit IDs; a district that gets a new ID leaves the old units inactive, and staff are not moved.
+
+A failed, partial or invalid answer changes nothing for what it concerns; one city's failure does not stop the others. A successful answer with no cities or no districts is applied: the units become inactive and return with a later answer. Each city is written in one transaction. The service is ready after its first successful synchronisation; after that readiness needs only its database, also across restarts. The catalog publishes no events (`catalog.changed.v1` comes with its first consumer).
+
+### 3.4 Complaint domain model
 
 `complaint-service` holds rules and unit tests only. Nothing calls it, stores its results or publishes its events, so no user can submit or process a complaint.
 
@@ -86,7 +114,7 @@ Loading, empty, not-found and error states are shown. The map is replaced by a m
 - **Unrouted (LIF-02):** a complaint without a unit is `OPEN` and cannot be taken. There is no queue.
 - **Deadline (SLA-01, SLA-02, SLA-04):** set from settings at submission and reopening; overdue from the exact deadline; `markOverdue` sets the priority once. No scheduled job runs it.
 - **Log and concurrency (LIF-04, LIF-10):** each change returns a log entry and raises a version; a stale version is refused. The log is not stored.
-- Limits, windows and reasons are passed in as settings, not constants.
+- Limits, windows and reasons are passed in as settings; the description length is a constant. The model is not connected to the catalog's settings and reasons.
 
 Permission checks by role, city and unit are left to the caller, which does not exist yet.
 
@@ -128,9 +156,9 @@ Detail: [feature spec](specs/stage1-sign-in/spec.md), sections 4.3 to 4.6. Help 
 
 ### 5.1 Request and decision (STF-01 to STF-03, NOT-05)
 
-- Fields: name, email, city, requested role and, for an executor, one or more units. Any email domain is accepted.
+- Fields: name, email, city, requested role and, for an executor, one or more units. Any email domain is accepted. Only active units of the city are offered and accepted. While they cannot be loaded, an executor request cannot be sent.
 - The answer is always "Request received". A known staff address, or one with a pending request, gets an email and no new request.
-- Until approval there is no account. The approver can change role, city and units. Approval creates an account and emails a set-password link valid 72 hours; rejection emails the decision with an optional reason. A decision is final; a second one is refused as a conflict.
+- Until approval there is no account. The approver can change role, city and units (section 5.4 applies). Approval creates an account and emails a set-password link valid 72 hours; rejection emails the decision with an optional reason. A decision is final; a second one is refused as a conflict.
 
 ### 5.2 Sign-in and sessions (STF-04, STF-05)
 
@@ -147,12 +175,20 @@ Detail: [feature spec](specs/stage1-sign-in/spec.md), sections 4.3 to 4.6. Help 
 - Approve, reject, block, unblock, role change and 2FA reset each write one entry to an append-only audit log in the `identity` database. There is no screen for it.
 - `pnpm staff:create-admin` creates the first platform administrator and refuses while an active one exists; it writes no audit entry. `pnpm staff:reset-admin-2fa` resets the 2FA of a platform administrator and writes one.
 
+### 5.4 Units, inactive units and catalog outages
+
+- **One entry per stored unit.** The own page, staff list and request list show every unit a person holds or a request names. An inactive unit is marked "(неактивний)" / "(inactive)" in text; one the catalog does not know is "Unknown unit" (numbered if several). A unit leaves a person only when an approver removes it or changes their role or city.
+- **Assigning.** A request and its approval take only active units of the city. A change of role or units also accepts inactive units that the person holds already (an executor staying in the same city), checked at the moment of saving. Anything else is 400 on `unitIds`, with nothing stored or audited. An executor needs at least one unit; inactive held units count, and they stay in the session scope.
+- **Forms.** A held inactive unit is ticked and marked, with a hint that once removed and saved it cannot be assigned again while inactive. An inactive unit named by a pending request is ticked; approving with it shows "One of the selected units is not available. Untick the inactive unit or choose another one."
+- **Units cannot be loaded.** The screens say so, and Save and Approve are unavailable for the executor role (by API: 502). "Try again" also reloads the staff and request lists. Changing the person to a role without units stays possible. A screen can show the units from the last answer `identity-service` received; a unit that is not in it is treated as not loaded.
+- **Disabled or unpublished city.** Its units are shown inactive and kept. No role with a city can be requested, approved or saved there (400 on `cityId`); block, unblock and 2FA reset work.
+
 ## 6. Roles and permissions
 
 - Staff roles: `EXECUTOR`, `CONTROLLER`, `PORTAL_ADMIN`, `PLATFORM_ADMIN`; one role per person. An executor has one or more units (ROLE-03), all in one city. A platform administrator has no city. A controller has no management action (ROLE-01).
 - Resident and staff accounts, cookies and sessions are separate (ROLE-04); one email address may have both.
 - The server checks every protected request (ROLE-02).
-- Map, object and search data are public (A8): guests and every role see the same.
+- Map, object, search, category and unit data are public (A8): guests and every role see the same. No endpoint changes the catalog, for any role.
 
 | Action                                             | Portal admin                          | Platform admin |
 | -------------------------------------------------- | ------------------------------------- | -------------- |
@@ -161,7 +197,7 @@ Detail: [feature spec](specs/stage1-sign-in/spec.md), sections 4.3 to 4.6. Help 
 
 Guests, residents, executors and controllers have none of these. The per-endpoint matrix is in the [feature spec](specs/stage1-sign-in/spec.md), section 5.10.
 
-**Units.** Until the catalog exists, `identity-service` derives five departments (public amenities, plumbing, electrical, road, repair) for every active district, with IDs computed from the district ID. `GET /api/v1/cities/{cityId}/units` is public.
+**Units.** `catalog-service` owns them (section 3.1); `identity-service` stores only the unit IDs of staff and requests and reads the units, active or not, through an internal endpoint of the catalog that the gateway does not expose.
 
 ## 7. Emails and events
 
@@ -176,7 +212,7 @@ Guests, residents, executors and controllers have none of these. The per-endpoin
 | Staff password reset      | Staff recovery                        | Set password, 1 h or 72 h          |
 
 - Each is in `uk` and `en` (NOT-08), in the language of registration or request, updated when a signed-in person switches language. Links never sign in and carry no personal data (NOT-06).
-- Events go through a transactional outbox to RabbitMQ and hold IDs only. `identity.email-requested.v1` and `staff.access-decided.v1` are consumed by `notification-service`, once per event ID.
+- Events go through a transactional outbox to RabbitMQ and hold IDs only. `catalog-service` publishes none and has no outbox. `identity.email-requested.v1` and `staff.access-decided.v1` are consumed by `notification-service`, once per event ID.
 - A failed email is retried for up to 24 hours (NOT-07). Cancelled, used or expired links are not sent. A crash between sending and recording can send a second copy. Only a message that can never be processed goes to the dead-letter queue.
 - `staff.blocked.v1` and `citizen.deleted.v1` are published but no queue receives them (see section 11).
 
@@ -194,21 +230,23 @@ Guests, residents, executors and controllers have none of these. The per-endpoin
 - Passwords are hashed with Argon2id, the TOTP secret is encrypted, recovery codes and session tokens are stored as hashes.
 - Cookies are `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`. Every unsafe request needs an allowed `Origin` and `x-msrp-csrf: 1`; there is no CORS.
 - The gateway checks the session with `identity-service` on every protected request, without cache, and passes a signed 60-second assertion. `/internal` routes are not reachable through the gateway.
-- Logs hold route patterns, not addresses or request values.
+- `catalog-service` has two separate credentials and refuses to start if they are equal: the gateway's opens only the public reads, identity's only `/internal`. The gateway passes it no cookie or client identity. The catalog stores no personal data.
+- Logs hold route patterns, not addresses or request values. Each synchronisation logs its outcome with city IDs, counts and the kind of failure.
 
 ## 9. Non-functional behaviour
 
-- **Outages.** Email or RabbitMQ down: user actions succeed and emails follow. Redis down: sign-in and other limited endpoints answer 503; existing sessions and the map work. `identity-service` down: protected routes answer 502; the map works. `geo-service` down: map, objects, search, units and request validation answer 502, and screens may show a dash for names. A failed search, object or nearby request affects only its own block and can be retried.
+- **Outages.** Email or RabbitMQ down: user actions succeed and emails follow. Redis down: sign-in and other limited endpoints answer 503; existing sessions and the map work. `identity-service` down: protected routes answer 502; the map works. `geo-service` down: map, objects and search answer 502; public categories and units keep answering from the catalog; assigning any role with a city answers 502, and screens may show a dash for city names. `catalog-service` down: public categories and units answer 502; maps, sign-in, lists, reject, block, unblock, 2FA reset and requests or decisions for non-executor roles work; requesting, approving or saving an executor's units answers 502. Catalog database down: the two public reads answer 503 and recover without a restart. Identity answers within the gateway's 5 s while the catalog hangs. A failed search, object or nearby request affects only its own block and can be retried.
 - **Accessibility (NFR-03).** The target is WCAG 2.2 AA; automated checks, keyboard use and error announcement were accepted. Every active object can be reached by keyboard through search and lists. The 12-hour session limit is a deliberate exception to 2.2.1. **AC-NFR-06 as built:** the language cannot be changed while the object window is open, because it is modal; it can with search results open. No real screen reader was used.
-- **Performance (NFR-04, NFR-05).** Locally: session-checked reads well under 500 ms (p95) with 100 accounts and 100 requests; on Kyiv (132,602 objects) the slowest search p95 was 83 ms and the slowest district opened in 2.20 s on a simulated 4G link. No production-like measurement.
+- **Performance (NFR-04, NFR-05).** Locally: session-checked reads well under 500 ms (p95) with 100 accounts and 100 requests; on Kyiv (132,602 objects) the slowest search p95 was 83 ms and the slowest district opened in 2.20 s on a simulated 4G link. Catalog, locally: p95 of 13 ms (categories), 10 ms (units) and 40 ms (staff list with 100 accounts). No production-like measurement.
 - **Observability.** Services with an HTTP server expose `/health/live` and `/health/ready`; a correlation ID passes through HTTP, events and logs.
 
 ## 10. Running it
 
-Node 24.7 or later, Docker. `pnpm env:start` starts infrastructure, migrates, seeds, imports Kyiv if missing or outdated (section 2.2) and runs the applications. `citizen-web` is on port 5173, `service-portal` on 5174, the email inbox on 8025. Migrations exist for the `geo`, `identity` and `notification` databases. There is no production deployment or web hosting.
+Node 24.7 or later, Docker. `pnpm env:start` starts infrastructure, migrates, seeds, imports Kyiv if missing or outdated (section 2.2) and runs the applications and services; `catalog-service` (port 3005) then fills itself from the map (`db:seed` does not fill it), and until its first run units answer 503. `citizen-web` is on port 5173, `service-portal` on 5174, the email inbox on 8025. Migrations exist for the `geo`, `identity`, `notification` and `catalog` databases. An existing installation needs only `pnpm env:start`, which adds the new settings and the database and keeps unit IDs, roles and requests; `pnpm dev` alone stops at a missing variable. API tests use their own catalog database and port 4005. There is no production deployment or web hosting.
 
 ## 11. Known limits
 
+- **Catalog:** settings, routes, departments and reasons are stored but not used (section 3.1). The name of a unit that the catalog never knew (district hidden before the upgrade, or a recreated database) is not recovered. Changing an executor to another role removes an inactive unit without a special warning. For a switched-off city the staff card and the own page show no city. When two administrators edit the same person, the last save wins, though a removed inactive unit is not restored.
 - **Events without a consumer:** blocked-staff and deleted-account events are marked as published and are not kept by any queue. The complaint step must declare its queue before it accepts complaints (STF-06, PRV-07).
 - **Not yet enforceable:** refusing complaints from unconfirmed residents (AUTH-02), returning to an object through "Submit a complaint" (AUTH-05), and the complaint, moderation, statistics and settings rows of the role table.
 - **Not verified by anyone:** a real phone, a real authenticator app, a real screen reader, Safari and Firefox, real Google sign-in, a native reader of the Ukrainian texts, the CI jobs (never run).
@@ -222,7 +260,7 @@ Node 24.7 or later, Docker. `pnpm env:start` starts infrastructure, migrates, se
 - **Before real users:** legal status of complaints, consent text and retention periods, and organisational roles are open in [README.md](app-core/README.md#to-clarify-before-launch).
 - The API and browser tests cannot start while `pnpm dev` runs.
 
-Full lists: acceptance reports for [sign-in](../reviews/acceptance.stage1-sign-in.md) and [map objects](../reviews/acceptance.stage1-map-objects.md).
+Full lists: acceptance reports for [sign-in](../reviews/acceptance.stage1-sign-in.md) and [map objects](../reviews/acceptance.stage1-map-objects.md); for the catalog, the [pipeline log](../reviews/pipeline.stage1-catalog.md) and [final check](../reviews/human-review.stage1-catalog.md).
 
 ## 12. Open points and drift
 
@@ -240,3 +278,4 @@ ARCHITECTURE and TESTING also describe services, endpoints and scenarios of late
 
 - 2026-12-24 · stage1-sign-in · Created the specification: stage 0 as built, and sign-in for residents and staff including Change 1 · sections: all
 - 2026-12-24 · stage1-map-objects · Added map objects, object window and link, names, street view, search, nearby objects, city list, data update and public object API; closed OP-01, OP-03, OP-06 · sections: header, 1, 2, 4, 6, 8, 9, 10, 11, 12
+- 2026-12-25 · stage1-catalog · Added the catalog service, its data, synchronisation and public reads; units moved from identity to the catalog; inactive units, staff rules and outages · sections: header, 1, 3, 5, 6, 7, 8, 9, 10, 11
