@@ -57,7 +57,7 @@ SSO (STF-07, stage 3), complaints, catalog service, media, the complaint queue, 
 
 ### 3.2 Defaults chosen, not in REQUIREMENTS.md
 
-Please review these at approval. Items marked (A) were agreed by both analysts. Items marked (W) were added or completed while writing this spec. Items marked (P) are proposed and need human confirmation at approval.
+Please review these at approval. Items marked (A) were agreed by both analysts. Items marked (W) were added or completed while writing this spec. Items marked (P) were proposed here and approved by the human on 2026-12-24.
 
 | ID | Default |
 |---|---|
@@ -91,8 +91,8 @@ Please review these at approval. Items marked (A) were agreed by both analysts. 
 | DF-28 | Approvers get no email about new requests. No email is sent on block, unblock, 2FA reset or account deletion. Any email domain counts as a work email (A, block and reset W) |
 | DF-29 | Department names in Ukrainian and unit IDs derived as described in 5.3 (W) |
 | DF-30 | Without Google credentials the Google button is hidden. The test double is not part of the production start (A) |
-| DF-31 | A server-side operator command resets the 2FA of a platform admin, ends their sessions and second-factor steps and writes an audit entry. It is the way back for a sole platform admin who lost the authenticator and recovery codes. It is not an action in the application, so D-04 still holds there. (P) proposed, needs human confirmation at approval |
-| DF-32 | Confirming an address also asks for the account password. Opening the link alone confirms nothing; a wrong password does not consume the link and counts as a failed sign-in; someone who does not know the password uses recovery (DF-10). This stops a password chosen by someone else from becoming valid. (P) proposed, needs human confirmation at approval |
+| DF-31 | A server-side operator command resets the 2FA of a platform admin, ends their sessions and second-factor steps and writes an audit entry. It is the way back for a sole platform admin who lost the authenticator and recovery codes. It is not an action in the application, so D-04 still holds there. (P) approved by the human on 2026-12-24 |
+| DF-32 | Confirming an address also asks for the account password. Opening the link alone confirms nothing; a wrong password does not consume the link and counts as a failed sign-in; someone who does not know the password uses recovery (DF-10). This stops a password chosen by someone else from becoming valid. (P) approved by the human on 2026-12-24 |
 | DF-33 | The staff portal warns 5 minutes before a session ends. The idle limit (30 minutes) can be extended with "Stay signed in", any number of times. The 12-hour limit cannot be extended: it is a deliberate security limit, the exception to WCAG 2.2.1. The warning time is a setting |
 
 ## 4. Functional behaviour
@@ -373,7 +373,7 @@ A portal admin approving with a changed role or city must stay within executor o
 
 ### 5.11 Commands and local environment
 
-- `pnpm staff:reset-admin-2fa -- --email <address>` (DF-31, proposed): for a platform admin only; resets 2FA, ends sessions and second-factor steps, keeps password and status, writes an audit entry. Non-zero exit with a message and no change for an unknown address or another role.
+- `pnpm staff:reset-admin-2fa -- --email <address>` (DF-31): for a platform admin only; resets 2FA, ends sessions and second-factor steps, keeps password and status, writes an audit entry. Non-zero exit with a message and no change for an unknown address or another role.
 - `pnpm staff:create-admin -- --email <address> --name "<name>" --locale uk|en`: prompts for the password (reads standard input when piped). Exit code 0 on success; non-zero with a message when an active platform admin exists, the password is refused or the address has a staff account.
 - Ports: gateway 3000, geo 3002, identity 3003, notification 3004, Google test double 3099, `citizen-web` 5173, `service-portal` 5174. Email stub UI 8025.
 - Google test double: a separate local OpenID Connect process outside `services/`, built on `node:crypto`, that lets a tester choose the subject, email and verified flag. Plain HTTP and a non-Google issuer are allowed only in development and test entry points; `main.ts` refuses them.

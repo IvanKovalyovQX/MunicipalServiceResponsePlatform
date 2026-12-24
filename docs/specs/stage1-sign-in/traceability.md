@@ -78,8 +78,8 @@ Made from the criterion IDs in test files on 2026-12-24. Results: all suites pas
 | AC-66 | P1 | STF-08, DF-23 | `services/identity-service/test/integration/admin-cli.spec.ts` |
 | AC-67 | P1 | STF-08, DF-23 | `services/identity-service/test/integration/admin-cli.spec.ts` |
 | AC-68 | P2 | STF-08, DF-01 | `services/identity-service/test/integration/admin-cli.spec.ts` |
-| AC-80 | P1 | STF-04, STF-05, STF-08, DF-31 (proposed) | `services/identity-service/test/integration/admin-cli.spec.ts` |
-| AC-81 | P2 | STF-08, DF-31 (proposed) | `services/identity-service/test/integration/admin-cli.spec.ts` |
+| AC-80 | P1 | STF-04, STF-05, STF-08, DF-31 | `services/identity-service/test/integration/admin-cli.spec.ts` |
+| AC-81 | P2 | STF-08, DF-31 | `services/identity-service/test/integration/admin-cli.spec.ts` |
 | AC-69 | P1 | AUTH-01, D-07 | `apps/citizen-web/test/contract/account.spec.ts`, `packages/ui/src/app/problem-text.spec.ts`, `services/identity-service/test/integration/rate-limit.spec.ts` |
 | AC-70 | P2 | AUTH-01, D-07 | `services/identity-service/test/integration/rate-limit.spec.ts` |
 | AC-71 | P1 | AUTH-03, D-07 | `services/identity-service/test/integration/rate-limit.spec.ts` |
