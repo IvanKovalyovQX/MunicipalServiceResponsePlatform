@@ -1,0 +1,203 @@
+import type { BoundingBox, City, District, GeoObject } from '@msrp/contracts';
+import { toLocale, useTranslation, type TFunction } from '@msrp/i18n';
+import { CityMap, DistrictMap, type MapLabels } from '@msrp/map';
+import { StateMessage } from '@msrp/ui';
+import type { Loadable } from '@msrp/ui/app';
+import { ObjectSearch, StreetSections, type SearchObjects } from '@msrp/ui/objects';
+import { parseQuery } from 'geo-service/search-text';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useMatch, useNavigate, useParams, useSearchParams } from 'react-router';
+import {
+  DataState,
+  NotFound,
+  useCities,
+  useDistricts,
+  useObject,
+  useSections,
+} from './map-data.tsx';
+import {
+  idFrom,
+  isObjectId,
+  mapPath,
+  objectPath,
+  resultPath,
+  unionBox,
+  windowOrigin,
+  type WindowOrigin,
+} from './map-location.ts';
+import { MapScreen } from './map-screen.tsx';
+import { ObjectDialog } from './object-dialog.tsx';
+import { Cities, CityPanel, DistrictLegend, DistrictLinks, DistrictPanel } from './panels.tsx';
+import { api } from './session.tsx';
+
+const isTooShort = (query: string) => parseQuery(query).problem === 'TOO_SHORT';
+
+const mapLabels = (t: TFunction, title: 'city.map' | 'district.map'): MapLabels => ({
+  map: t(title),
+  zoomIn: t('map.zoomIn'),
+  zoomOut: t('map.zoomOut'),
+});
+
+/** Replaces the map with a message if it cannot be opened. The panel keeps working. */
+function MapOrError({ children }: { children: (onError: () => void) => ReactNode }) {
+  const { t } = useTranslation();
+  const [failed, setFailed] = useState(false);
+  if (failed) return <StateMessage kind="error" text={t('state.mapError')} />;
+  return children(() => setFailed(true));
+}
+
+/** The map of a city or of one of its districts, the search, and the window of an object. */
+export function MapPage() {
+  const { i18n } = useTranslation();
+  const locale = toLocale(i18n.language);
+  const { cityId = '' } = useParams();
+  const districtId = useMatch('/cities/:cityId/districts/:districtId')?.params.districtId;
+  const location = useLocation();
+  const [query] = useSearchParams();
+  const objectId = districtId ? idFrom(query, 'object') : null;
+  const streetId = districtId ? idFrom(query, 'street') : null;
+
+  const cities = useCities();
+  const districts = useDistricts(cityId);
+  const object = useObject(objectId);
+  const sections = useSections(streetId);
+  const searchField = useRef<HTMLInputElement>(null);
+
+  const search = useCallback<SearchObjects>(
+    (text, options) => api.searchObjects(cityId, text, options),
+    [cityId],
+  );
+  const city = cities.status === 'ready' && cities.data.find(({ id }) => id === cityId);
+  const district =
+    districts.status === 'ready' && districts.data.find(({ id }) => id === districtId);
+
+  const street = sections.status === 'ready' ? sections.data[0] : undefined;
+  const shown = object.status === 'ready' ? object.data : street;
+  const title = shown?.title[locale] ?? (district || city || undefined)?.name[locale];
+
+  let map: ReactNode;
+  if (districts.status !== 'ready') map = <DataState value={districts} />;
+  else if (districtId) {
+    map = district ? (
+      <DistrictView
+        key={district.id}
+        district={district}
+        object={object}
+        objectId={objectId}
+        streetId={streetId}
+        sections={sections}
+      />
+    ) : (
+      <NotFound />
+    );
+  } else map = city ? <CityView key={city.id} city={city} /> : <DataState value={cities} />;
+
+  return (
+    <>
+      <MapScreen map={map} title={title} choice={(objectId ?? streetId) ? location.key : null}>
+        {district && <DistrictPanel district={district} />}
+        {!districtId && city && <CityPanel city={city} />}
+        {district && streetId !== null && (
+          <StreetSections
+            sections={sections}
+            link={(section, content) => (
+              <Link
+                to={objectPath({ cityId, districtId: district.id, streetId }, section)}
+                state={{ closesWithBack: true } satisfies WindowOrigin}
+              >
+                {content}
+              </Link>
+            )}
+          />
+        )}
+        {districts.status === 'ready' && (
+          <ObjectSearch
+            key={cityId}
+            search={search}
+            isTooShort={isTooShort}
+            link={(item, content) => <Link to={resultPath(cityId, item)}>{content}</Link>}
+            inputRef={searchField}
+          />
+        )}
+        {!districtId && city && districts.status === 'ready' && (
+          <DistrictLinks city={city} districts={districts.data} />
+        )}
+        {district && <DistrictLegend />}
+        {cities.status === 'ready' && <Cities cities={cities.data} currentId={cityId} />}
+      </MapScreen>
+      {districtId && objectId !== null && (
+        <ObjectDialog
+          place={{ cityId, districtId, streetId }}
+          object={object}
+          searchField={searchField}
+        />
+      )}
+    </>
+  );
+}
+
+function CityView({ city }: { city: City }) {
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  return (
+    <MapOrError>
+      {(onError) => (
+        <CityMap
+          tilesUrl={city.tilesUrl}
+          bbox={city.bbox}
+          locale={toLocale(i18n.language)}
+          labels={mapLabels(t, 'city.map')}
+          onDistrictSelect={(id) => void navigate(`/cities/${city.id}/districts/${id}`)}
+          onError={onError}
+        />
+      )}
+    </MapOrError>
+  );
+}
+
+interface DistrictViewProps {
+  readonly district: District;
+  readonly object: Loadable<GeoObject>;
+  readonly objectId: string | null;
+  readonly streetId: string | null;
+  readonly sections: Loadable<readonly GeoObject[]>;
+}
+
+function DistrictView({ district, object, objectId, streetId, sections }: DistrictViewProps) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { clickedIn } = windowOrigin(useLocation().state);
+  // The browser history also remembers clicks in maps that are gone, for example before a reload.
+  const [thisMap] = useState(() => performance.timeOrigin + performance.now());
+
+  const street = streetId !== null && sections.status === 'ready' ? sections.data : null;
+  const sectionIds = useMemo(() => street?.map(({ id }) => id) ?? null, [street]);
+  const streetBox = useMemo(() => unionBox(street?.map(({ bbox }) => bbox) ?? []), [street]);
+
+  let view: BoundingBox | null = streetBox;
+  if (objectId) {
+    // A clicked object is in sight already, and moving the map would be confusing.
+    const chosen = object.status === 'ready' && clickedIn !== thisMap ? object.data : null;
+    view = chosen?.status === 'ACTIVE' ? chosen.bbox : null;
+  }
+  const place = { cityId: district.cityId, districtId: district.id, streetId };
+  return (
+    <MapOrError>
+      {(onError) => (
+        <DistrictMap
+          tilesUrl={district.tilesUrl}
+          bbox={district.bbox}
+          labels={mapLabels(t, 'district.map')}
+          objectId={isObjectId(objectId) ? objectId : null}
+          sectionIds={sectionIds}
+          view={view}
+          onObjectSelect={(id) => {
+            const state: WindowOrigin = { closesWithBack: true, clickedIn: thisMap };
+            void navigate(mapPath({ ...place, objectId: id }), { state });
+          }}
+          onError={onError}
+        />
+      )}
+    </MapOrError>
+  );
+}

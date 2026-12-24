@@ -1,17 +1,67 @@
 import type { BoundingBox } from '@msrp/contracts';
-import { useMemo } from 'react';
+import type { MapLibreMap, PointLike } from 'maplibre-gl';
+import { useEffect, useMemo, useRef } from 'react';
+import { highlight } from './highlight.ts';
+import { clickAction, OBJECT_LAYERS, SELECT_ZOOM, type MapFeature } from './pick-object.ts';
+import { nextSelection, NOTHING_SELECTED } from './selection.ts';
 import { districtStyle } from './style.ts';
-import { useMap } from './use-map.ts';
+import { useMap, type MapLabels } from './use-map.ts';
 
 export interface DistrictMapProps {
   readonly tilesUrl: string;
   readonly bbox: BoundingBox;
-  readonly label: string;
+  readonly labels: MapLabels;
+  /** The object whose window is open. */
+  readonly objectId: string | null;
+  /** The sections of the street that is being viewed. Must be memoised. */
+  readonly sectionIds: readonly string[] | null;
+  /** The map moves to show all of it whenever this changes. Must be stable. */
+  readonly view: BoundingBox | null;
+  readonly onObjectSelect: (id: string) => void;
   readonly onError: () => void;
 }
 
-/** Buildings, street segments and other areas of one district. */
-export function DistrictMap({ tilesUrl, ...options }: DistrictMapProps) {
+function featuresAt(map: MapLibreMap, point: PointLike): MapFeature[] {
+  // Not isStyleLoaded(): it is also false while any tile is loading, and clicks would be lost.
+  if (!map.getLayer('buildings')) return [];
+  const found = map.queryRenderedFeatures(point, { layers: [...OBJECT_LAYERS] });
+  return found.flatMap(({ layer, properties }) => {
+    const id: unknown = properties.id;
+    return typeof id === 'string' ? [{ layer: layer.id, id, area: Number(properties.area) }] : [];
+  });
+}
+
+/** Buildings, street sections and other areas of one district. */
+export function DistrictMap(props: DistrictMapProps) {
+  const { tilesUrl, objectId, sectionIds, view, onObjectSelect, ...options } = props;
   const style = useMemo(() => districtStyle(tilesUrl), [tilesUrl]);
-  return <div ref={useMap({ ...options, style })} style={{ height: '100%' }} />;
+  const select = useRef(onObjectSelect);
+  useEffect(() => {
+    select.current = onObjectSelect;
+  });
+
+  const onCreate = (created: MapLibreMap) => {
+    created.on('click', ({ point, lngLat }) => {
+      const action = clickAction(created.getZoom(), featuresAt(created, point));
+      if (action.kind === 'zoom') created.easeTo({ zoom: SELECT_ZOOM, around: lngLat });
+      if (action.kind === 'select') select.current(action.id);
+    });
+    created.on('mousemove', ({ point }) => {
+      const selects = clickAction(created.getZoom(), featuresAt(created, point)).kind === 'select';
+      created.getCanvas().style.cursor = selects ? 'pointer' : '';
+    });
+  };
+  const { container, map } = useMap({ ...options, style, onCreate });
+
+  const selection = useRef(NOTHING_SELECTED);
+  useEffect(() => {
+    selection.current = nextSelection(selection.current, { objectId, sectionIds });
+    if (map) highlight(map, selection.current.ids);
+  }, [map, objectId, sectionIds]);
+
+  useEffect(() => {
+    if (map && view) map.fitBounds(view, { padding: 48, maxZoom: 18, animate: false });
+  }, [map, view]);
+
+  return <div ref={container} style={{ height: '100%' }} />;
 }

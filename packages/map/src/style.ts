@@ -1,5 +1,6 @@
-import type { StyleSpecification } from 'maplibre-gl';
+import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl';
 import { MAP_COLOURS } from './colours.ts';
+import { OBJECT_LAYERS } from './pick-object.ts';
 
 const ATTRIBUTION =
   '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
@@ -73,7 +74,26 @@ export function districtStyle(tilesUrl: string): StyleSpecification {
     type: 'fill' as const,
     source: 'district',
     'source-layer': name,
+    // The smaller object is drawn above the larger one that contains it.
+    layout: { 'fill-sort-key': ['-', 0, ['get', 'area']] as ExpressionSpecification },
     paint: { 'fill-color': fill, 'fill-outline-color': outline },
+  });
+  /** Above all objects, so that nothing covers the outline of the selected one. */
+  const highlight = (name: string) => ({
+    id: `selected-${name}`,
+    type: 'line' as const,
+    source: 'district',
+    'source-layer': name,
+    layout: { 'line-join': 'round' as const },
+    paint: {
+      'line-color': MAP_COLOURS.selected,
+      'line-width': [
+        'case',
+        ['boolean', ['feature-state', 'selected'], false],
+        4,
+        0,
+      ] as ExpressionSpecification,
+    },
   });
   return {
     version: 8,
@@ -83,6 +103,7 @@ export function districtStyle(tilesUrl: string): StyleSpecification {
       layer('streets', MAP_COLOURS.street, MAP_COLOURS.streetOutline),
       layer('areas', MAP_COLOURS.area, MAP_COLOURS.areaOutline),
       layer('buildings', MAP_COLOURS.building, MAP_COLOURS.buildingOutline),
+      ...OBJECT_LAYERS.map(highlight),
     ],
   };
 }

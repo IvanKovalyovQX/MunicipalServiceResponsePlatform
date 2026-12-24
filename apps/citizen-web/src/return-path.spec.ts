@@ -6,6 +6,8 @@ test.each([
   '/cities/a/districts/b',
   '/cities/a?tab=list&page=2',
   '/cities/a#map',
+  '/cities/a/districts/b?object=5d1f3f0e-3c7a-4a52-9c1e-2f6b8d7a9e01',
+  '/cities/a/districts/b?street=5d1f3f0e-3c7a-4a52-9c1e-2f6b8d7a9e01&object=c',
   '/search?q=50%25',
   '/search?next=https://example.test',
 ])('AC-24 AUTH-05: keeps the application path %s', (value) => {
@@ -34,6 +36,8 @@ test.each([
   ' //evil.example',
   '/.//evil.example',
   '/a/..//evil.example',
+  '//evil.example/cities/a?object=b',
+  '/%2Fevil.example?object=b',
   '/%2e%2e//evil.example',
   '/%E0%A4%A',
   'javascript:alert(1)',

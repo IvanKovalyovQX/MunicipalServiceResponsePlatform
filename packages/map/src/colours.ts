@@ -11,4 +11,5 @@ export const MAP_COLOURS = {
   streetOutline: '#aab5b3',
   area: '#a8cc9c',
   areaOutline: '#6d9a62',
+  selected: '#17303a',
 } as const;

@@ -1,4 +1,14 @@
-import type { AuthProviders, City, District, Locale, Me, RegisterRequest } from '@msrp/contracts';
+import type {
+  AuthProviders,
+  City,
+  District,
+  GeoObject,
+  Locale,
+  Me,
+  NearbyObjects,
+  ObjectSearchPage,
+  RegisterRequest,
+} from '@msrp/contracts';
 import { ApiError, HttpClient } from '@msrp/ui/http';
 
 export { ApiError };
@@ -10,6 +20,28 @@ export class ApiClient extends HttpClient {
 
   listDistricts(cityId: string, signal?: AbortSignal): Promise<District[]> {
     return this.all<District>(`/cities/${encodeURIComponent(cityId)}/districts`, signal);
+  }
+
+  searchObjects(
+    cityId: string,
+    q: string,
+    { cursor, signal }: { cursor?: string | null; signal?: AbortSignal } = {},
+  ): Promise<ObjectSearchPage> {
+    const query = new URLSearchParams({ cityId, q, ...(cursor ? { cursor } : {}) });
+    return this.json('GET', `/objects/search?${query}`, { signal });
+  }
+
+  getObject(id: string, signal?: AbortSignal): Promise<GeoObject> {
+    return this.json('GET', `/objects/${encodeURIComponent(id)}`, { signal });
+  }
+
+  listStreetSegments(id: string, signal?: AbortSignal): Promise<GeoObject[]> {
+    return this.all(`/objects/${encodeURIComponent(id)}/segments?limit=200`, signal);
+  }
+
+  async listNearby(id: string, signal?: AbortSignal): Promise<GeoObject[]> {
+    const path = `/objects/${encodeURIComponent(id)}/nearby`;
+    return (await this.json<NearbyObjects>('GET', path, { signal })).items;
   }
 
   listProviders(signal?: AbortSignal): Promise<AuthProviders> {

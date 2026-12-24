@@ -17,7 +17,8 @@ import {
 } from './account-pages.tsx';
 import { ApiError } from './api.ts';
 import { AppShell } from './app-shell.tsx';
-import { CityPage, DistrictPage, HomePage, NotFoundPage } from './pages.tsx';
+import { MapPage } from './map-page.tsx';
+import { HomePage, NotFoundPage } from './pages.tsx';
 
 const i18n = startBrowserI18n();
 watchLinkToken();
@@ -37,8 +38,15 @@ const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { path: '/', element: <HomePage /> },
-      { path: '/cities/:cityId', element: <CityPage /> },
-      { path: '/cities/:cityId/districts/:districtId', element: <DistrictPage /> },
+      {
+        // One element for both addresses, so that the search stays while the map changes.
+        path: '/cities/:cityId',
+        element: <MapPage />,
+        children: [
+          { index: true, element: null },
+          { path: 'districts/:districtId', element: null },
+        ],
+      },
       { path: '/sign-in', element: <SignInPage /> },
       { path: '/register', element: <RegisterPage /> },
       { path: '/check-email', element: <CheckEmailPage /> },

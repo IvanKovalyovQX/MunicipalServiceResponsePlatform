@@ -1,3 +1,4 @@
+import { enObject, enSearch } from './en-map.ts';
 import { enPortal } from './en-portal.ts';
 import type { uk } from './uk.ts';
 
@@ -10,7 +11,11 @@ export const en: typeof uk = {
     districts: 'Districts',
   },
   district: { back: 'Back to the city map', map: 'District map', legend: 'Map legend' },
-  objects: { building: 'Buildings', street: 'Streets', area: 'Parks, courtyards and stops' },
+  objects: { building: 'Buildings', street: 'Streets', area: 'Parks, squares and stops' },
+  map: { zoomIn: 'Zoom in', zoomOut: 'Zoom out' },
+  cities: 'Cities',
+  object: enObject,
+  search: enSearch,
   state: {
     loading: 'Loading the map…',
     error: 'Could not load the data. Check your connection and try again.',
@@ -22,6 +27,7 @@ export const en: typeof uk = {
   common: {
     loading: 'Loading…',
     cancel: 'Cancel',
+    close: 'Close',
     copy: 'Copy',
     copied: 'Copied',
     copyFailed: 'Could not copy. Select the text and copy it yourself.',

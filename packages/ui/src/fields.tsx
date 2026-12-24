@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import styles from './form.module.css';
 
 interface FieldProps {
@@ -48,10 +48,12 @@ export interface TextFieldProps extends FieldProps {
   readonly inputMode?: 'numeric' | 'text';
   readonly optional?: boolean;
   readonly multiline?: boolean;
+  /** For moving the focus here. Not for a multiline field. */
+  readonly inputRef?: Ref<HTMLInputElement>;
 }
 
 export function TextField(props: TextFieldProps) {
-  const { label, hint, error, name, value, onChange, type = 'text' } = props;
+  const { label, hint, error, name, value, onChange, type = 'text', inputRef } = props;
   const { id, control } = useField(props);
   const shared = {
     ...control,
@@ -69,6 +71,7 @@ export function TextField(props: TextFieldProps) {
       ) : (
         <input
           {...shared}
+          ref={inputRef}
           type={type}
           inputMode={props.inputMode}
           autoCapitalize={type === 'text' ? undefined : 'none'}

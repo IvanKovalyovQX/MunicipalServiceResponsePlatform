@@ -7,6 +7,7 @@ export type Shape =
   | { readonly type: 'MultiLineString'; readonly coordinates: readonly (readonly Position[])[] };
 
 export interface DistrictFeature {
+  readonly osmId: number;
   readonly name: { readonly uk: string; readonly en: string };
   /** Boundary lines in any order. */
   readonly shape: Shape;
@@ -19,6 +20,13 @@ export interface ObjectFeature {
   /** Outline of a building or area, centre line of a street or centre of a stop. */
   readonly shape: Shape;
   readonly roadWidth: number | null;
+  /** The parts of a building's address. */
+  readonly street?: string;
+  readonly houseNumber?: string;
+  readonly nameEn?: string;
+  readonly oldNames?: readonly string[];
+  /** Named streets that meet each end of a street segment. */
+  readonly crossings?: readonly (readonly string[])[];
 }
 export interface CityFeatures {
   readonly districts: readonly DistrictFeature[];
@@ -57,10 +65,38 @@ function outline(element: OsmElement): Shape | null {
   return lines.length > 0 ? { type: 'MultiLineString', coordinates: lines } : null;
 }
 
-function buildingAddress(tags: Readonly<Record<string, string>>): string | null {
+type Tags = Readonly<Record<string, string>>;
+
+function buildingAddress(tags: Tags): Pick<ObjectFeature, 'address' | 'street' | 'houseNumber'> {
   const street = tags['addr:street'] ?? tags['addr:place'];
-  const number = tags['addr:housenumber'];
-  return street && number ? `${street}, ${number}` : null;
+  const houseNumber = tags['addr:housenumber'];
+  if (!street || !houseNumber) return { address: null };
+  return { address: `${street}, ${houseNumber}`, street, houseNumber };
+}
+
+function names(tags: Tags): Pick<ObjectFeature, 'address' | 'nameEn' | 'oldNames'> {
+  if (!tags.name) return { address: null };
+  const oldNames = [tags.old_name, tags['old_name:uk']]
+    .flatMap((value) => value?.split(';') ?? [])
+    .map((value) => value.trim())
+    .filter((value) => value !== '');
+  return { address: tags.name, nameEn: tags['name:en'], oldNames: [...new Set(oldNames)] };
+}
+
+/** The first and last node of every part that `splitAtIntersections` returns. */
+function partEnds(nodes: readonly number[], intersections: ReadonlySet<number>) {
+  const inner = nodes.slice(1, -1).filter((node) => intersections.has(node));
+  const cuts = [nodes[0]!, ...inner, nodes.at(-1)!];
+  return cuts.slice(1).map((to, i) => [cuts[i]!, to] as const);
+}
+
+function streetsByNode(streets: readonly OsmWay[]): Map<number, Set<string>> {
+  const result = new Map<number, Set<string>>();
+  for (const { nodes, tags = {} } of streets) {
+    if (!tags.name) continue;
+    for (const node of nodes) result.set(node, (result.get(node) ?? new Set()).add(tags.name));
+  }
+  return result;
 }
 
 function isArea({ type, tags = {} }: OsmElement): boolean {
@@ -72,23 +108,33 @@ function isArea({ type, tags = {} }: OsmElement): boolean {
 
 function streetSegments(streets: readonly OsmWay[]): ObjectFeature[] {
   const intersections = findIntersections(streets);
+  const namesAt = streetsByNode(streets);
   const segments = new Map<string, ObjectFeature>();
   for (const { id, nodes, geometry, tags = {} } of streets) {
     const roadWidth = ROAD_WIDTH_METRES[tags.highway ?? ''] ?? null;
-    const address = tags.name ?? null;
-    for (const part of splitAtIntersections(nodes, geometry.map(toPosition), intersections)) {
+    const own = names(tags);
+    const { address } = own;
+    const ends = partEnds(nodes, intersections);
+    const crossing = (node: number) => [...(namesAt.get(node) ?? [])].filter((n) => n !== address);
+    const parts = splitAtIntersections(nodes, geometry.map(toPosition), intersections);
+    for (const [p, part] of parts.entries()) {
       // OSM has streets drawn twice over the same nodes. Only the upper one could be selected.
       const key = [part.join(' '), part.toReversed().join(' ')].sort().join('|');
-      divideLine(part).forEach((line, i) => {
+      divideLine(part).forEach((line, i, lines) => {
         const existing = segments.get(`${key}#${i}`);
         if (existing && (existing.address !== null || address === null)) return;
         segments.set(`${key}#${i}`, {
           type: 'STREET_SEGMENT',
           osmType: 'way',
           osmId: id,
-          address,
+          ...own,
           shape: { type: 'MultiLineString', coordinates: [line] },
           roadWidth,
+          // A long street is also cut between intersections, where nothing meets it.
+          crossings: [
+            i === 0 ? crossing(ends[p]![0]) : [],
+            i === lines.length - 1 ? crossing(ends[p]![1]) : [],
+          ],
         });
       });
     }
@@ -108,13 +154,12 @@ export function extractFeatures(elements: readonly OsmElement[]): CityFeatures {
     if (!shape) continue;
     if (osmType === 'relation' && tags.boundary === 'administrative') {
       const uk = tags['name:uk'] ?? tags.name;
-      if (uk) districts.push({ name: { uk, en: tags['name:en'] ?? uk }, shape });
+      if (uk) districts.push({ osmId, name: { uk, en: tags['name:en'] ?? uk }, shape });
     } else if (osmType !== 'node' && tags.building && tags.building !== 'no') {
       const address = buildingAddress(tags);
-      objects.push({ type: 'BUILDING', osmType, osmId, address, shape, roadWidth: null });
+      objects.push({ type: 'BUILDING', osmType, osmId, ...address, shape, roadWidth: null });
     } else if (isArea(element)) {
-      const address = tags.name ?? null;
-      objects.push({ type: 'AREA', osmType, osmId, address, shape, roadWidth: null });
+      objects.push({ type: 'AREA', osmType, osmId, ...names(tags), shape, roadWidth: null });
     } else if (element.type === 'way' && tags.highway && ROAD_WIDTH_METRES[tags.highway]) {
       streets.push(element);
     }

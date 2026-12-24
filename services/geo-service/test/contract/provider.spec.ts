@@ -4,7 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
 import type { MapCatalog } from '../../src/application/map-catalog.ts';
+import {
+  SearchUnavailableError,
+  type ObjectCatalog,
+} from '../../src/application/object-catalog.ts';
 import { createGeoApp } from '../../src/app.ts';
+import type { MapObject } from '../../src/domain/map.ts';
 
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
 const RELEASE = '0b9d2a0e-6f0e-4b3a-8f0e-0d3c1b2a4f55';
@@ -42,9 +47,38 @@ const catalog: MapCatalog = {
   ping: () => Promise.resolve(),
 };
 
+const object: MapObject = {
+  id: '5d1f3f0e-3c7a-4a52-9c1e-2f6b8d7a9e01',
+  cityId: CITY,
+  districtId: 'b3b8f6a2-0c57-4c36-8a53-9f6a1f0e2d11',
+  districtName: { uk: 'Подільський район', en: 'Podilskyi District' },
+  type: 'BUILDING',
+  status: 'ACTIVE',
+  title: { uk: 'вулиця Центральна, 4', en: 'Tsentralna Street, 4' },
+  detail: null,
+  bbox: [30.1, 50.1, 30.2, 50.2],
+};
+let searchFails = false;
+const objects: ObjectCatalog = {
+  getObject: (id) => Promise.resolve(id === object.id ? object : null),
+  listSegments: () => Promise.resolve({ items: [object], nextAfterId: null }),
+  listNearby: () => Promise.resolve([object]),
+  search: () => {
+    if (searchFails) return Promise.reject(new SearchUnavailableError());
+    const { id, districtId, districtName, title, detail, bbox } = object;
+    const rest = { id, districtId, districtName, title, detail, bbox };
+    const street = { ...rest, kind: 'STREET', type: 'STREET_SEGMENT', segmentCount: 2 } as const;
+    return Promise.resolve({ items: [street], hasMore: true });
+  },
+};
+const setSearchFails = (value: boolean) => () => {
+  searchFails = value;
+  return Promise.resolve();
+};
+
 let app: Awaited<ReturnType<typeof createGeoApp>>;
 beforeAll(async () => {
-  app = await createGeoApp({ catalog, tilesPublicUrl: 'http://localhost:9000/map-tiles' });
+  app = await createGeoApp({ catalog, objects, tilesPublicUrl: 'http://localhost:9000/map-tiles' });
   await app.listen(0, '127.0.0.1');
 });
 afterAll(() => app.close());
@@ -60,6 +94,8 @@ test('geo-service honours the contracts of its consumers', { timeout: 30_000 }, 
     stateHandlers: {
       'a published city exists': () => Promise.resolve(),
       'the city does not exist': () => Promise.resolve(),
+      'the city has objects': setSearchFails(false),
+      'the search is unavailable': setSearchFails(true),
     },
     logLevel: 'warn',
   }).verifyProvider();

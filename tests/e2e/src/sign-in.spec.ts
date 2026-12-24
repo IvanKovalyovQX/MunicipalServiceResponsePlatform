@@ -1,5 +1,5 @@
 import type { District } from '@msrp/contracts';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { linksIn, newestEmail } from 'api-tests/fixtures/mail';
 import {
   activeStaff,
@@ -14,13 +14,7 @@ import {
 } from 'api-tests/fixtures/people';
 import { Visitor } from 'api-tests/fixtures/visitor';
 import { url } from 'api-tests/stack';
-
-/** A separate browser of a separate person, in English. */
-async function newBrowser(browser: Browser): Promise<Page> {
-  const context = await browser.newContext();
-  await context.addInitScript(() => localStorage.setItem('msrp.locale', 'en'));
-  return context.newPage();
-}
+import { fill, follow, newBrowser, onScreen, press, signIn } from './fixtures/browser.ts';
 
 async function districtPage(): Promise<string> {
   const [district] = await listAll<District>(await Visitor.open(), `/cities/${CITY_A}/districts`);
@@ -31,22 +25,6 @@ async function emailLink(address: string): Promise<string> {
   const [link] = linksIn(await newestEmail(address));
   if (!link) throw new Error('The email has no link');
   return link;
-}
-
-const fill = (page: Page, label: string, value: string) =>
-  page.getByLabel(label, { exact: true }).fill(value);
-const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
-const follow = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).click();
-
-/** Screens share field names, so a test must not type before the next screen is there. */
-const onScreen = (page: Page, name: string) =>
-  expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
-
-async function signIn(page: Page, email: string, password: string): Promise<void> {
-  await onScreen(page, 'Sign in');
-  await fill(page, 'Email', email);
-  await fill(page, 'Password', password);
-  await press(page, 'Sign in');
 }
 
 test('AC-25 AUTH-05: register on a district page, confirm elsewhere, land there', async ({

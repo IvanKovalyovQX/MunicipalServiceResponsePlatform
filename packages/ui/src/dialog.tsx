@@ -6,30 +6,46 @@ export interface DialogProps {
   /** Shown first and read out together with the title. For a message that interrupts the work. */
   readonly warning?: string;
   readonly children: ReactNode;
+  /** On a wide screen it stands at the left edge and leaves the rest of the page in sight. */
+  readonly beside?: boolean;
   /** Escape was pressed. Stop rendering the dialog to close it. */
   readonly onClose: () => void;
 }
 
 /** A modal dialog that is open while it is rendered. The browser keeps and returns the focus. */
-export function Dialog({ title, warning, children, onClose }: DialogProps) {
+export function Dialog({ title, warning, beside = false, children, onClose }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const shownTitle = useRef<string>(undefined);
+  const lastFocused = useRef<Element>(undefined);
   const id = useId();
   useLayoutEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
-    // The first control may be a destructive one, so reading starts from the title.
-    heading.current?.focus();
     // Closing before the element is removed is what returns the focus.
     return () => dialog?.close();
   }, []);
+  useLayoutEffect(() => {
+    // Checked after every change. The first control may be a destructive one, so reading starts from
+    // the title. It continues there when the content is new or the focused control has gone, but
+    // the focus is not taken from a control that is still there.
+    const { activeElement } = document;
+    const kept = activeElement !== ref.current && ref.current?.contains(activeElement);
+    const first = shownTitle.current === undefined;
+    const changed = shownTitle.current !== title || lastFocused.current?.isConnected === false;
+    if (first || (changed && !kept)) heading.current?.focus();
+    shownTitle.current = title;
+  });
   return (
     <dialog
       ref={ref}
-      className={styles.dialog}
+      className={`${styles.dialog} ${beside ? styles.beside : ''}`}
       role={warning ? 'alertdialog' : undefined}
       aria-labelledby={id}
       aria-describedby={warning ? `${id}-warning` : undefined}
+      onFocus={({ target }) => {
+        lastFocused.current = target;
+      }}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -39,7 +55,7 @@ export function Dialog({ title, warning, children, onClose }: DialogProps) {
         if (!event.currentTarget.open) onClose();
       }}
     >
-      <h2 id={id} ref={heading} tabIndex={-1}>
+      <h2 key={title} id={id} ref={heading} tabIndex={-1}>
         {title}
       </h2>
       {warning && <p id={`${id}-warning`}>{warning}</p>}

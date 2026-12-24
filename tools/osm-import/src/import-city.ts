@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { MAP_DATA_VERSION } from 'geo-service/tiles';
 import pg from 'pg';
 import type { CityIdentity } from './domain/city.ts';
 import { extractFeatures } from './domain/features.ts';
 import type { OsmElement } from './domain/osm.ts';
 import { mergeCity } from './publish.ts';
-import { buildReport } from './report.ts';
+import { buildReport, districtChanges } from './report.ts';
 import { stageCity } from './stage.ts';
 import { buildTiles, uploadTiles } from './tiles.ts';
 
@@ -37,11 +38,46 @@ export async function inTransaction<T>(db: pg.Client, work: () => Promise<T>): P
   }
 }
 
-export async function isPublished(db: pg.Client, cityId: string): Promise<boolean> {
-  const { rowCount } = await db.query('SELECT 1 FROM map_release WHERE city_id = $1 LIMIT 1', [
-    cityId,
-  ]);
-  return rowCount === 1;
+export type PublishedState = 'CURRENT' | 'OUTDATED' | 'MISSING';
+
+/** Outdated means published by an importer that did not write everything the services now need. */
+export async function publishedState(db: pg.Client, cityId: string): Promise<PublishedState> {
+  const { rows } = await db.query<{ data_version: number }>(
+    'SELECT data_version FROM map_release WHERE city_id = $1 ORDER BY published_at DESC LIMIT 1',
+    [cityId],
+  );
+  if (!rows[0]) return 'MISSING';
+  return rows[0].data_version >= MAP_DATA_VERSION ? 'CURRENT' : 'OUTDATED';
+}
+
+/**
+ * Imports a city unless its published data is current. If an update fails, the old map stays in
+ * use, so the failure is reported and does not stop the caller. A first import must succeed.
+ */
+export async function ensureImported(
+  { name }: CityIdentity,
+  state: PublishedState,
+  { repeat, work }: { repeat: string; work: () => Promise<void> },
+): Promise<void> {
+  if (state === 'CURRENT') {
+    console.log(`${name.en}: the published map is up to date`);
+    return;
+  }
+  if (state === 'MISSING') {
+    console.log(`${name.en}: importing the map for the first time`);
+    return work();
+  }
+  console.log(
+    `${name.en}: updating the published map, because this version needs new data (search and object names)`,
+  );
+  try {
+    await work();
+  } catch (error) {
+    console.warn(
+      `WARNING: ${name.en} was not updated (${error instanceof Error ? error.message : 'unknown error'}).\n` +
+        `The previous map stays in use, but search in this city does not work. Repeat with: ${repeat}`,
+    );
+  }
 }
 
 /**
@@ -60,6 +96,11 @@ export async function importCity(
   if (features.districts.length === 0) throw new Error('The data has no districts');
   await inTransaction(db, () => stageCity(db, city.id, features));
   console.table(await buildReport(db, city.id));
+  const changes = await districtChanges(db, city.id);
+  if (changes.length > 0) {
+    console.log('Changes of districts. Units of staff belong to districts:');
+    console.table(changes);
+  }
   if (!publish) {
     console.log('Nothing is published yet. Check the report and run again with --publish.');
     return;
@@ -70,11 +111,10 @@ export async function importCity(
     const releaseId = randomUUID();
     const files = await buildTiles(db, city.id, releaseId, cacheDir(`tiles-${city.id}`));
     await uploadTiles(files);
-    await db.query('INSERT INTO map_release (id, city_id, published_at) VALUES ($1, $2, $3)', [
-      releaseId,
-      city.id,
-      now,
-    ]);
+    await db.query(
+      'INSERT INTO map_release (id, city_id, published_at, data_version) VALUES ($1, $2, $3, $4)',
+      [releaseId, city.id, now, MAP_DATA_VERSION],
+    );
     console.log(`Published ${city.name.en}: ${files.size} tile archives`);
   });
 }

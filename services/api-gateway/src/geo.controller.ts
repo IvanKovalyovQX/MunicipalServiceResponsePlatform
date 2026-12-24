@@ -10,7 +10,14 @@ export const GEO_UPSTREAM = Symbol('GEO_UPSTREAM');
 export class GeoController {
   constructor(@Inject(GEO_UPSTREAM) private readonly geo: ReadUpstream) {}
 
-  @Get(['cities', 'cities/:cityId/districts'])
+  @Get([
+    'cities',
+    'cities/:cityId/districts',
+    'objects/search',
+    'objects/:id',
+    'objects/:id/segments',
+    'objects/:id/nearby',
+  ])
   async forward(@Req() req: Request, @Res() res: Response): Promise<void> {
     const queryStart = req.originalUrl.indexOf('?');
     const { status, contentType, body } = await this.geo.get({

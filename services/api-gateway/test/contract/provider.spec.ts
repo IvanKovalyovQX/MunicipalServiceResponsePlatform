@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
-import type { CityPage, DistrictPage } from '@msrp/contracts';
+import type { CityPage, DistrictPage, GeoObject, ObjectSearchPage } from '@msrp/contracts';
 import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
 import { createGatewayApp } from '../../src/app.ts';
@@ -33,6 +33,36 @@ const districts: DistrictPage = {
   nextCursor: null,
 };
 
+const object: GeoObject = {
+  id: '5d1f3f0e-3c7a-4a52-9c1e-2f6b8d7a9e01',
+  cityId: CITY,
+  districtId: 'b3b8f6a2-0c57-4c36-8a53-9f6a1f0e2d11',
+  districtName: { uk: 'Подільський район', en: 'Podilskyi District' },
+  type: 'BUILDING',
+  status: 'ACTIVE',
+  title: { uk: 'вулиця Центральна, 4', en: 'Tsentralna Street, 4' },
+  detail: null,
+  bbox: [30.1, 50.1, 30.2, 50.2],
+};
+const { id, districtId, districtName, title, detail, bbox } = object;
+const found = { id, districtId, districtName, title, detail, bbox };
+const search: ObjectSearchPage = {
+  items: [{ ...found, kind: 'STREET', type: 'STREET_SEGMENT', segmentCount: 2 }],
+  nextCursor: 'next',
+};
+let searchFails = false;
+/** What geo-service answers. Its own contract proves that it really does. */
+function geoAnswer(path: string): [status: number, body: unknown] {
+  if (path.endsWith('/districts')) return [200, districts];
+  if (path.endsWith('/cities')) return [200, cities];
+  if (path.endsWith('/search')) {
+    return searchFails ? [503, { code: 'SERVICE_UNAVAILABLE' }] : [200, search];
+  }
+  if (path.endsWith('/segments')) return [200, { items: [object], nextCursor: null }];
+  if (path.endsWith('/nearby')) return [200, { items: [object] }];
+  return path.endsWith(object.id) ? [200, object] : [404, { code: 'NOT_FOUND' }];
+}
+
 const identity = createIdentityStub();
 const STATES = [
   '2FA setup is open',
@@ -61,18 +91,26 @@ const STATES = [
   'the staff member has no 2FA',
   'the staff member is signed in',
 ];
-const stateHandlers = Object.fromEntries(STATES.map((name) => [name, identity.setState(name)]));
+const setSearchFails = (value: boolean) => () => {
+  searchFails = value;
+  return Promise.resolve();
+};
+const stateHandlers = {
+  ...Object.fromEntries(STATES.map((name) => [name, identity.setState(name)])),
+  'the city has objects': setSearchFails(false),
+  'the object does not exist': () => Promise.resolve(),
+  'the search is unavailable': setSearchFails(true),
+};
 
 let app: Awaited<ReturnType<typeof createGatewayApp>>;
 beforeAll(async () => {
   app = await createGatewayApp(
     {
-      get: ({ path }) =>
-        Promise.resolve({
-          status: 200,
-          contentType: 'application/json; charset=utf-8',
-          body: JSON.stringify(path.endsWith('/districts') ? districts : cities),
-        }),
+      get: ({ path }) => {
+        const [status, body] = geoAnswer(path);
+        const contentType = status === 200 ? 'application/json' : 'application/problem+json';
+        return Promise.resolve({ status, contentType, body: JSON.stringify(body) });
+      },
     },
     identity.options,
   );

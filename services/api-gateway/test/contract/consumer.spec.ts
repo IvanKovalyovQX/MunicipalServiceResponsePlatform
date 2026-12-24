@@ -62,3 +62,47 @@ test('passes on an unknown city', async () => {
     expect(res.status).toBe(404);
   });
 });
+
+const OBJECT = '5d1f3f0e-3c7a-4a52-9c1e-2f6b8d7a9e01';
+test.each([
+  ['an object', `/api/v1/objects/${OBJECT}`, {}, { id: uuid(OBJECT) }],
+  [
+    'street sections',
+    `/api/v1/objects/${OBJECT}/segments`,
+    {},
+    { items: eachLike({ id: uuid() }) },
+  ],
+  ['nearby objects', `/api/v1/objects/${OBJECT}/nearby`, {}, { items: eachLike({ id: uuid() }) }],
+  [
+    'a search',
+    '/api/v1/objects/search',
+    { cityId: CITY, q: 'центральна' },
+    { items: eachLike({ id: uuid() }) },
+  ],
+])('passes on %s', async (name, path, query, body) => {
+  pact
+    .given('the city has objects')
+    .uponReceiving(`a request for ${name}`)
+    .withRequest({ method: 'GET', path, query })
+    .willRespondWith({ status: 200, headers: json, body });
+  await pact.executeTest(async ({ url }) => {
+    const text = new URLSearchParams(query).toString();
+    const upstream = new HttpUpstream(url);
+    const res = await upstream.get({ path, query: text && `?${text}`, correlationId });
+    expect(res.status).toBe(200);
+  });
+});
+
+test('passes on that the search is unavailable', async () => {
+  const path = '/api/v1/objects/search';
+  pact
+    .given('the search is unavailable')
+    .uponReceiving('a search that fails')
+    .withRequest({ method: 'GET', path, query: { cityId: CITY, q: 'центральна' } })
+    .willRespondWith({ status: 503, headers: problem, body: { code: 'SERVICE_UNAVAILABLE' } });
+  await pact.executeTest(async ({ url }) => {
+    const query = `?${new URLSearchParams({ cityId: CITY, q: 'центральна' }).toString()}`;
+    const res = await new HttpUpstream(url).get({ path, query, correlationId });
+    expect(res.status).toBe(503);
+  });
+});

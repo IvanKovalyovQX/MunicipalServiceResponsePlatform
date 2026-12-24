@@ -9,6 +9,7 @@
   "devDependencies": {
     "@msrp/config": "workspace:*",
     "@msrp/contracts": "workspace:*",
+    "@msrp/map": "workspace:*",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "api-tests": "workspace:*",

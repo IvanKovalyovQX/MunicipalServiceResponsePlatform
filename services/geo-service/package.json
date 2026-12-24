@@ -4,7 +4,9 @@
   "type": "module",
   "exports": {
     "./migrate": "./src/infrastructure/migrate.ts",
-    "./tiles": "./src/domain/map.ts"
+    "./search-text": "./src/domain/search-text.ts",
+    "./tiles": "./src/domain/map.ts",
+    "./transliterate": "./src/domain/transliterate.ts"
   },
   "scripts": {
     "dev": "tsx watch --env-file=../../.env src/main.ts",
@@ -12,7 +14,8 @@
     "db:migrate": "tsx --env-file=../../.env src/infrastructure/migrate-cli.ts",
     "typecheck": "tsc -p .",
     "test:unit": "vitest run src",
-    "test:contract": "vitest run test/contract"
+    "test:contract": "vitest run test/contract",
+    "test:integration": "tsx --env-file=../../.env ./node_modules/vitest/vitest.mjs run test/integration --no-file-parallelism"
   },
   "dependencies": {
     "@msrp/contracts": "workspace:*",
@@ -28,6 +31,7 @@
   },
   "devDependencies": {
     "@msrp/config": "workspace:*",
+    "@msrp/test-kit": "workspace:*",
     "@pact-foundation/pact": "^17.1.6",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",

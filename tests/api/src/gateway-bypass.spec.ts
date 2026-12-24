@@ -53,7 +53,7 @@ test('AC-NFR-08 ROLE-02: invented identities open nothing at the gateway', async
 
 test('AC-NFR-08 ROLE-02: identity-service answers nobody but the gateway', async () => {
   for (const { method, path } of MATRIX.filter(
-    (operation) => !/districts|^\/cities$/.test(operation.path),
+    (operation) => !/districts|^\/cities$|^\/objects/.test(operation.path),
   )) {
     const target = `/api/v1${path.replace(/\{\w+\}/, CITY_A)}`;
     for (const headers of [{}, INVENTED]) {

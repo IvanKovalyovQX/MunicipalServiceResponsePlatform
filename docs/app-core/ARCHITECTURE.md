@@ -149,8 +149,9 @@ It stores no address, link or text of an email.
 
 ### geo-service
 - `city`: id, name (uk, en), timezone, boundary, status
-- `district`: id, city_id, name (uk, en), boundary, version, status
-- `geo_object`: id, city_id, district_id, type (`BUILDING`, `STREET_SEGMENT`, `AREA`), address, geometry, status
+- `district`: id, city_id, osm_id?, name (uk, en), boundary, version, status
+- `geo_object`: id, city_id, district_id, type (`BUILDING`, `STREET_SEGMENT`, `AREA`), address?, geometry, status, title? (uk, en), title_kind? (`OWN`, `GENERATED`), detail? (uk, en), street_key?, search_vector?, sort keys, manually_edited_at?
+- `map_release`: id, city_id, published_at, data_version; the newest one is live
 - `geo_object_source`: object_id, osm_type, osm_id, imported_at
 - `geo_object_lineage`: old_object_id, new_object_id, reason
 
@@ -193,21 +194,31 @@ It stores no address, link or text of an email.
    - subtract building outlines.
 5. Import parks, courtyards and transport stops. Turn stops that are points into circles.
 6. Assign each object to the district that contains the largest share of its area.
-7. Show the admin a report: buildings without an address, objects outside districts, overlaps.
-8. After confirmation, build and publish the tiles.
+7. Give every object a title in both languages. An object without an address or a name is named by the nearest address. English comes from OSM, otherwise from the official transliteration.
+8. Show the admin a report: buildings without an address, objects outside districts, overlaps, names taken from a distant address, new, renamed and hidden districts.
+9. After confirmation, build the tiles, check that they hold every object under its own ID, and publish them.
 
 ### Repeated import
 
 - Each object has its own UUID. The OSM ID is stored separately because it can change.
 - Objects are matched by OSM ID first, then by geometry overlap.
 - An object that has disappeared is hidden, not deleted. Its history is preserved.
+- Districts are matched once, before anything else: by OSM ID, then by name, then by boundary overlap of at least 50%. A renamed district keeps its ID, and so do the units that belong to it.
 - The import does not overwrite manual edits by an admin.
+- `MAP_DATA_VERSION` grows when an application version needs data that older imports lack. `env:start` then repeats the import from the cached download. Until it succeeds, the old map works and search answers `503`.
 
 ### Tiles
 
 - City: a separate lightweight layer with districts.
-- District: building, street and area layers, loaded when the district is opened.
+- District: building, street and area layers, loaded when the district is opened. Zoom 15 holds every object, and objects are selected from that zoom on.
+- Features carry an ID and an area, but no texts.
 - Tiles are served from our own storage. Public OSM servers are not used in production.
+
+### Search
+
+- Stored texts and queries go through the same function (`geo-service/search-text`), so spelling variants meet: letter case, apostrophes, `ґ` and `г`, Latin look-alikes, street types, house numbers. Typos are not corrected.
+- Words are found from their beginning with a PostgreSQL `tsvector` index. No extension is needed.
+- Search has its own connection pool and a time limit, so slow searches do not take connections from the map or from its objects. Texts that people search for are not logged.
 
 ## 7. Files
 
@@ -237,6 +248,7 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | POST | `/auth/diia` | Stub, `501` |
 | GET | `/cities`, `/cities/{id}/districts`, `/cities/{id}/units` | Cities, districts and units |
 | GET | `/objects/{id}`, `/objects/search` | Objects |
+| GET | `/objects/{id}/segments`, `/objects/{id}/nearby` | Sections of a street in one district; objects nearby |
 | GET | `/objects/{id}/complaints` | Public history |
 | GET | `/cities/{id}/categories` | Categories |
 | POST | `/media/uploads`, `/media/{id}/complete` | File upload |
@@ -329,7 +341,7 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | `media.ready.v1`, `media.failed.v1` | complaint |
 | `staff.blocked.v1`, `citizen.deleted.v1` | complaint |
 | `staff.access-decided.v1`, `identity.email-requested.v1` | notification |
-| `catalog.changed.v1`, `geo.changed.v1` | analytics |
+| `catalog.changed.v1`, `geo.changed.v1` (none is published yet) | analytics |
 | `threshold.exceeded.v1` | notification |
 
 Events contain no email addresses or complaint text. `notification-service` gets the address from `identity-service` by ID at the time of sending. An incompatible change to an event requires a new version.

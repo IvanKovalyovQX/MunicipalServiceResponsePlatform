@@ -13,7 +13,7 @@ pnpm install
 pnpm env:start
 ```
 
-`env:start` starts the infrastructure, migrates the database, seeds the test city, imports the Kyiv map from OpenStreetMap and runs all applications. The first run downloads about 100 MB from the public Overpass server, which can take several minutes. Later runs skip the import.
+`env:start` starts the infrastructure, migrates the database, seeds the test city, imports the Kyiv map from OpenStreetMap and runs all applications. The first run downloads about 100 MB from the public Overpass server, which can take several minutes. Later runs skip the import, unless a new version needs more map data: then the map is updated from the cached download in about a minute.
 
 | Address                             | What             |
 | ----------------------------------- | ---------------- |
@@ -56,6 +56,13 @@ Cities are described in `tools/osm-import/cities/`. A repeated import keeps obje
 | `pnpm test:api`                               | `pnpm infra:up`                                                             |
 | `pnpm test:e2e`                               | `pnpm infra:up`, `pnpm --filter e2e-tests exec playwright install chromium` |
 
-API and browser tests start their own copy of the services with separate databases, so `pnpm dev` can keep running.
+API and browser tests start their own copy of the services with separate databases. Run them one after the other, and stop `pnpm dev` first: each application can have only one development server.
+
+Speed of the map, with the gateway and the Kyiv map running:
+
+```bash
+node tests/perf/map-reads.mjs                                       # NFR-04
+pnpm --filter citizen-web build && node tests/perf/map-open.mjs     # NFR-05
+```
 
 Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL.

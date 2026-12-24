@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./app": "./src/app/index.ts",
+    "./objects": "./src/objects/index.ts",
     "./http": "./src/http.ts",
     "./tokens.css": "./src/tokens.css"
   },

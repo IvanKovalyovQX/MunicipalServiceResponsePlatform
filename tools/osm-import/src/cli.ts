@@ -1,8 +1,15 @@
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { requireEnv } from '@msrp/service-kit';
 import type { CityConfig } from './domain/city.ts';
-import { cacheDir, importCity, isPublished, withDatabase } from './import-city.ts';
+import {
+  cacheDir,
+  ensureImported,
+  importCity,
+  publishedState,
+  withDatabase,
+} from './import-city.ts';
 import { downloadCity } from './overpass.ts';
 
 const { positionals, values } = parseArgs({
@@ -18,20 +25,26 @@ if (!/^[a-z-]+$/.test(name)) {
   console.error('Usage: pnpm map:import <city> [--publish] [--refresh] [--if-missing]');
   process.exit(1);
 }
-const configFile = new URL(`../cities/${name}.json`, import.meta.url);
+/** Tests import a small city of their own. */
+const cities = process.env.OSM_CITIES_DIR ?? fileURLToPath(new URL('../cities', import.meta.url));
+const configFile = `${cities}/${name}.json`;
 const city = JSON.parse(await readFile(configFile, 'utf8')) as CityConfig;
 
 await withDatabase(requireEnv('GEO_DATABASE_URL'), async (db) => {
-  if (values['if-missing'] && (await isPublished(db, city.id))) {
-    console.log(`${city.name.en} is already published`);
+  const work = async () => {
+    const url = requireEnv('OVERPASS_URL');
+    const elements = await downloadCity(city, {
+      url,
+      cacheDir: cacheDir(name),
+      refresh: values.refresh,
+    });
+    await importCity(db, city, elements, { publish: values.publish });
+  };
+  if (values['if-missing']) {
+    const repeat = `pnpm map:import ${name} --publish`;
+    await ensureImported(city, await publishedState(db, city.id), { repeat, work });
     return;
   }
   console.log(`Importing ${city.name.en}`);
-  const url = requireEnv('OVERPASS_URL');
-  const elements = await downloadCity(city, {
-    url,
-    cacheDir: cacheDir(name),
-    refresh: values.refresh,
-  });
-  await importCity(db, city, elements, { publish: values.publish });
+  await work();
 });

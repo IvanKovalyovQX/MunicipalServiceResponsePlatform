@@ -51,11 +51,11 @@ Every requirement has an ID that tests, tasks and pull requests refer to. A mark
 
 - **MAP-01.** The first screen shows the city divided into districts, without building or street detail.
 - **MAP-02.** Clicking a district opens its detailed map.
-- **MAP-03.** The district map has three types of clickable objects: buildings, street segments and other areas (parks, courtyards, transport stops).
+- **MAP-03.** The district map has three types of clickable objects: buildings, street segments and other areas (such as parks and transport stops). Courtyards become objects with the map editor of stage 3.
 - **MAP-04.** Clicking an object highlights it and opens a modal window.
 - **MAP-05.** When objects overlap, the priority is building, other area, street segment.
 - **MAP-06.** Address search opens the right district and highlights the object.
-- **MAP-07.** Keyboard and screen reader users have an alternative to the map: a list of districts and object search by address.
+- **MAP-07.** Keyboard and screen reader users have an alternative to the map: a list of districts, object search by address, and a list of nearby objects in the object window. An object without its own address or name is labelled and found by the nearest address.
 - **MAP-08.** From a district map, the user can return to the city map or choose another city.
 - **MAP-09.** The map credits OpenStreetMap contributors.
 

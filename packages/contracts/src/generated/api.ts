@@ -55,6 +55,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/objects/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search map objects of a city by address or name, in Ukrainian and English */
+        get: operations["searchObjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/objects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One map object, also if it is no longer on the map */
+        get: operations["getObject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/objects/{id}/segments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sections of the same street in the same district, from west to east */
+        get: operations["listStreetSegments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/objects/{id}/nearby": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Objects around this one, closest first. Empty for a hidden object */
+        get: operations["listNearbyObjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/providers": {
         parameters: {
             query?: never;
@@ -585,6 +653,60 @@ export interface components {
             nextCursor: string | null;
         };
         /** @enum {string} */
+        ObjectType: "BUILDING" | "STREET_SEGMENT" | "AREA";
+        GeoObject: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            cityId: string;
+            /** Format: uuid */
+            districtId: string;
+            districtName: components["schemas"]["LocalizedText"];
+            type: components["schemas"]["ObjectType"];
+            /**
+             * @description A hidden object is no longer on the map
+             * @enum {string}
+             */
+            status: "ACTIVE" | "HIDDEN";
+            /** @description Address or name. An object without one is named by the nearest address */
+            title: components["schemas"]["LocalizedText"];
+            /** @description What tells this section of a street from the others */
+            detail: components["schemas"]["LocalizedText"] | null;
+            bbox: components["schemas"]["BoundingBox"];
+        };
+        GeoObjectPage: {
+            items: components["schemas"]["GeoObject"][];
+            nextCursor: string | null;
+        };
+        NearbyObjects: {
+            items: components["schemas"]["GeoObject"][];
+        };
+        ObjectSearchItem: {
+            /**
+             * @description A street stands for all its sections in one district
+             * @enum {string}
+             */
+            kind: "OBJECT" | "STREET";
+            /**
+             * Format: uuid
+             * @description For a street, the ID of any of its sections
+             */
+            id: string;
+            type: components["schemas"]["ObjectType"];
+            /** Format: uuid */
+            districtId: string;
+            districtName: components["schemas"]["LocalizedText"];
+            title: components["schemas"]["LocalizedText"];
+            detail: components["schemas"]["LocalizedText"] | null;
+            /** @description Only for a street */
+            segmentCount: number | null;
+            bbox: components["schemas"]["BoundingBox"];
+        };
+        ObjectSearchPage: {
+            items: components["schemas"]["ObjectSearchItem"][];
+            nextCursor: string | null;
+        };
+        /** @enum {string} */
         Locale: "uk" | "en";
         /** @enum {string} */
         StaffRole: "EXECUTOR" | "CONTROLLER" | "PORTAL_ADMIN" | "PLATFORM_ADMIN";
@@ -878,6 +1000,116 @@ export interface operations {
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+        };
+    };
+    searchObjects: {
+        parameters: {
+            query: {
+                cityId: string;
+                /** @description At least 3 letters or digits without street-type words, at most 20 words */
+                q: string;
+                limit?: number;
+                /** @description Opaque value from `nextCursor` of the previous page */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of objects and streets, best matches first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObjectSearchPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getObject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The object */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeoObject"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    listStreetSegments: {
+        parameters: {
+            query?: {
+                /** @description Opaque value from `nextCursor` of the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of street sections */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeoObjectPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    listNearbyObjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 20 objects */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NearbyObjects"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
         };
     };
     listAuthProviders: {

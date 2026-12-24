@@ -3,13 +3,18 @@ import { Module, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { CitiesController, TILES_PUBLIC_URL } from './api/cities.controller.ts';
 import { HealthController } from './api/health.controller.ts';
+import { ObjectsController, SEARCH_LIMITS_OPTION } from './api/objects.controller.ts';
 import { MAP_CATALOG, type MapCatalog } from './application/map-catalog.ts';
+import { OBJECT_CATALOG, type ObjectCatalog } from './application/object-catalog.ts';
+import { SEARCH_LIMITS, type SearchLimits } from './domain/search-text.ts';
 
 @Module({})
 class GeoModule {}
 
 export interface GeoAppOptions {
   readonly catalog: MapCatalog;
+  readonly objects: ObjectCatalog;
+  readonly searchLimits?: SearchLimits;
   readonly tilesPublicUrl: string;
 }
 
@@ -17,9 +22,11 @@ export async function createGeoApp(options: GeoAppOptions): Promise<INestApplica
   const app = await NestFactory.create(
     {
       module: GeoModule,
-      controllers: [CitiesController, HealthController],
+      controllers: [CitiesController, ObjectsController, HealthController],
       providers: [
         { provide: MAP_CATALOG, useValue: options.catalog },
+        { provide: OBJECT_CATALOG, useValue: options.objects },
+        { provide: SEARCH_LIMITS_OPTION, useValue: options.searchLimits ?? SEARCH_LIMITS },
         { provide: TILES_PUBLIC_URL, useValue: options.tilesPublicUrl },
       ],
     },

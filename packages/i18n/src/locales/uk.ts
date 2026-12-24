@@ -1,3 +1,4 @@
+import { ukObject, ukSearch } from './uk-map.ts';
 import { ukPortal } from './uk-portal.ts';
 
 export const uk = {
@@ -9,7 +10,11 @@ export const uk = {
     districts: 'Райони',
   },
   district: { back: 'До карти міста', map: 'Карта району', legend: 'Позначення на карті' },
-  objects: { building: 'Будинки', street: 'Вулиці', area: 'Парки, двори та зупинки' },
+  objects: { building: 'Будинки', street: 'Вулиці', area: 'Парки, площі та зупинки' },
+  map: { zoomIn: 'Наблизити', zoomOut: 'Віддалити' },
+  cities: 'Міста',
+  object: ukObject,
+  search: ukSearch,
   state: {
     loading: 'Завантажуємо карту…',
     error: 'Не вдалося завантажити дані. Перевірте з’єднання та спробуйте ще раз.',
@@ -21,6 +26,7 @@ export const uk = {
   common: {
     loading: 'Завантажуємо…',
     cancel: 'Скасувати',
+    close: 'Закрити',
     copy: 'Копіювати',
     copied: 'Скопійовано',
     copyFailed: 'Не вдалося скопіювати. Виділіть текст і скопіюйте його вручну.',

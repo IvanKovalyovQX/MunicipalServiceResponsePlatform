@@ -3,7 +3,7 @@ import styles from './ui.module.css';
 
 export interface LinkListProps {
   readonly label: string;
-  /** `link` is an anchor or a router link. */
+  /** `link` is an anchor or a router link. The current one has `aria-current`. */
   readonly items: readonly { readonly id: string; readonly link: ReactNode }[];
 }
 

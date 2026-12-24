@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import styles from './form.module.css';
+import { focusHeading } from './reveal-focus.ts';
 
 export function useDocumentTitle(title: string): void {
   useEffect(() => {
@@ -18,20 +19,24 @@ export function useHeadingFocus(pathname: string): void {
     previous.current = pathname;
     // A redirect while the application opens is not a navigation by the user.
     if (!navigator.userActivation.hasBeenActive) return;
-    const focusHeading = () => {
+    const focusNewPage = () => {
+      // A dialog that opened together with the page keeps the focus.
+      if (document.querySelector('dialog[open]')) return true;
       const heading = document.querySelector('h1');
       if (!heading) return false;
       heading.tabIndex = -1;
-      heading.focus();
+      // A new page starts at its top, also where the heading stands under a map.
+      scrollTo(0, 0);
+      focusHeading(heading);
       return true;
     };
-    if (focusHeading()) return;
+    if (focusNewPage()) return;
     const stop = () => {
       observer.disconnect();
       removeEventListener('keydown', stop);
     };
     const observer = new MutationObserver(() => {
-      if (focusHeading()) stop();
+      if (focusNewPage()) stop();
     });
     observer.observe(document.body, { childList: true, subtree: true });
     // Once the user has moved on, taking the focus back would be a surprise.

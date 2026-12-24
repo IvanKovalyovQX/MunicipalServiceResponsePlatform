@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.2.0
+  version: 0.3.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -62,6 +62,88 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /objects/search:
+    get:
+      operationId: searchObjects
+      summary: Search map objects of a city by address or name, in Ukrainian and English
+      security: []
+      parameters:
+        - { name: cityId, in: query, required: true, schema: { type: string, format: uuid } }
+        - name: q
+          in: query
+          required: true
+          description: At least 3 letters or digits without street-type words, at most 20 words
+          schema: { type: string, maxLength: 150 }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 50, default: 10 },
+          }
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of objects and streets, best matches first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjectSearchPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /objects/{id}:
+    get:
+      operationId: getObject
+      summary: One map object, also if it is no longer on the map
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The object
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GeoObject' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /objects/{id}/segments:
+    get:
+      operationId: listStreetSegments
+      summary: Sections of the same street in the same district, from west to east
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Cursor'
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 200, default: 50 },
+          }
+      responses:
+        '200':
+          description: A page of street sections
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GeoObjectPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /objects/{id}/nearby:
+    get:
+      operationId: listNearbyObjects
+      summary: Objects around this one, closest first. Empty for a hidden object
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: At most 20 objects
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NearbyObjects' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /auth/providers:
     get:
       operationId: listAuthProviders
@@ -777,6 +859,73 @@ components:
       required: [items, nextCursor]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/District' } }
+        nextCursor: { type: [string, 'null'] }
+    ObjectType:
+      type: string
+      enum: [BUILDING, STREET_SEGMENT, AREA]
+    GeoObject:
+      type: object
+      additionalProperties: false
+      required: [id, cityId, districtId, districtName, type, status, title, detail, bbox]
+      properties:
+        id: { type: string, format: uuid }
+        cityId: { type: string, format: uuid }
+        districtId: { type: string, format: uuid }
+        districtName: { $ref: '#/components/schemas/LocalizedText' }
+        type: { $ref: '#/components/schemas/ObjectType' }
+        status:
+          description: A hidden object is no longer on the map
+          type: string
+          enum: [ACTIVE, HIDDEN]
+        title:
+          description: Address or name. An object without one is named by the nearest address
+          $ref: '#/components/schemas/LocalizedText'
+        detail:
+          description: What tells this section of a street from the others
+          oneOf: [{ $ref: '#/components/schemas/LocalizedText' }, { type: 'null' }]
+        bbox: { $ref: '#/components/schemas/BoundingBox' }
+    GeoObjectPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/GeoObject' } }
+        nextCursor: { type: [string, 'null'] }
+    NearbyObjects:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/GeoObject' } }
+    ObjectSearchItem:
+      type: object
+      additionalProperties: false
+      required: [kind, id, type, districtId, districtName, title, detail, segmentCount, bbox]
+      properties:
+        kind:
+          description: A street stands for all its sections in one district
+          type: string
+          enum: [OBJECT, STREET]
+        id:
+          description: For a street, the ID of any of its sections
+          type: string
+          format: uuid
+        type: { $ref: '#/components/schemas/ObjectType' }
+        districtId: { type: string, format: uuid }
+        districtName: { $ref: '#/components/schemas/LocalizedText' }
+        title: { $ref: '#/components/schemas/LocalizedText' }
+        detail:
+          oneOf: [{ $ref: '#/components/schemas/LocalizedText' }, { type: 'null' }]
+        segmentCount:
+          description: Only for a street
+          type: [integer, 'null']
+        bbox: { $ref: '#/components/schemas/BoundingBox' }
+    ObjectSearchPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ObjectSearchItem' } }
         nextCursor: { type: [string, 'null'] }
     Locale:
       type: string

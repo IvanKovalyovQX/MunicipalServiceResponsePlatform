@@ -49,11 +49,15 @@ export function testCityElements(firstId = 1): OsmElement[] {
       tags: { boundary: 'administrative', name: uk, 'name:en': en },
       members: [{ type: 'way', role: 'outer', geometry: rectangle(x, 0, 400, 400) }],
     });
-  const street = (name: string, points: [node: number, x: number, y: number][]) =>
+  const street = (
+    tags: Record<string, string>,
+    points: [node: number, x: number, y: number][],
+    id = nextId++,
+  ) =>
     elements.push({
       type: 'way',
-      id: nextId++,
-      tags: { highway: 'residential', name },
+      id,
+      tags: { highway: 'residential', ...tags },
       nodes: points.map(([node]) => node),
       geometry: points.map(([, x, y]) => at(x, y)),
     });
@@ -62,49 +66,64 @@ export function testCityElements(firstId = 1): OsmElement[] {
   district('Східний район', 'East District', 400);
 
   // The 400 m block between the crossings is divided in two at the district boundary.
-  street('вулиця Центральна', [
+  street({ name: 'вулиця Центральна', 'name:en': 'Tsentralna Street' }, [
     [1, 50, 200],
     [2, 200, 200],
     [3, 600, 200],
     [4, 750, 200],
   ]);
-  street('вулиця Західна', [
+  street({ name: 'вулиця Західна' }, [
     [5, 200, 50],
     [2, 200, 200],
-    [6, 200, 350],
   ]);
-  street('вулиця Східна', [
+  street({ name: 'вулиця Мар’яна Ґудзя', old_name: 'вулиця Стара Ярмаркова' }, [
     [7, 600, 50],
     [3, 600, 200],
     [8, 600, 350],
   ]);
-  street('провулок Тихий', [
-    [9, 250, 330],
-    [10, 350, 330],
+  street({ name: 'провулок Тихий' }, [
+    [1, 50, 200],
+    [9, 50, 330],
   ]);
-  street('провулок Ясний', [
+  street({ name: 'провулок Ясний' }, [
     [11, 450, 330],
     [12, 550, 330],
   ]);
 
-  for (const districtX of [0, 400]) {
-    for (let i = 0; i < 9; i++) {
+  // The IDs of these elements must not change: installations match their objects by them.
+  const houses = [
+    ['1', '2', '3', '4', '5', '6', '7', '8', '2'],
+    ['41', '12/2', '7-В', '44', '45', '46', '47', '48', '1'],
+  ];
+  for (const [d, numbers] of houses.entries()) {
+    const districtX = d * 400;
+    for (const [i, number] of numbers.entries()) {
       const x = districtX + 60 + (i % 3) * 110;
       const y = 60 + Math.floor(i / 3) * 95;
       const tags = { building: 'yes', 'addr:street': 'вулиця Центральна' };
-      area({ ...tags, 'addr:housenumber': `${districtX / 10 + i + 1}` }, x, y, 30, 18);
+      area({ ...tags, 'addr:housenumber': number }, x, y, 30, 18);
     }
     // Stands partly on the street, so the street outline must be cut around it.
     area({ building: 'yes' }, districtX + 290, 196, 25, 20);
   }
 
-  area({ leisure: 'park', name: 'Тестовий парк' }, 60, 290, 70, 50);
-  area({ place: 'square', name: 'Тестова площа' }, 650, 290, 70, 50);
+  area({ leisure: 'park', name: 'Тестовий парк' }, 55, 240, 75, 100);
+  nextId++; // A square that existed in an earlier version.
   elements.push({
     type: 'node',
     id: nextId++,
     tags: { highway: 'bus_stop', name: 'Зупинка Центральна' },
     ...at(110, 190),
   });
+  street(
+    {},
+    [
+      [2, 200, 200],
+      [6, 200, 350],
+    ],
+    nextId++,
+  );
+  // Lies inside the park.
+  area({ leisure: 'playground' }, 80, 300, 25, 20);
   return elements;
 }

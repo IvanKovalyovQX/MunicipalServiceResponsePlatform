@@ -8,6 +8,12 @@ export interface MergeResult {
 }
 
 const MIN_OVERLAP = 0.5;
+/** Copied from the staged object as they are. A new column must be added here to be published. */
+const COPIED = [
+  ...['address', 'title', 'detail', 'title_kind', 'street_key', 'search_vector', 'house_numbers'],
+  ...['sort_key', 'repetition'],
+];
+const columns = (prefix = '') => COPIED.map((name) => prefix + name).join(', ');
 
 /** Keeps IDs stable: first by OSM ID, then by outline overlap. */
 async function matchObjects(db: pg.ClientBase, cityId: string): Promise<void> {
@@ -48,6 +54,31 @@ async function matchObjects(db: pg.ClientBase, cityId: string): Promise<void> {
   } while (matched);
 }
 
+/** Districts get their IDs in `matchDistricts`. Here they get their data. */
+async function mergeDistricts(db: pg.ClientBase, cityId: string): Promise<void> {
+  // A name is unique among active districts, so names are freed first: two districts may swap them.
+  await db.query(
+    `UPDATE district d SET status = 'HIDDEN', version = d.version + 1
+     WHERE d.city_id = $1 AND d.status = 'ACTIVE' AND d.manually_edited_at IS NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM osm_import.district s
+         WHERE s.city_id = $1 AND s.district_id = d.id AND s.name ->> 'uk' = d.name ->> 'uk')`,
+    [cityId],
+  );
+  await db.query(
+    `INSERT INTO district AS d (id, city_id, osm_id, name, boundary, status)
+     SELECT district_id, city_id, osm_id, name, boundary, 'ACTIVE'
+     FROM osm_import.district WHERE city_id = $1
+     ON CONFLICT (id) DO UPDATE
+       SET osm_id = excluded.osm_id, name = excluded.name, boundary = excluded.boundary,
+         status = 'ACTIVE', version = d.version + 1
+       WHERE d.manually_edited_at IS NULL
+         AND (d.osm_id IS DISTINCT FROM excluded.osm_id OR d.name <> excluded.name
+           OR d.status <> 'ACTIVE' OR NOT ST_Equals(d.boundary, excluded.boundary))`,
+    [cityId],
+  );
+}
+
 /**
  * Merges staged data into the live tables. Rows edited by an admin are never changed, and objects
  * missing from OSM are hidden, not deleted, because complaints refer to them.
@@ -68,24 +99,17 @@ export async function mergeCity(
      ON CONFLICT (id) DO UPDATE SET boundary = excluded.boundary`,
     [city.id, city.name, city.timezone],
   );
-  await db.query(
-    `INSERT INTO district AS d (id, city_id, name, boundary, status)
-     SELECT gen_random_uuid(), city_id, name, boundary, 'ACTIVE' FROM osm_import.district WHERE city_id = $1
-     ON CONFLICT (city_id, (name ->> 'uk')) DO UPDATE
-       SET boundary = excluded.boundary, status = 'ACTIVE', version = d.version + 1
-       WHERE d.manually_edited_at IS NULL
-         AND (d.status <> 'ACTIVE' OR NOT ST_Equals(d.boundary, excluded.boundary))`,
-    [city.id],
-  );
+  await mergeDistricts(db, city.id);
 
   const updated = await db.query(
     `UPDATE geo_object o
-     SET district_id = d.id, address = s.address, geometry = s.geometry, status = 'ACTIVE'
+     SET (district_id, geometry, status, ${columns()}) =
+       (s.district_id, s.geometry, 'ACTIVE', ${columns('s.')})
      FROM osm_import.object s
-     JOIN district d ON d.city_id = s.city_id AND d.name ->> 'uk' = s.district_name
-     WHERE s.city_id = $1 AND o.id = s.object_id AND o.manually_edited_at IS NULL
-       AND (o.district_id, o.address, o.geometry::bytea, o.status)
-         IS DISTINCT FROM (d.id, s.address, s.geometry::bytea, 'ACTIVE')`,
+     WHERE s.city_id = $1 AND o.id = s.object_id AND s.district_id IS NOT NULL
+       AND o.manually_edited_at IS NULL
+       AND (o.district_id, o.geometry::bytea, o.status, ${columns('o.')})
+         IS DISTINCT FROM (s.district_id, s.geometry::bytea, 'ACTIVE', ${columns('s.')})`,
     [city.id],
   );
   const hidden = await db.query(
@@ -93,32 +117,23 @@ export async function mergeCity(
      WHERE o.city_id = $1 AND o.status = 'ACTIVE' AND o.manually_edited_at IS NULL
        AND NOT EXISTS (
          SELECT 1 FROM osm_import.object s
-         WHERE s.city_id = $1 AND s.object_id = o.id AND s.district_name IS NOT NULL)`,
-    [city.id],
-  );
-  await db.query(
-    `UPDATE district d SET status = 'HIDDEN', version = d.version + 1
-     WHERE d.city_id = $1 AND d.status = 'ACTIVE' AND d.manually_edited_at IS NULL
-       AND NOT EXISTS (
-         SELECT 1 FROM osm_import.district s
-         WHERE s.city_id = $1 AND s.name ->> 'uk' = d.name ->> 'uk')`,
+         WHERE s.city_id = $1 AND s.object_id = o.id AND s.district_id IS NOT NULL)`,
     [city.id],
   );
   const created = await db.query<{ id: string }>(
     `WITH fresh AS (
        UPDATE osm_import.object SET object_id = gen_random_uuid()
-       WHERE city_id = $1 AND object_id IS NULL AND district_name IS NOT NULL
-       RETURNING object_id, city_id, district_name, type, address, geometry
+       WHERE city_id = $1 AND object_id IS NULL AND district_id IS NOT NULL
+       RETURNING object_id, city_id, district_id, type, geometry, ${columns()}
      )
-     INSERT INTO geo_object (id, city_id, district_id, type, address, geometry, status)
-     SELECT f.object_id, f.city_id, d.id, f.type, f.address, f.geometry, 'ACTIVE'
-     FROM fresh f JOIN district d ON d.city_id = f.city_id AND d.name ->> 'uk' = f.district_name`,
+     INSERT INTO geo_object (id, city_id, district_id, type, geometry, status, ${columns()})
+     SELECT object_id, city_id, district_id, type, geometry, 'ACTIVE', ${columns()} FROM fresh`,
     [city.id],
   );
   await db.query(
     `INSERT INTO geo_object_source (object_id, osm_type, osm_id, imported_at)
      SELECT object_id, osm_type, osm_id, $2 FROM osm_import.object
-     WHERE city_id = $1 AND object_id IS NOT NULL AND district_name IS NOT NULL
+     WHERE city_id = $1 AND object_id IS NOT NULL AND district_id IS NOT NULL
      ON CONFLICT (object_id) DO UPDATE
        SET osm_type = excluded.osm_type, osm_id = excluded.osm_id, imported_at = excluded.imported_at`,
     [city.id, now],

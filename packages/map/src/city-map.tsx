@@ -2,13 +2,13 @@ import type { BoundingBox } from '@msrp/contracts';
 import type { MapLibreMap } from 'maplibre-gl';
 import { useMemo } from 'react';
 import { cityStyle } from './style.ts';
-import { useMap } from './use-map.ts';
+import { useMap, type MapLabels } from './use-map.ts';
 
 export interface CityMapProps {
   readonly tilesUrl: string;
   readonly bbox: BoundingBox;
   readonly locale: 'uk' | 'en';
-  readonly label: string;
+  readonly labels: MapLabels;
   readonly onDistrictSelect: (districtId: string) => void;
   readonly onError: () => void;
 }
@@ -35,5 +35,6 @@ export function CityMap({ tilesUrl, locale, onDistrictSelect, ...options }: City
     });
   };
 
-  return <div ref={useMap({ ...options, style, onCreate })} style={{ height: '100%' }} />;
+  const { container } = useMap({ ...options, style, onCreate });
+  return <div ref={container} style={{ height: '100%' }} />;
 }

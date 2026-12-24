@@ -1,4 +1,5 @@
 import type { StaffRole } from '@msrp/contracts';
+import { findOne } from '../fixtures/map.ts';
 import {
   accountOf,
   activeStaff,
@@ -74,6 +75,7 @@ for (const { method, path, body, rows } of MATRIX) {
       test(`${criterion(target, actor, verdict)}ROLE-02: ${operation}, ${target}: ${actor} → ${verdict}`, async ({
         root,
         actors,
+        request,
       }) => {
         let visitor = await actors.visitor(actor);
         if (verdict === 'ok' && ENDS_SESSION.includes(operation)) {
@@ -89,6 +91,9 @@ for (const { method, path, body, rows } of MATRIX) {
           const email = await requestAccess(TARGETS[target as keyof typeof TARGETS]);
           read = () => pendingRequest(root, email);
           ({ id } = await pendingRequest(root, email));
+        } else if (path.startsWith('/objects/{id}')) {
+          // A street section, because only a street has sections.
+          ({ id } = await findOne(request, 'вулиця Західна'));
         } else if (path.startsWith('/staff/accounts/')) {
           const { email } =
             target === 'self'

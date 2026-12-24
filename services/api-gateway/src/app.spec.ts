@@ -79,6 +79,32 @@ const operations = Object.entries(document.paths).flatMap(([path, methods]) =>
   })),
 );
 
+const OBJECT = '5d1f3f0e-3c7a-4a52-9c1e-2f6b8d7a9e01';
+test.each([
+  '/objects/search?cityId=a&q=%D1%86%D0%B5%D0%BD',
+  `/objects/${OBJECT}`,
+  `/objects/${OBJECT}/segments`,
+  `/objects/${OBJECT}/nearby`,
+])('MAP-04, MAP-06: %s is forwarded as it is', async (path) => {
+  expect((await fetch(`${base}/api/v1${path}`)).status).toBe(200);
+  expect(calls.map((call) => call.to + call.path + call.query)).toEqual([`geo/api/v1${path}`]);
+});
+
+test.each([
+  '/objects',
+  `/objects/${OBJECT}/complaints`,
+  `/objects/${OBJECT}/nearby/more`,
+  '/map-releases',
+])('MAP-04: %s is not public', async (path) => {
+  expect((await fetch(`${base}/api/v1${path}`)).status).toBe(404);
+  expect(calls).toEqual([]);
+});
+
+test('MAP-04: an encoded path cannot leave the route', async () => {
+  await fetch(`${base}/api/v1/objects/..%2f..%2fhealth`);
+  for (const { path } of calls) expect(path).toBe('/api/v1/objects/..%2f..%2fhealth');
+});
+
 test('the contract is not empty', () => expect(operations.length).toBeGreaterThan(30));
 
 test.each(operations)('AC-62 ROLE-02: $route is served as documented', async (operation) => {

@@ -18,5 +18,6 @@ export { LanguageSwitch, type LanguageCode, type LanguageSwitchProps } from './l
 export { Actions, Details, Stack, type DetailsProps } from './layout.tsx';
 export { LinkList, type LinkListProps } from './link-list.tsx';
 export { MapLegend, type MapLegendProps } from './map-legend.tsx';
+export { revealFocus } from './reveal-focus.ts';
 export { PageLayout, useDocumentTitle, useHeadingFocus, type PageLayoutProps } from './page.tsx';
 export { StateMessage, type StateMessageProps } from './state-message.tsx';
