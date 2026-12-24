@@ -2,59 +2,79 @@
 
 This document describes what the Municipal Service Response Platform does **now**. It is not the target product: [REQUIREMENTS.md](app-core/REQUIREMENTS.md) defines required behaviour and wins any conflict, and [ARCHITECTURE.md](app-core/ARCHITECTURE.md) describes the target design. Differences are listed in [Open points](#12-open-points-and-drift), not resolved here.
 
-State on 2026-12-24: stage 0 (foundation) and stage 1 step 1, sign-in (`stage1-sign-in`, including Change 1), are built and accepted.
+State on 2026-12-24: stage 0 (foundation) and stage 1 step 1, sign-in (`stage1-sign-in`, including Change 1) and step 2, map objects and search (`stage1-map-objects`), are built and accepted.
 
 ## 1. Overview
 
-| Part                   | What it does now                                                                        |
-| ---------------------- | --------------------------------------------------------------------------------------- |
-| `citizen-web`          | Public city and district map; resident registration, sign-in, recovery and account      |
-| `service-portal`       | Staff access request, sign-in with 2FA, request decisions, staff administration         |
-| `api-gateway`          | Single public entry: forwards listed routes, CSRF check, session check                  |
-| `geo-service`          | Published cities and districts, map releases                                            |
-| `identity-service`     | Accounts, access requests, roles, 2FA, sessions, one-time links, attempt limits, units  |
-| `notification-service` | Sends account and access-decision emails                                                |
-| `complaint-service`    | Domain model only: no API, database or events                                           |
-| `tools/osm-import`     | Imports a city from OpenStreetMap, seeds a test city, publishes map tiles               |
-| `tools/google-double`  | Local stand-in for Google in development and tests                                      |
-| Shared packages        | Contracts, UI components and Storybook, map, i18n, service kit, test kit, configuration |
+| Part                   | What it does now                                                                                           |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `citizen-web`          | Public city and district map with objects and search; resident registration, sign-in, recovery and account |
+| `service-portal`       | Staff access request, sign-in with 2FA, request decisions, staff administration                            |
+| `api-gateway`          | Single public entry: forwards listed routes, CSRF check, session check                                     |
+| `geo-service`          | Published cities and districts, map objects, search, map releases                                          |
+| `identity-service`     | Accounts, access requests, roles, 2FA, sessions, one-time links, attempt limits, units                     |
+| `notification-service` | Sends account and access-decision emails                                                                   |
+| `complaint-service`    | Domain model only: no API, database or events                                                              |
+| `tools/osm-import`     | Imports and updates a city from OpenStreetMap, names objects, seeds a test city, publishes map tiles       |
+| `tools/google-double`  | Local stand-in for Google in development and tests                                                         |
+| Shared packages        | Contracts, UI components and Storybook, map, i18n, service kit, test kit, configuration                    |
 
-Not built: complaint submission, object window and history, "My complaints", media, catalog (categories, departments, routes, settings), complaint queue, analytics, admin panel, SSO, real Diia.
+Not built: complaint submission, object history, "My complaints", media, catalog (categories, departments, routes, settings), complaint queue, analytics, admin panel (including the map editor), SSO, real Diia.
 
 ## 2. Public map
 
 Available to everyone without sign-in (A8).
 
-| Requirement    | Built behaviour                                                                                                                 | State                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| MAP-01         | `/` opens the default city (configured, otherwise the first one) divided into districts, with names in the interface language   | Built                   |
-| MAP-02         | Clicking a district, or choosing it in the list, opens `/cities/{cityId}/districts/{districtId}`                                | Built                   |
-| MAP-03         | The district map shows buildings, street segments and other areas, with a legend                                                | Shown, not clickable    |
-| MAP-04         | Highlighting an object and opening its window                                                                                   | Not built               |
-| MAP-05         | Layers are drawn as street, area, building from bottom to top                                                                   | Drawing order only      |
-| MAP-06         | Address search                                                                                                                  | Not built               |
-| MAP-07         | The panel beside the city map lists its districts                                                                               | No object search        |
-| MAP-08         | A district page links back to its city                                                                                          | No choice of city       |
-| MAP-09         | The map credits OpenStreetMap contributors                                                                                      | Built                   |
-| NFR-01, NFR-02 | Interface text is in `uk` (default) and `en`; the language is remembered in the browser; screens of this stage work from 360 px | Built for these screens |
+| Requirement    | Built behaviour                                                                                                                                                   | State                   |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| MAP-01         | `/` opens the default city (configured, otherwise the first one) divided into districts, with names in the interface language                                     | Built                   |
+| MAP-02         | Clicking a district, or choosing it in the list, opens `/cities/{cityId}/districts/{districtId}`                                                                  | Built                   |
+| MAP-03         | The district map shows buildings, street sections and areas (parks, squares, stops), with a legend; all are clickable. No courtyards until the stage 3 map editor | Built                   |
+| MAP-04         | Clicking or tapping an object highlights it and opens a modal window (section 2.3)                                                                                | Built                   |
+| MAP-05         | A click takes a building, then an area, then a street section; within one type the smaller object                                                                 | Built                   |
+| MAP-06         | Search by address, street, name or former name opens the district and highlights the result (section 2.4)                                                         | Built, see known limits |
+| MAP-07         | District list, search, and nearby objects and street sections as lists; objects without an address or name are labelled by the nearest address                    | Built                   |
+| MAP-08         | A district page links back to its city. With two or more published cities, city and district pages list them, the current one marked                              | Built                   |
+| MAP-09         | The map credits OpenStreetMap contributors                                                                                                                        | Built                   |
+| NFR-01, NFR-02 | Interface text is in `uk` (default) and `en`; the language is remembered in the browser; screens of this stage work from 360 px                                   | Built for these screens |
 
-Loading, empty, not-found and error states are shown. If map tiles cannot be loaded, the map is replaced by a message and the panel keeps working. The map does not depend on `identity-service`.
+Loading, empty, not-found and error states are shown. The map is replaced by a message only if it cannot be opened at all; a failed tile leaves the map and the selection. The panel, search and object window keep working without the map. The map does not depend on `identity-service`. Every district shows its objects at 360 px.
 
 ### 2.1 Public map API
 
 - `GET /api/v1/cities`: active cities with a published map release (name `uk`/`en`, time zone, bounding box, tiles URL).
 - `GET /api/v1/cities/{cityId}/districts`: active districts of such a city; 404 otherwise.
 - Cursor pagination, `limit` 1 to 100, default 50. Errors are `application/problem+json`.
-- There are no object endpoints.
+- `GET /api/v1/objects/search?cityId&q&limit&cursor`: `limit` 1 to 50, default 10. Items are objects or streets (`kind`, ID, type, district, title, detail, section count, bounding box). The cursor belongs to its query; paging ends after 10,000 results. 400 invalid, 404 city unknown, unpublished or disabled, 503 search failed, took over 2 s or the city has old data.
+- `GET /api/v1/objects/{id}`: city, district, type, status (`ACTIVE`, `HIDDEN`), title and detail in `uk`/`en`, bounding box. 400 malformed ID; 404 unknown, or city unpublished or disabled.
+- `GET /api/v1/objects/{id}/segments`: active sections of that street in that district, `limit` 1 to 200, default 50, with a cursor. 404 also for a non-street.
+- `GET /api/v1/objects/{id}/nearby`: up to 20 active objects within 100 m, closest first; empty for a hidden object.
+- All are public and read-only, and carry no OSM source or edit data. The gateway answers 502 when `geo-service` fails or does not answer, including an object read that exceeds its database time limit.
 
 ### 2.2 City import
 
-- `pnpm map:import <city> [--publish] [--refresh] [--if-missing]`. Without `--publish` the data is staged and a report is printed (counts, buildings without an address, objects outside districts, overlaps). With `--publish` it is merged and new tiles are released in one transaction; on failure the live map stays as it was. City configuration exists for Kyiv.
-- `pnpm db:seed` publishes a small fictional test city.
+- `pnpm map:import <city> [--publish] [--refresh] [--if-missing]`. Without `--publish` the data is staged and a report is printed (counts, buildings without an address, objects outside districts, overlaps, names taken from a distant address, new, renamed and hidden districts). With `--publish` it is merged and new tiles are released in one transaction, after a check that the closest zoom holds every object under its own ID; on failure the live map stays as it was and the command exits non-zero. City configuration exists for Kyiv.
+- `pnpm db:seed` publishes a small fictional test city (a second one with `SEED_SECOND_CITY=true`). A local installation therefore lists the test city beside Kyiv.
 - Street lines are split at intersections into segments of at most 300 m, widened by road class, and buildings are cut out. Bus and tram stops become circles. An object goes to the district holding most of its area.
-- On re-import, buildings and areas are matched by OSM ID, then by outline overlap (at least 50%); street segments by overlap only. Missing objects are hidden, not deleted. Rows marked as manually edited are not changed (nothing can set that mark yet).
-- Districts are matched by their Ukrainian name (see OP-03).
-- Tiles are PMTiles files, one for the city and one per district, in a publicly readable bucket, versioned by release.
+- On re-import, buildings and areas are matched by OSM ID, then by outline overlap (at least 50%); street sections by overlap only. Unchanged source data keeps every ID. Missing objects are hidden, not deleted. Rows marked as manually edited are not changed (nothing can set that mark yet).
+- Districts are matched by OSM ID, then Ukrainian name, then mutual best boundary overlap of at least 50%, so a renamed district keeps its ID and its units. After a split or merge the part with the largest overlap keeps the ID; staff of a district that disappears are not moved.
+- Tiles are PMTiles files, one for the city and one per district, in a publicly readable bucket, versioned by release. They hold IDs and areas, no texts.
+- **Names, stored in `uk` and `en`.** English is the OSM English name, otherwise official transliteration. An object without an address or name is labelled by the nearest addressed building, at any distance ("Building without an address (near ...)", "Unnamed street", "Unnamed area"). Named street sections are told apart by crossing streets, then nearest address, then part number. Other objects with the same title in a district are numbered "(1 of 2)" from north to south.
+- **Updating an installation.** Each release records a data version. `env:start` and `db:seed` import again a city whose release is older, from the cached download and without a manual report review, keeping object and district IDs. If the update fails, they print a warning with the command to repeat and carry on: the old map and object windows work (titles are the Ukrainian address or the type), search of that city answers 503. A failed first import stops the start.
+
+### 2.3 Objects and the object window
+
+- From zoom 15 a click or tap selects an object; below it, it zooms in around that point. Dragging, pinching and clicking empty space select nothing. The selected object has a dark outline, which stays after the window closes until another is chosen or the district is left.
+- The window is modal: title, section detail (named streets), type, district, nearby objects, close button and, for guests, "Sign in", which returns to the same object. It has loading, error with retry, "no such object" and "no longer on the map" (hidden object) states. There are no history or complaint tabs.
+- An object's link is `/cities/{cityId}/districts/{districtId}?object={id}`. A wrong city or district in it is corrected. Close, Escape and Back close the window; choosing a nearby object replaces the history entry.
+- `?street={id}` highlights all sections of a street in the district and lists them in the panel, west to east.
+
+### 2.4 Search
+
+- A field on city and district pages searches the current city in Ukrainian and English at once, including generated labels and former street names. It starts on Enter or the button.
+- Words match from their beginning, in any order. Letter case, apostrophes, `ґ`/`г`, Latin look-alikes in Cyrillic words, punctuation, house number spelling (`7-В`, `7в`) and street-type words with their abbreviations are equivalent. Typos, district names and cross-city search are not supported.
+- A street is one result per district; a street with one section there opens that section. Order: exact house number, streets, objects with their own address or name, generated labels. 10 results, then "Show more"; no total.
+- Hidden objects are not found. The query stays out of the page address and logs and is lost on reload.
 
 ## 3. Complaint domain model
 
@@ -90,7 +110,7 @@ Every page header has "Sign in" or "Account" and the language switch.
 - **Recovery (AUTH-03).** The answer is always the same. The link works once, for 1 hour. A new password ends all sessions, confirms the address and does not sign in. A Google-only account can set a password this way.
 - **Google (AUTH-06).** A linked Google account signs in. Otherwise an address not verified by Google is refused; a confirmed account with the same address is linked; an unconfirmed one loses its password and links and is then linked; otherwise a confirmed account is created. Without Google settings the button is hidden. Only the local stand-in has been used.
 - **Diia (AUTH-04).** The button shows "Coming soon"; the API answers 501.
-- **Return path (AUTH-05).** After sign-in the resident returns to the page they came from, also across email confirmation. Only paths of the application are accepted. There is no "Submit a complaint" button yet.
+- **Return path (AUTH-05).** After sign-in the resident returns to the page they came from, also across email confirmation; from an object window, to the same object. Only paths of the application are accepted. There is no "Submit a complaint" button yet.
 - **Session.** 30 days from sign-in.
 - **Deletion (PRV-07).** Needs a sign-in within the last 10 minutes. It is immediate and final: email, password, Google link, language, sessions, links and the address's attempt counters are removed; the ID and deletion time remain, and `citizen.deleted.v1` is published. The address can be registered again. Unlinking complaints is not built.
 
@@ -132,6 +152,7 @@ Detail: [feature spec](specs/stage1-sign-in/spec.md), sections 4.3 to 4.6. Help 
 - Staff roles: `EXECUTOR`, `CONTROLLER`, `PORTAL_ADMIN`, `PLATFORM_ADMIN`; one role per person. An executor has one or more units (ROLE-03), all in one city. A platform administrator has no city. A controller has no management action (ROLE-01).
 - Resident and staff accounts, cookies and sessions are separate (ROLE-04); one email address may have both.
 - The server checks every protected request (ROLE-02).
+- Map, object and search data are public (A8): guests and every role see the same.
 
 | Action                                             | Portal admin                          | Platform admin |
 | -------------------------------------------------- | ------------------------------------- | -------------- |
@@ -169,6 +190,7 @@ Guests, residents, executors and controllers have none of these. The per-endpoin
 | Those requests together, per IP                                                         | 30 per hour      |
 
 - Limits are configurable and answer 429 with `Retry-After`; there is no permanent lock.
+- **Public search** has no rate limit (OI-01). It is bounded instead: at least 3 letters or digits apart from street-type words, at most 150 characters and 20 words, 50 results per page, a 2 s database time limit and its own connection pool. Control characters and repeated `q` are refused. Search text is not logged.
 - Passwords are hashed with Argon2id, the TOTP secret is encrypted, recovery codes and session tokens are stored as hashes.
 - Cookies are `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`. Every unsafe request needs an allowed `Origin` and `x-msrp-csrf: 1`; there is no CORS.
 - The gateway checks the session with `identity-service` on every protected request, without cache, and passes a signed 60-second assertion. `/internal` routes are not reachable through the gateway.
@@ -176,42 +198,45 @@ Guests, residents, executors and controllers have none of these. The per-endpoin
 
 ## 9. Non-functional behaviour
 
-- **Outages.** Email or RabbitMQ down: user actions succeed and emails follow. Redis down: sign-in and other limited endpoints answer 503; existing sessions and the map work. `identity-service` down: protected routes answer 502; the map works. `geo-service` down: units and request validation answer 502, and screens may show a dash for names.
-- **Accessibility (NFR-03).** The target is WCAG 2.2 AA; automated checks, keyboard use and error announcement were accepted. The 12-hour session limit is a deliberate exception to 2.2.1. No real screen reader was used.
-- **Performance (NFR-04).** Session-checked reads measured well under 500 ms (p95) locally with 100 accounts and 100 requests; no production-like measurement.
+- **Outages.** Email or RabbitMQ down: user actions succeed and emails follow. Redis down: sign-in and other limited endpoints answer 503; existing sessions and the map work. `identity-service` down: protected routes answer 502; the map works. `geo-service` down: map, objects, search, units and request validation answer 502, and screens may show a dash for names. A failed search, object or nearby request affects only its own block and can be retried.
+- **Accessibility (NFR-03).** The target is WCAG 2.2 AA; automated checks, keyboard use and error announcement were accepted. Every active object can be reached by keyboard through search and lists. The 12-hour session limit is a deliberate exception to 2.2.1. **AC-NFR-06 as built:** the language cannot be changed while the object window is open, because it is modal; it can with search results open. No real screen reader was used.
+- **Performance (NFR-04, NFR-05).** Locally: session-checked reads well under 500 ms (p95) with 100 accounts and 100 requests; on Kyiv (132,602 objects) the slowest search p95 was 83 ms and the slowest district opened in 2.20 s on a simulated 4G link. No production-like measurement.
 - **Observability.** Services with an HTTP server expose `/health/live` and `/health/ready`; a correlation ID passes through HTTP, events and logs.
 
 ## 10. Running it
 
-Node 24.7 or later, Docker. `pnpm env:start` starts infrastructure, migrates, seeds, imports Kyiv if missing and runs the applications. `citizen-web` is on port 5173, `service-portal` on 5174, the email inbox on 8025. Migrations exist for the `geo`, `identity` and `notification` databases. There is no production deployment or web hosting.
+Node 24.7 or later, Docker. `pnpm env:start` starts infrastructure, migrates, seeds, imports Kyiv if missing or outdated (section 2.2) and runs the applications. `citizen-web` is on port 5173, `service-portal` on 5174, the email inbox on 8025. Migrations exist for the `geo`, `identity` and `notification` databases. There is no production deployment or web hosting.
 
 ## 11. Known limits
 
 - **Events without a consumer:** blocked-staff and deleted-account events are marked as published and are not kept by any queue. The complaint step must declare its queue before it accepts complaints (STF-06, PRV-07).
-- **Not yet enforceable:** refusing complaints from unconfirmed residents (AUTH-02), returning to the same object (AUTH-05), and the complaint, moderation, statistics and settings rows of the role table.
-- **Not verified by anyone:** a real authenticator app, a real screen reader, Safari and Firefox, real Google sign-in, a native reader of the Ukrainian texts, the CI jobs (never run).
+- **Not yet enforceable:** refusing complaints from unconfirmed residents (AUTH-02), returning to an object through "Submit a complaint" (AUTH-05), and the complaint, moderation, statistics and settings rows of the role table.
+- **Not verified by anyone:** a real phone, a real authenticator app, a real screen reader, Safari and Firefox, real Google sign-in, a native reader of the Ukrainian texts, the CI jobs (never run).
 - **Behaviour accepted as is:** returning to a background portal tab extends the session; Escape on the warning extends it; five refused sign-ins on an unconfirmed account also block its confirmation link from the same address for up to 15 minutes; the "too many attempts" message does not mention confirmation; `/check-email` is headed "Check your email" before anything is sent.
 - **Usability remarks:** a signed-in employee opening `/sign-in` sees an empty form; a blocked employee gets no hint what to do; the message about an outdated action also mentions platform administrators; a used reset link is refused only on submit.
+- **Search gaps:** a query with the city name or a flat number ("м. Київ, вул. Хрещатик 22"), a house number joined to the street ("хрещатик22") or "зупинка" before a stop name finds nothing. A former name leads to the current one without saying why.
+- **Map and objects:** unaddressed buildings crowd results and nearby lists as numbered entries; "near" may mean several hundred metres; on a phone "Show more" can leave its button below the screen; bidirectional control characters in OSM names are not removed.
+- **Search cost:** repeated one-letter words ("в в в") pass the three-character minimum and search for one letter (up to 340 ms). To be decided with OI-01.
 - **Security and performance:** no CSP or HSTS; services listen on all interfaces; moderate advisories in Storybook tooling; account deletion scans the whole Redis database and could fail with millions of keys.
 - **Accessibility:** short status messages may not be read out (finding F3).
 - **Before real users:** legal status of complaints, consent text and retention periods, and organisational roles are open in [README.md](app-core/README.md#to-clarify-before-launch).
 - The API and browser tests cannot start while `pnpm dev` runs.
 
-Full list: [acceptance report](../reviews/acceptance.stage1-sign-in.md).
+Full lists: acceptance reports for [sign-in](../reviews/acceptance.stage1-sign-in.md) and [map objects](../reviews/acceptance.stage1-map-objects.md).
 
 ## 12. Open points and drift
 
-| ID    | Point                                                                                                                                                                                                                                                       | Between                                       |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| OP-01 | Stage 0 is complete and requires a district map with real data, but MAP-04, MAP-06, object search (MAP-07) and choosing another city (MAP-08) are not built, and objects are not clickable (MAP-03, MAP-05). No document says which step delivers them      | REQUIREMENTS and README vs code               |
-| OP-03 | The spec says district IDs are stable across imports, and unit IDs depend on them. The import matches districts by Ukrainian name, so a renamed district gets a new ID and its executors' stored units no longer match any unit                             | Feature spec vs code                          |
-| OP-04 | TESTING requires a Pact Broker and `can-i-deploy`; contracts are local pact files                                                                                                                                                                           | TESTING vs code                               |
-| OP-05 | ARCHITECTURE section 5 does not show what is built in `geo`: there is no `geo_object_lineage`; `map_release`, the import staging schema and the manual-edit mark are missing from the document. It also does not say that erased accounts lose `created_at` | ARCHITECTURE vs code                          |
-| OP-06 | ARCHITECTURE section 9 lists `geo.changed.v1`; the import publishes no event                                                                                                                                                                                | ARCHITECTURE vs code (no consumer exists yet) |
-| OP-07 | NOT-06 says a link contains no sign-in tokens or personal data. One-time confirm and set-password links carry a single-use token, which never signs in; the spec reads NOT-06 as covering notices (DF-07), and REQUIREMENTS does not say so                 | REQUIREMENTS vs spec and code                 |
+| ID    | Point                                                                                                                                                                                                                                       | Between                               |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| OP-04 | TESTING requires a Pact Broker and `can-i-deploy`; contracts are local pact files                                                                                                                                                           | TESTING vs code                       |
+| OP-05 | ARCHITECTURE section 5 lists `geo_object_lineage`, which does not exist, and does not say that erased accounts lose `created_at`                                                                                                            | ARCHITECTURE vs code                  |
+| OP-07 | NOT-06 says a link contains no sign-in tokens or personal data. One-time confirm and set-password links carry a single-use token, which never signs in; the spec reads NOT-06 as covering notices (DF-07), and REQUIREMENTS does not say so | REQUIREMENTS vs spec and code         |
+| OP-08 | ARCHITECTURE section 6 says the import takes courtyards. MAP-03 now leaves them to the stage 3 map editor, and the import does not take them                                                                                                | ARCHITECTURE vs REQUIREMENTS and code |
+| OI-01 | The public search has no per-client rate limit. Waived for this step by the human on 2026-12-24; to be decided before launch                                                                                                                | Security, open decision               |
 
 ARCHITECTURE and TESTING also describe services, endpoints and scenarios of later steps; those are plans, not drift.
 
 ## Change history
 
 - 2026-12-24 · stage1-sign-in · Created the specification: stage 0 as built, and sign-in for residents and staff including Change 1 · sections: all
+- 2026-12-24 · stage1-map-objects · Added map objects, object window and link, names, street view, search, nearby objects, city list, data update and public object API; closed OP-01, OP-03, OP-06 · sections: header, 1, 2, 4, 6, 8, 9, 10, 11, 12
