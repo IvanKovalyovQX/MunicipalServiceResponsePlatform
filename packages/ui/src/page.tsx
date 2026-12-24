@@ -1,0 +1,71 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import styles from './form.module.css';
+
+export function useDocumentTitle(title: string): void {
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+}
+
+/**
+ * Moves the focus to the page heading after a route change, so that screen readers announce the new
+ * page. The heading may appear later, when the data has loaded.
+ */
+export function useHeadingFocus(pathname: string): void {
+  const previous = useRef(pathname);
+  useEffect(() => {
+    if (previous.current === pathname) return;
+    previous.current = pathname;
+    // A redirect while the application opens is not a navigation by the user.
+    if (!navigator.userActivation.hasBeenActive) return;
+    const focusHeading = () => {
+      const heading = document.querySelector('h1');
+      if (!heading) return false;
+      heading.tabIndex = -1;
+      heading.focus();
+      return true;
+    };
+    if (focusHeading()) return;
+    const stop = () => {
+      observer.disconnect();
+      removeEventListener('keydown', stop);
+    };
+    const observer = new MutationObserver(() => {
+      if (focusHeading()) stop();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    // Once the user has moved on, taking the focus back would be a surprise.
+    addEventListener('keydown', stop);
+    return stop;
+  }, [pathname]);
+}
+
+export interface PageLayoutProps {
+  readonly header: ReactNode;
+  readonly title: string;
+  readonly appName: string;
+  readonly children: ReactNode;
+  readonly wide?: boolean;
+  /** For a result that replaces a form on the same address: its heading takes the focus. */
+  readonly focusTitle?: boolean;
+}
+
+export function PageLayout(props: PageLayoutProps) {
+  const { header, title, appName, children, wide = false, focusTitle = false } = props;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useDocumentTitle(`${title} – ${appName}`);
+  useEffect(() => {
+    if (focusTitle) heading.current?.focus();
+  }, [focusTitle]);
+  return (
+    <>
+      {header}
+      <main className={`${styles.page} ${wide ? styles.wide : ''}`}>
+        <h1 ref={heading} tabIndex={-1}>
+          {title}
+        </h1>
+        {children}
+      </main>
+    </>
+  );
+}

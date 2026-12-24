@@ -11,6 +11,13 @@ export const TEST_CITY: CityIdentity = {
   timezone: 'Europe/Kyiv',
 };
 
+/** Only for API tests, which need a second city to check access between cities. */
+export const SECOND_TEST_CITY: CityIdentity = {
+  id: '22222222-2222-4222-8222-222222222222',
+  name: { uk: 'Друге тестове місто', en: 'Second Test City' },
+  timezone: 'Europe/Kyiv',
+};
+
 const ORIGIN = { lat: 49, lon: 31 };
 const METRES_PER_DEGREE = 111_195;
 
@@ -26,8 +33,9 @@ function rectangle(x: number, y: number, width: number, height: number) {
   return [at(x, y), at(x + width, y), at(x + width, y + height), at(x, y + height), at(x, y)];
 }
 
-export function testCityElements(): OsmElement[] {
-  let nextId = 1;
+/** Cities must not share OSM IDs, so each one starts from its own `firstId`. */
+export function testCityElements(firstId = 1): OsmElement[] {
+  let nextId = firstId;
   const elements: OsmElement[] = [];
   const area = (tags: Record<string, string>, ...box: [number, number, number, number]) => {
     const id = nextId++;

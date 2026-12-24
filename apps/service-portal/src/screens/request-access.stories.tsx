@@ -1,0 +1,124 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, userEvent, within } from 'storybook/test';
+import {
+  cities,
+  cityA,
+  cityB,
+  failsWith,
+  inRouter,
+  texts,
+  unavailable,
+  units,
+} from '../story-kit.tsx';
+import { RequestAccessScreen, type AccessForm } from './request-access-screen.tsx';
+
+const onSubmit = fn((form: AccessForm) => Promise.resolve(void form));
+
+const meta: Meta<typeof RequestAccessScreen> = {
+  title: 'Portal/Request access',
+  component: RequestAccessScreen,
+  decorators: [inRouter],
+  parameters: { path: '/request-access' },
+  args: { cities: { status: 'ready', data: cities }, units, onCity: () => undefined, onSubmit },
+};
+export default meta;
+type Story = StoryObj<typeof RequestAccessScreen>;
+type Play = NonNullable<Story['play']>;
+
+export const Empty: Story = {};
+export const Loading: Story = { args: { cities: { status: 'loading' } } };
+export const Unavailable: Story = { args: { cities: unavailable } };
+
+/** AC-32 */
+export const FieldErrors: Story = {
+  play: async ({ canvasElement, globals }) => {
+    const t = texts(globals);
+    onSubmit.mockClear();
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByLabelText(t('portal.field.workEmail')), 'not-an-email');
+    await userEvent.click(canvas.getByRole('button', { name: t('portal.access.submit') }));
+    await expect(canvas.getByLabelText(t('portal.field.name'))).toHaveFocus();
+    const described = [
+      ['portal.field.name', 'fieldError.REQUIRED'],
+      ['portal.field.workEmail', 'fieldError.email'],
+      ['portal.field.role', 'fieldError.role'],
+      ['portal.field.city', 'fieldError.city'],
+    ] as const;
+    for (const [label, error] of described) {
+      await expect(canvas.getByLabelText(t(label))).toHaveAccessibleDescription(t(error));
+    }
+    await expect(onSubmit).not.toHaveBeenCalled();
+  },
+};
+
+const chooseExecutor: Play = async ({ canvasElement, globals }) => {
+  const t = texts(globals);
+  const canvas = within(canvasElement);
+  await userEvent.type(canvas.getByLabelText(t('portal.field.name')), 'Petro Koval');
+  await userEvent.type(canvas.getByLabelText(t('portal.field.workEmail')), 'petro@example.test');
+  await userEvent.selectOptions(canvas.getByLabelText(t('portal.field.role')), 'EXECUTOR');
+  await userEvent.selectOptions(canvas.getByLabelText(t('portal.field.city')), cityA.id);
+};
+
+/** AC-31: five departments for every district of the chosen city, and none of another city. */
+export const ExecutorUnits: Story = {
+  play: async (context) => {
+    await chooseExecutor(context);
+    const t = texts(context.globals);
+    const canvas = within(context.canvasElement);
+    await expect(canvas.getAllByRole('checkbox')).toHaveLength(10);
+    await userEvent.selectOptions(canvas.getByLabelText(t('portal.field.city')), cityB.id);
+    await expect(canvas.getAllByRole('checkbox')).toHaveLength(5);
+    await expect(canvas.queryByText(/Західний|West/)).not.toBeInTheDocument();
+  },
+};
+export const ExecutorWithoutUnits: Story = {
+  play: async (context) => {
+    onSubmit.mockClear();
+    await chooseExecutor(context);
+    const t = texts(context.globals);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: t('portal.access.submit') }));
+    await expect(canvas.getAllByRole('checkbox')[0]).toHaveFocus();
+    await expect(
+      canvas.getByRole('group', { name: t('portal.field.units') }),
+    ).toHaveAccessibleDescription(t('fieldError.units'));
+    await expect(onSubmit).not.toHaveBeenCalled();
+  },
+};
+export const UnitsLoading: Story = {
+  args: { units: new Map([[cityA.id, { status: 'loading' }]]) },
+  play: chooseExecutor,
+};
+export const UnitsUnavailable: Story = {
+  args: { units: new Map([[cityA.id, unavailable]]) },
+  play: chooseExecutor,
+};
+
+const send: Play = async (context) => {
+  await chooseExecutor(context);
+  const canvas = within(context.canvasElement);
+  await userEvent.click(canvas.getAllByRole('checkbox')[0]!);
+  const name = texts(context.globals)('portal.access.submit');
+  await userEvent.click(canvas.getByRole('button', { name }));
+};
+
+export const Received: Story = {
+  play: async (context) => {
+    onSubmit.mockClear();
+    await send(context);
+    const name = texts(context.globals)('portal.access.doneTitle');
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByRole('heading', { name })).toHaveFocus();
+    await expect(onSubmit.mock.calls).toEqual([
+      [expect.objectContaining({ name: 'Petro Koval', role: 'EXECUTOR', cityId: cityA.id })],
+    ]);
+  },
+};
+export const TooManyRequests: Story = {
+  args: { onSubmit: failsWith(429, 'RATE_LIMITED', { retryAfter: 3600 }) },
+  play: async (context) => {
+    await send(context);
+    await expect(await within(context.canvasElement).findByRole('alert')).toHaveTextContent('60');
+  },
+};

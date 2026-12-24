@@ -41,7 +41,7 @@ Every requirement has an ID that tests, tasks and pull requests refer to. A mark
 ### 3.1. Authentication
 
 - **AUTH-01.** Sign-in with Google, or with email and password.
-- **AUTH-02.** For password registration, the email address is confirmed by a message. Complaints cannot be submitted before confirmation.
+- **AUTH-02.** For password registration, the email address is confirmed by a message. Sign-in with a password, and therefore submitting complaints, is not possible before confirmation.
 - **AUTH-03.** Password recovery uses a one-time link. The system responds identically whether or not the email exists.
 - **AUTH-04.** The Diia button shows a "Coming soon" message. The code is isolated behind a provider interface.
 - **AUTH-05.** If a guest clicks "Submit a complaint", they return to the same object after signing in.

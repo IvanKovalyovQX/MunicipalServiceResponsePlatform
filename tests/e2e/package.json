@@ -1,0 +1,17 @@
+{
+  "name": "e2e-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test:e2e": "pnpm --filter api-tests prepare:stack && playwright test"
+  },
+  "devDependencies": {
+    "@msrp/config": "workspace:*",
+    "@msrp/contracts": "workspace:*",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "api-tests": "workspace:*",
+    "typescript": "~6.0.3"
+  }
+}

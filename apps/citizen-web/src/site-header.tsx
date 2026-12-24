@@ -1,0 +1,39 @@
+import { toLocale, useTranslation } from '@msrp/i18n';
+import { AppHeader, HeaderLinks, LanguageSwitch, PageLayout } from '@msrp/ui';
+import type { ComponentProps } from 'react';
+import { Link, NavLink, useLocation } from 'react-router';
+import { returnPathFrom, withReturnPath } from './return-path.ts';
+import { useSession } from './session.tsx';
+
+export function SiteHeader() {
+  const { t, i18n } = useTranslation();
+  const { me, saveLocale } = useSession();
+  const signIn = withReturnPath('/sign-in', returnPathFrom(useLocation()));
+  return (
+    <AppHeader name={<Link to="/">{t('app.name')}</Link>}>
+      <HeaderLinks>
+        {me ? (
+          <NavLink to="/account">{t('auth.account')}</NavLink>
+        ) : (
+          <NavLink to={signIn}>{t('auth.signIn')}</NavLink>
+        )}
+      </HeaderLinks>
+      <LanguageSwitch
+        label={t('app.language')}
+        value={toLocale(i18n.language)}
+        onChange={(language) => {
+          void i18n.changeLanguage(language);
+          saveLocale(language);
+        }}
+      />
+    </AppHeader>
+  );
+}
+
+type SitePageProps = Omit<ComponentProps<typeof PageLayout>, 'header' | 'appName'>;
+
+/** Every page except the map. */
+export function SitePage(props: SitePageProps) {
+  const { t } = useTranslation();
+  return <PageLayout {...props} header={<SiteHeader />} appName={t('app.name')} />;
+}

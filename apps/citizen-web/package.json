@@ -7,7 +7,7 @@
     "build": "vite build",
     "typecheck": "tsc -p .",
     "test:unit": "vitest run src",
-    "test:contract": "vitest run test/contract"
+    "test:contract": "vitest run test/contract --no-file-parallelism"
   },
   "dependencies": {
     "@msrp/contracts": "workspace:*",

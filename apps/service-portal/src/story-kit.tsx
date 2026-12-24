@@ -1,0 +1,142 @@
+import type {
+  AccessRequest,
+  City,
+  ProblemCode,
+  StaffAccount,
+  StaffMe,
+  Unit,
+} from '@msrp/contracts';
+import { createI18n, toLocale } from '@msrp/i18n';
+import { ApiError, type ApiErrorDetails } from '@msrp/ui/http';
+import type { Decorator } from '@storybook/react-vite';
+import { MemoryRouter } from 'react-router';
+import type { UnitsByCity } from './assignment-fields.tsx';
+
+/** Test data and helpers for stories only. */
+export const cityA: City = {
+  id: 'city-a',
+  name: { uk: 'Тестове місто', en: 'Test City' },
+  timezone: 'Europe/Kyiv',
+  bbox: [0, 0, 1, 1],
+  tilesUrl: 'http://localhost/a.pmtiles',
+};
+export const cityB: City = {
+  ...cityA,
+  id: 'city-b',
+  name: { uk: 'Інше місто', en: 'Other City' },
+};
+export const cities = [cityA, cityB];
+
+const DEPARTMENTS = [
+  ['public-amenities', 'Служба благоустрою', 'Public amenities'],
+  ['plumbing', 'Сантехнічна служба', 'Plumbing service'],
+  ['electrical', 'Електрослужба', 'Electrical service'],
+  ['road', 'Дорожня служба', 'Road service'],
+  ['repair', 'Ремонтна служба', 'Repair service'],
+] as const;
+
+const unitsOf = (districtId: string, uk: string, en: string): Unit[] =>
+  DEPARTMENTS.map(([code, nameUk, nameEn]) => ({
+    id: `${districtId}-${code}`,
+    districtId,
+    name: { uk: `${nameUk}, ${uk}`, en: `${nameEn}, ${en}` },
+  }));
+
+export const unitsA = [
+  ...unitsOf('west', 'Західний район', 'West District'),
+  ...unitsOf('east', 'Східний район', 'East District'),
+];
+export const units: UnitsByCity = new Map([
+  [cityA.id, { status: 'ready', data: unitsA }],
+  [cityB.id, { status: 'ready', data: unitsOf('north', 'Північний район', 'North District') }],
+]);
+const electrical = unitsA.filter(({ id }) => id === 'west-electrical');
+
+const cityRef = { id: cityA.id, name: cityA.name };
+
+export const platformAdmin: StaffMe = {
+  id: 'pl',
+  name: 'Ірина Мельник',
+  email: 'pl@example.test',
+  role: 'PLATFORM_ADMIN',
+  city: null,
+  units: [],
+  locale: 'uk',
+  session: { idleSeconds: 1800, endsInSeconds: 43_200, warningSeconds: 300 },
+};
+export const portalAdmin: StaffMe = {
+  ...platformAdmin,
+  id: 'pa',
+  name: 'Андрій Бондар',
+  email: 'pa-a@example.test',
+  role: 'PORTAL_ADMIN',
+  city: cityRef,
+};
+export const controller: StaffMe = { ...portalAdmin, id: 'co', role: 'CONTROLLER' };
+export const executor: StaffMe = {
+  ...portalAdmin,
+  id: 'ex',
+  role: 'EXECUTOR',
+  units: electrical,
+};
+
+export const petro: AccessRequest = {
+  id: 'request-1',
+  name: 'Petro Koval',
+  email: 'petro@example.test',
+  city: cityRef,
+  role: 'EXECUTOR',
+  units: electrical,
+  locale: 'uk',
+  status: 'PENDING',
+  createdAt: '2026-03-02T21:30:00.000Z',
+};
+export const longName: AccessRequest = {
+  ...petro,
+  id: 'request-2',
+  name: 'Олександра-Вікторія'.repeat(5),
+  email: `${'very-long-address'.repeat(5)}@example.test`,
+  role: 'CONTROLLER',
+  units: [],
+};
+
+const account = (me: StaffMe, more: Partial<StaffAccount> = {}): StaffAccount => ({
+  id: me.id,
+  name: me.name,
+  email: me.email,
+  role: me.role,
+  city: me.city,
+  units: me.units,
+  status: 'ACTIVE',
+  twoFactorEnabled: true,
+  createdAt: petro.createdAt,
+  ...more,
+});
+export const staff = [
+  account(platformAdmin),
+  account({ ...executor, name: 'Petro Koval', email: 'ex-a@example.test' }),
+  account(
+    { ...controller, name: 'Олена Шевчук', email: 'co-a@example.test' },
+    { status: 'BLOCKED', twoFactorEnabled: false },
+  ),
+];
+
+/** Texts in the language that the story is shown in. */
+export const texts = (globals: Record<string, unknown>) =>
+  createI18n(toLocale(String(globals.locale))).t;
+
+export const failsWith =
+  (status: number, code: ProblemCode, details?: ApiErrorDetails) => (): Promise<never> =>
+    Promise.reject(new ApiError(status, code, details));
+
+export const unavailable = {
+  status: 'error',
+  error: new ApiError(502, 'UPSTREAM_UNAVAILABLE'),
+  retry: () => undefined,
+} as const;
+
+export const inRouter: Decorator = (Story, { parameters }) => (
+  <MemoryRouter initialEntries={[(parameters.path as string | undefined) ?? '/']}>
+    <Story />
+  </MemoryRouter>
+);

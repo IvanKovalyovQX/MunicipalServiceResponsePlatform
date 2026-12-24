@@ -1,0 +1,22 @@
+{
+  "name": "google-double",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/server.ts"
+  },
+  "scripts": {
+    "dev": "tsx --env-file=../../.env src/main.ts",
+    "start": "tsx --env-file-if-exists=../../.env src/main.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@msrp/service-kit": "workspace:*",
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@msrp/config": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "~6.0.3"
+  }
+}

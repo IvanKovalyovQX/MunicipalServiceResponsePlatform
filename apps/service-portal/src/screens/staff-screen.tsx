@@ -1,0 +1,219 @@
+import type { Locale, StaffAccount, StaffMe } from '@msrp/contracts';
+import { useTranslation } from '@msrp/i18n';
+import { Actions, Alert, Button, Dialog, StateMessage } from '@msrp/ui';
+import { Form, Loaded, useForm, type Loadable } from '@msrp/ui/app';
+import { useId } from 'react';
+import { grantableRoles } from '../access.ts';
+import type { AccountAction } from '../api.ts';
+import { AssignmentFields, type CityOption, type UnitsByCity } from '../assignment-fields.tsx';
+import { ASSIGNMENT_FIELDS, assignmentOf, checkAssignment, hasCity } from '../assignment.ts';
+import { PortalPage } from '../portal-page.tsx';
+import styles from '../portal.module.css';
+import type { StaffDialog } from '../work.tsx';
+import { HolderDetails } from './holder-details.tsx';
+
+export interface StaffNotice {
+  /** Changes with every message, so that a repeated one is announced again. */
+  readonly id: number;
+  readonly kind: 'done' | 'conflict' | 'notFound';
+  readonly name: string;
+}
+
+export interface StaffScreenProps {
+  readonly me: StaffMe;
+  readonly onLanguage: (locale: Locale) => void;
+  readonly staff: Loadable<readonly StaffAccount[]>;
+  readonly cities: readonly CityOption[];
+  readonly units: UnitsByCity;
+  readonly dialog?: StaffDialog;
+  readonly onDialog: (dialog: StaffDialog | undefined) => void;
+  readonly notice?: StaffNotice;
+  readonly onConfirm: (account: StaffAccount, dialog: StaffDialog) => Promise<void>;
+}
+
+export function StaffScreen(props: StaffScreenProps) {
+  const { me, onLanguage, staff, cities, units, dialog, onDialog, notice, onConfirm } = props;
+  const { t } = useTranslation();
+  return (
+    <PortalPage role={me.role} onLanguage={onLanguage} title={t('portal.staff.title')} wide>
+      {notice && (
+        <Alert key={notice.id} kind={notice.kind === 'done' ? 'success' : 'error'} takeFocus>
+          {t(`portal.staff.${notice.kind}`, { name: notice.name })}
+        </Alert>
+      )}
+      <Loaded value={staff}>
+        {(list) => {
+          const chosen = dialog && list.find(({ id }) => id === dialog.id);
+          return (
+            <>
+              {list.length === 0 && <StateMessage kind="empty" text={t('portal.staff.empty')} />}
+              <ul className={styles.cards}>
+                {list.map((account) => (
+                  <li key={account.id}>
+                    <StaffCard account={account} own={account.id === me.id} onDialog={onDialog} />
+                  </li>
+                ))}
+              </ul>
+              {chosen && dialog.action === 'role' && (
+                <RoleDialog
+                  me={me}
+                  name={chosen.name}
+                  dialog={dialog}
+                  onDialog={onDialog}
+                  cities={me.city ? [me.city] : cities}
+                  units={units}
+                  onConfirm={() => onConfirm(chosen, dialog)}
+                />
+              )}
+              {chosen && dialog.action !== 'role' && (
+                <ConfirmDialog
+                  action={dialog.action}
+                  name={chosen.name}
+                  onClose={() => onDialog(undefined)}
+                  onConfirm={() => onConfirm(chosen, dialog)}
+                />
+              )}
+            </>
+          );
+        }}
+      </Loaded>
+    </PortalPage>
+  );
+}
+
+interface StaffCardProps {
+  readonly account: StaffAccount;
+  readonly own: boolean;
+  readonly onDialog: StaffScreenProps['onDialog'];
+}
+
+function StaffCard({ account, own, onDialog }: StaffCardProps) {
+  const { t } = useTranslation();
+  const headingId = useId();
+  const { id, name, status, twoFactorEnabled } = account;
+  const blocked = status === 'BLOCKED';
+  const button = (label: string, dialog: StaffDialog) => (
+    <Button variant="secondary" describedBy={headingId} onClick={() => onDialog(dialog)}>
+      {label}
+    </Button>
+  );
+  return (
+    <article className={styles.card} aria-labelledby={headingId}>
+      <h2 id={headingId}>{name}</h2>
+      <HolderDetails
+        holder={account}
+        more={[
+          {
+            term: t('portal.field.status'),
+            value: blocked ? t('portal.staff.blocked') : t('portal.staff.active'),
+          },
+          {
+            term: t('portal.staff.twoFactor'),
+            value: twoFactorEnabled
+              ? t('portal.staff.twoFactorOn')
+              : t('portal.staff.twoFactorOff'),
+          },
+        ]}
+      />
+      {/* Nobody can act on their own account (D-04). */}
+      {own ? (
+        <p>{t('portal.staff.self')}</p>
+      ) : (
+        <Actions>
+          {blocked
+            ? button(t('portal.staff.unblock'), { id, action: 'unblock' })
+            : button(t('portal.staff.block'), { id, action: 'block' })}
+          {button(t('portal.staff.changeRole'), {
+            id,
+            action: 'role',
+            assignment: assignmentOf(account),
+          })}
+          {button(t('portal.staff.resetTwoFactor'), { id, action: '2fa-reset' })}
+        </Actions>
+      )}
+    </article>
+  );
+}
+
+const CONFIRM = {
+  block: { title: 'blockTitle', text: 'blockText', button: 'block' },
+  unblock: { title: 'unblockTitle', text: 'unblockText', button: 'unblock' },
+  '2fa-reset': { title: 'resetTitle', text: 'resetText', button: 'resetTwoFactor' },
+} as const satisfies Record<AccountAction, object>;
+
+interface ConfirmDialogProps {
+  readonly action: AccountAction;
+  readonly name: string;
+  readonly onClose: () => void;
+  readonly onConfirm: () => Promise<void>;
+}
+
+function ConfirmDialog({ action, name, onClose, onConfirm }: ConfirmDialogProps) {
+  const { t } = useTranslation();
+  const form = useForm<never>([]);
+  const { title, text, button } = CONFIRM[action];
+  return (
+    <Dialog title={t(`portal.staff.${title}`)} onClose={onClose}>
+      <p>{t(`portal.staff.${text}`, { name })}</p>
+      <Form form={form} onSubmit={() => void form.submit({}, onConfirm)}>
+        <Actions>
+          <Button variant="secondary" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            type="submit"
+            variant={action === 'unblock' ? 'primary' : 'danger'}
+            pending={form.pending}
+          >
+            {t(`portal.staff.${button}`)}
+          </Button>
+        </Actions>
+      </Form>
+    </Dialog>
+  );
+}
+
+interface RoleDialogProps {
+  readonly me: StaffMe;
+  readonly name: string;
+  readonly dialog: Extract<StaffDialog, { action: 'role' }>;
+  readonly onDialog: StaffScreenProps['onDialog'];
+  readonly cities: readonly CityOption[];
+  readonly units: UnitsByCity;
+  readonly onConfirm: () => Promise<void>;
+}
+
+function RoleDialog({ me, name, dialog, onDialog, cities, units, onConfirm }: RoleDialogProps) {
+  const { t } = useTranslation();
+  const form = useForm(ASSIGNMENT_FIELDS);
+  const { assignment } = dialog;
+  const showCity = hasCity(assignment.role);
+  const close = () => onDialog(undefined);
+  return (
+    <Dialog title={t('portal.staff.changeRoleTitle')} onClose={close}>
+      <p>{t('portal.staff.changeRoleText', { name })}</p>
+      <Form
+        form={form}
+        onSubmit={() => void form.submit(checkAssignment(assignment, showCity), onConfirm)}
+      >
+        <AssignmentFields
+          value={assignment}
+          onChange={(value) => onDialog({ ...dialog, assignment: value })}
+          roles={grantableRoles(me.role)}
+          cities={cities}
+          units={units}
+          reasons={form.reasons}
+          showCity={showCity}
+        />
+        <Actions>
+          <Button variant="secondary" onClick={close}>
+            {t('common.cancel')}
+          </Button>
+          <Button type="submit" pending={form.pending}>
+            {t('portal.staff.saveRole')}
+          </Button>
+        </Actions>
+      </Form>
+    </Dialog>
+  );
+}

@@ -1,0 +1,227 @@
+import 'reflect-metadata';
+import { readFileSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { ProblemError } from '@msrp/service-kit';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { parse } from 'yaml';
+import { createGatewayApp } from './app.ts';
+import { IDENTITY_ROUTES } from './identity-routes.ts';
+import type { ForwardRequest, UpstreamResponse } from './upstream.ts';
+
+const ORIGIN = 'http://localhost:5173';
+const SAFE = { origin: ORIGIN, 'x-msrp-csrf': '1' };
+const RESIDENT = '__Host-msrp_resident=resident-token';
+const STAFF = '__Host-msrp_staff=staff-token';
+const ok: UpstreamResponse = { status: 200, contentType: 'application/json', body: '{}' };
+
+let app: NestExpressApplication;
+let base: string;
+let calls: (ForwardRequest & { to: 'geo' | 'identity' })[] = [];
+let reply: UpstreamResponse = ok;
+let identityDown = false;
+
+beforeAll(async () => {
+  app = await createGatewayApp(
+    {
+      get: (request) => {
+        calls.push({ ...request, method: 'GET', to: 'geo' });
+        return Promise.resolve(ok);
+      },
+    },
+    {
+      serviceToken: 'gateway-credential',
+      allowedOrigins: [ORIGIN],
+      trustedProxyHops: 1,
+      upstream: {
+        get: () => Promise.reject(new Error('not used')),
+        send: (request) => {
+          if (identityDown)
+            return Promise.reject(new ProblemError(502, 'UPSTREAM_UNAVAILABLE', ''));
+          calls.push({ ...request, to: 'identity' });
+          if (request.path !== '/internal/sessions/introspect') return Promise.resolve(reply);
+          const { token, accountType } = JSON.parse(request.body ?? '') as Record<string, string>;
+          const valid = token === (accountType === 'STAFF' ? 'staff-token' : 'resident-token');
+          return Promise.resolve(
+            valid ? { ...ok, body: '{"assertion":"signed"}' } : { ...ok, status: 401 },
+          );
+        },
+      },
+    },
+  );
+  await app.listen(0, '127.0.0.1');
+  base = await app.getUrl();
+});
+afterAll(() => app.close());
+beforeEach(() => {
+  calls = [];
+  reply = ok;
+  identityDown = false;
+});
+
+const call = (method: string, path: string, headers: Record<string, string> = {}, body?: string) =>
+  fetch(`${base}/api/v1${path}`, { method, headers, body, redirect: 'manual' });
+const code = async (res: Response) => ((await res.json()) as { code: string }).code;
+
+interface Operation {
+  readonly security?: Record<string, unknown>[];
+}
+const document = parse(
+  readFileSync(fileURLToPath(import.meta.resolve('@msrp/contracts/openapi.yaml')), 'utf8'),
+) as { paths: Record<string, Record<string, Operation>> };
+const operations = Object.entries(document.paths).flatMap(([path, methods]) =>
+  Object.entries(methods).map(([method, { security }]) => ({
+    route: `${method.toUpperCase()} ${path.replaceAll(/\{(\w+)\}/g, ':$1')}`,
+    method: method.toUpperCase(),
+    path: path.replaceAll(/\{\w+\}/g, '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01'),
+    scheme: security?.[0] ? Object.keys(security[0])[0] : 'none',
+  })),
+);
+
+test('the contract is not empty', () => expect(operations.length).toBeGreaterThan(30));
+
+test.each(operations)('AC-62 ROLE-02: $route is served as documented', async (operation) => {
+  const { method, path, scheme, route } = operation;
+  const isSession = scheme === 'residentSession' || scheme === 'staffSession';
+  const guest = await call(method, path, SAFE);
+  expect(guest.status).toBe(isSession ? 401 : 200);
+  calls = [];
+  await call(method, path, { ...SAFE, cookie: `${RESIDENT}; ${STAFF}` });
+  const target = route in IDENTITY_ROUTES ? 'identity' : 'geo';
+  expect(calls.at(-1)).toMatchObject({ method, path: `/api/v1${path}`, to: target });
+  expect(calls).toHaveLength(isSession ? 2 : 1);
+});
+
+test('no route is served without being documented', () => {
+  const documented = operations.map(({ route }) => route);
+  expect(Object.keys(IDENTITY_ROUTES).filter((route) => !documented.includes(route))).toEqual([]);
+});
+
+test('AC-65 ROLE-04: a session works only on its own side', async () => {
+  expect((await call('GET', '/me', { cookie: STAFF })).status).toBe(401);
+  expect((await call('GET', '/staff/me', { cookie: RESIDENT })).status).toBe(401);
+  // The right name with the token of the other side.
+  const swapped = await call('GET', '/me', { cookie: '__Host-msrp_resident=staff-token' });
+  expect(swapped.status).toBe(401);
+});
+
+test('AC-43 STF-04: a challenge cookie is not a session', async () => {
+  const res = await call('GET', '/staff/me', { cookie: '__Host-msrp_staff_challenge=staff-token' });
+  expect(await code(res)).toBe('UNAUTHENTICATED');
+});
+
+const unsafe = operations.filter(({ method }) => method !== 'GET');
+test.each(unsafe)('AC-NFR-07: $route refuses requests of other sites', async ({ method, path }) => {
+  const cookie = `${RESIDENT}; ${STAFF}`;
+  for (const headers of [
+    { cookie, origin: ORIGIN },
+    { cookie, 'x-msrp-csrf': '1' },
+    { cookie, 'x-msrp-csrf': '1', origin: 'https://evil.example' },
+    { cookie, 'x-msrp-csrf': '1', origin: 'null' },
+  ]) {
+    const res = await call(method, path, headers as Record<string, string>);
+    expect([res.status, await code(res)]).toEqual([403, 'CSRF_REJECTED']);
+  }
+  expect(calls).toEqual([]);
+});
+
+test('AC-NFR-08: identity headers of a client are replaced or dropped', async () => {
+  await call(
+    'POST',
+    '/auth/login',
+    {
+      ...SAFE,
+      'content-type': 'application/json',
+      'x-msrp-assertion': 'forged',
+      'x-msrp-service-token': 'forged',
+      'x-msrp-client-ip': '6.6.6.6',
+      'x-forwarded-for': '1.1.1.1, 9.9.9.9',
+      authorization: 'Bearer forged',
+      cookie: RESIDENT,
+    },
+    '{"email":"a@example.test"}',
+  );
+  expect(calls[0]?.headers).toEqual({
+    'x-msrp-service-token': 'gateway-credential',
+    'x-msrp-client-ip': '9.9.9.9',
+    'content-type': 'application/json',
+  });
+});
+
+test.each(['/internal/sessions/introspect', '/api/v1/internal/email-requests/1'])(
+  'AC-NFR-08: %s is not reachable',
+  async (path) => {
+    for (const variant of [path, `/api/v1/..%2f..${path}`, `/api/v1/%2e%2e/%2e%2e${path}`]) {
+      const res = await fetch(`${base}${variant}`, { method: 'POST', headers: SAFE });
+      expect(res.status).toBe(404);
+    }
+    expect(calls).toEqual([]);
+  },
+);
+
+test('AC-NFR-08: a path parameter cannot change the path', async () => {
+  // `fetch` resolves dot segments, so the request is written by hand.
+  const { hostname, port } = new URL(base);
+  const { request } = await import('node:http');
+  const status = await new Promise((resolve) => {
+    const path = '/api/v1/cities/%2e%2e/units';
+    request({ hostname, port, path }, (res) => resolve(res.statusCode)).end();
+  });
+  expect(status).toBe(400);
+  expect(calls).toEqual([]);
+});
+
+test('a GET with an empty JSON body is passed on without a body', async () => {
+  const { hostname, port } = new URL(base);
+  const status = await new Promise((resolve, reject) => {
+    const headers = { 'content-type': 'application/json', 'content-length': 0 };
+    httpRequest({ hostname, port, path: '/api/v1/auth/providers', headers }, (res) => {
+      res.resume();
+      resolve(res.statusCode);
+    })
+      .on('error', reject)
+      .end();
+  });
+  expect(status).toBe(200);
+  expect(calls.at(-1)?.body).toBeUndefined();
+});
+
+test('passes cookies, redirects and Retry-After to the browser and forbids caching', async () => {
+  reply = {
+    status: 429,
+    contentType: 'application/problem+json',
+    body: '{"code":"RATE_LIMITED"}',
+    headers: { 'retry-after': '60', 'cache-control': 'public' },
+    setCookie: ['a=1', 'b=2'],
+  };
+  const res = await call('POST', '/auth/login', SAFE);
+  expect(res.status).toBe(429);
+  expect(res.headers.get('retry-after')).toBe('60');
+  expect(res.headers.get('cache-control')).toBe('no-store');
+  expect(res.headers.getSetCookie()).toEqual(['a=1', 'b=2']);
+});
+
+test('refuses broken and oversized bodies before calling a service', async () => {
+  const headers = { ...SAFE, 'content-type': 'application/json' };
+  const broken = await call('POST', '/auth/login', headers, '{"email":');
+  expect([broken.status, await code(broken)]).toEqual([400, 'VALIDATION_FAILED']);
+  const large = await call('POST', '/auth/login', headers, `{"email":"${'a'.repeat(20_000)}"}`);
+  expect(large.status).toBe(413);
+  expect(calls).toEqual([]);
+});
+
+test('AC-NFR-10 MAP-01: maps work while identity-service is down', async () => {
+  identityDown = true;
+  expect((await call('GET', '/cities')).status).toBe(200);
+  const res = await call('GET', '/me', { cookie: RESIDENT });
+  expect([res.status, await code(res)]).toEqual([502, 'UPSTREAM_UNAVAILABLE']);
+});
+
+test('every answer forbids type guessing and does not leak its address', async () => {
+  for (const path of ['/cities', '/unknown']) {
+    const { headers } = await call('GET', path);
+    expect(headers.get('x-content-type-options')).toBe('nosniff');
+    expect(headers.get('referrer-policy')).toBe('no-referrer');
+  }
+});

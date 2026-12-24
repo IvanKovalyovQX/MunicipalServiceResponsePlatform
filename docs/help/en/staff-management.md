@@ -1,0 +1,43 @@
+---
+slug: staff-management
+title: Approving requests and managing staff
+roles: [PORTAL_ADMIN, PLATFORM_ADMIN]
+---
+
+# Approving requests and managing staff
+
+## Who you can manage
+
+| Your role | Whose requests and accounts you manage |
+| --- | --- |
+| Portal administrator | Executors and controllers of your city |
+| Platform administrator | Everyone, in every city |
+
+Nobody can change their own account.
+
+## Decide on a request
+
+1. Open **Access requests** and choose **Review**.
+2. Check the role, city and units. You can change them before you approve.
+3. Choose **Approve** or **Reject**. You can add a reason for a rejection, and the applicant will see it.
+
+After approval, the applicant gets a link to set a password. It works for 72 hours.
+
+A decision is final. A person whose request was rejected can send a new one. If someone else has already decided, you will see a message and your decision will not be applied.
+
+## Manage a staff member
+
+Open **Staff** and find the person.
+
+| Action | What happens |
+| --- | --- |
+| **Block** | The person loses access at once, and all their sessions end |
+| **Unblock** | The person can sign in again with the same password and app code |
+| **Change role** | The new role applies from the person's next action, without a new sign-in |
+| **Reset two-step verification** | All their sessions end, and the next sign-in requires a new setup |
+
+Make sure you know who is asking before you reset two-step verification, for example by calling them on a known number. An email alone is not enough.
+
+The last active platform administrator cannot be blocked or given another role.
+
+Decisions and changes are recorded in an audit log that cannot be edited.

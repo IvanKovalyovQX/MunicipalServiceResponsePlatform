@@ -2,18 +2,29 @@
   "name": "api-tests",
   "private": true,
   "type": "module",
+  "exports": {
+    "./stack": "./stack/env.ts",
+    "./services": "./stack/services.ts",
+    "./fixtures/*": "./src/fixtures/*.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p .",
-    "test:api": "playwright test"
+    "prepare:stack": "tsx --env-file=../../.env stack/prepare.ts",
+    "test:api": "pnpm prepare:stack && playwright test"
   },
   "devDependencies": {
     "@msrp/config": "workspace:*",
     "@msrp/contracts": "workspace:*",
+    "@msrp/test-kit": "workspace:*",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
+    "otpauth": "^9.6.0",
+    "pg": "^8.23.1",
     "pmtiles": "^4.5.0",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3",
     "yaml": "^2.9.1"
   }

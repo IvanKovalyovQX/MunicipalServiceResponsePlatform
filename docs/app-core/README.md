@@ -30,7 +30,7 @@ A complaint that is not resolved within 14 days becomes a priority.
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Requirements with IDs, roles, statuses, rules |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Services, data, API, events, security |
 | [TESTING.md](TESTING.md) | Strategy: unit, contract, API, Storybook |
-| [CLAUDE.md](CLAUDE.md) | Rules for Claude Code in this repository |
+| [app.md](app.md) | Rules for Claude Code in this repository |
 
 If the documents disagree about product behaviour, `REQUIREMENTS.md` wins.
 

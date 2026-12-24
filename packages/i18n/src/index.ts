@@ -3,6 +3,7 @@ import { initReactI18next } from 'react-i18next';
 import { en } from './locales/en.ts';
 import { uk } from './locales/uk.ts';
 
+export type { TFunction } from 'i18next';
 export { I18nextProvider, useTranslation } from 'react-i18next';
 
 export const LOCALES = ['uk', 'en'] as const;
@@ -30,6 +31,19 @@ export function createI18n(locale: Locale): i18n {
     resources,
     initAsync: false,
     interpolation: { escapeValue: false },
+  });
+  return instance;
+}
+
+const LOCALE_KEY = 'msrp.locale';
+
+/** The language of the page: remembered in the browser and set in `<html lang>`. */
+export function startBrowserI18n(): i18n {
+  const instance = createI18n(toLocale(localStorage.getItem(LOCALE_KEY)));
+  document.documentElement.lang = instance.language;
+  instance.on('languageChanged', (locale) => {
+    localStorage.setItem(LOCALE_KEY, locale);
+    document.documentElement.lang = locale;
   });
   return instance;
 }

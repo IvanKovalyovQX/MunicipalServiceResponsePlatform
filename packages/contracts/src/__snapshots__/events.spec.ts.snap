@@ -1,0 +1,76 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`event schemas are unchanged 1`] = `
+{
+  "citizen.deleted.v1": {
+    "additionalProperties": false,
+    "properties": {
+      "citizenId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+    },
+    "required": [
+      "citizenId",
+    ],
+    "type": "object",
+  },
+  "identity.email-requested.v1": {
+    "additionalProperties": false,
+    "properties": {
+      "emailRequestId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "kind": {
+        "enum": [
+          "email-confirmation",
+          "account-exists",
+          "password-reset",
+          "staff-account-exists",
+          "staff-request-pending",
+          "staff-password-reset",
+        ],
+      },
+    },
+    "required": [
+      "emailRequestId",
+      "kind",
+    ],
+    "type": "object",
+  },
+  "staff.access-decided.v1": {
+    "additionalProperties": false,
+    "properties": {
+      "accessRequestId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "decision": {
+        "enum": [
+          "APPROVED",
+          "REJECTED",
+        ],
+      },
+    },
+    "required": [
+      "accessRequestId",
+      "decision",
+    ],
+    "type": "object",
+  },
+  "staff.blocked.v1": {
+    "additionalProperties": false,
+    "properties": {
+      "staffId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+    },
+    "required": [
+      "staffId",
+    ],
+    "type": "object",
+  },
+}
+`;

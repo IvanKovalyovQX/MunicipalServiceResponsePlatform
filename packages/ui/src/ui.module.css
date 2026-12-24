@@ -14,14 +14,35 @@
 }
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.5rem 1rem;
   padding: 0.5rem 1rem;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 .brand {
+  font-weight: 700;
+}
+.header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+}
+.header .brand a {
+  color: inherit;
+  text-decoration: none;
+}
+.headerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+}
+.headerLinks a[aria-current='page'] {
+  color: var(--ink);
   font-weight: 700;
 }
 .languages {

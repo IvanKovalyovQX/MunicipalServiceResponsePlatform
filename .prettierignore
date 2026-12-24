@@ -1,5 +1,6 @@
 .claude/
 docs/
+reviews/
 pnpm-lock.yaml
 **/generated/
 **/test/fixtures/

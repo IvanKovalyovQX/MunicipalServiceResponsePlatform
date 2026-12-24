@@ -1,0 +1,195 @@
+import { useId, type ReactNode } from 'react';
+import styles from './form.module.css';
+
+interface FieldProps {
+  readonly label: string;
+  readonly hint?: string;
+  readonly error?: string;
+}
+
+/** Links the hint and the error to the control; `data-invalid` is where the focus goes. */
+function useField({ hint, error }: FieldProps) {
+  const id = useId();
+  const ids = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
+  return {
+    id,
+    control: {
+      id,
+      'aria-describedby': ids || undefined,
+      'aria-invalid': error ? true : undefined,
+      'data-invalid': error ? true : undefined,
+    },
+  };
+}
+
+function Notes({ id, hint, error }: { id: string; hint?: string; error?: string }) {
+  return (
+    <>
+      {hint && (
+        <p id={`${id}-hint`} className={styles.hint}>
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className={styles.fieldError}>
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+export interface TextFieldProps extends FieldProps {
+  readonly name: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly type?: 'text' | 'email' | 'password';
+  readonly autoComplete?: string;
+  readonly inputMode?: 'numeric' | 'text';
+  readonly optional?: boolean;
+  readonly multiline?: boolean;
+}
+
+export function TextField(props: TextFieldProps) {
+  const { label, hint, error, name, value, onChange, type = 'text' } = props;
+  const { id, control } = useField(props);
+  const shared = {
+    ...control,
+    name,
+    value,
+    required: !props.optional,
+    autoComplete: props.autoComplete ?? 'off',
+    className: styles.input,
+  };
+  return (
+    <div className={styles.field}>
+      <label htmlFor={id}>{label}</label>
+      {props.multiline ? (
+        <textarea {...shared} rows={4} onChange={(event) => onChange(event.target.value)} />
+      ) : (
+        <input
+          {...shared}
+          type={type}
+          inputMode={props.inputMode}
+          autoCapitalize={type === 'text' ? undefined : 'none'}
+          spellCheck={type === 'text' ? undefined : false}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+      <Notes id={id} hint={hint} error={error} />
+    </div>
+  );
+}
+
+export interface Option {
+  readonly value: string;
+  readonly label: string;
+}
+
+export interface SelectFieldProps extends FieldProps {
+  readonly name: string;
+  readonly value: string;
+  readonly options: readonly Option[];
+  /** Shown while nothing is chosen. */
+  readonly placeholder: string;
+  readonly onChange: (value: string) => void;
+}
+
+export function SelectField(props: SelectFieldProps) {
+  const { label, hint, error, name, value, options, placeholder, onChange } = props;
+  const { id, control } = useField(props);
+  return (
+    <div className={styles.field}>
+      <label htmlFor={id}>{label}</label>
+      <select
+        {...control}
+        className={styles.input}
+        name={name}
+        value={value}
+        required
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="" disabled>
+          {placeholder}
+        </option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <Notes id={id} hint={hint} error={error} />
+    </div>
+  );
+}
+
+export interface CheckboxProps extends FieldProps {
+  readonly name: string;
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+}
+
+export function Checkbox(props: CheckboxProps) {
+  const { label, hint, error, name, checked, onChange } = props;
+  const { id, control } = useField(props);
+  return (
+    <div className={styles.field}>
+      <label className={styles.check}>
+        <input
+          {...control}
+          type="checkbox"
+          name={name}
+          checked={checked}
+          required
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <span>{label}</span>
+      </label>
+      <Notes id={id} hint={hint} error={error} />
+    </div>
+  );
+}
+
+export interface CheckboxGroupProps extends FieldProps {
+  readonly name: string;
+  readonly options: readonly Option[];
+  readonly values: readonly string[];
+  readonly onChange: (values: string[]) => void;
+  /** Shown instead of the options, for example while they are loading. */
+  readonly children?: ReactNode;
+}
+
+export function CheckboxGroup(props: CheckboxGroupProps) {
+  const { label, hint, error, name, options, values, onChange, children } = props;
+  const { id, control } = useField(props);
+  return (
+    <fieldset className={styles.group} aria-describedby={control['aria-describedby']}>
+      <legend>{label}</legend>
+      <Notes id={id} hint={hint} error={error} />
+      {children ?? (
+        <div className={styles.options}>
+          {options.map(({ value, label: text }, index) => (
+            <label key={value} className={styles.check}>
+              <input
+                type="checkbox"
+                name={name}
+                value={value}
+                checked={values.includes(value)}
+                aria-describedby={index === 0 && error ? `${id}-error` : undefined}
+                data-invalid={index === 0 && error ? true : undefined}
+                onChange={(event) =>
+                  onChange(
+                    event.target.checked
+                      ? [...values, value]
+                      : values.filter((other) => other !== value),
+                  )
+                }
+              />
+              <span>{text}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </fieldset>
+  );
+}

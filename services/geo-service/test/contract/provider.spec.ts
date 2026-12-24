@@ -49,14 +49,14 @@ beforeAll(async () => {
 });
 afterAll(() => app.close());
 
-test('geo-service honours the api-gateway contract', { timeout: 30_000 }, async () => {
+test('geo-service honours the contracts of its consumers', { timeout: 30_000 }, async () => {
   const { port } = (app.getHttpServer() as { address(): AddressInfo }).address();
   await new Verifier({
     provider: 'geo-service',
     providerBaseUrl: `http://127.0.0.1:${port}`,
-    pactUrls: [
-      fileURLToPath(new URL('../../../../pacts/api-gateway-geo-service.json', import.meta.url)),
-    ],
+    pactUrls: ['api-gateway', 'identity-service'].map((consumer) =>
+      fileURLToPath(new URL(`../../../../pacts/${consumer}-geo-service.json`, import.meta.url)),
+    ),
     stateHandlers: {
       'a published city exists': () => Promise.resolve(),
       'the city does not exist': () => Promise.resolve(),

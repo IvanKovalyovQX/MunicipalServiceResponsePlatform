@@ -48,3 +48,54 @@ test('reports an unreachable service', async () => {
     status: 502,
   });
 });
+
+test('sends the method, body and chosen headers', async () => {
+  const upstream = await serve((req, res) => {
+    let body = '';
+    req.on('data', (chunk: Buffer) => (body += chunk.toString()));
+    req.on('end', () => res.end(JSON.stringify([req.method, req.headers['x-test'], body])));
+  });
+  const response = await upstream.send({
+    ...request,
+    method: 'PATCH',
+    headers: { 'x-test': 'yes' },
+    body: '{"locale":"en"}',
+  });
+  expect(JSON.parse(response.body)).toEqual(['PATCH', 'yes', '{"locale":"en"}']);
+});
+
+test('passes redirects, every cookie and Retry-After, and drops other headers', async () => {
+  const upstream = await serve((_req, res) => {
+    res
+      .writeHead(302, {
+        location: '/next',
+        'retry-after': '90',
+        'set-cookie': ['a=1; Expires=Thu, 24 Dec 2026 10:00:00 GMT', 'b=2'],
+        'x-internal': 'secret',
+      })
+      .end();
+  });
+  const response = await upstream.send({ ...request, method: 'GET' });
+  expect(response).toMatchObject({
+    status: 302,
+    headers: { location: '/next', 'retry-after': '90' },
+    setCookie: ['a=1; Expires=Thu, 24 Dec 2026 10:00:00 GMT', 'b=2'],
+  });
+  expect(response.headers).not.toHaveProperty('x-internal');
+});
+
+test.each([
+  [501, 'application/problem+json', 501],
+  [503, 'application/problem+json', 503],
+  [503, 'text/html', 502],
+  [500, 'application/problem+json', 502],
+])('answers %i %s with %i', async (status, type, expected) => {
+  const upstream = await serve((_req, res) => {
+    res.writeHead(status, { 'content-type': type }).end('{}');
+  });
+  const answered = await upstream.send({ ...request, method: 'POST' }).then(
+    (response) => response.status,
+    (error: { status: number }) => error.status,
+  );
+  expect(answered).toBe(expected);
+});

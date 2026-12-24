@@ -9,9 +9,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     command: postgres -c shared_buffers=512MB -c work_mem=32MB -c max_wal_size=2GB
     ports: ['127.0.0.1:${POSTGRES_PORT}:5432']
-    volumes:
-      - postgres:/var/lib/postgresql
-      - ./postgres-init.sql:/docker-entrypoint-initdb.d/20-msrp.sql:ro
+    volumes: ['postgres:/var/lib/postgresql']
     healthcheck:
       # TCP, because the init-time server listens on the socket only.
       test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', '${POSTGRES_USER}']

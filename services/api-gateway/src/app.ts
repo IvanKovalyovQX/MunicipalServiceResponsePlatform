@@ -1,23 +1,48 @@
 import { correlationMiddleware, ProblemFilter } from '@msrp/service-kit';
-import { Module, type INestApplication } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { NextFunction, Request, Response } from 'express';
+import { CsrfGuard } from './csrf.guard.ts';
 import { GEO_UPSTREAM, GeoController } from './geo.controller.ts';
 import { HealthController } from './health.controller.ts';
-import type { Upstream } from './upstream.ts';
+import {
+  IDENTITY_OPTIONS,
+  IdentityController,
+  type IdentityOptions,
+} from './identity.controller.ts';
+import type { ReadUpstream } from './upstream.ts';
 
 @Module({})
 class GatewayModule {}
 
-export async function createGatewayApp(geo: Upstream): Promise<INestApplication> {
-  const app = await NestFactory.create(
+/** Without `identity` the gateway serves public map data only. */
+export async function createGatewayApp(
+  geo: ReadUpstream,
+  identity?: IdentityOptions,
+): Promise<NestExpressApplication> {
+  const app = await NestFactory.create<NestExpressApplication>(
     {
       module: GatewayModule,
-      controllers: [GeoController, HealthController],
-      providers: [{ provide: GEO_UPSTREAM, useValue: geo }],
+      controllers: [GeoController, HealthController, ...(identity ? [IdentityController] : [])],
+      providers: [
+        { provide: GEO_UPSTREAM, useValue: geo },
+        ...(identity ? [{ provide: IDENTITY_OPTIONS, useValue: identity }] : []),
+      ],
     },
-    { logger: ['error', 'warn'] },
+    { logger: ['error', 'warn'], bodyParser: false },
   );
+  app.disable('x-powered-by');
+  app.set('trust proxy', identity?.trustedProxyHops ?? 0);
   app.use(correlationMiddleware('api-gateway'));
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
+  // Small on purpose: oversized input is refused before any password is hashed.
+  app.useBodyParser('json', { limit: '16kb' });
+  app.useGlobalGuards(new CsrfGuard(identity?.allowedOrigins ?? []));
   app.useGlobalFilters(new ProblemFilter());
   return app;
 }

@@ -9,7 +9,9 @@ import { parse } from 'yaml';
 type Schemas = components['schemas'];
 
 const file = fileURLToPath(import.meta.resolve('@msrp/contracts/openapi.yaml'));
-const document = parse(readFileSync(file, 'utf8')) as object;
+export const document = parse(readFileSync(file, 'utf8')) as {
+  paths: Record<string, Record<string, { security?: object[] }>>;
+};
 const ajv = new Ajv2020({ strict: false, allErrors: true });
 addFormats(ajv);
 ajv.addSchema({ ...document, $id: 'api' });

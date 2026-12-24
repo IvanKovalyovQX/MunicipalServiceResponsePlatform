@@ -1,1 +1,4 @@
-{ "extends": "@msrp/config/tsconfig/base.json", "include": ["src", "playwright.config.ts"] }
+{
+  "extends": "@msrp/config/tsconfig/base.json",
+  "include": ["src", "stack", "playwright.config.ts"]
+}

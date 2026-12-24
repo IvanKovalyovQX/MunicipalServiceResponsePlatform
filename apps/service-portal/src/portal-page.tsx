@@ -1,0 +1,58 @@
+import type { Locale, StaffRole } from '@msrp/contracts';
+import { toLocale, useTranslation } from '@msrp/i18n';
+import { AppHeader, HeaderLinks, LanguageSwitch, PageLayout } from '@msrp/ui';
+import type { ComponentProps } from 'react';
+import { Link, NavLink } from 'react-router';
+import { menuFor, type PortalPath } from './access.ts';
+
+const TITLES = {
+  '/': 'portal.home.title',
+  '/requests': 'portal.requests.title',
+  '/staff': 'portal.staff.title',
+} as const satisfies Record<PortalPath, string>;
+
+export interface PortalHeaderProps {
+  /** Absent before sign-in: then there is no menu. */
+  readonly role?: StaffRole;
+  /** Saves the language to the account. */
+  readonly onLanguage?: (locale: Locale) => void;
+}
+
+export function PortalHeader({ role, onLanguage }: PortalHeaderProps) {
+  const { t, i18n } = useTranslation();
+  return (
+    <AppHeader name={<Link to="/">{t('portal.name')}</Link>}>
+      {role && (
+        <HeaderLinks label={t('portal.menu')}>
+          {menuFor(role).map((path) => (
+            <NavLink key={path} to={path} end>
+              {t(TITLES[path])}
+            </NavLink>
+          ))}
+        </HeaderLinks>
+      )}
+      <LanguageSwitch
+        label={t('app.language')}
+        value={toLocale(i18n.language)}
+        onChange={(language) => {
+          void i18n.changeLanguage(language);
+          onLanguage?.(language);
+        }}
+      />
+    </AppHeader>
+  );
+}
+
+export type PortalPageProps = PortalHeaderProps &
+  Omit<ComponentProps<typeof PageLayout>, 'header' | 'appName'>;
+
+export function PortalPage({ role, onLanguage, ...page }: PortalPageProps) {
+  const { t } = useTranslation();
+  return (
+    <PageLayout
+      {...page}
+      header={<PortalHeader role={role} onLanguage={onLanguage} />}
+      appName={t('portal.name')}
+    />
+  );
+}

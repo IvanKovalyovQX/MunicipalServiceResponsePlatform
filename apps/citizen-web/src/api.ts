@@ -1,22 +1,9 @@
-import type { City, District, Problem, ProblemCode } from '@msrp/contracts';
+import type { AuthProviders, City, District, Locale, Me, RegisterRequest } from '@msrp/contracts';
+import { ApiError, HttpClient } from '@msrp/ui/http';
 
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: ProblemCode | undefined,
-  ) {
-    super(`API responded with ${status}`);
-  }
-}
+export { ApiError };
 
-interface PageOf<T> {
-  readonly items: T[];
-  readonly nextCursor: string | null;
-}
-
-export class ApiClient {
-  constructor(private readonly origin = '') {}
-
+export class ApiClient extends HttpClient {
   listCities(signal?: AbortSignal): Promise<City[]> {
     return this.all<City>('/cities', signal);
   }
@@ -25,20 +12,53 @@ export class ApiClient {
     return this.all<District>(`/cities/${encodeURIComponent(cityId)}/districts`, signal);
   }
 
-  private async all<T>(path: string, signal?: AbortSignal): Promise<T[]> {
-    const items: T[] = [];
-    let cursor: string | null = null;
-    do {
-      const query: string = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
-      const res = await fetch(`${this.origin}/api/v1${path}${query}`, { signal });
-      if (!res.ok) {
-        const problem = (await res.json().catch(() => null)) as Problem | null;
-        throw new ApiError(res.status, problem?.code);
-      }
-      const page = (await res.json()) as PageOf<T>;
-      items.push(...page.items);
-      cursor = page.nextCursor;
-    } while (cursor);
-    return items;
+  listProviders(signal?: AbortSignal): Promise<AuthProviders> {
+    return this.json('GET', '/auth/providers', { signal });
+  }
+
+  /** The signed-in resident, or null for a guest. */
+  async getMe(signal?: AbortSignal): Promise<Me | null> {
+    try {
+      return await this.json<Me>('GET', '/me', { signal });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) return null;
+      throw error;
+    }
+  }
+
+  saveLocale(locale: Locale): Promise<Me> {
+    return this.json('PATCH', '/me', { body: { locale } });
+  }
+
+  deleteAccount(): Promise<void> {
+    return this.send('DELETE', '/me');
+  }
+
+  register(request: RegisterRequest): Promise<void> {
+    return this.send('POST', '/auth/register', request);
+  }
+
+  resendConfirmation(email: string): Promise<void> {
+    return this.send('POST', '/auth/email/resend', { email });
+  }
+
+  confirmEmail(token: string, password: string): Promise<{ returnTo: string }> {
+    return this.json('POST', '/auth/email/confirm', { body: { token, password } });
+  }
+
+  signIn(email: string, password: string): Promise<Me> {
+    return this.json('POST', '/auth/login', { body: { email, password } });
+  }
+
+  signOut(): Promise<void> {
+    return this.send('POST', '/auth/logout');
+  }
+
+  forgotPassword(email: string): Promise<void> {
+    return this.send('POST', '/auth/password/forgot', { email });
+  }
+
+  resetPassword(token: string, password: string): Promise<void> {
+    return this.send('POST', '/auth/password/reset', { token, password });
   }
 }

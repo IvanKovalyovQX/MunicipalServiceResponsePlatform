@@ -1,0 +1,4 @@
+{
+  "extends": "@msrp/config/tsconfig/service.json",
+  "include": ["src", "test", "vitest.config.ts"]
+}

@@ -4,20 +4,26 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./app": "./src/app/index.ts",
+    "./http": "./src/http.ts",
     "./tokens.css": "./src/tokens.css"
   },
   "scripts": {
     "storybook": "storybook dev -p 6006 --no-open",
     "build:storybook": "storybook build --quiet",
     "typecheck": "tsc -p .",
+    "test:unit": "vitest run src",
     "test:storybook": "pnpm build:storybook && node .storybook/run-tests.mjs"
+  },
+  "dependencies": {
+    "@msrp/contracts": "workspace:*",
+    "@msrp/i18n": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0"
   },
   "devDependencies": {
     "@msrp/config": "workspace:*",
-    "@msrp/i18n": "workspace:*",
     "@storybook/addon-a11y": "^10.6.11",
     "@storybook/react-vite": "^10.6.11",
     "@storybook/test-runner": "^0.26.1",
@@ -30,6 +36,7 @@
     "react-dom": "^19.3.1",
     "storybook": "^10.6.11",
     "typescript": "~6.0.3",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }

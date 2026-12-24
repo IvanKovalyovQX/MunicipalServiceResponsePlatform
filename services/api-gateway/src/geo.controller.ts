@@ -1,14 +1,14 @@
 import { CORRELATION_HEADER } from '@msrp/service-kit';
 import { Controller, Get, Inject, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import type { Upstream } from './upstream.ts';
+import type { ReadUpstream } from './upstream.ts';
 
 export const GEO_UPSTREAM = Symbol('GEO_UPSTREAM');
 
 /** Lists every geo route explicitly, so a new internal endpoint is not exposed by accident. */
 @Controller('api/v1')
 export class GeoController {
-  constructor(@Inject(GEO_UPSTREAM) private readonly geo: Upstream) {}
+  constructor(@Inject(GEO_UPSTREAM) private readonly geo: ReadUpstream) {}
 
   @Get(['cities', 'cities/:cityId/districts'])
   async forward(@Req() req: Request, @Res() res: Response): Promise<void> {

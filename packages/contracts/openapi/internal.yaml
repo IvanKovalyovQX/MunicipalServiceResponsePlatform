@@ -1,0 +1,101 @@
+openapi: 3.1.0
+info:
+  title: MSRP internal API
+  version: 0.1.0
+  description: Calls between services. api-gateway never routes these paths.
+security: [{ serviceToken: [] }]
+paths:
+  /internal/sessions/introspect:
+    post:
+      operationId: introspectSession
+      summary: Exchange a session token for a short-lived signed assertion. Called by api-gateway
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IntrospectRequest' }
+      responses:
+        '200':
+          description: The session is valid
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntrospectResult' }
+        '401': { description: No valid session or no valid service credential }
+  /internal/email-requests/{id}:
+    get:
+      operationId: getEmailRequest
+      summary: What to send for an email request. Called by notification-service
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { $ref: '#/components/responses/Notice' }
+        '401': { description: No valid service credential }
+        '410': { description: 'Unknown, cancelled, used or expired: do not send' }
+  /internal/access-requests/{id}/notice:
+    get:
+      operationId: getAccessRequestNotice
+      summary: What to send for an access decision. Called by notification-service
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { $ref: '#/components/responses/Notice' }
+        '401': { description: No valid service credential }
+        '410': { description: 'Unknown, undecided, cancelled, used or expired: do not send' }
+components:
+  securitySchemes:
+    serviceToken: { type: apiKey, in: header, name: x-msrp-service-token }
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Notice:
+      description: Recipient and content values. Never log this response
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Notice' }
+  schemas:
+    AccountType:
+      type: string
+      enum: [RESIDENT, STAFF]
+    IntrospectRequest:
+      type: object
+      additionalProperties: false
+      required: [token, accountType, audience]
+      properties:
+        token: { type: string }
+        accountType: { $ref: '#/components/schemas/AccountType' }
+        audience: { description: The service that will receive the assertion, type: string }
+    IntrospectResult:
+      type: object
+      additionalProperties: false
+      required: [assertion]
+      properties:
+        assertion: { type: string }
+    EmailTemplate:
+      type: string
+      enum:
+        - email-confirmation
+        - account-exists
+        - password-reset
+        - staff-access-approved
+        - staff-access-rejected
+        - staff-account-exists
+        - staff-request-pending
+        - staff-password-reset
+    Notice:
+      type: object
+      additionalProperties: false
+      required: [template, recipient, locale, links]
+      properties:
+        template: { $ref: '#/components/schemas/EmailTemplate' }
+        recipient: { type: string }
+        locale: { type: string, enum: [uk, en] }
+        links:
+          type: object
+          additionalProperties: false
+          properties:
+            primary: { type: string, format: uri }
+            secondary: { type: string, format: uri }
+        linkValidHours: { type: integer }
+        reason: { type: string }

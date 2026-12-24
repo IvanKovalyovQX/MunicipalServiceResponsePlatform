@@ -1,23 +1,26 @@
-import { createI18n, I18nextProvider, toLocale } from '@msrp/i18n';
+import { I18nextProvider, startBrowserI18n } from '@msrp/i18n';
+import { watchLinkToken } from '@msrp/ui/app';
 import '@msrp/ui/tokens.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import {
+  AccountPage,
+  CheckEmailPage,
+  ConfirmEmailPage,
+  ForgotPasswordPage,
+  RegisterPage,
+  ResetPasswordPage,
+  SignInPage,
+} from './account-pages.tsx';
 import { ApiError } from './api.ts';
+import { AppShell } from './app-shell.tsx';
 import { CityPage, DistrictPage, HomePage, NotFoundPage } from './pages.tsx';
 
-const LOCALE_KEY = 'msrp.locale';
-const i18n = createI18n(toLocale(localStorage.getItem(LOCALE_KEY)));
-const applyLocale = (locale: string) => {
-  document.documentElement.lang = locale;
-  document.title = i18n.t('app.name');
-};
-applyLocale(i18n.language);
-i18n.on('languageChanged', (locale) => {
-  localStorage.setItem(LOCALE_KEY, locale);
-  applyLocale(locale);
-});
+const i18n = startBrowserI18n();
+watchLinkToken();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,10 +33,22 @@ const queryClient = new QueryClient({
 });
 
 const router = createBrowserRouter([
-  { path: '/', element: <HomePage /> },
-  { path: '/cities/:cityId', element: <CityPage /> },
-  { path: '/cities/:cityId/districts/:districtId', element: <DistrictPage /> },
-  { path: '*', element: <NotFoundPage /> },
+  {
+    element: <AppShell />,
+    children: [
+      { path: '/', element: <HomePage /> },
+      { path: '/cities/:cityId', element: <CityPage /> },
+      { path: '/cities/:cityId/districts/:districtId', element: <DistrictPage /> },
+      { path: '/sign-in', element: <SignInPage /> },
+      { path: '/register', element: <RegisterPage /> },
+      { path: '/check-email', element: <CheckEmailPage /> },
+      { path: '/confirm-email', element: <ConfirmEmailPage /> },
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/reset-password', element: <ResetPasswordPage /> },
+      { path: '/account', element: <AccountPage /> },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
 ]);
 
 const root = document.getElementById('root');

@@ -17,6 +17,10 @@ flowchart TB
     GW --> MED[media-service]
     GW --> ANL[analytics-service]
 
+    ID -. HTTP .-> GEO
+    ID --> REDIS[(Redis)]
+    ID -. OIDC .-> GOOGLE[Google]
+    NOT -. HTTP .-> ID
     CMP -. HTTP .-> GEO
     CMP -. HTTP .-> CAT
     CMP -. HTTP .-> MED
@@ -55,8 +59,8 @@ flowchart TB
 
 | Service | Owns |
 |---|---|
-| `api-gateway` | Single entry point, session check, rate limits. No business logic |
-| `identity-service` | Residents, staff, access requests, roles, 2FA, sessions |
+| `api-gateway` | Single entry point, session check. No business logic |
+| `identity-service` | Residents, staff, access requests, roles, 2FA, sessions, attempt limits |
 | `geo-service` | Cities, districts, objects, OSM import, address search |
 | `catalog-service` | Categories, departments, units, routes, settings, help articles |
 | `complaint-service` | Complaints, statuses, deadlines, log, subscriptions, moderation |
@@ -95,11 +99,15 @@ msrp/
 │   ├── contracts/       # OpenAPI, event schemas, generated types
 │   ├── map/             # shared map components
 │   ├── i18n/            # uk, en
+│   ├── service-kit/     # shared service code: errors, logs, clock, session assertion
+│   ├── test-kit/        # broker spaces and outages for integration tests
 │   └── config/          # eslint, tsconfig, prettier
 ├── tests/
-│   └── api/             # Playwright API
+│   ├── api/             # Playwright API
+│   └── e2e/             # three browser journeys
 ├── tools/
-│   └── osm-import/
+│   ├── osm-import/
+│   └── google-double/   # stand-in for Google in development and tests
 ├── infra/
 │   ├── compose/
 │   └── k8s/
@@ -120,12 +128,24 @@ src/
 ## 5. Data
 
 ### identity-service
-- `citizen`: id, email, email_verified_at, password_hash?, locale, deleted_at?
+- `citizen`: id, email?, email_verified_at?, password_hash?, locale?, created_at, deleted_at?
 - `citizen_identity`: citizen_id, provider (`google`, `diia`), subject
-- `staff`: id, email, password_hash, name, status, totp_secret (encrypted)
-- `staff_role`: staff_id, role, city_id?, unit_id?
-- `access_request`: id, form data, status, decided_by?, decided_at?
-- `session`: id, account_id, account_type, expires_at, revoked_at?
+- `staff`: id, email, password_hash?, name, status, locale, totp_secret? (encrypted), totp_key_id?, totp_enrolled_at?, totp_last_step?, created_at
+- `staff_role`: staff_id, role, city_id?, unit_id?; one role per staff member, one row per unit
+- `recovery_code`: staff_id, code_hash, used_at?
+- `access_request`: id, form data, locale, status, reason?, decided_by?, decided_at?
+- `session`: id, token_hash, account_id, account_type, last_seen_at, expires_at, revoked_at?
+- `auth_challenge`: the step between the password and the second factor
+- `email_request`: one-time links and account notices; the token itself is not stored
+- `staff_audit_log`: actor_id?, subject, action, old and new value; append-only, enforced by the database
+- `outbox`
+
+Until `catalog-service` exists, `identity-service` serves the list of units: five departments in every active district, with permanent IDs that the catalog takes over.
+
+### notification-service
+- `delivery`: event_id, kind, reference_id, status, attempts, next_attempt_at, last_error_code, sent_at?, correlation_id, created_at
+
+It stores no address, link or text of an email.
 
 ### geo-service
 - `city`: id, name (uk, en), timezone, boundary, status
@@ -210,9 +230,12 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/auth/register`, `/auth/login`, `/auth/logout` | Account |
+| POST | `/auth/email/confirm`, `/auth/email/resend` | Email confirmation |
+| POST | `/auth/password/forgot`, `/auth/password/reset` | Password recovery |
+| GET | `/auth/providers` | Enabled sign-in providers |
 | GET | `/auth/google`, `/auth/google/callback` | Google sign-in |
 | POST | `/auth/diia` | Stub, `501` |
-| GET | `/cities`, `/cities/{id}/districts` | Cities and districts |
+| GET | `/cities`, `/cities/{id}/districts`, `/cities/{id}/units` | Cities, districts and units |
 | GET | `/objects/{id}`, `/objects/search` | Objects |
 | GET | `/objects/{id}/complaints` | Public history |
 | GET | `/cities/{id}/categories` | Categories |
@@ -222,15 +245,22 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | GET | `/me/complaints` | My complaints, `objectId` filter |
 | PUT | `/complaints/{id}/subscription` | "I have the same problem" |
 | POST | `/complaints/{id}/reopen` | Reopen |
-| DELETE | `/me` | Delete the account |
+| GET, PATCH, DELETE | `/me` | Profile, language, account deletion |
 
 ### Portal
 
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/staff/access-requests` | Request access |
+| GET | `/staff/access-requests` | Requests waiting for a decision |
 | POST | `/staff/access-requests/{id}/decision` | Decide on a request |
-| POST | `/staff/auth/login`, `/staff/auth/2fa` | Sign-in |
+| POST | `/staff/auth/login`, `/staff/auth/2fa`, `/staff/auth/logout` | Sign-in and sign-out |
+| POST | `/staff/auth/2fa/setup`, `/staff/auth/2fa/confirm`, `/staff/auth/2fa/recovery-codes/acknowledge` | 2FA setup |
+| POST | `/staff/auth/password/forgot`, `/staff/auth/password/reset` | Password setting and recovery |
+| GET, PATCH | `/staff/me` | Profile, language |
+| GET | `/staff/accounts` | Staff the caller can manage |
+| POST | `/staff/accounts/{id}/block`, `/staff/accounts/{id}/unblock`, `/staff/accounts/{id}/2fa-reset` | Access of a staff member |
+| PUT | `/staff/accounts/{id}/role` | Role and units |
 | GET | `/staff/complaints` | Queue |
 | POST | `/staff/complaints/{id}/take` | Take |
 | POST | `/staff/complaints/{id}/release` | Return to the queue |
@@ -253,6 +283,8 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 - `POST /complaints` requires an `Idempotency-Key` header.
 - Status changes require `version`. A mismatch returns `409`.
 - There is no endpoint for setting an arbitrary status.
+- Every request that changes data needs an allowed `Origin` and the header `x-msrp-csrf: 1`.
+- Addresses under `/internal` are for services only. The gateway does not route them, and each calling service has its own credential.
 
 | Code | HTTP | When |
 |---|---|---|
@@ -263,6 +295,16 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | `DAILY_LIMIT_REACHED` | 429 | The complaint limit is exceeded |
 | `MEDIA_LIMIT_EXCEEDED` | 422 | File limits are violated |
 | `CATEGORY_DISABLED` | 422 | The category is disabled |
+| `VALIDATION_FAILED` | 400 | A field is wrong; `errors` names it |
+| `PASSWORD_REJECTED` | 422 | The password is too short, too long or common |
+| `INVALID_CREDENTIALS` | 401 | Wrong email, password or code |
+| `UNAUTHENTICATED` | 401 | There is no valid session |
+| `FORBIDDEN` | 403 | The role, city or unit does not allow it |
+| `CSRF_REJECTED` | 403 | The request did not come from the application |
+| `REAUTH_REQUIRED` | 403 | Account deletion needs a recent sign-in |
+| `TOKEN_INVALID` | 400 | A link or sign-in step has expired or was used |
+| `CONFLICT` | 409 | Somebody else has already made the change |
+| `RATE_LIMITED` | 429 | Too many attempts; see `Retry-After` |
 
 ## 9. Events
 
@@ -286,11 +328,13 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | `complaint.overdue.v1` | analytics |
 | `media.ready.v1`, `media.failed.v1` | complaint |
 | `staff.blocked.v1`, `citizen.deleted.v1` | complaint |
-| `staff.access-decided.v1` | notification |
+| `staff.access-decided.v1`, `identity.email-requested.v1` | notification |
 | `catalog.changed.v1`, `geo.changed.v1` | analytics |
 | `threshold.exceeded.v1` | notification |
 
 Events contain no email addresses or complaint text. `notification-service` gets the address from `identity-service` by ID at the time of sending. An incompatible change to an event requires a new version.
+
+A temporary failure never sends a message to the dead-letter queue: `notification-service` stores the delivery and retries it for up to 24 hours. Only a message that can never be processed goes there.
 
 ## 10. Resolution deadline
 
