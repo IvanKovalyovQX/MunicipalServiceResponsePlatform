@@ -96,7 +96,7 @@ test('AC-35 AC-38 AC-46 STF-03: a portal admin approves for own city only', asyn
     name: 'Petro Koval',
     role: 'EXECUTOR',
     city: { id: CITY_A },
-    units: [unit],
+    units: [{ ...unit, state: 'ACTIVE' }],
   });
 });
 

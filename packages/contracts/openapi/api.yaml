@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.3.0
+  version: 0.4.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -46,7 +46,7 @@ paths:
   /cities/{cityId}/units:
     get:
       operationId: listUnits
-      summary: Units of a city that staff can belong to
+      summary: Active units of a city that staff can belong to. Served by catalog-service
       security: []
       parameters:
         - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -58,6 +58,25 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UnitPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /cities/{cityId}/categories:
+    get:
+      operationId: listCategories
+      summary: Complaint categories of a city, in their order. Served by catalog-service
+      security: []
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of categories
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryPage' }
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -1019,6 +1038,38 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/Unit' } }
         nextCursor: { type: [string, 'null'] }
+    StaffUnit:
+      description: >-
+        A unit that a person holds or asked for. Every stored unit is listed, whatever is known
+        about it: name and districtId are absent when the unit is not known.
+      type: object
+      additionalProperties: false
+      required: [id, state]
+      properties:
+        id: { type: string, format: uuid }
+        state: { $ref: '#/components/schemas/UnitState' }
+        districtId: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+    UnitState:
+      description: INACTIVE units get no new staff. UNCHECKED means that the catalog did not answer
+      type: string
+      enum: [ACTIVE, INACTIVE, UNCHECKED]
+    Category:
+      type: object
+      additionalProperties: false
+      required: [id, name, examples, enabled]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        examples: { $ref: '#/components/schemas/LocalizedText' }
+        enabled: { description: New complaints can use it, type: boolean }
+    CategoryPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Category' } }
+        nextCursor: { type: [string, 'null'] }
     CreateAccessRequest:
       type: object
       additionalProperties: false
@@ -1040,7 +1091,7 @@ components:
         email: { type: string }
         city: { oneOf: [{ $ref: '#/components/schemas/CityRef' }, { type: 'null' }] }
         role: { $ref: '#/components/schemas/StaffRole' }
-        units: { type: array, items: { $ref: '#/components/schemas/Unit' } }
+        units: { type: array, items: { $ref: '#/components/schemas/StaffUnit' } }
         locale: { $ref: '#/components/schemas/Locale' }
         status: { $ref: '#/components/schemas/AccessRequestStatus' }
         createdAt: { type: string, format: date-time }
@@ -1103,7 +1154,7 @@ components:
         email: { type: string }
         role: { $ref: '#/components/schemas/StaffRole' }
         city: { oneOf: [{ $ref: '#/components/schemas/CityRef' }, { type: 'null' }] }
-        units: { type: array, items: { $ref: '#/components/schemas/Unit' } }
+        units: { type: array, items: { $ref: '#/components/schemas/StaffUnit' } }
         locale: { $ref: '#/components/schemas/Locale' }
         session: { $ref: '#/components/schemas/StaffSession' }
     StaffSession:
@@ -1137,7 +1188,7 @@ components:
         status: { $ref: '#/components/schemas/StaffStatus' }
         role: { $ref: '#/components/schemas/StaffRole' }
         city: { oneOf: [{ $ref: '#/components/schemas/CityRef' }, { type: 'null' }] }
-        units: { type: array, items: { $ref: '#/components/schemas/Unit' } }
+        units: { type: array, items: { $ref: '#/components/schemas/StaffUnit' } }
         twoFactorEnabled: { type: boolean }
         createdAt: { type: string, format: date-time }
     StaffAccountPage:

@@ -7,7 +7,7 @@
     "start": "tsx --env-file-if-exists=../../.env src/main.ts",
     "typecheck": "tsc -p .",
     "test:unit": "vitest run src",
-    "test:contract": "vitest run test/contract/consumer.spec.ts test/contract/identity.consumer.spec.ts && vitest run test/contract/provider.spec.ts",
+    "test:contract": "vitest run consumer.spec && vitest run test/contract/provider.spec.ts",
     "test:integration": "vitest run test/integration"
   },
   "dependencies": {

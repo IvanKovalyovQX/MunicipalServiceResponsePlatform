@@ -133,17 +133,17 @@ export const FieldsWithErrors: Story = {
   },
 };
 
-function Buttons({ pending = false }: { pending?: boolean }) {
+function Buttons(state: { pending?: boolean; unavailable?: boolean }) {
   const { t } = useTranslation();
   return (
     <Actions>
-      <Button pending={pending} onClick={onAction}>
+      <Button {...state} onClick={onAction}>
         {t('auth.signIn')}
       </Button>
-      <Button variant="secondary" pending={pending} onClick={onAction}>
+      <Button variant="secondary" {...state} onClick={onAction}>
         {t('common.cancel')}
       </Button>
-      <Button variant="danger" pending={pending} onClick={onAction}>
+      <Button variant="danger" {...state} onClick={onAction}>
         {t('account.delete')}
       </Button>
     </Actions>
@@ -153,6 +153,18 @@ function Buttons({ pending = false }: { pending?: boolean }) {
 export const ButtonVariants: Story = { render: () => <Buttons /> };
 export const ButtonsPending: Story = {
   render: () => <Buttons pending />,
+  play: async ({ canvasElement }) => {
+    onAction.mockClear();
+    const [first] = within(canvasElement).getAllByRole('button');
+    await userEvent.tab();
+    await expect(first).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(onAction).not.toHaveBeenCalled();
+  },
+};
+
+export const ButtonsUnavailable: Story = {
+  render: () => <Buttons unavailable />,
   play: async ({ canvasElement }) => {
     onAction.mockClear();
     const [first] = within(canvasElement).getAllByRole('button');

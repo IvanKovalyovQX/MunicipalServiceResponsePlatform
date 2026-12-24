@@ -66,3 +66,16 @@ test('AC-NFR-12: Windows line endings and comments do not hide existing values',
     'postgres://msrp:p%40ss@localhost:6543/identity',
   );
 });
+
+test('stage1-catalog AC-30: an older installation gets everything catalog-service needs', () => {
+  const values = parseEnv(completeEnv(example, old).text);
+  assert.equal(
+    values.get('CATALOG_DATABASE_URL'),
+    'postgres://msrp:p%40ss%2Fword@localhost:6543/catalog',
+  );
+  assert.equal(values.get('CATALOG_SERVICE_PORT'), '3005');
+  assert.equal(values.get('CATALOG_SERVICE_URL'), 'http://localhost:3005');
+  const tokens = ['CATALOG_GATEWAY_TOKEN', 'CATALOG_IDENTITY_TOKEN'];
+  for (const name of tokens) assert.ok(SECRETS.includes(name), name);
+  assert.notEqual(...tokens.map((name) => values.get(name)));
+});

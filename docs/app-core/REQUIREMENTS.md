@@ -63,14 +63,14 @@ Every requirement has an ID that tests, tasks and pull requests refer to. A mark
 
 - **CMP-01.** The modal window has two tabs, "Object history" and "My complaints", and a "Submit a complaint" button.
 - **CMP-02.** Required fields: category, description (10–2000 characters) and at least one photo or video.
-- **CMP-03.** Limits: up to 5 photos of 10 MB each and 1 video of up to 100 MB. Photos: JPEG, PNG, WebP, HEIC. Video: MP4, MOV, WebM.
+- **CMP-03.** Limits: up to 5 photos of 10 MB each and 1 video of up to 100 MB (1 MB = 1,048,576 bytes). Counts and sizes are settings; the formats are fixed. Photos: JPEG, PNG, WebP, HEIC. Video: MP4, MOV, WebM.
 - **CMP-04.** An error in one file does not erase the text or the other files.
 - **CMP-05.** If the object has active complaints in the same category, the form shows them and offers an "I have the same problem" button.
 - **CMP-06.** "I have the same problem" subscribes the resident to emails about that complaint. No new complaint is created, and pressing it again changes nothing.
 - **CMP-07.** After submission, the user sees: "Your complaint has been submitted. We will email you about the outcome."
 - **CMP-08.** After closing the message, the resident returns to the map of the district where the complaint was submitted.
 - **CMP-09.** Resubmitting the same form because of a double click or network failure does not create a second complaint.
-- **CMP-10.** A resident can submit up to 10 complaints per day. The limit is configurable in the admin panel.
+- **CMP-10.** A resident can submit up to 10 complaints per calendar day in each city; the day follows the city's time zone. The limit is configurable in the admin panel.
 
 ### 3.4. History
 
@@ -205,11 +205,11 @@ If the denominator is zero, a dash is shown instead of 0%.
 - **ADM-01.** Add, edit and disable cities: name, time zone, languages, boundaries.
 - **ADM-02.** Edit districts and boundaries on an interactive map.
 - **ADM-03.** The system does not save self-intersecting boundaries, and it shows overlaps and gaps between districts.
-- **ADM-04.** New boundaries apply to new complaints. Existing complaints keep their district, so statistics for past periods stay stable.
+- **ADM-04.** New boundaries apply to new complaints. Existing complaints keep their district, so statistics for past periods stay stable. A unit of a district that disappears becomes inactive: its staff keep it and finish its complaints; it gets no new staff and no new complaints.
 - **ADM-05.** Edit objects: split, merge, rename, hide. Complaint history is preserved.
-- **ADM-06.** Add, edit and delete categories, departments and routes.
+- **ADM-06.** Add, edit and delete categories, departments and routes. Each category has a main department. A new district gets a unit of every department and a route from each category to the unit of its main department.
 - **ADM-07.** A category that has complaints can only be disabled. New complaints cannot use it, and old ones are preserved.
-- **ADM-08.** Portal settings: resolution deadline, reopening window, overdue threshold, file and complaint limits, rejection reasons, email templates.
+- **ADM-08.** Portal settings, set for each city: resolution deadline, reopening window, overdue threshold, file and complaint limits, rejection reasons, email templates.
 - **ADM-09.** Manage all staff and roles.
 - **ADM-10.** All changes are recorded in an audit log with the old and new values.
 - **ADM-11.** Boundary edits are first saved as a draft. Before publishing, the admin sees which objects will change district.

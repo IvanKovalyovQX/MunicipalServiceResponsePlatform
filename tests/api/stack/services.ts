@@ -20,6 +20,8 @@ const web = (name: string, address: string) =>
 
 export const services = () => [
   service('geo-service', 'start', `${url('geo')}/health/ready`),
+  // Ready once it has read the cities, so no test meets an empty catalog.
+  service('catalog-service', 'start', `${url('catalog')}/health/ready`),
   service('google-double', 'start', `${url('google')}/.well-known/openid-configuration`),
   service('identity-service', 'start:test', `${url('identity')}/health/ready`),
   service('notification-service', 'start:test', `${url('notification')}/health/ready`),

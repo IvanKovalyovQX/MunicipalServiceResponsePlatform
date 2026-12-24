@@ -9,6 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p .",
+    "test:unit": "node --test stack/env.spec.ts",
     "prepare:stack": "tsx --env-file=../../.env stack/prepare.ts",
     "test:api": "pnpm prepare:stack && playwright test"
   },

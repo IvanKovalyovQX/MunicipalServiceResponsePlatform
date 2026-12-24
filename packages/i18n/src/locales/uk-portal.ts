@@ -7,6 +7,13 @@ export const ukPortal = {
     PORTAL_ADMIN: 'Адміністратор порталу',
     PLATFORM_ADMIN: 'Адміністратор платформи',
   },
+  unit: {
+    inactive: '{{name}} (неактивний)',
+    unknown: 'Невідомий підрозділ',
+    unknownNumber: 'Невідомий підрозділ {{number}}',
+    inactiveHint:
+      'Зняти неактивний підрозділ і зберегти означає, що призначити його знову не можна.',
+  },
   field: {
     name: 'Ім’я та прізвище',
     workEmail: 'Робоча електронна пошта',

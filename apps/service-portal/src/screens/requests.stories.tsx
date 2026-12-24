@@ -1,3 +1,4 @@
+import type { AccessRequest } from '@msrp/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
@@ -10,9 +11,12 @@ import {
   petro,
   platformAdmin,
   portalAdmin,
+  roadEast,
   texts,
   unavailable,
+  unchecked,
   units,
+  unitsWithoutEast,
 } from '../story-kit.tsx';
 import type { RequestDraft } from '../work.tsx';
 import { RequestsScreen } from './requests-screen.tsx';
@@ -115,6 +119,73 @@ export const ApproveWithoutUnits: Story = {
     await userEvent.click(canvas.getByRole('button', { name }));
     await expect(onApprove).not.toHaveBeenCalled();
     await expect(canvas.getAllByRole('checkbox')[0]).toHaveFocus();
+  },
+};
+
+const withHidden: AccessRequest = { ...petro, units: roadEast };
+const refuseInactive = fn<Props['onApprove']>((_request, { unitIds }) =>
+  unitIds.includes('east-road')
+    ? failsWith(400, 'VALIDATION_FAILED', { errors: [{ field: 'unitIds', reason: 'INVALID' }] })()
+    : done(),
+);
+
+/** stage1-catalog AC-22, AC-NFR-05: refused, then approved with another unit, by keyboard. */
+export const ApproveInactiveUnit: Story = {
+  args: {
+    requests: { status: 'ready', data: [withHidden] },
+    units: unitsWithoutEast,
+    onApprove: refuseInactive,
+  },
+  play: async (context) => {
+    refuseInactive.mockClear();
+    await review(context);
+    const t = texts(context.globals);
+    const canvas = within(context.canvasElement);
+    const inactive = canvas.getByRole('checkbox', { checked: true });
+    await expect(inactive).toHaveAccessibleName(/\((неактивний|inactive)\)$/);
+    // The unit is only asked for, so the hint about giving it back does not apply.
+    await expect(canvas.queryByText(t('portal.unit.inactiveHint'))).not.toBeInTheDocument();
+    const approve = canvas.getByRole('button', { name: t('portal.requests.approve') });
+    approve.focus();
+    await userEvent.keyboard('{Enter}');
+    const [first] = canvas.getAllByRole('checkbox');
+    await waitFor(() => expect(first).toHaveFocus());
+    await expect(
+      canvas.getByRole('group', { name: t('portal.field.units') }),
+    ).toHaveAccessibleDescription(t('fieldError.unitsInvalid'));
+
+    for (const checkbox of [
+      inactive,
+      canvas.getByRole('checkbox', { name: /Дорожня.+Західний|Road.+West/ }),
+    ]) {
+      checkbox.focus();
+      await userEvent.keyboard(' ');
+    }
+    approve.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(refuseInactive.mock.calls.map(([, { unitIds }]) => unitIds)).toEqual([
+      ['east-road'],
+      ['west-road'],
+    ]);
+  },
+};
+
+/** stage1-catalog AC-26: a request can still be rejected. */
+export const ApproveUnitsNotLoaded: Story = {
+  args: { requests: { status: 'ready', data: [{ ...petro, units: unchecked }] } },
+  play: async (context) => {
+    onApprove.mockClear();
+    await review(context);
+    const t = texts(context.globals);
+    const canvas = within(context.canvasElement);
+    await expect(canvas.getAllByText(t('portal.field.unitsUnknown'))).toHaveLength(2);
+    const approve = canvas.getByRole('button', { name: t('portal.requests.approve') });
+    await expect(approve).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(approve);
+    await expect(onApprove).not.toHaveBeenCalled();
+    await expect(
+      canvas.getByRole('button', { name: t('portal.requests.reject') }),
+    ).not.toHaveAttribute('aria-disabled');
   },
 };
 

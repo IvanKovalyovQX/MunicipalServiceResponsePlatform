@@ -1,0 +1,47 @@
+import type { Category, LocalizedText, Unit } from '@msrp/contracts';
+import type { CityUnit } from '@msrp/contracts/internal';
+import type { PublishedDistrict } from '../domain/published.ts';
+
+export interface PageRequest {
+  readonly afterId: string | null;
+  readonly limit: number;
+}
+
+/**
+ * `UNKNOWN_CITY`: no such city, or it is not published. `NOT_READY`: nothing is known about it
+ * yet. `UNKNOWN_CURSOR`: the page to continue from does not exist.
+ */
+export type Refusal = 'UNKNOWN_CITY' | 'NOT_READY' | 'UNKNOWN_CURSOR';
+
+/** Reads the catalog from its own database only: no request waits for geo-service. */
+export interface CatalogReader {
+  isReady(): Promise<boolean>;
+  /** Active units, one more than `limit` when more follow. */
+  activeUnits(cityId: string, page: PageRequest): Promise<Unit[] | Refusal>;
+  categories(cityId: string, page: PageRequest): Promise<Category[] | Refusal>;
+  /** Every unit, also of a city that is no longer published. */
+  allUnits(cityId: string): Promise<CityUnit[] | Refusal>;
+}
+
+/** Complete lists of what geo-service publishes. Throws `IncompleteReadError` otherwise. */
+export interface PublishedCities {
+  cityIds(): Promise<string[]>;
+  districts(cityId: string): Promise<PublishedDistrict[]>;
+}
+
+export interface CatalogWriter {
+  applyCityList(cityIds: readonly string[]): Promise<void>;
+  /** All or nothing: districts, units and, once, the initial data of the city. */
+  applyCity(cityId: string, districts: readonly PublishedDistrict[], now: Date): Promise<void>;
+  markSynced(now: Date): Promise<void>;
+}
+
+export interface WriterLock {
+  /** Runs `work` unless another instance is synchronising. False when it was skipped. */
+  exclusively(work: (writer: CatalogWriter) => Promise<void>): Promise<boolean>;
+}
+
+export const unitName = (department: LocalizedText, district: LocalizedText): LocalizedText => ({
+  uk: `${department.uk}, ${district.uk}`,
+  en: `${department.en}, ${district.en}`,
+});

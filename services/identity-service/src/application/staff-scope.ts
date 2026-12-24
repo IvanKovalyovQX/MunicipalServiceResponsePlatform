@@ -1,3 +1,4 @@
+import type { CityUnit } from '@msrp/contracts/internal';
 import type { StaffActor } from '@msrp/service-kit';
 import {
   assign,
@@ -29,14 +30,37 @@ const FIELDS: Record<AssignmentProblem, string> = {
   UNIT_NOT_IN_CITY: 'unitIds',
 };
 
-/** Checks a role against the cities and units that exist now. */
-export async function resolveAssignment({ geo }: Context, wanted: Assignment): Promise<Assignment> {
-  const { role, cityId } = wanted;
-  const found = role !== 'PLATFORM_ADMIN' && cityId ? await geo.cityUnits(cityId) : null;
-  if (role !== 'PLATFORM_ADMIN' && cityId && !found) {
-    throw invalidFields([{ field: 'cityId', reason: 'INVALID' }]);
-  }
-  const result = assign(wanted, found?.units.map(({ id }) => id) ?? []);
+/** All units of one city, as read for a decision. */
+export interface CityUnits {
+  readonly cityId: string | null;
+  readonly units: readonly CityUnit[];
+}
+
+/**
+ * Reads what an assignment is checked against, before any transaction: the city must be published,
+ * and an executor needs the active units of it. Other roles never wait for the catalog (DF-09).
+ */
+export async function readCityUnits(
+  { geo, catalog }: Pick<Context, 'geo' | 'catalog'>,
+  { role, cityId }: Pick<Assignment, 'role' | 'cityId'>,
+): Promise<CityUnits> {
+  if (role === 'PLATFORM_ADMIN' || !cityId) return { cityId, units: [] };
+  const [city, units] = await Promise.all([
+    geo.city(cityId),
+    role === 'EXECUTOR' ? catalog.units(cityId) : [],
+  ]);
+  if (!city) throw invalidFields([{ field: 'cityId', reason: 'INVALID' }]);
+  return { cityId, units };
+}
+
+/** What to store for a wanted role, or a refusal that names the field. */
+export function requireAssignment(
+  wanted: Assignment,
+  { units }: CityUnits,
+  heldUnitIds: readonly string[] = [],
+): Assignment {
+  const active = units.filter((unit) => unit.active).map(({ id }) => id);
+  const result = assign(wanted, active, heldUnitIds);
   if (typeof result !== 'string') return result;
   const reason = result === 'UNIT_NOT_IN_CITY' ? 'INVALID' : 'REQUIRED';
   throw invalidFields([{ field: FIELDS[result], reason }]);

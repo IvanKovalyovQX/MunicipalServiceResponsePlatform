@@ -4,13 +4,12 @@ import type {
   AccessRequestStatus,
   StaffAccount,
   StaffAccountPage,
-  UnitPage,
 } from '@msrp/contracts';
-import { parsePageRequest, parseUuid, toApiPage } from '@msrp/service-kit';
+import { parsePageRequest, parseUuid } from '@msrp/service-kit';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from '@nestjs/common';
 import { AccessRequests } from '../application/access-requests.ts';
 import type { Context, RequestInfo } from '../application/context.ts';
-import { invalidFields, notFound } from '../application/problems.ts';
+import { invalidFields } from '../application/problems.ts';
 import { StaffAdministration } from '../application/staff-administration.ts';
 import { MAX_REASON_LENGTH } from '../domain/access-request.ts';
 import { STAFF_ROLES } from '../domain/roles.ts';
@@ -30,22 +29,9 @@ export class StaffAdminController {
   private readonly requests: AccessRequests;
   private readonly administration: StaffAdministration;
 
-  constructor(@Inject(CONTEXT) private readonly context: Context) {
+  constructor(@Inject(CONTEXT) context: Context) {
     this.requests = new AccessRequests(context);
     this.administration = new StaffAdministration(context);
-  }
-
-  @Get('cities/:cityId/units')
-  @Access('gateway')
-  async units(
-    @Param('cityId') cityId: string,
-    @Query() query: Record<string, unknown>,
-  ): Promise<UnitPage> {
-    const { afterId, limit } = parsePageRequest(query);
-    const found = await this.context.geo.cityUnits(parseUuid('cityId', cityId));
-    if (!found) throw notFound();
-    const start = afterId ? found.units.findIndex(({ id }) => id === afterId) + 1 : 0;
-    return toApiPage(found.units.slice(start, start + limit + 1), limit);
   }
 
   @Post('staff/access-requests')

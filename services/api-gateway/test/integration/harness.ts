@@ -44,14 +44,22 @@ export async function closedAddress(): Promise<string> {
   return `http://127.0.0.1:${port}`;
 }
 
-export async function startGateway(identityUrl: string, trustedProxyHops = 0) {
-  const geoUrl = await answer(() => ({ status: 200, body: { items: [], nextCursor: null } }));
-  const app = await createGatewayApp(new HttpUpstream(geoUrl), {
-    upstream: new HttpUpstream(identityUrl),
-    serviceToken: 'gateway-credential',
-    allowedOrigins: [ORIGIN],
-    trustedProxyHops,
-  });
+const emptyPages = () => answer(() => ({ status: 200, body: { items: [], nextCursor: null } }));
+
+export async function startGateway(identityUrl: string, trustedProxyHops = 0, catalogUrl?: string) {
+  const app = await createGatewayApp(
+    new HttpUpstream(await emptyPages()),
+    {
+      upstream: new HttpUpstream(identityUrl),
+      serviceToken: 'gateway-credential',
+      allowedOrigins: [ORIGIN],
+      trustedProxyHops,
+    },
+    {
+      upstream: new HttpUpstream(catalogUrl ?? (await emptyPages())),
+      serviceToken: 'catalog-credential',
+    },
+  );
   await app.listen(0, '127.0.0.1');
   onTestFinished(() => app.close());
   const base = await app.getUrl();

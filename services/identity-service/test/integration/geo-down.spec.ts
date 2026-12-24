@@ -11,7 +11,7 @@ afterEach(() => void (h.state.geoIsDown = false));
 
 const NO_NAME = { uk: '—', en: '—' };
 
-test('STF-04: staff sign in while geo-service is down, without city names', async () => {
+test('AC-29 DF-09 STF-04: without geo-service, staff see their units and a dash for the city', async () => {
   const person = await h.staff('EXECUTOR');
   h.state.geoIsDown = true;
   const browser = await h.signedIn(person);
@@ -19,7 +19,7 @@ test('STF-04: staff sign in while geo-service is down, without city names', asyn
   expect(me).toMatchObject({
     role: 'EXECUTOR',
     city: { id: CITY_A.city.id, name: NO_NAME },
-    units: [],
+    units: [unitOf(CITY_A)],
   });
   h.state.geoIsDown = false;
   const { body } = await browser.get('/staff/me', 200);
@@ -42,6 +42,17 @@ test('STF-03 STF-06: a saved block and a saved rejection are reported as done', 
   });
   await root.post(`/staff/access-requests/${id}/decision`, { decision: 'REJECT' }, 200);
   await root.get('/staff/accounts', 200);
+});
+
+test('AC-29 DF-09: without geo-service no role with a city is saved', async () => {
+  const admin = await h.signedIn(await h.staff('PORTAL_ADMIN'));
+  const person = await h.staff('EXECUTOR');
+  h.state.geoIsDown = true;
+  const body = { role: 'EXECUTOR', unitIds: [unitOf(CITY_A, 1).id] };
+  const refused = await admin.call('PUT', `/staff/accounts/${person.id}/role`, body, 502);
+  expect(refused.body.code).toBe('UPSTREAM_UNAVAILABLE');
+  const rows = await h.rows(`SELECT unit_id FROM staff_role WHERE staff_id = '${person.id}'`);
+  expect(rows).toEqual([{ unit_id: unitOf(CITY_A).id }]);
 });
 
 test('D-04: a link requested while the account is being blocked does not survive', async () => {

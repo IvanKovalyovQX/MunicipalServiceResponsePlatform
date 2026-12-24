@@ -1,0 +1,82 @@
+[
+  {
+    "id": "5dd4f12f-e163-5f0f-a086-4f9fc286fee7",
+    "districtId": "68eeea81-008b-4bda-9045-a471083ef70a",
+    "name": {
+      "uk": "Служба благоустрою, Східний район",
+      "en": "Public amenities, East District"
+    }
+  },
+  {
+    "id": "e176e65c-7ad3-5880-b3c7-cddf00ef4c1a",
+    "districtId": "68eeea81-008b-4bda-9045-a471083ef70a",
+    "name": {
+      "uk": "Сантехнічна служба, Східний район",
+      "en": "Plumbing service, East District"
+    }
+  },
+  {
+    "id": "4f286646-b734-5a40-ae91-e5dcca73bbea",
+    "districtId": "68eeea81-008b-4bda-9045-a471083ef70a",
+    "name": {
+      "uk": "Електрослужба, Східний район",
+      "en": "Electrical service, East District"
+    }
+  },
+  {
+    "id": "61874ace-833e-5cbb-9d5e-42ae9b831ad6",
+    "districtId": "68eeea81-008b-4bda-9045-a471083ef70a",
+    "name": {
+      "uk": "Дорожня служба, Східний район",
+      "en": "Road service, East District"
+    }
+  },
+  {
+    "id": "455c5b44-2a92-5ac4-9939-8b69e57402ff",
+    "districtId": "68eeea81-008b-4bda-9045-a471083ef70a",
+    "name": {
+      "uk": "Ремонтна служба, Східний район",
+      "en": "Repair service, East District"
+    }
+  },
+  {
+    "id": "15547592-05a2-5216-a3ed-edad9030b1cf",
+    "districtId": "e8ea1bf7-1602-4df2-ab44-c1cfb86a9622",
+    "name": {
+      "uk": "Служба благоустрою, Західний район",
+      "en": "Public amenities, West District"
+    }
+  },
+  {
+    "id": "c278e46d-58ed-5cf0-b567-6914e70462eb",
+    "districtId": "e8ea1bf7-1602-4df2-ab44-c1cfb86a9622",
+    "name": {
+      "uk": "Сантехнічна служба, Західний район",
+      "en": "Plumbing service, West District"
+    }
+  },
+  {
+    "id": "4574c648-1c20-5b61-b3e6-bec9face9c89",
+    "districtId": "e8ea1bf7-1602-4df2-ab44-c1cfb86a9622",
+    "name": {
+      "uk": "Електрослужба, Західний район",
+      "en": "Electrical service, West District"
+    }
+  },
+  {
+    "id": "b910d925-5ef1-5951-b58b-3c48378b6321",
+    "districtId": "e8ea1bf7-1602-4df2-ab44-c1cfb86a9622",
+    "name": {
+      "uk": "Дорожня служба, Західний район",
+      "en": "Road service, West District"
+    }
+  },
+  {
+    "id": "e1357af9-a405-5ecb-9028-7726cc9ebf12",
+    "districtId": "e8ea1bf7-1602-4df2-ab44-c1cfb86a9622",
+    "name": {
+      "uk": "Ремонтна служба, Західний район",
+      "en": "Repair service, West District"
+    }
+  }
+]

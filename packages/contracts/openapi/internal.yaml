@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP internal API
-  version: 0.1.0
+  version: 0.2.0
   description: Calls between services. api-gateway never routes these paths.
 security: [{ serviceToken: [] }]
 paths:
@@ -39,6 +39,21 @@ paths:
         '200': { $ref: '#/components/responses/Notice' }
         '401': { description: No valid service credential }
         '410': { description: 'Unknown, undecided, cancelled, used or expired: do not send' }
+  /internal/cities/{cityId}/units:
+    get:
+      operationId: listCityUnits
+      summary: Every unit of a city, also inactive ones. Called by identity-service
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: All units, not paged. The same for a disabled city
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CityUnits' }
+        '401': { description: No valid service credential }
+        '404': { description: Unknown city }
+        '503': { description: The units of the city are not known yet }
 components:
   securitySchemes:
     serviceToken: { type: apiKey, in: header, name: x-msrp-service-token }
@@ -55,6 +70,27 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Notice' }
   schemas:
+    CityUnits:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CityUnit' } }
+    CityUnit:
+      type: object
+      additionalProperties: false
+      required: [id, districtId, name, active]
+      properties:
+        id: { type: string, format: uuid }
+        districtId: { type: string, format: uuid }
+        name:
+          type: object
+          additionalProperties: false
+          required: [uk, en]
+          properties:
+            uk: { type: string }
+            en: { type: string }
+        active: { type: boolean }
     AccountType:
       type: string
       enum: [RESIDENT, STAFF]

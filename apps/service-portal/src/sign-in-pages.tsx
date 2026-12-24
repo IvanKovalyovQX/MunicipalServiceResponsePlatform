@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { PortalHeader } from './portal-page.tsx';
-import { useCities, useUnits } from './queries.ts';
+import { useCities, useUnits, withFreshUnits } from './queries.ts';
 import { RequestAccessScreen } from './screens/request-access-screen.tsx';
 import { SignInScreen } from './screens/sign-in-screen.tsx';
 import { RecoveryCodesScreen, SetupScreen, VerifyScreen } from './screens/two-factor-screens.tsx';
@@ -21,7 +21,9 @@ export function RequestAccessPage() {
       cities={toLoadable(cities)}
       units={useUnits([cityId])}
       onCity={setCityId}
-      onSubmit={(form) => api.requestAccess({ ...form, locale: toLocale(i18n.language) })}
+      onSubmit={(form) =>
+        withFreshUnits(api.requestAccess({ ...form, locale: toLocale(i18n.language) }))
+      }
     />
   );
 }

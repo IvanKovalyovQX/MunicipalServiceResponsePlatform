@@ -1,8 +1,9 @@
-import type { CityRef, StaffAccount, StaffMe, Unit } from '@msrp/contracts';
-import type { CityUnits } from '../infrastructure/geo-directory.ts';
+import type { CityRef, StaffAccount, StaffMe, StaffUnit } from '@msrp/contracts';
 import { staffSessionLeft } from '../domain/session-policy.ts';
+import { describeUnits, type KnownUnits } from '../domain/staff-units.ts';
 import type { Context } from './context.ts';
 import type { StaffRecord } from './staff-records.ts';
+import type { CityUnits } from './staff-scope.ts';
 
 interface Scope {
   readonly cityId: string | null;
@@ -11,29 +12,43 @@ interface Scope {
 
 /** Shown while geo-service cannot be asked. The ID stays, so nobody looks as if without a city. */
 const UNKNOWN_NAME = { uk: '—', en: '—' };
+const NOTHING_KNOWN: KnownUnits = { units: [], isCurrent: false };
+
+/** The answers for each of `ids`, asked in parallel and once for each. */
+async function lookUpAll<T>(ids: readonly (string | null)[], read: (id: string) => Promise<T>) {
+  const distinct = [...new Set(ids)].filter((id) => id !== null);
+  return new Map(await Promise.all(distinct.map(async (id) => [id, await read(id)] as const)));
+}
 
 /**
- * Adds city and unit names. Each city is looked up once, whatever the number of rows. A failed
- * lookup never fails the request: the change that is being shown may already be committed. Units
- * are then left out, because their districts are known only to geo-service.
+ * Adds city and unit names. A failed lookup never fails the request: the change that is being
+ * shown may already be committed. Cities and units fail separately (DF-09), and the catalog is
+ * asked only for cities where someone has units. `read` holds units that this request has read
+ * already: waiting for a slow catalog twice would take longer than the gateway waits.
  */
 export async function describeScopes<T extends Scope>(
-  { geo }: Context,
+  { geo, catalog }: Pick<Context, 'geo' | 'catalog'>,
   rows: readonly T[],
-): Promise<{ row: T; city: CityRef | null; units: Unit[] }[]> {
-  const cityIds = [...new Set(rows.flatMap(({ cityId }) => (cityId ? [cityId] : [])))];
-  const lookUp = async (id: string): Promise<readonly [string, CityUnits | null]> => {
-    const withoutNames = { city: { id, name: UNKNOWN_NAME }, units: [] };
-    return [id, await geo.cityUnitsForDisplay(id).catch(() => withoutNames)];
-  };
-  const cities = new Map(await Promise.all(cityIds.map(lookUp)));
+  read?: CityUnits,
+): Promise<{ row: T; city: CityRef | null; units: StaffUnit[] }[]> {
+  const withUnits = rows.filter(({ unitIds }) => unitIds.length > 0);
+  const [cities, units] = await Promise.all([
+    lookUpAll(
+      rows.map(({ cityId }) => cityId),
+      (id) => geo.cityForDisplay(id).catch(() => ({ id, name: UNKNOWN_NAME })),
+    ),
+    lookUpAll(
+      withUnits.map(({ cityId }) => cityId),
+      (id) =>
+        read?.cityId === id
+          ? Promise.resolve({ units: read.units, isCurrent: true })
+          : catalog.unitsForDisplay(id),
+    ),
+  ]);
   return rows.map((row) => {
-    const known = row.cityId ? cities.get(row.cityId) : null;
-    return {
-      row,
-      city: known?.city ?? null,
-      units: known?.units.filter(({ id }) => row.unitIds.includes(id)) ?? [],
-    };
+    const known = units.get(row.cityId ?? '') ?? NOTHING_KNOWN;
+    const city = cities.get(row.cityId ?? '') ?? null;
+    return { row, city, units: describeUnits(row.unitIds, known) };
   });
 }
 
@@ -55,8 +70,9 @@ export async function toStaffMe(
 export async function toStaffAccounts(
   context: Context,
   people: readonly StaffRecord[],
+  read?: CityUnits,
 ): Promise<StaffAccount[]> {
-  return (await describeScopes(context, people)).map(({ row, city, units }) => ({
+  return (await describeScopes(context, people, read)).map(({ row, city, units }) => ({
     id: row.id,
     name: row.name,
     email: row.email,

@@ -55,10 +55,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/cities/{cityId}/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every unit of a city, also inactive ones. Called by identity-service */
+        get: operations["listCityUnits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CityUnits: {
+            items: components["schemas"]["CityUnit"][];
+        };
+        CityUnit: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            districtId: string;
+            name: {
+                uk: string;
+                en: string;
+            };
+            active: boolean;
+        };
         /** @enum {string} */
         AccountType: "RESIDENT" | "STAFF";
         IntrospectRequest: {
@@ -187,6 +218,49 @@ export interface operations {
             };
             /** @description Unknown, undecided, cancelled, used or expired: do not send */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listCityUnits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All units, not paged. The same for a disabled city */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityUnits"];
+                };
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown city */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The units of the city are not known yet */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

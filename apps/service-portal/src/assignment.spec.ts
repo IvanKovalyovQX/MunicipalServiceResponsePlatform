@@ -28,7 +28,7 @@ test('AC-58 D-04: units are sent only for an executor', () => {
 
 test('starts editing from the current values', () => {
   const name = { uk: 'Назва', en: 'Name' };
-  const units = [{ id: 'u1', districtId: 'd1', name }];
+  const units = [{ id: 'u1', state: 'ACTIVE', districtId: 'd1', name } as const];
   expect(assignmentOf({ role: 'EXECUTOR', city: { id: CITY, name }, units })).toEqual({
     role: 'EXECUTOR',
     cityId: CITY,

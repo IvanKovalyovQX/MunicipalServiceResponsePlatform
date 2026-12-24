@@ -9,6 +9,12 @@ export const enPortal: typeof ukPortal = {
     PORTAL_ADMIN: 'Portal administrator',
     PLATFORM_ADMIN: 'Platform administrator',
   },
+  unit: {
+    inactive: '{{name}} (inactive)',
+    unknown: 'Unknown unit',
+    unknownNumber: 'Unknown unit {{number}}',
+    inactiveHint: 'If you remove an inactive unit and save, it cannot be assigned again.',
+  },
   field: {
     name: 'Full name',
     workEmail: 'Work email',

@@ -4,7 +4,8 @@ import { connect, createServer, type AddressInfo, type Server, type Socket } fro
 export class TcpProxy {
   #server?: Server;
   #port = 0;
-  readonly #sockets = new Set<Socket>();
+  /** Each socket with the one that its data goes to. */
+  readonly #sockets = new Map<Socket, Socket>();
   readonly #target: { readonly host: string; readonly port: number };
 
   constructor(target: { readonly host: string; readonly port: number }) {
@@ -33,12 +34,22 @@ export class TcpProxy {
     if (!server) return;
     this.#server = undefined;
     const closed = new Promise((resolve) => server.close(resolve));
-    for (const socket of this.#sockets) socket.destroy();
+    for (const socket of this.#sockets.keys()) socket.destroy();
     await closed;
   }
 
+  /** Open connections stay open but carry nothing, as after a silent network loss. */
+  freeze(): void {
+    for (const socket of this.#sockets.keys()) socket.unpipe().pause();
+  }
+
+  /** Frozen connections go on, with everything that was sent meanwhile. */
+  thaw(): void {
+    for (const [socket, other] of this.#sockets) socket.unpipe().pipe(other);
+  }
+
   #join(socket: Socket, other: Socket): void {
-    this.#sockets.add(socket);
+    this.#sockets.set(socket, other);
     socket.on('error', () => undefined);
     socket.on('close', () => {
       this.#sockets.delete(socket);

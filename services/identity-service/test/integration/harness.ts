@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
-import type { AccessRequestPage, StaffRole, Unit } from '@msrp/contracts';
+import type { AccessRequestPage, StaffRole, StaffUnit } from '@msrp/contracts';
 import type { Notice } from '@msrp/contracts/internal';
 import { ProblemError, requireEnv } from '@msrp/service-kit';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -13,31 +13,43 @@ import type { IdentityProvider } from '../../src/application/identity-provider.t
 import { newId } from '../../src/application/ids.ts';
 import { saveRole } from '../../src/application/staff-records.ts';
 import { createIdentityApp } from '../../src/app.ts';
-import { unitsOf } from '../../src/domain/units.ts';
+import { HttpCatalogDirectory } from '../../src/infrastructure/catalog-directory.ts';
 import { openDatabase } from '../../src/infrastructure/database.ts';
-import type { CityUnits } from '../../src/infrastructure/geo-directory.ts';
 import { migrateIdentityDatabase } from '../../src/infrastructure/migrate.ts';
 import { openRedis, RateLimiter, type RateLimits } from '../../src/infrastructure/rate-limiter.ts';
 import { emailRequest, staff } from '../../src/infrastructure/schema.ts';
 import { hashPassword, LinkTokens, TotpCipher } from '../../src/infrastructure/secrets.ts';
 import { readCommonPasswords, readRateLimits, readSessionWarning } from '../../src/start.ts';
+import { CatalogStandIn, type TestCity } from './catalog-stand-in.ts';
 
 export const PASSWORD = 'Sunny-Harbor-2026';
 export const STAFF_PASSWORD = 'Quiet-Meadow-2026';
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
 
-const name = (uk: string, en: string) => ({ uk, en });
-const city = (id: string, letter: string): CityUnits => ({
-  city: { id, name: name(`Місто ${letter}`, `City ${letter}`) },
-  units: unitsOf([
-    { id: randomUUID(), name: name(`${letter}1 район`, `${letter}1`) },
-    { id: randomUUID(), name: name(`${letter}2 район`, `${letter}2`) },
-  ]),
+const DEPARTMENTS = [
+  ['Служба благоустрою', 'Public amenities'],
+  ['Сантехнічна служба', 'Plumbing service'],
+  ['Електрослужба', 'Electrical service'],
+  ['Дорожня служба', 'Road service'],
+  ['Ремонтна служба', 'Repair service'],
+] as const;
+
+/** Two districts with five units each, all active, in the order of the catalog. */
+const city = (id: string, letter: string): TestCity => ({
+  city: { id, name: { uk: `Місто ${letter}`, en: `City ${letter}` } },
+  units: ['1', '2'].flatMap((number) => {
+    const districtId = randomUUID();
+    return DEPARTMENTS.map(([uk, en]): StaffUnit => {
+      const name = { uk: `${uk}, ${letter}${number} район`, en: `${en}, ${letter}${number}` };
+      return { id: randomUUID(), state: 'ACTIVE', districtId, name };
+    });
+  }),
 });
 export const CITY_A = city('aaaaaaaa-0000-4000-8000-000000000001', 'A');
 export const CITY_B = city('bbbbbbbb-0000-4000-8000-000000000002', 'B');
-export const unitOf = ({ units }: CityUnits, index = 0): Unit => {
+/** Units 0 to 4 are in the first district of a city, 5 to 9 in the second. */
+export const unitOf = ({ units }: TestCity, index = 0): StaffUnit => {
   const unit = units[index];
   if (!unit) throw new Error('No such unit');
   return unit;
@@ -84,7 +96,8 @@ export interface TestStaff {
 export class Harness {
   private constructor(
     /** Shared with the clock and the geo stand-in. */
-    readonly state: { offset: number; geoIsDown: boolean },
+    readonly state: { offset: number; geoIsDown: boolean; disabledCityId: string | null },
+    readonly catalog: CatalogStandIn,
     readonly app: NestExpressApplication,
     readonly context: Context,
     readonly url: string,
@@ -103,19 +116,23 @@ export class Harness {
     if (!options.redisUrl) await vi.waitUntil(() => redis.isReady, { timeout: 5_000 });
     const prefix = `test-${randomBytes(6).toString('hex')}`;
     const limits: RateLimits = { ...readRateLimits(), publicIpMax: 10_000, ...options.limits };
-    const state = { offset: 0, geoIsDown: false };
+    const state = { offset: 0, geoIsDown: false, disabledCityId: null };
     const start = Date.parse('2026-12-24T10:00:00Z');
     const lookUp = (id: string) => {
       if (state.geoIsDown) throw new ProblemError(502, 'UPSTREAM_UNAVAILABLE', 'geo');
-      return Promise.resolve([CITY_A, CITY_B].find((known) => known.city.id === id) ?? null);
+      if (state.disabledCityId === id) return Promise.resolve(null);
+      return Promise.resolve([CITY_A, CITY_B].find((known) => known.city.id === id)?.city ?? null);
     };
+    const catalog = new CatalogStandIn([CITY_A, CITY_B]);
+    await catalog.start();
     const context: Context = {
       db,
       clock: { now: () => new Date(start + state.offset) },
       limiter: new RateLimiter(redis, limits, 'test-key', prefix),
       links: new LinkTokens('test-key'),
       cipher: new TotpCipher(encodeKey(randomBytes(32)), '1'),
-      geo: { cityUnits: async (id) => lookUp(id), cityUnitsForDisplay: async (id) => lookUp(id) },
+      geo: { city: async (id) => lookUp(id), cityForDisplay: async (id) => lookUp(id) },
+      catalog: new HttpCatalogDirectory(catalog.url, catalog.token),
       commonPasswords: readCommonPasswords(),
       google: options.google ?? null,
       citizenWebUrl: 'http://citizen.test',
@@ -134,6 +151,7 @@ export class Harness {
     await app.listen(0, '127.0.0.1');
     const close = async () => {
       await app.close();
+      await catalog.stop();
       if (redis.isReady) {
         for await (const keys of redis.scanIterator({ MATCH: `${prefix}:*` })) {
           if (keys.length > 0) await redis.del(keys);
@@ -144,12 +162,29 @@ export class Harness {
       await database.drop();
     };
     const url = await app.getUrl();
-    return new Harness(state, app, context, url, database.url, tokens, redis, prefix, close);
+    return new Harness(
+      state,
+      catalog,
+      app,
+      context,
+      url,
+      database.url,
+      tokens,
+      redis,
+      prefix,
+      close,
+    );
   }
 
   /** Moves the clock of the service. Nothing waits. */
   advance(ms: number): void {
     this.state.offset += ms;
+  }
+
+  /** What a restart of the service does to remembered unit names. */
+  forgetUnits(): void {
+    const { url, token } = this.catalog;
+    Object.assign(this.context, { catalog: new HttpCatalogDirectory(url, token) });
   }
 
   get now(): Date {
@@ -197,10 +232,14 @@ export class Harness {
   /** A staff member with a password and 2FA, written straight to the database. */
   async staff(
     role: StaffRole,
-    where: CityUnits = CITY_A,
-    options: { readonly enrolled?: boolean; readonly password?: string | null } = {},
+    where: TestCity = CITY_A,
+    options: {
+      readonly enrolled?: boolean;
+      readonly password?: string | null;
+      readonly unitIds?: readonly string[];
+    } = {},
   ): Promise<TestStaff> {
-    const { enrolled = true, password = STAFF_PASSWORD } = options;
+    const { enrolled = true, password = STAFF_PASSWORD, unitIds = [unitOf(where).id] } = options;
     const { db, cipher } = this.context;
     const id = newId(this.now);
     const email = newAddress(role.toLowerCase().replace('_', '-'));
@@ -223,8 +262,7 @@ export class Harness {
           : {}),
       });
       const cityId = role === 'PLATFORM_ADMIN' ? null : where.city.id;
-      const unitIds = role === 'EXECUTOR' ? [unitOf(where).id] : [];
-      await saveRole(tx, id, { role, cityId, unitIds });
+      await saveRole(tx, id, { role, cityId, unitIds: role === 'EXECUTOR' ? unitIds : [] });
     });
     return { id, email, secret };
   }

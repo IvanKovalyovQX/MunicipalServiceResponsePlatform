@@ -36,6 +36,7 @@ const SPECIFIC = {
   'cityId.REQUIRED': 'fieldError.city',
   'role.REQUIRED': 'fieldError.role',
   'unitIds.REQUIRED': 'fieldError.units',
+  'unitIds.INVALID': 'fieldError.unitsInvalid',
   'reason.TOO_LONG': 'fieldError.reasonLong',
   'code.INVALID': 'fieldError.code',
 } as const;

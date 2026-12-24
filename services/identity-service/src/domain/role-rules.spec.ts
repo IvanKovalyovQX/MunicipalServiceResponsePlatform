@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { assign } from './roles.ts';
+import { assign, heldUnits, type Assignment } from './roles.ts';
 
 const units = ['u1', 'u2'];
 
@@ -29,4 +29,25 @@ test('AC-39 DF-16: a platform admin has no city', () => {
     cityId: null,
     unitIds: [],
   });
+});
+
+test('AC-19 AC-20 D-02: a held unit may be kept, together with active ones', () => {
+  const executor = { role: 'EXECUTOR', cityId: 'a' } as const;
+  expect(assign({ ...executor, unitIds: ['old', 'u1'] }, units, ['old'])).toMatchObject({
+    unitIds: ['old', 'u1'],
+  });
+  expect(assign({ ...executor, unitIds: ['old'] }, units, ['old'])).toMatchObject({
+    unitIds: ['old'],
+  });
+  expect(assign({ ...executor, unitIds: ['old', 'u1'] }, units, [])).toBe('UNIT_NOT_IN_CITY');
+  expect(assign({ ...executor, unitIds: [] }, units, ['old'])).toBe('UNIT_REQUIRED');
+});
+
+test.each<[string, Assignment, string | null, readonly string[]]>([
+  ['an executor of the same city', { role: 'EXECUTOR', cityId: 'a', unitIds: ['x'] }, 'a', ['x']],
+  ['an executor who moves', { role: 'EXECUTOR', cityId: 'a', unitIds: ['x'] }, 'b', []],
+  ['a controller', { role: 'CONTROLLER', cityId: 'a', unitIds: [] }, 'a', []],
+  ['a platform admin', { role: 'PLATFORM_ADMIN', cityId: null, unitIds: [] }, 'a', []],
+])('AC-23 DF-12: what %s holds', (_label, current, cityId, held) => {
+  expect(heldUnits(current, cityId)).toEqual(held);
 });

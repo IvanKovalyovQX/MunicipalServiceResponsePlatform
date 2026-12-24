@@ -1,0 +1,37 @@
+import type { CategoryPage, UnitPage } from '@msrp/contracts';
+import type { CatalogOptions } from '../../src/catalog.controller.ts';
+
+const units: UnitPage = {
+  items: [
+    {
+      id: '0d6f2f3e-52c5-5c0a-9d55-3f5a5b7a1c01',
+      districtId: 'b3b8f6a2-0c57-4c36-8a53-9f6a1f0e2d11',
+      name: { uk: 'Електрослужба', en: 'Electrical service' },
+    },
+  ],
+  nextCursor: null,
+};
+const categories: CategoryPage = {
+  items: [
+    {
+      id: '1e7f2f3e-52c5-5c0a-9d55-3f5a5b7a1c02',
+      name: { uk: 'Дорожнє покриття', en: 'Road surfacing' },
+      examples: { uk: 'Яма', en: 'Pothole' },
+      enabled: true,
+    },
+  ],
+  nextCursor: null,
+};
+
+/** What catalog-service answers. Its own contract proves that it really does. */
+export const catalogStub: CatalogOptions = {
+  serviceToken: 'contract',
+  upstream: {
+    get: ({ path }) =>
+      Promise.resolve({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(path.endsWith('/units') ? units : categories),
+      }),
+  },
+};

@@ -53,6 +53,8 @@ A parameterised test checks every combination, including the forbidden ones.
 | `citizen-web`, `service-portal`, `admin-panel` | `api-gateway` |
 | `api-gateway` | Every service it calls |
 | `complaint-service` | `geo-service`, `catalog-service`, `media-service` |
+| `identity-service` | `geo-service`, `catalog-service` |
+| `catalog-service` | `geo-service` |
 | `notification-service` | `identity-service` |
 
 ### Events

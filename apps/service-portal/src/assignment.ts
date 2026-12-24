@@ -1,4 +1,4 @@
-import type { StaffMe, StaffRole, StaffRoleRequest, Unit } from '@msrp/contracts';
+import type { StaffMe, StaffRole, StaffRoleRequest, StaffUnit } from '@msrp/contracts';
 import { collect, required, type Reasons } from '@msrp/ui/app';
 
 /** A role with its city and units while it is being edited. Empty text means not chosen yet. */
@@ -16,7 +16,7 @@ export const EMPTY_ASSIGNMENT: Assignment = { role: '', cityId: '', unitIds: [] 
 interface Holder {
   readonly role: StaffRole;
   readonly city: StaffMe['city'];
-  readonly units: readonly Unit[];
+  readonly units: readonly StaffUnit[];
 }
 
 export const assignmentOf = ({ role, city, units }: Holder): Assignment => ({

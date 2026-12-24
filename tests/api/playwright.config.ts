@@ -15,8 +15,14 @@ export default defineConfig({
   use: { baseURL: url('gateway') },
   projects: [
     { name: 'setup', testMatch: 'root.setup.ts' },
-    { name: 'api', dependencies: ['setup'], testIgnore: ['log-scan.spec.ts', 'root.setup.ts'] },
-    { name: 'log-scan', dependencies: ['api'], testMatch: 'log-scan.spec.ts' },
+    {
+      name: 'api',
+      dependencies: ['setup'],
+      testIgnore: ['catalog-sync.spec.ts', 'log-scan.spec.ts', 'root.setup.ts'],
+    },
+    // Adds a city, so it runs when nothing else counts or lists them.
+    { name: 'catalog-sync', dependencies: ['api'], testMatch: 'catalog-sync.spec.ts' },
+    { name: 'log-scan', dependencies: ['catalog-sync'], testMatch: 'log-scan.spec.ts' },
   ],
   webServer: services(),
 });

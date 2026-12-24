@@ -5,6 +5,7 @@ import type { CityPage, DistrictPage, GeoObject, ObjectSearchPage } from '@msrp/
 import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
 import { createGatewayApp } from '../../src/app.ts';
+import { catalogStub } from './catalog-stub.ts';
 import { createIdentityStub } from './identity-stub.ts';
 
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
@@ -113,6 +114,7 @@ beforeAll(async () => {
       },
     },
     identity.options,
+    catalogStub,
   );
   await app.listen(0, '127.0.0.1');
 });

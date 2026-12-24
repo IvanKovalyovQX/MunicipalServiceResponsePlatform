@@ -52,6 +52,8 @@ export const en: typeof uk = {
     city: 'Choose a city.',
     role: 'Choose a role.',
     units: 'Choose at least one unit.',
+    unitsInvalid:
+      'One of the selected units is not available. Untick the inactive unit or choose another one.',
     reasonLong: 'The reason is too long: use at most 500 characters.',
     code: 'The code has 6 digits.',
   },

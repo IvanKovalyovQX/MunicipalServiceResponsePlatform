@@ -11,9 +11,9 @@ import {
   useForm,
   type Loadable,
 } from '@msrp/ui/app';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
-import { AssignmentFields, type CityOption, type UnitsByCity } from '../assignment-fields.tsx';
+import { AssignmentFields, type CityOption } from '../assignment-fields.tsx';
 import {
   ASSIGNMENT_FIELDS,
   checkAssignment,
@@ -21,6 +21,7 @@ import {
   type Assignment,
 } from '../assignment.ts';
 import { PortalPage } from '../portal-page.tsx';
+import { reviewUnits, type UnitsByCity } from '../unit-options.ts';
 
 const ROLES: readonly StaffRole[] = ['EXECUTOR', 'CONTROLLER', 'PORTAL_ADMIN', 'PLATFORM_ADMIN'];
 const FIELDS = ['name', 'email', ...ASSIGNMENT_FIELDS] as const;
@@ -47,8 +48,10 @@ export function RequestAccessScreen(props: RequestAccessScreenProps) {
   const form = useForm(FIELDS);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [assignment, setAssignment] = useState<Assignment>(EMPTY_ASSIGNMENT);
+  const [chosen, setAssignment] = useState<Assignment>(EMPTY_ASSIGNMENT);
+  const { value: assignment, canSave } = reviewUnits(chosen, units);
   const [done, setDone] = useState(false);
+  const problemId = useId();
 
   if (done) {
     return (
@@ -111,8 +114,14 @@ export function RequestAccessScreen(props: RequestAccessScreenProps) {
               units={units}
               reasons={form.reasons}
               showCity
+              problemId={problemId}
             />
-            <Button type="submit" pending={form.pending}>
+            <Button
+              type="submit"
+              pending={form.pending}
+              unavailable={!canSave}
+              describedBy={canSave ? undefined : problemId}
+            >
               {t('portal.access.submit')}
             </Button>
           </Form>

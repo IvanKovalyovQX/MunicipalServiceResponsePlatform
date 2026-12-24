@@ -3,11 +3,18 @@ import { requireEnv, requirePort } from '@msrp/service-kit';
 import { createGatewayApp } from './app.ts';
 import { HttpUpstream } from './upstream.ts';
 
-const app = await createGatewayApp(new HttpUpstream(requireEnv('GEO_SERVICE_URL')), {
-  upstream: new HttpUpstream(requireEnv('IDENTITY_SERVICE_URL')),
-  serviceToken: requireEnv('IDENTITY_GATEWAY_TOKEN'),
-  allowedOrigins: requireEnv('ALLOWED_ORIGINS').split(','),
-  trustedProxyHops: Number(requireEnv('TRUSTED_PROXY_HOPS')),
-});
+const app = await createGatewayApp(
+  new HttpUpstream(requireEnv('GEO_SERVICE_URL')),
+  {
+    upstream: new HttpUpstream(requireEnv('IDENTITY_SERVICE_URL')),
+    serviceToken: requireEnv('IDENTITY_GATEWAY_TOKEN'),
+    allowedOrigins: requireEnv('ALLOWED_ORIGINS').split(','),
+    trustedProxyHops: Number(requireEnv('TRUSTED_PROXY_HOPS')),
+  },
+  {
+    upstream: new HttpUpstream(requireEnv('CATALOG_SERVICE_URL')),
+    serviceToken: requireEnv('CATALOG_GATEWAY_TOKEN'),
+  },
+);
 app.enableShutdownHooks();
 await app.listen(requirePort('API_GATEWAY_PORT'));

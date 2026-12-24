@@ -7,6 +7,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { parse } from 'yaml';
 import { createGatewayApp } from './app.ts';
+import { CATALOG_ROUTES } from './catalog.controller.ts';
 import { IDENTITY_ROUTES } from './identity-routes.ts';
 import type { ForwardRequest, UpstreamResponse } from './upstream.ts';
 
@@ -18,7 +19,7 @@ const ok: UpstreamResponse = { status: 200, contentType: 'application/json', bod
 
 let app: NestExpressApplication;
 let base: string;
-let calls: (ForwardRequest & { to: 'geo' | 'identity' })[] = [];
+let calls: (ForwardRequest & { to: 'geo' | 'identity' | 'catalog' })[] = [];
 let reply: UpstreamResponse = ok;
 let identityDown = false;
 
@@ -46,6 +47,15 @@ beforeAll(async () => {
           return Promise.resolve(
             valid ? { ...ok, body: '{"assertion":"signed"}' } : { ...ok, status: 401 },
           );
+        },
+      },
+    },
+    {
+      serviceToken: 'catalog-credential',
+      upstream: {
+        get: (request) => {
+          calls.push({ ...request, method: 'GET', to: 'catalog' });
+          return Promise.resolve(ok);
         },
       },
     },
@@ -114,14 +124,16 @@ test.each(operations)('AC-62 ROLE-02: $route is served as documented', async (op
   expect(guest.status).toBe(isSession ? 401 : 200);
   calls = [];
   await call(method, path, { ...SAFE, cookie: `${RESIDENT}; ${STAFF}` });
-  const target = route in IDENTITY_ROUTES ? 'identity' : 'geo';
+  const isCatalog = CATALOG_ROUTES.some((known) => route === `GET /${known}`);
+  const target = isCatalog ? 'catalog' : route in IDENTITY_ROUTES ? 'identity' : 'geo';
   expect(calls.at(-1)).toMatchObject({ method, path: `/api/v1${path}`, to: target });
   expect(calls).toHaveLength(isSession ? 2 : 1);
 });
 
 test('no route is served without being documented', () => {
   const documented = operations.map(({ route }) => route);
-  expect(Object.keys(IDENTITY_ROUTES).filter((route) => !documented.includes(route))).toEqual([]);
+  const served = [...Object.keys(IDENTITY_ROUTES), ...CATALOG_ROUTES.map((path) => `GET /${path}`)];
+  expect(served.filter((route) => !documented.includes(route))).toEqual([]);
 });
 
 test('AC-65 ROLE-04: a session works only on its own side', async () => {
@@ -175,26 +187,54 @@ test('AC-NFR-08: identity headers of a client are replaced or dropped', async ()
   });
 });
 
-test.each(['/internal/sessions/introspect', '/api/v1/internal/email-requests/1'])(
-  'AC-NFR-08: %s is not reachable',
-  async (path) => {
-    for (const variant of [path, `/api/v1/..%2f..${path}`, `/api/v1/%2e%2e/%2e%2e${path}`]) {
-      const res = await fetch(`${base}${variant}`, { method: 'POST', headers: SAFE });
-      expect(res.status).toBe(404);
-    }
-    expect(calls).toEqual([]);
-  },
-);
+test('AC-NFR-02 AC-NFR-08: the catalog gets its credential and nothing from the client', async () => {
+  for (const name of ['units', 'categories']) {
+    calls = [];
+    const path = `/cities/7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01/${name}`;
+    const res = await call('GET', `${path}?limit=1&cursor=a%2Fb`, {
+      'x-msrp-assertion': 'forged',
+      'x-msrp-service-token': 'forged',
+      'x-msrp-client-ip': '6.6.6.6',
+      authorization: 'Bearer forged',
+      cookie: `${RESIDENT}; ${STAFF}`,
+    });
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(calls).toEqual([
+      expect.objectContaining({
+        to: 'catalog',
+        path: `/api/v1${path}`,
+        query: '?limit=1&cursor=a%2Fb',
+        headers: { 'x-msrp-service-token': 'catalog-credential' },
+      }),
+    ]);
+  }
+});
+
+test.each([
+  '/internal/sessions/introspect',
+  '/api/v1/internal/email-requests/1',
+  '/internal/cities/7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01/units',
+])('AC-NFR-08: %s is not reachable', async (path) => {
+  for (const variant of [path, `/api/v1/..%2f..${path}`, `/api/v1/%2e%2e/%2e%2e${path}`]) {
+    const res = await fetch(`${base}${variant}`, { method: 'POST', headers: SAFE });
+    expect(res.status).toBe(404);
+  }
+  expect(calls).toEqual([]);
+});
 
 test('AC-NFR-08: a path parameter cannot change the path', async () => {
   // `fetch` resolves dot segments, so the request is written by hand.
   const { hostname, port } = new URL(base);
   const { request } = await import('node:http');
-  const status = await new Promise((resolve) => {
-    const path = '/api/v1/cities/%2e%2e/units';
-    request({ hostname, port, path }, (res) => resolve(res.statusCode)).end();
-  });
-  expect(status).toBe(400);
+  for (const path of [
+    '/api/v1/cities/%2e%2e/units',
+    '/api/v1/cities/..%2f..%2finternal/categories',
+  ]) {
+    const status = await new Promise((resolve) => {
+      request({ hostname, port, path }, (res) => resolve(res.statusCode)).end();
+    });
+    expect(status, path).toBe(400);
+  }
   expect(calls).toEqual([]);
 });
 

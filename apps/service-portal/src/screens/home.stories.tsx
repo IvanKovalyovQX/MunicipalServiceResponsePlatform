@@ -8,6 +8,9 @@ import {
   platformAdmin,
   portalAdmin,
   texts,
+  unchecked,
+  withInactive,
+  withUnknown,
 } from '../story-kit.tsx';
 import { HomeScreen, NoAccessScreen } from './home-screen.tsx';
 
@@ -33,6 +36,44 @@ export const Executor: Story = {
   play: async ({ canvasElement }) => {
     await expect(menuOf(canvasElement)).toEqual(['/']);
     await expect(within(canvasElement).getByText(/Електрослужба|Electrical service/)).toBeVisible();
+  },
+};
+const unitLines = (canvasElement: HTMLElement, label: string) =>
+  within(within(canvasElement).getByText(label).parentElement!)
+    .getAllByRole('listitem')
+    .map(({ textContent }) => textContent);
+
+/** stage1-catalog AC-18, AC-NFR-04 */
+export const ExecutorWithInactiveUnit: Story = {
+  args: { me: { ...executor, units: withInactive } },
+  play: async ({ canvasElement, globals }) => {
+    const isUk = globals.locale !== 'en';
+    await expect(unitLines(canvasElement, texts(globals)('portal.field.units'))).toEqual(
+      isUk
+        ? ['Електрослужба, Західний район', 'Дорожня служба, Східний район (неактивний)']
+        : ['Electrical service, West District', 'Road service, East District (inactive)'],
+    );
+  },
+};
+/** stage1-catalog AC-25 */
+export const ExecutorWithUnknownUnits: Story = {
+  args: { me: { ...executor, units: withUnknown } },
+  play: async ({ canvasElement, globals }) => {
+    const isUk = globals.locale !== 'en';
+    const lines = unitLines(canvasElement, texts(globals)('portal.field.units'));
+    await expect(lines.slice(1)).toEqual(
+      isUk
+        ? ['Невідомий підрозділ 1 (неактивний)', 'Невідомий підрозділ 2 (неактивний)']
+        : ['Unknown unit 1 (inactive)', 'Unknown unit 2 (inactive)'],
+    );
+  },
+};
+/** stage1-catalog AC-26 */
+export const ExecutorUnitsNotLoaded: Story = {
+  args: { me: { ...executor, units: unchecked } },
+  play: async ({ canvasElement, globals }) => {
+    const text = texts(globals)('portal.field.unitsUnknown');
+    await expect(within(canvasElement).getByText(text)).toBeVisible();
   },
 };
 /** AC-63 */

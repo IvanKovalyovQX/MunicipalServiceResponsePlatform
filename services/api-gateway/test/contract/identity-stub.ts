@@ -1,10 +1,11 @@
-import type { AccessRequest, Me, StaffAccount, StaffMe, Unit } from '@msrp/contracts';
+import type { AccessRequest, Me, StaffAccount, StaffMe, StaffUnit } from '@msrp/contracts';
 import type { IdentityOptions } from '../../src/identity.controller.ts';
 import type { ForwardRequest, UpstreamResponse } from '../../src/upstream.ts';
 
 const ID = '5b0c4c1e-3f8e-4a53-8a55-2f0d9d0a7e11';
 const city = { id: '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01', name: { uk: 'Київ', en: 'Kyiv' } };
-const unit: Unit = {
+const unit: StaffUnit = {
+  state: 'ACTIVE',
   id: '0d6f2f3e-52c5-5c0a-9d55-3f5a5b7a1c01',
   districtId: 'b3b8f6a2-0c57-4c36-8a53-9f6a1f0e2d11',
   name: { uk: 'Електрослужба', en: 'Electrical service' },
@@ -61,7 +62,6 @@ const ANSWERS: Record<string, UpstreamResponse> = {
   'GET /me': reply(200, me),
   'PATCH /me': reply(200, me),
   'DELETE /me': reply(204),
-  [`GET /cities/${city.id}/units`]: reply(200, page(unit)),
   'POST /staff/access-requests': reply(202),
   'GET /staff/access-requests': reply(200, page(request)),
   [`POST /staff/access-requests/${ID}/decision`]: reply(200, request),

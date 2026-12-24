@@ -4,12 +4,12 @@ export interface UpstreamRequest {
   readonly path: string;
   readonly query: string;
   readonly correlationId: string;
+  /** Headers chosen by the gateway. Client headers are never passed on as they are. */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 export interface ForwardRequest extends UpstreamRequest {
   readonly method: string;
-  /** Headers chosen by the gateway. Client headers are never passed on as they are. */
-  readonly headers?: Readonly<Record<string, string>>;
   readonly body?: string;
 }
 
@@ -22,7 +22,7 @@ export interface UpstreamResponse {
   readonly setCookie?: readonly string[];
 }
 
-/** Read access, enough for public map data. */
+/** Read access, enough for public data. */
 export interface ReadUpstream {
   get(request: UpstreamRequest): Promise<UpstreamResponse>;
 }

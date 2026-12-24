@@ -1,5 +1,5 @@
 import { useTranslation } from '@msrp/i18n';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StateMessage } from '../state-message.tsx';
 import { problemText } from './problem-text.ts';
 
@@ -26,10 +26,37 @@ export interface LoadedProps<T> {
   readonly children: (data: T) => ReactNode;
 }
 
+/**
+ * "Try again" disappears as soon as it is pressed. From then on the place where the result will
+ * be holds the focus, so that a keyboard user does not start again from the top of the page.
+ */
 export function Loaded<T>({ value, children }: LoadedProps<T>) {
+  const [attempts, setAttempts] = useState(0);
+  const place = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (attempts > 0) place.current?.focus();
+  }, [attempts]);
+  const content = (
+    <Content value={value} onRetry={() => setAttempts((count) => count + 1)}>
+      {children}
+    </Content>
+  );
+  if (attempts === 0) return content;
+  return (
+    <div ref={place} tabIndex={-1}>
+      {content}
+    </div>
+  );
+}
+
+function Content<T>({ value, children, onRetry }: LoadedProps<T> & { onRetry: () => void }) {
   const { t } = useTranslation();
   if (value.status === 'ready') return children(value.data);
   if (value.status === 'loading') return <StateMessage kind="loading" text={t('common.loading')} />;
-  const action = { label: t('state.retry'), onClick: value.retry };
+  const onClick = () => {
+    onRetry();
+    value.retry();
+  };
+  const action = { label: t('state.retry'), onClick };
   return <StateMessage kind="error" text={problemText(t, value.error)} action={action} />;
 }

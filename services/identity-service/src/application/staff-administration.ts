@@ -1,7 +1,7 @@
 import type { StaffAccount, StaffAccountPage, StaffRoleRequest } from '@msrp/contracts';
 import { toApiPage, type PageRequest, type StaffActor } from '@msrp/service-kit';
 import { and, asc, eq, gt, inArray, ne } from 'drizzle-orm';
-import { PORTAL_ADMIN_MANAGES, type Assignment } from '../domain/roles.ts';
+import { heldUnits, PORTAL_ADMIN_MANAGES, type Assignment } from '../domain/roles.ts';
 import { lockName, type Transaction } from '../infrastructure/database.ts';
 import { recoveryCode, staff, staffRole, type AuditAction } from '../infrastructure/schema.ts';
 import { writeAudit } from './audit.ts';
@@ -10,7 +10,13 @@ import { cancelLinks, publish } from './email-requests.ts';
 import { conflict, forbidden, notFound } from './problems.ts';
 import { endChallenges, revokeSessions } from './sessions.ts';
 import { loadStaff, loadStaffList, saveRole, type StaffRecord } from './staff-records.ts';
-import { requireApprover, requireScope, resolveAssignment } from './staff-scope.ts';
+import {
+  readCityUnits,
+  requireApprover,
+  requireAssignment,
+  requireScope,
+  type CityUnits,
+} from './staff-scope.ts';
 import { toStaffAccounts } from './staff-views.ts';
 
 /** Held while platform admins are counted, so that two blocks cannot remove the last one. */
@@ -100,20 +106,30 @@ export class StaffAdministration {
     const { db } = this.context;
     // Permission comes first, so that a refused caller learns nothing about cities or units.
     const current = await this.authorize(db, actor, staffId);
-    const wanted: Assignment = {
-      role: body.role,
-      cityId: body.cityId ?? current.target.cityId,
-      unitIds: body.unitIds ?? current.target.unitIds,
+    const { role } = body;
+    const cityId = body.cityId ?? current.target.cityId;
+    requireScope(current.approver, { role, cityId });
+    const cityUnits = await readCityUnits(this.context, { role, cityId });
+    const check = (target: StaffRecord) => {
+      const wanted = { role, cityId, unitIds: body.unitIds ?? target.unitIds };
+      return requireAssignment(wanted, cityUnits, heldUnits(target, cityId));
     };
-    requireScope(current.approver, wanted);
-    const assignment = await resolveAssignment(this.context, wanted);
+    check(current.target);
 
-    return this.change(actor, staffId, async (tx, target, _now, approver) => {
+    const apply = async (
+      tx: Transaction,
+      target: StaffRecord,
+      _now: Date,
+      approver: StaffRecord,
+    ): Promise<Change> => {
+      // Again with the locked row: a unit that was removed meanwhile is no longer held (DF-12).
+      const assignment = check(target);
       requireScope(approver, assignment);
       if (assignment.role !== 'PLATFORM_ADMIN') await this.keepOnePlatformAdmin(tx, target);
       await saveRole(tx, staffId, assignment);
       return { action: 'CHANGE_ROLE', old: scopeOf(target), new: scopeOf(assignment) };
-    });
+    };
+    return this.change(actor, staffId, apply, cityUnits);
   }
 
   private async change(
@@ -125,6 +141,7 @@ export class StaffAdministration {
       now: Date,
       approver: StaffRecord,
     ) => Promise<Change>,
+    read?: CityUnits,
   ): Promise<StaffAccount> {
     const { db, clock } = this.context;
     const changed = await db.transaction(async (tx) => {
@@ -136,7 +153,7 @@ export class StaffAdministration {
       await writeAudit(tx, { actorId: approver.id, ...subject, ...entry }, now);
       return loadStaff(tx, staffId);
     });
-    const [account] = await toStaffAccounts(this.context, changed ? [changed] : []);
+    const [account] = await toStaffAccounts(this.context, changed ? [changed] : [], read);
     if (!account) throw notFound();
     return account;
   }

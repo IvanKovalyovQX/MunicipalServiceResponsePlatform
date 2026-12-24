@@ -8,7 +8,7 @@ import { Navigate, useNavigate } from 'react-router';
 import { canOpen, type PortalPath } from './access.ts';
 import { toRoleRequest } from './assignment.ts';
 import { PortalPage } from './portal-page.tsx';
-import { useCities, useUnits } from './queries.ts';
+import { useCities, useUnits, withFreshUnits } from './queries.ts';
 import { HomeScreen, NoAccessScreen } from './screens/home-screen.tsx';
 import { RequestsScreen, type RequestsNotice } from './screens/requests-screen.tsx';
 import { StaffScreen, type StaffNotice } from './screens/staff-screen.tsx';
@@ -125,7 +125,7 @@ function Requests({ me }: { me: StaffMe }) {
   const decide = async (request: AccessRequest, body: AccessDecisionRequest) => {
     const { id, name } = request;
     try {
-      await api.decide(id, body);
+      await withFreshUnits(api.decide(id, body));
       show({ kind: body.decision === 'APPROVE' ? 'approved' : 'rejected', name });
     } catch (error) {
       if (!hasCode(error, 'CONFLICT', 'NOT_FOUND')) throw error;
@@ -184,7 +184,8 @@ function Staff({ me }: { me: StaffMe }) {
       onConfirm={async ({ id, name }, confirmed) => {
         try {
           if (confirmed.action === 'role') {
-            await api.changeRole(id, toRoleRequest(confirmed.assignment));
+            const save = api.changeRole(id, toRoleRequest(confirmed.assignment));
+            await withFreshUnits(save, listKey('accounts', me.id));
           } else {
             await api.changeAccount(id, confirmed.action);
           }

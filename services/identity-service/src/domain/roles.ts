@@ -39,19 +39,25 @@ export interface Assignment extends RoleInCity {
 
 export type AssignmentProblem = 'CITY_REQUIRED' | 'UNIT_REQUIRED' | 'UNIT_NOT_IN_CITY';
 
+/** Units the person may keep although they are inactive: same role and same city only (DF-12). */
+export const heldUnits = (current: Assignment, cityId: string | null): readonly string[] =>
+  current.role === 'EXECUTOR' && current.cityId === cityId ? current.unitIds : [];
+
 /**
  * Checks a role with its scope (ROLE-03, DF-15, DF-16) and returns what to store.
- * `cityUnitIds` are the units that exist in `cityId`.
+ * `activeUnitIds` are the active units of `cityId`, `heldUnitIds` those the person keeps (D-02).
  */
 export function assign(
   { role, cityId, unitIds }: Assignment,
-  cityUnitIds: readonly string[],
+  activeUnitIds: readonly string[],
+  heldUnitIds: readonly string[] = [],
 ): Assignment | AssignmentProblem {
   if (role === 'PLATFORM_ADMIN') return { role, cityId: null, unitIds: [] };
   if (cityId === null) return 'CITY_REQUIRED';
   if (role !== 'EXECUTOR') return { role, cityId, unitIds: [] };
   const unique = [...new Set(unitIds)];
   if (unique.length === 0) return 'UNIT_REQUIRED';
-  if (!unique.every((id) => cityUnitIds.includes(id))) return 'UNIT_NOT_IN_CITY';
+  const allowed = [...activeUnitIds, ...heldUnitIds];
+  if (!unique.every((id) => allowed.includes(id))) return 'UNIT_NOT_IN_CITY';
   return { role, cityId, unitIds: unique };
 }

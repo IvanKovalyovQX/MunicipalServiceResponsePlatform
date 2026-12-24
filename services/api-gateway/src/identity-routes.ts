@@ -6,7 +6,6 @@ export type Access = 'public' | 'oauth' | 'challenge' | 'resident' | 'staff';
 
 /** Every identity route, listed explicitly: an unlisted one is not reachable from outside. */
 export const IDENTITY_ROUTES: Readonly<Record<string, Access>> = {
-  'GET /cities/:cityId/units': 'public',
   'GET /auth/providers': 'public',
   'POST /auth/register': 'public',
   'POST /auth/email/confirm': 'public',

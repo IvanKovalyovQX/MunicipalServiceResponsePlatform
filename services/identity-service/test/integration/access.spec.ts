@@ -43,17 +43,8 @@ test('ROLE-02 PRV-02: resident and staff sessions do not open each other', async
   await staff.get('/me', 401);
 });
 
-test('STF-01: units are listed page by page', async () => {
-  const seen: unknown[] = [];
-  let cursor: string | null = null;
-  do {
-    const query: string = cursor ? `&cursor=${cursor}` : '';
-    const page = await h.browser().get(`/cities/${CITY_A.city.id}/units?limit=3${query}`, 200);
-    const body = page.body as unknown as { items: unknown[]; nextCursor: string | null };
-    seen.push(...body.items);
-    cursor = body.nextCursor;
-  } while (cursor);
-  expect(seen).toEqual(CITY_A.units);
+test('AC-NFR-02: identity-service has no unit list any more', async () => {
+  await h.browser().get(`/cities/${CITY_A.city.id}/units`, 404);
 });
 
 test('AC-77 NOT-08 DF-25: emails follow the language chosen in the interface', async () => {

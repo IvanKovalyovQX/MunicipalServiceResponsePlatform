@@ -50,6 +50,7 @@ export const MATRIX: readonly Operation[] = [
   op('GET /cities', PUBLIC),
   op('GET /cities/{cityId}/districts', PUBLIC),
   op('GET /cities/{cityId}/units', PUBLIC),
+  op('GET /cities/{cityId}/categories', PUBLIC),
   op('GET /objects/search', PUBLIC),
   op('GET /objects/{id}', PUBLIC),
   op('GET /objects/{id}/segments', PUBLIC),

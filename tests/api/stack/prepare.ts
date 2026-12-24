@@ -26,7 +26,7 @@ const admin = new URL(stack.IDENTITY_DATABASE_URL);
 admin.pathname = '/postgres';
 const client = new pg.Client({ connectionString: admin.href });
 await client.connect();
-for (const name of ['geo_api', 'identity_api', 'notification_api']) {
+for (const name of ['geo_api', 'identity_api', 'notification_api', 'catalog_api']) {
   await client.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
   await client.query(`CREATE DATABASE ${name}`);
 }

@@ -4,7 +4,7 @@ import { Actions, Alert, Button, Dialog, StateMessage, TextField } from '@msrp/u
 import { collect, fieldText, Form, Loaded, useForm, type Loadable } from '@msrp/ui/app';
 import { useId } from 'react';
 import { grantableRoles } from '../access.ts';
-import { AssignmentFields, type CityOption, type UnitsByCity } from '../assignment-fields.tsx';
+import { AssignmentFields, type CityOption } from '../assignment-fields.tsx';
 import {
   ASSIGNMENT_FIELDS,
   assignmentOf,
@@ -14,6 +14,7 @@ import {
 } from '../assignment.ts';
 import { PortalPage } from '../portal-page.tsx';
 import styles from '../portal.module.css';
+import { reviewUnits, type UnitsByCity } from '../unit-options.ts';
 import type { RequestDraft } from '../work.tsx';
 import { HolderDetails } from './holder-details.tsx';
 
@@ -93,8 +94,9 @@ function RequestCard(props: RequestCardProps) {
   const { t, i18n } = useTranslation();
   const headingId = useId();
   const form = useForm(ASSIGNMENT_FIELDS);
-  const { assignment } = draft;
+  const { value: assignment, own, canSave } = reviewUnits(draft.assignment, units, request);
   const showCity = hasCity(assignment.role);
+  const problemId = useId();
   // A portal admin decides only for their own city.
   const cityChoice: readonly CityOption[] = me.city ? [me.city] : cities;
   const requestedAt = new Intl.DateTimeFormat(toLocale(i18n.language), {
@@ -135,11 +137,18 @@ function RequestCard(props: RequestCardProps) {
             roles={grantableRoles(me.role)}
             cities={cityChoice}
             units={units}
+            own={own}
             reasons={form.reasons}
             showCity={showCity}
+            problemId={problemId}
           />
           <Actions>
-            <Button type="submit" pending={form.pending} describedBy={headingId}>
+            <Button
+              type="submit"
+              pending={form.pending}
+              unavailable={!canSave}
+              describedBy={canSave ? headingId : `${headingId} ${problemId}`}
+            >
               {t('portal.requests.approve')}
             </Button>
             <Button

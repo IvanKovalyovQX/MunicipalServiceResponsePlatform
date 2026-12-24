@@ -1,5 +1,6 @@
 import type { Clock } from '@msrp/service-kit';
 import type { Database } from '../infrastructure/database.ts';
+import type { CatalogDirectory } from '../infrastructure/catalog-directory.ts';
 import type { GeoDirectory } from '../infrastructure/geo-directory.ts';
 import type { RateLimiter } from '../infrastructure/rate-limiter.ts';
 import type { LinkTokens, TotpCipher } from '../infrastructure/secrets.ts';
@@ -13,6 +14,7 @@ export interface Context {
   readonly links: LinkTokens;
   readonly cipher: TotpCipher;
   readonly geo: GeoDirectory;
+  readonly catalog: CatalogDirectory;
   readonly commonPasswords: ReadonlySet<string>;
   /** Null when Google sign-in is not configured. */
   readonly google: IdentityProvider | null;

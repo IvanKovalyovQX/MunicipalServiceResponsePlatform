@@ -11,6 +11,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Context } from './application/context.ts';
 import { createIdentityApp } from './app.ts';
 import { STAFF_IDLE_MS } from './domain/session-policy.ts';
+import { HttpCatalogDirectory } from './infrastructure/catalog-directory.ts';
 import { openDatabase } from './infrastructure/database.ts';
 import { HttpGeoDirectory } from './infrastructure/geo-directory.ts';
 import {
@@ -91,6 +92,10 @@ export async function startIdentityService(options: StartOptions): Promise<NestE
     links: new LinkTokens(requireEnv('LINK_HMAC_KEY')),
     cipher: new TotpCipher(requireEnv('TOTP_ENCRYPTION_KEY'), requireEnv('TOTP_KEY_ID')),
     geo: new HttpGeoDirectory(requireEnv('GEO_SERVICE_URL')),
+    catalog: new HttpCatalogDirectory(
+      requireEnv('CATALOG_SERVICE_URL'),
+      requireEnv('CATALOG_IDENTITY_TOKEN'),
+    ),
     commonPasswords: readCommonPasswords(),
     google: google && new GoogleProvider(google),
     citizenWebUrl: requireEnv('CITIZEN_WEB_URL'),

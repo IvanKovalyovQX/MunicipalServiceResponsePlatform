@@ -44,7 +44,7 @@ For a single package: `pnpm --filter complaint-service test:unit`.
 6. Events are published only through the outbox.
 7. Entries in `complaint_log` and the admin audit log are never changed or deleted.
 8. Logs and events contain no email addresses, passwords, tokens or complaint text.
-9. The deadline, threshold and limits come from settings, not from constants in code.
+9. The deadline, threshold and limits that ADM-08 lists come from settings, not from constants in code. The description length (10 to 2000 characters, CMP-02) and the accepted file formats (CMP-03) are fixed product rules and may be constants.
 
 ## Code
 

@@ -1,8 +1,11 @@
 import { request as httpRequest } from 'node:http';
 import { expect, test } from '@playwright/test';
-import { PORTS } from '../stack/env.ts';
+import { PORTS, stackEnv } from '../stack/env.ts';
 import { CITY_A } from './fixtures/people.ts';
 import { MATRIX } from './permissions/matrix.ts';
+
+/** Moved from identity-service to catalog-service. Exact paths, so no other check is lost. */
+const CATALOG_PATHS = ['/cities/{cityId}/units', '/cities/{cityId}/categories'];
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const now = Math.floor(Date.now() / 1000);
@@ -52,9 +55,11 @@ test('AC-NFR-08 ROLE-02: invented identities open nothing at the gateway', async
 });
 
 test('AC-NFR-08 ROLE-02: identity-service answers nobody but the gateway', async () => {
-  for (const { method, path } of MATRIX.filter(
-    (operation) => !/districts|^\/cities$|^\/objects/.test(operation.path),
-  )) {
+  const operations = MATRIX.filter(
+    ({ path }) => !/districts|^\/cities$|^\/objects/.test(path) && !CATALOG_PATHS.includes(path),
+  );
+  expect(operations.length).toBeGreaterThan(25);
+  for (const { method, path } of operations) {
     const target = `/api/v1${path.replace(/\{\w+\}/, CITY_A)}`;
     for (const headers of [{}, INVENTED]) {
       const status = await send(PORTS.identity, method, target, headers);
@@ -63,20 +68,48 @@ test('AC-NFR-08 ROLE-02: identity-service answers nobody but the gateway', async
   }
 });
 
+test('stage1-catalog AC-NFR-02: catalog-service answers nobody but its two callers', async () => {
+  const { CATALOG_GATEWAY_TOKEN, CATALOG_IDENTITY_TOKEN } = stackEnv();
+  const open = CATALOG_PATHS.map((path) => `/api/v1${path.replace('{cityId}', CITY_A)}`);
+  const as = (token: string) => ({ ...INVENTED, 'x-msrp-service-token': token });
+  const forged = { 'x-msrp-assertion': INVENTED['x-msrp-assertion'] };
+  for (const [path, own, other] of [
+    ...open.map((path) => [path, CATALOG_GATEWAY_TOKEN, CATALOG_IDENTITY_TOKEN] as const),
+    [`/internal/cities/${CITY_A}/units`, CATALOG_IDENTITY_TOKEN, CATALOG_GATEWAY_TOKEN] as const,
+  ]) {
+    for (const headers of [{}, forged, INVENTED, as(other)]) {
+      expect(await send(PORTS.catalog, 'GET', path, headers), path).toBe(401);
+    }
+    expect(await send(PORTS.catalog, 'GET', path, as(own)), path).toBe(200);
+  }
+});
+
+test('stage1-catalog AC-NFR-02: identity-service has no unit list left', async () => {
+  const headers = { 'x-msrp-service-token': process.env.IDENTITY_GATEWAY_TOKEN };
+  const providers = '/api/v1/auth/providers';
+  expect(await send(PORTS.identity, 'GET', providers, headers)).toBe(200);
+  for (const path of CATALOG_PATHS) {
+    const target = `/api/v1${path.replace('{cityId}', CITY_A)}`;
+    expect(await send(PORTS.identity, 'GET', target, headers)).toBe(404);
+  }
+});
+
 test('AC-NFR-08 ROLE-02: internal addresses are closed', async () => {
   const internal = [
     ['POST', '/internal/sessions/introspect'],
     ['GET', `/internal/email-requests/${CITY_A}`],
     ['GET', `/internal/access-requests/${CITY_A}/notice`],
+    ['GET', `/internal/cities/${CITY_A}/units`, PORTS.catalog],
   ] as const;
-  for (const [method, path] of internal) {
+  for (const [method, path, port = PORTS.identity] of internal) {
     for (const headers of [{}, INVENTED]) {
-      expect(await send(PORTS.identity, method, path, headers)).toBe(401);
+      expect(await send(port, method, path, headers)).toBe(401);
     }
     const variants = [
       path,
       `/api/v1${path}`,
       `/api/v1/..%2f..${path}`,
+      `/api/v1/%2e%2e/%2e%2e${path}`,
       `/api/v1/../..${path}`,
       `/${path}`,
       path.replace('internal', '%69nternal'),

@@ -17,7 +17,13 @@ import { insertEmailRequest, publish, requestEmail } from './email-requests.ts';
 import { newId } from './ids.ts';
 import { conflict, invalidFields, notFound } from './problems.ts';
 import { saveRole } from './staff-records.ts';
-import { requireApprover, requireScope, resolveAssignment } from './staff-scope.ts';
+import {
+  readCityUnits,
+  requireApprover,
+  requireAssignment,
+  requireScope,
+  type CityUnits,
+} from './staff-scope.ts';
 import { describeScopes } from './staff-views.ts';
 
 type RequestRow = typeof accessRequest.$inferSelect;
@@ -42,11 +48,11 @@ export class AccessRequests {
     const { name, email, role } = fields;
     const { cityId, locale } = body;
     await limiter.countEmailRequest('access-request', email, info.ip);
-    if (role === 'PLATFORM_ADMIN' && !(await geo.cityUnits(cityId))) {
+    if (role === 'PLATFORM_ADMIN' && !(await geo.city(cityId))) {
       throw invalidFields([{ field: 'cityId', reason: 'INVALID' }]);
     }
     const wanted = { role, cityId, unitIds: fields.unitIds };
-    const { unitIds } = await resolveAssignment(this.context, wanted);
+    const { unitIds } = requireAssignment(wanted, await readCityUnits(this.context, wanted));
 
     await db.transaction(async (tx) => {
       await lockName(tx, email);
@@ -128,7 +134,9 @@ export class AccessRequests {
     };
     if (isApproval) requireScope(approver, wanted);
     if (request.status !== PENDING) throw alreadyDecided();
-    const assignment = isApproval ? await resolveAssignment(this.context, wanted) : wanted;
+    // A unit that became inactive after the request is refused here (D-02).
+    const read = isApproval ? await readCityUnits(this.context, wanted) : undefined;
+    const assignment = read ? requireAssignment(wanted, read) : wanted;
 
     const decided = await db.transaction(async (tx) => {
       await lockName(tx, request.email);
@@ -146,7 +154,7 @@ export class AccessRequests {
         ? this.approve(tx, current, assignment, decision, info)
         : this.reject(tx, current, body.reason, decision, info);
     });
-    const [view] = await this.toView([decided]);
+    const [view] = await this.toView([decided], read);
     if (!view) throw notFound();
     return view;
   }
@@ -242,8 +250,8 @@ export class AccessRequests {
     return row;
   }
 
-  private async toView(rows: readonly RequestRow[]): Promise<AccessRequest[]> {
-    return (await describeScopes(this.context, rows)).map(({ row, city, units }) => ({
+  private async toView(rows: readonly RequestRow[], read?: CityUnits): Promise<AccessRequest[]> {
+    return (await describeScopes(this.context, rows, read)).map(({ row, city, units }) => ({
       id: row.id,
       name: row.name,
       email: row.email,

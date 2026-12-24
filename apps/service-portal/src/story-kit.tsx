@@ -4,13 +4,14 @@ import type {
   ProblemCode,
   StaffAccount,
   StaffMe,
+  StaffUnit,
   Unit,
 } from '@msrp/contracts';
 import { createI18n, toLocale } from '@msrp/i18n';
 import { ApiError, type ApiErrorDetails } from '@msrp/ui/http';
 import type { Decorator } from '@storybook/react-vite';
 import { MemoryRouter } from 'react-router';
-import type { UnitsByCity } from './assignment-fields.tsx';
+import type { UnitsByCity } from './unit-options.ts';
 
 /** Test data and helpers for stories only. */
 export const cityA: City = {
@@ -50,7 +51,24 @@ export const units: UnitsByCity = new Map([
   [cityA.id, { status: 'ready', data: unitsA }],
   [cityB.id, { status: 'ready', data: unitsOf('north', 'Північний район', 'North District') }],
 ]);
-const electrical = unitsA.filter(({ id }) => id === 'west-electrical');
+const held = (id: string, state: StaffUnit['state'] = 'ACTIVE') =>
+  unitsA.filter((unit) => unit.id === id).map((unit): StaffUnit => ({ ...unit, state }));
+const electrical = held('west-electrical');
+
+/** The east district is hidden: its units are not offered to anybody new. */
+export const unitsWithoutEast: UnitsByCity = new Map([
+  ...units,
+  [cityA.id, { status: 'ready', data: unitsA.filter(({ districtId }) => districtId === 'west') }],
+]);
+export const roadEast = held('east-road', 'INACTIVE');
+export const withInactive = [...electrical, ...roadEast];
+/** Units that the catalog does not know have no names. */
+export const withUnknown: StaffUnit[] = [
+  ...electrical,
+  { id: 'gone-1', state: 'INACTIVE' },
+  { id: 'gone-2', state: 'INACTIVE' },
+];
+export const unchecked: StaffUnit[] = [{ id: 'west-electrical', state: 'UNCHECKED' }];
 
 const cityRef = { id: cityA.id, name: cityA.name };
 

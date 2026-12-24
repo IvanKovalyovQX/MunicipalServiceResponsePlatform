@@ -18,6 +18,8 @@ flowchart TB
     GW --> ANL[analytics-service]
 
     ID -. HTTP .-> GEO
+    ID -. HTTP .-> CAT
+    CAT -. HTTP .-> GEO
     ID --> REDIS[(Redis)]
     ID -. OIDC .-> GOOGLE[Google]
     NOT -. HTTP .-> ID
@@ -140,7 +142,7 @@ src/
 - `staff_audit_log`: actor_id?, subject, action, old and new value; append-only, enforced by the database
 - `outbox`
 
-Until `catalog-service` exists, `identity-service` serves the list of units: five departments in every active district, with permanent IDs that the catalog takes over.
+Unit IDs in `staff_role` and `access_request` refer to units of `catalog-service`.
 
 ### notification-service
 - `delivery`: event_id, kind, reference_id, status, attempts, next_attempt_at, last_error_code, sent_at?, correlation_id, created_at
@@ -156,12 +158,18 @@ It stores no address, link or text of an email.
 - `geo_object_lineage`: old_object_id, new_object_id, reason
 
 ### catalog-service
-- `category`: id, city_id, name (uk, en), examples (uk, en), status
-- `department`: id, city_id, name (uk, en), status
-- `unit`: id, department_id, district_id
+- `catalog_state`: first_synced_at?
+- `city`: id, published, synced_at?, initial_data_at?; a copy of what `geo-service` publishes
+- `district`: id, city_id, name (uk, en), active, initial_routes_at?; the same
+- `department`: id, city_id, code, position, name (uk, en), status
+- `category`: id, city_id, code, position, department_id, name (uk, en), examples (uk, en), status
+- `unit`: id, department_id, district_id; active while its city is published and its district is active
 - `routing_rule`: category_id, district_id, unit_id; category_id + district_id is unique
-- `setting`: city_id, key, value, updated_by, updated_at
-- `help_article`: slug, role, locale, body, version
+- `setting`: city_id, key, value, updated_by?, updated_at
+- `rejection_reason`: city_id, code, position, name (uk, en), status
+- `help_article`: slug, role, locale, body, version (step 8)
+
+`catalog-service` learns cities and districts from the public API of `geo-service`, every 60 s. It answers only from its own database and never deletes units or routes. Each city and each district gets its initial data once; later changes are never undone.
 
 ### complaint-service
 - `complaint`: id, number, author_id?, city_id, district_id, object_id, object_snapshot, category_id, unit_id?, assignee_id?, description, status, moderation_status, is_priority, sla_started_at, due_at, created_at, closed_at?, version
@@ -246,11 +254,11 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | GET | `/auth/providers` | Enabled sign-in providers |
 | GET | `/auth/google`, `/auth/google/callback` | Google sign-in |
 | POST | `/auth/diia` | Stub, `501` |
-| GET | `/cities`, `/cities/{id}/districts`, `/cities/{id}/units` | Cities, districts and units |
+| GET | `/cities`, `/cities/{id}/districts`, `/cities/{id}/units` | Cities and districts; active units, served by `catalog-service` |
 | GET | `/objects/{id}`, `/objects/search` | Objects |
 | GET | `/objects/{id}/segments`, `/objects/{id}/nearby` | Sections of a street in one district; objects nearby |
 | GET | `/objects/{id}/complaints` | Public history |
-| GET | `/cities/{id}/categories` | Categories |
+| GET | `/cities/{id}/categories` | Categories with examples, also disabled ones; served by `catalog-service` |
 | POST | `/media/uploads`, `/media/{id}/complete` | File upload |
 | POST | `/complaints` | Submit a complaint |
 | GET | `/complaints/{id}` | Complaint page; contents depend on permissions |

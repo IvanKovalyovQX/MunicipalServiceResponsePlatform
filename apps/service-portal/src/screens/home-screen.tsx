@@ -3,6 +3,7 @@ import { toLocale, useTranslation } from '@msrp/i18n';
 import { Actions, Button, Details } from '@msrp/ui';
 import { Form, useForm } from '@msrp/ui/app';
 import { PortalPage } from '../portal-page.tsx';
+import { UnitLines } from '../unit-lines.tsx';
 
 export interface HomeScreenProps {
   readonly me: StaffMe;
@@ -22,18 +23,7 @@ export function HomeScreen({ me, onLanguage, onSignOut }: HomeScreenProps) {
           { term: t('portal.field.role'), value: t(`portal.roles.${me.role}`) },
           ...(me.city ? [{ term: t('portal.field.city'), value: me.city.name[locale] }] : []),
           ...(me.units.length > 0
-            ? [
-                {
-                  term: t('portal.field.units'),
-                  value: (
-                    <ul>
-                      {me.units.map(({ id, name }) => (
-                        <li key={id}>{name[locale]}</li>
-                      ))}
-                    </ul>
-                  ),
-                },
-              ]
+            ? [{ term: t('portal.field.units'), value: <UnitLines units={me.units} /> }]
             : []),
         ]}
       />

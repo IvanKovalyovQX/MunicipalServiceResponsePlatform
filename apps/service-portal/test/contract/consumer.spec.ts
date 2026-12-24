@@ -39,7 +39,11 @@ const person = {
   email: string(EMAIL),
   role,
   city: { id: uuid(CITY), name },
-  units: eachLike({ id: uuid(UNIT), name }),
+  units: eachLike({
+    id: uuid(UNIT),
+    state: regex('^(ACTIVE|INACTIVE|UNCHECKED)$', 'ACTIVE'),
+    name,
+  }),
 };
 const session = {
   idleSeconds: integer(1800),

@@ -88,7 +88,7 @@ test('geo-service honours the contracts of its consumers', { timeout: 30_000 }, 
   await new Verifier({
     provider: 'geo-service',
     providerBaseUrl: `http://127.0.0.1:${port}`,
-    pactUrls: ['api-gateway', 'identity-service'].map((consumer) =>
+    pactUrls: ['api-gateway', 'identity-service', 'catalog-service'].map((consumer) =>
       fileURLToPath(new URL(`../../../../pacts/${consumer}-geo-service.json`, import.meta.url)),
     ),
     stateHandlers: {

@@ -1,0 +1,27 @@
+import { requireEnv } from '@msrp/service-kit';
+
+function readSeconds(name: string, byDefault: number): number {
+  const text = process.env[name];
+  if (text === undefined || text === '') return byDefault;
+  const value = Number(text);
+  if (!Number.isInteger(value) || value < 1 || value > 3_600) {
+    throw new Error(`${name} must be a whole number from 1 to 3600`);
+  }
+  return value;
+}
+
+/** DF-02: a change in geo-service is visible within two minutes. */
+export const readSyncSettings = () => ({
+  everySeconds: readSeconds('CATALOG_SYNC_SECONDS', 60),
+  retrySeconds: readSeconds('CATALOG_SYNC_RETRY_SECONDS', 5),
+});
+
+/** Each caller has its own routes, which equal tokens would open to both. */
+export function readTokens() {
+  const gateway = requireEnv('CATALOG_GATEWAY_TOKEN');
+  const identity = requireEnv('CATALOG_IDENTITY_TOKEN');
+  if (gateway === identity) {
+    throw new Error('CATALOG_GATEWAY_TOKEN and CATALOG_IDENTITY_TOKEN must differ');
+  }
+  return { gateway, identity };
+}

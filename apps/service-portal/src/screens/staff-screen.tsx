@@ -5,10 +5,11 @@ import { Form, Loaded, useForm, type Loadable } from '@msrp/ui/app';
 import { useId } from 'react';
 import { grantableRoles } from '../access.ts';
 import type { AccountAction } from '../api.ts';
-import { AssignmentFields, type CityOption, type UnitsByCity } from '../assignment-fields.tsx';
+import { AssignmentFields, type CityOption } from '../assignment-fields.tsx';
 import { ASSIGNMENT_FIELDS, assignmentOf, checkAssignment, hasCity } from '../assignment.ts';
 import { PortalPage } from '../portal-page.tsx';
 import styles from '../portal.module.css';
+import { reviewUnits, type UnitsByCity } from '../unit-options.ts';
 import type { StaffDialog } from '../work.tsx';
 import { HolderDetails } from './holder-details.tsx';
 
@@ -57,12 +58,12 @@ export function StaffScreen(props: StaffScreenProps) {
               {chosen && dialog.action === 'role' && (
                 <RoleDialog
                   me={me}
-                  name={chosen.name}
+                  account={chosen}
                   dialog={dialog}
                   onDialog={onDialog}
                   cities={me.city ? [me.city] : cities}
                   units={units}
-                  onConfirm={() => onConfirm(chosen, dialog)}
+                  onConfirm={(confirmed) => onConfirm(chosen, confirmed)}
                 />
               )}
               {chosen && dialog.action !== 'role' && (
@@ -173,28 +174,36 @@ function ConfirmDialog({ action, name, onClose, onConfirm }: ConfirmDialogProps)
   );
 }
 
+type RoleDraft = Extract<StaffDialog, { action: 'role' }>;
+
 interface RoleDialogProps {
   readonly me: StaffMe;
-  readonly name: string;
-  readonly dialog: Extract<StaffDialog, { action: 'role' }>;
+  readonly account: StaffAccount;
+  readonly dialog: RoleDraft;
   readonly onDialog: StaffScreenProps['onDialog'];
   readonly cities: readonly CityOption[];
   readonly units: UnitsByCity;
-  readonly onConfirm: () => Promise<void>;
+  readonly onConfirm: (dialog: RoleDraft) => Promise<void>;
 }
 
-function RoleDialog({ me, name, dialog, onDialog, cities, units, onConfirm }: RoleDialogProps) {
+function RoleDialog(props: RoleDialogProps) {
+  const { me, account, dialog, onDialog, cities, units, onConfirm } = props;
   const { t } = useTranslation();
   const form = useForm(ASSIGNMENT_FIELDS);
-  const { assignment } = dialog;
+  const { value: assignment, own, canSave } = reviewUnits(dialog.assignment, units, account);
   const showCity = hasCity(assignment.role);
+  const problemId = useId();
   const close = () => onDialog(undefined);
   return (
     <Dialog title={t('portal.staff.changeRoleTitle')} onClose={close}>
-      <p>{t('portal.staff.changeRoleText', { name })}</p>
+      <p>{t('portal.staff.changeRoleText', { name: account.name })}</p>
       <Form
         form={form}
-        onSubmit={() => void form.submit(checkAssignment(assignment, showCity), onConfirm)}
+        onSubmit={() =>
+          void form.submit(checkAssignment(assignment, showCity), () =>
+            onConfirm({ ...dialog, assignment }),
+          )
+        }
       >
         <AssignmentFields
           value={assignment}
@@ -202,14 +211,22 @@ function RoleDialog({ me, name, dialog, onDialog, cities, units, onConfirm }: Ro
           roles={grantableRoles(me.role)}
           cities={cities}
           units={units}
+          own={own}
+          inactiveHint
           reasons={form.reasons}
           showCity={showCity}
+          problemId={problemId}
         />
         <Actions>
           <Button variant="secondary" onClick={close}>
             {t('common.cancel')}
           </Button>
-          <Button type="submit" pending={form.pending}>
+          <Button
+            type="submit"
+            pending={form.pending}
+            unavailable={!canSave}
+            describedBy={canSave ? undefined : problemId}
+          >
             {t('portal.staff.saveRole')}
           </Button>
         </Actions>

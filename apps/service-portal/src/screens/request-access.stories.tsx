@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import {
   cities,
@@ -9,8 +10,13 @@ import {
   texts,
   unavailable,
   units,
+  unitsWithoutEast,
 } from '../story-kit.tsx';
-import { RequestAccessScreen, type AccessForm } from './request-access-screen.tsx';
+import {
+  RequestAccessScreen,
+  type AccessForm,
+  type RequestAccessScreenProps,
+} from './request-access-screen.tsx';
 
 const onSubmit = fn((form: AccessForm) => Promise.resolve(void form));
 
@@ -86,13 +92,69 @@ export const ExecutorWithoutUnits: Story = {
     await expect(onSubmit).not.toHaveBeenCalled();
   },
 };
+/** stage1-catalog AC-13: "no units yet" is said only when the catalog answered with none. */
+const unitsEmpty = (isShown: boolean): Play =>
+  async function play(context) {
+    await chooseExecutor(context);
+    const text = texts(context.globals)('portal.field.unitsEmpty');
+    const found = within(context.canvasElement).queryAllByText(text);
+    await expect(found).toHaveLength(isShown ? 1 : 0);
+  };
+export const NoUnitsYet: Story = {
+  args: { units: new Map([[cityA.id, { status: 'ready', data: [] }]]) },
+  play: unitsEmpty(true),
+};
 export const UnitsLoading: Story = {
   args: { units: new Map([[cityA.id, { status: 'loading' }]]) },
-  play: chooseExecutor,
+  play: unitsEmpty(false),
 };
 export const UnitsUnavailable: Story = {
   args: { units: new Map([[cityA.id, unavailable]]) },
-  play: chooseExecutor,
+  play: async (context) => {
+    await unitsEmpty(false)(context);
+    // Nothing can be chosen, so the form does not ask for a choice.
+    const t = texts(context.globals);
+    const canvas = within(context.canvasElement);
+    onSubmit.mockClear();
+    await userEvent.click(canvas.getByRole('button', { name: t('portal.access.submit') }));
+    await expect(canvas.queryByText(t('fieldError.units'))).not.toBeInTheDocument();
+    await expect(onSubmit).not.toHaveBeenCalled();
+  },
+};
+/** stage1-catalog AC-NFR-05: "Try again" vanishes while loading, and the focus must not. */
+const UnitsOnRetry = (args: RequestAccessScreenProps) => {
+  const [ready, setReady] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const retry = () => {
+    setLoading(true);
+    setTimeout(() => setReady(true), 100);
+  };
+  const failed = { status: 'error', error: new Error('down'), retry } as const;
+  const ofCity = loading ? ({ status: 'loading' } as const) : failed;
+  return <RequestAccessScreen {...args} units={ready ? units : new Map([[cityA.id, ofCity]])} />;
+};
+export const UnitsLoadedOnRetry: Story = {
+  render: (args) => <UnitsOnRetry {...args} />,
+  play: async (context) => {
+    await chooseExecutor(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: texts(context.globals)('state.retry') }),
+    );
+    const [first] = await canvas.findAllByRole('checkbox');
+    await userEvent.tab();
+    await expect(first).toHaveFocus();
+  },
+};
+/** stage1-catalog AC-21 */
+export const HiddenDistrictNotOffered: Story = {
+  args: { units: unitsWithoutEast },
+  play: async (context) => {
+    await chooseExecutor(context);
+    const canvas = within(context.canvasElement);
+    await expect(canvas.getAllByRole('checkbox')).toHaveLength(5);
+    await expect(canvas.queryByText(/Східний|East/)).not.toBeInTheDocument();
+  },
 };
 
 const send: Play = async (context) => {

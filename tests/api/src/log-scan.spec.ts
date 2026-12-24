@@ -1,8 +1,22 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { LOGS, ROOT } from '../stack/env.ts';
+import { LOGS, ROOT, stackEnv } from '../stack/env.ts';
 import { requestSearch, search } from './fixtures/map.ts';
 import { remembered } from './fixtures/secrets.ts';
+
+const passwordOf = (address: string) => decodeURIComponent(new URL(address).password);
+
+/** Credentials of the services themselves (stage1-catalog AC-NFR-03). */
+function serviceSecrets() {
+  const env = stackEnv();
+  const databases = [env.CATALOG_DATABASE_URL, env.IDENTITY_DATABASE_URL];
+  return [
+    { kind: 'service token', value: env.CATALOG_GATEWAY_TOKEN },
+    { kind: 'service token', value: env.CATALOG_IDENTITY_TOKEN },
+    ...databases.map((value) => ({ kind: 'connection string', value })),
+    ...databases.map((value) => ({ kind: 'database password', value: passwordOf(value) })),
+  ];
+}
 
 test('AC-NFR-09 MAP-06: no service printed the text of a search', async ({ request }) => {
   // A search text can be a home address.
@@ -22,13 +36,23 @@ test('AC-NFR-09 AUTH-03 STF-05: no service printed personal data or a secret', (
     ...remembered(),
     { kind: 'email', value: ROOT.email },
     { kind: 'password', value: ROOT.password },
+    ...serviceSecrets(),
   ];
-  for (const kind of ['email', 'password', 'link token', 'cookie', 'TOTP key', 'recovery code']) {
+  for (const kind of [
+    'email',
+    'password',
+    'link token',
+    'cookie',
+    'TOTP key',
+    'recovery code',
+    'database password',
+  ]) {
     expect(values.filter((entry) => entry.kind === kind).length, kind).toBeGreaterThan(0);
   }
   const files = readdirSync(LOGS).filter((name) => name.endsWith('.log'));
   expect(files.sort()).toEqual([
     'api-gateway.log',
+    'catalog-service.log',
     'geo-service.log',
     'google-double.log',
     'identity-service.log',

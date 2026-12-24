@@ -1,10 +1,25 @@
-import { toLoadable } from '@msrp/ui/app';
+import type { Unit } from '@msrp/contracts';
+import { toLoadable, type Loadable } from '@msrp/ui/app';
+import { ApiError } from '@msrp/ui/http';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import type { UnitsByCity } from './assignment-fields.tsx';
-import { api } from './session.ts';
+import { api, queryClient } from './session.ts';
+import type { UnitsByCity } from './unit-options.ts';
 
 export const useCities = () =>
   useQuery({ queryKey: ['cities'], queryFn: ({ signal }) => api.listCities(signal) });
+
+/**
+ * "Try again" at the units of a form. The people and requests on the page were read during the
+ * same outage, so the state of their own units is read again too.
+ */
+export async function readUnitsAgain(refetch: () => Promise<boolean>): Promise<void> {
+  if (!(await refetch())) return;
+  const lists = [
+    ['staff', 'accounts'],
+    ['staff', 'requests'],
+  ];
+  await Promise.all(lists.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+}
 
 /** Units of every city that is chosen somewhere on the page. */
 export function useUnits(cityIds: readonly string[]): UnitsByCity {
@@ -16,9 +31,29 @@ export function useUnits(cityIds: readonly string[]): UnitsByCity {
     })),
   });
   return new Map(
-    results.flatMap((result, index) => {
+    results.flatMap((result, index): (readonly [string, Loadable<readonly Unit[]>])[] => {
       const id = ids[index];
-      return id === undefined ? [] : [[id, toLoadable(result)] as const];
+      if (id === undefined) return [];
+      const units = toLoadable(result);
+      if (units.status !== 'error') return [[id, units]];
+      const retry = () => void readUnitsAgain(async () => (await result.refetch()).isSuccess);
+      return [[id, { ...units, retry }]];
     }),
   );
+}
+
+/**
+ * After a refusal of units (spec 4.6) the lists are read again before the error is shown, so the
+ * form offers what is possible now. Without a new answer the old lists stay.
+ */
+export async function withFreshUnits<T>(action: Promise<T>, ...more: string[][]): Promise<T> {
+  try {
+    return await action;
+  } catch (error) {
+    if (error instanceof ApiError && error.errors.some(({ field }) => field === 'unitIds')) {
+      const keys = [['units'], ...more];
+      await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    }
+    throw error;
+  }
 }

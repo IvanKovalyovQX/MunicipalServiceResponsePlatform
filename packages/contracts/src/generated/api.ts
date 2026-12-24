@@ -45,8 +45,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Units of a city that staff can belong to */
+        /** Active units of a city that staff can belong to. Served by catalog-service */
         get: operations["listUnits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cities/{cityId}/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Complaint categories of a city, in their order. Served by catalog-service */
+        get: operations["listCategories"];
         put?: never;
         post?: never;
         delete?: never;
@@ -765,6 +782,32 @@ export interface components {
             items: components["schemas"]["Unit"][];
             nextCursor: string | null;
         };
+        /** @description A unit that a person holds or asked for. Every stored unit is listed, whatever is known about it: name and districtId are absent when the unit is not known. */
+        StaffUnit: {
+            /** Format: uuid */
+            id: string;
+            state: components["schemas"]["UnitState"];
+            /** Format: uuid */
+            districtId?: string;
+            name?: components["schemas"]["LocalizedText"];
+        };
+        /**
+         * @description INACTIVE units get no new staff. UNCHECKED means that the catalog did not answer
+         * @enum {string}
+         */
+        UnitState: "ACTIVE" | "INACTIVE" | "UNCHECKED";
+        Category: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
+            examples: components["schemas"]["LocalizedText"];
+            /** @description New complaints can use it */
+            enabled: boolean;
+        };
+        CategoryPage: {
+            items: components["schemas"]["Category"][];
+            nextCursor: string | null;
+        };
         CreateAccessRequest: {
             name: string;
             email: string;
@@ -781,7 +824,7 @@ export interface components {
             email: string;
             city: components["schemas"]["CityRef"] | null;
             role: components["schemas"]["StaffRole"];
-            units: components["schemas"]["Unit"][];
+            units: components["schemas"]["StaffUnit"][];
             locale: components["schemas"]["Locale"];
             status: components["schemas"]["AccessRequestStatus"];
             /** Format: date-time */
@@ -827,7 +870,7 @@ export interface components {
             email: string;
             role: components["schemas"]["StaffRole"];
             city: components["schemas"]["CityRef"] | null;
-            units: components["schemas"]["Unit"][];
+            units: components["schemas"]["StaffUnit"][];
             locale: components["schemas"]["Locale"];
             session: components["schemas"]["StaffSession"];
         };
@@ -848,7 +891,7 @@ export interface components {
             status: components["schemas"]["StaffStatus"];
             role: components["schemas"]["StaffRole"];
             city: components["schemas"]["CityRef"] | null;
-            units: components["schemas"]["Unit"][];
+            units: components["schemas"]["StaffUnit"][];
             twoFactorEnabled: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -994,6 +1037,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnitPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listCategories: {
+        parameters: {
+            query?: {
+                /** @description Opaque value from `nextCursor` of the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of categories */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryPage"];
                 };
             };
             400: components["responses"]["Problem"];
