@@ -2,11 +2,15 @@ import type {
   CityLimits,
   ComplaintHistoryPage,
   ComplaintSubscription,
+  FollowedComplaint,
   MediaItem,
+  ModerationPage,
+  ModerationResult,
   OwnComplaint,
   OwnComplaintPage,
   ProblemCode,
   PublicComplaint,
+  ReopenedComplaint,
   SimilarComplaintPage,
   StaffActionResult,
   StaffComplaint,
@@ -55,12 +59,28 @@ const history: ComplaintHistoryPage = {
 const publicComplaint: PublicComplaint = {
   ...{ ...base, ...place, objectId: HOUSE, object, files: [], evidence: [photo] },
   filesUnavailable: false,
+  notShown: { content: 'FILES', evidence: 'SOME' },
+  earlierEvidence: [{ closedAt: time, files: [photo] }],
 };
 const ownPage: OwnComplaintPage = { items: [own], nextCursor: null };
 const ownComplaint: OwnComplaint = {
   ...{ ...own, description: 'A pothole', evidence: [], filesUnavailable: false },
-  files: [{ ...photo, status: 'READY' }],
+  ...{ version: 5, objectId: HOUSE, districtId: place.districtId },
+  ...{ reopenUntil: time, canReopen: true, descriptionHidden: true },
+  files: [{ ...photo, status: 'READY', isHidden: true }],
+  earlierEvidence: [
+    {
+      ...{ closedAt: time, closingComment: 'Done', reopenedAt: time, reopenReason: 'Again' },
+      files: [{ ...photo, isHidden: true }],
+    },
+  ],
 };
+const followed: FollowedComplaint = {
+  ...{ id: COMPLAINT, status: 'REJECTED', category: base.category, createdAt: time },
+  ...{ rejectedAt: time, timeZone: base.timeZone },
+  reason: { name: { uk: 'Дублікат', en: 'Duplicate' } },
+};
+const reopened: ReopenedComplaint = { id: COMPLAINT, status: 'OPEN', version: 6 };
 const similar: SimilarComplaintPage = {
   items: [{ ...base, ...place, objectId: HOUSE, object, own: false, subscribed: false }],
   nextCursor: null,
@@ -91,19 +111,32 @@ const staffPage: StaffComplaintPage = {
   ...{ items: [staffItem], nextCursor: null, unitsUnavailable: false },
 };
 const staffUnits: StaffComplaintUnits = { items: [{ ...unit, districtId: place.districtId }] };
+const staffFile = { ...photo, id: FILE, status: 'READY' as const, isHidden: false };
 const staffCard: StaffComplaint = {
   ...{ ...staffItem, objectId: HOUSE, description: 'A pothole', subscriberCount: 2 },
-  ...{ moderationStatus: 'PENDING', files: [{ ...photo, status: 'READY' }], evidence: [] },
+  ...{ moderationStatus: 'PENDING', moderationVersion: 0, canModerate: false },
+  ...{ files: [staffFile], evidence: [], earlierEvidence: [] },
   log: [{ at: time, action: 'submit', actor: 'RESIDENT', toStatus: 'OPEN' }],
   actions: ['take', 'transfer', 'reject'],
   ...{ filesUnavailable: false, namesUnavailable: false, unitsUnavailable: false },
 };
 /** Not a real one: it has the parts of both endings, which the contract allows. */
 const endedCard: StaffComplaint = {
-  ...{ ...staffCard, status: 'CLOSED', closedAt: time, evidence: [photo], actions: [] },
+  ...{ ...staffCard, status: 'CLOSED', closedAt: time, evidence: [staffFile], actions: [] },
   ...{ closingComment: 'Done', assignee: { isMe: false, name: 'Petro Koval' } },
   rejection: { reason: { code: 'SPAM', name: { uk: 'Спам', en: 'Spam' } }, comment: 'No' },
+  earlierEvidence: [{ closedAt: time, closingComment: 'Done', files: [staffFile] }],
 };
+const waiting: ModerationPage = {
+  items: [
+    {
+      ...{ ...base, object, number: 100_001, districtId: place.districtId },
+      filesProcessing: false,
+    },
+  ],
+  nextCursor: null,
+};
+const decision: ModerationResult = { id: COMPLAINT, moderationVersion: 1 };
 const staffResult: StaffActionResult = { id: COMPLAINT, status: 'IN_PROGRESS', version: 2 };
 
 const reply = (status: number, body?: unknown): UpstreamResponse => ({
@@ -130,6 +163,10 @@ const REFUSALS: Record<string, UpstreamResponse> = {
     ...{ field: 'mediaIds[0]', reason: 'FILE_UNAVAILABLE' },
   }),
   'the complaint has changed': problem(409, 'VERSION_CONFLICT'),
+  'the time for reopening has ended': problem(409, 'REOPEN_WINDOW_EXPIRED'),
+  'a file of the resident is processing': problem(409, 'CONFLICT', {
+    ...{ field: 'files', reason: 'FILE_PROCESSING' },
+  }),
   'no unit handles the category in the district': problem(409, 'CONFLICT', {
     ...{ field: 'districtId', reason: 'NO_DEPARTMENT' },
   }),
@@ -150,6 +187,10 @@ const ANSWERS: Record<string, UpstreamResponse> = {
   [`PUT /complaints/${COMPLAINT}/subscription`]: reply(204),
   [`DELETE /complaints/${COMPLAINT}/subscription`]: reply(204),
   'POST /complaints': reply(201, submitted),
+  [`POST /complaints/${COMPLAINT}/reopen`]: reply(200, reopened),
+  [`GET /me/followed-complaints/${COMPLAINT}`]: reply(200, followed),
+  'GET /staff/moderation': reply(200, waiting),
+  [`POST /staff/complaints/${COMPLAINT}/moderation`]: reply(200, decision),
   'GET /media': reply(200, files),
   'POST /media/uploads': reply(201, ticket),
   [`POST /media/${FILE}/complete`]: reply(200, item),

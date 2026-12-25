@@ -5,7 +5,7 @@ process.loadEnvFile(new URL('../../.env', import.meta.url));
 const isCi = Boolean(process.env.CI);
 
 /**
- * Only the seven journeys of the test plans, some of them on small screens. Everything else is
+ * Only the nine journeys of the test plans, some of them on small screens. Everything else is
  * proved at a lower layer (test plan, section 3).
  */
 export default defineConfig({

@@ -20,7 +20,11 @@ const COMPLAINT_PATHS = [
   '/complaints/{id}/subscription',
   '/me/complaints',
   '/me/complaints/{id}',
+  '/complaints/{id}/reopen',
+  '/me/followed-complaints/{id}',
   '/me/similar-complaints',
+  '/staff/moderation',
+  '/staff/complaints/{id}/moderation',
   '/objects/{id}/complaints',
   ...['', '/units', '/{id}'].map((rest) => `/staff/complaints${rest}`),
   ...['take', 'release', 'transfer', 'reject', 'close'].map((it) => `/staff/complaints/{id}/${it}`),
@@ -193,7 +197,7 @@ test('stage1-complaints AC-55 ROLE-02: complaint-service answers nobody but the 
   const right = { 'x-msrp-assertion': await introspected('complaint-service') };
   const wrong = { 'x-msrp-assertion': await introspected('media-service') };
   const operations = MATRIX.filter(({ path }) => COMPLAINT_PATHS.includes(path));
-  expect(operations).toHaveLength(17);
+  expect(operations).toHaveLength(21);
   for (const { method, path } of operations) {
     const target = `/api/v1${path.replace('{id}', CITY_A)}`;
     const isPublic = /^\/(complaints|objects)\/\{id\}(\/complaints)?$/.test(path);

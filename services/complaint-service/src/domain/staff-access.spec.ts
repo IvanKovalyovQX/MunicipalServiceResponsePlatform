@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import type { StaffRole } from './complaint.ts';
 import { complaint, EXECUTOR } from './fixtures.ts';
-import { allowedActions, canSee, coversWork, type StaffAccess } from './staff-access.ts';
+import {
+  allowedActions,
+  canModerate,
+  canSee,
+  coversWork,
+  type StaffAccess,
+} from './staff-access.ts';
 
 const staff = (role: StaffRole, over: object = {}) => ({
   ...EXECUTOR,
@@ -69,4 +75,17 @@ describe('AC-39, AC-40, STF-06: whether a person keeps a complaint after a chang
   ])('%s', (_name, change, keeps) => {
     expect(coversWork({ ...access, ...change }, complaint('IN_PROGRESS'))).toBe(keeps);
   });
+});
+
+test('stage1-moderation AC-39 D-06: only the portal admin of the city moderates', () => {
+  const admin = staff('PORTAL_ADMIN');
+  for (const status of ['OPEN', 'IN_PROGRESS', 'CLOSED'] as const) {
+    expect(canModerate(admin, complaint(status))).toBe(true);
+  }
+  expect(canModerate(admin, UNROUTED)).toBe(true);
+  expect(canModerate(admin, complaint('REJECTED'))).toBe(false);
+  expect(canModerate(staff('PORTAL_ADMIN', { cityId: 'city-2' }), complaint('OPEN'))).toBe(false);
+  for (const role of ['EXECUTOR', 'CONTROLLER', 'PLATFORM_ADMIN'] as const) {
+    expect(canModerate(staff(role), complaint('OPEN'))).toBe(false);
+  }
 });

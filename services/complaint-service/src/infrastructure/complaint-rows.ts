@@ -27,11 +27,13 @@ export const toColumns = (complaint: Complaint) => ({
   description: complaint.description,
   status: complaint.status,
   moderation_status: complaint.moderationStatus,
+  moderation_version: complaint.moderationVersion,
   is_priority: complaint.isPriority,
   sla_started_at: complaint.slaStartedAt,
   due_at: complaint.dueAt,
   created_at: complaint.createdAt,
   closed_at: complaint.closedAt,
+  reopen_until: complaint.reopenUntil,
   resolution_no: complaint.resolutionNo,
   closing_comment: complaint.closingComment,
   rejection_code: complaint.rejection?.code ?? null,
@@ -57,11 +59,13 @@ export interface ComplaintRow {
   readonly description: string;
   readonly status: ComplaintStatus;
   readonly moderation_status: ModerationStatus;
+  readonly moderation_version: number;
   readonly is_priority: boolean;
   readonly sla_started_at: Date;
   readonly due_at: Date;
   readonly created_at: Date;
   readonly closed_at: Date | null;
+  readonly reopen_until: Date | null;
   readonly resolution_no: number;
   readonly closing_comment: string | null;
   readonly rejection_code: string | null;
@@ -89,11 +93,13 @@ export function toComplaint(row: ComplaintRow): Complaint {
     description: row.description,
     status: row.status,
     moderationStatus: row.moderation_status,
+    moderationVersion: row.moderation_version,
     isPriority: row.is_priority,
     slaStartedAt: row.sla_started_at,
     dueAt: row.due_at,
     createdAt: row.created_at,
     closedAt: row.closed_at,
+    reopenUntil: row.reopen_until,
     resolutionNo: row.resolution_no,
     closingComment: row.closing_comment,
     rejection: code !== null && name !== null && comment !== null ? { code, name, comment } : null,
@@ -110,12 +116,15 @@ export async function insertComplaint(client: pg.PoolClient, complaint: Complain
   );
 }
 
-/** Never the author: the account may have been deleted since the complaint was read. */
+/**
+ * Never the author: the account may have been deleted since the complaint was read. Never the
+ * moderation: a decision has a statement of its own (MT-2).
+ */
 const CHANGEABLE = [
   ...['category_id', 'category_name', 'district_id', 'unit_id', 'assignee_id'],
   ...['assignee_revision', 'status', 'is_priority', 'sla_started_at', 'due_at', 'closed_at'],
   ...['resolution_no', 'closing_comment', 'rejection_code', 'rejection_name'],
-  ...['rejection_comment', 'version'],
+  ...['rejection_comment', 'reopen_until', 'version'],
 ];
 
 /** The caller holds the row. */
@@ -167,6 +176,9 @@ export async function insertLog(client: pg.PoolClient, entry: LogEntry): Promise
     ],
   );
 }
+
+export const FILE_COLUMNS =
+  'complaint_id, media_id, media_type, kind, resolution_no, status, reason, is_hidden';
 
 export interface FileRow {
   readonly complaint_id: string;

@@ -1,5 +1,6 @@
 import { ukComplaint, ukReport } from './uk-complaint.ts';
 import { ukObject, ukSearch } from './uk-map.ts';
+import { ukModeration, ukReopening, ukVisibility } from './uk-moderation.ts';
 import { ukPortal } from './uk-portal.ts';
 import { ukQueue } from './uk-queue.ts';
 
@@ -139,4 +140,7 @@ export const uk = {
   },
   portal: ukPortal,
   queue: ukQueue,
+  moderation: ukModeration,
+  reopening: ukReopening,
+  visibility: ukVisibility,
 };

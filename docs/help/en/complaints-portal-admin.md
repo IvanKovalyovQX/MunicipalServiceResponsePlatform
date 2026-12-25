@@ -6,7 +6,34 @@ roles: [PORTAL_ADMIN]
 
 # Managing complaints of your city
 
-You see every complaint of your city. You do not take complaints or mark them as resolved: executors do that.
+You see every complaint of your city, and you decide what the public sees of it. You do not take complaints or mark them as resolved: executors do that.
+
+## Decide what the public sees
+
+Nobody outside sees the description and files of a new complaint until you decide. Try to decide within one working day.
+
+1. Open **Moderation**. The complaints that have waited longest come first.
+2. Choose a complaint and find **What the public sees**.
+3. Choose **Show** or **Hide** for the description and for every file. **Show everything** chooses **Show** everywhere. You can still change single choices.
+4. Choose **Save decision**.
+
+Hide everything that identifies a person: names, phone numbers and addresses, faces, documents, number plates.
+
+While files are being processed, you cannot decide about the description and files. Come back a little later.
+
+The resident sees what is hidden, but not why.
+
+### Change a decision
+
+Open the complaint, choose differently and save again. This is possible at any time, unless the complaint has been rejected: nobody else can see a rejected one.
+
+If somebody else has changed the decision in the meantime, you see a message and the present state. Your choices stay in the form.
+
+### Hide evidence
+
+Photos and videos of the result are public at once. If one shows a person, a document or a number plate, choose **Hide** for it and write why. Only staff read this comment, and it cannot be deleted later.
+
+An already opened link to a hidden file may work for up to 10 more minutes.
 
 ## Send unrouted complaints on
 
@@ -30,6 +57,8 @@ If you see that no active unit handles the category in the district, nothing was
 Use **Return to the queue** when an executor is ill or away. When you block a person, their complaints return to the queue by themselves. When you take a unit from them, the complaints of that unit do.
 
 While your city is switched off, complaints cannot be transferred.
+
+A resident can reopen a resolved complaint for a limited time. It then waits in the same unit as before. If that unit is no longer active, transfer the complaint to another district.
 
 ## Comments
 

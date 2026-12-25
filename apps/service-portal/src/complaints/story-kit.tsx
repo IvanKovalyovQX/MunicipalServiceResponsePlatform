@@ -3,6 +3,7 @@ import type {
   GeoObject,
   MediaItem,
   StaffComplaint,
+  StaffComplaintFile,
   StaffComplaintItem,
   StaffFilterUnit,
   StaffMe,
@@ -18,13 +19,14 @@ import {
   small,
   TYPED,
 } from '@msrp/ui/complaints/story-data';
-import { formatDay } from '@msrp/ui/complaints';
+import { formatDay, formatTime, type ShownFile } from '@msrp/ui/complaints';
 import { ApiError } from '@msrp/ui/http';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useLayoutEffect, useState } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { fn, screen, userEvent, within } from 'storybook/test';
 import { cityA, cityB, executor, texts, unitsA } from '../story-kit.tsx';
+import { WaitingList } from '../moderation/waiting-list.tsx';
 import { WorkProvider } from '../work.tsx';
 import type { FormAction } from './action-form.ts';
 import { ComplaintCard } from './complaint-card.tsx';
@@ -45,6 +47,13 @@ const district = (id: string, uk: string, en: string) => ({
 export const west = district('west', 'Західний район', 'West District');
 export const east = district('east', 'Східний район', 'East District');
 
+/** A ready file, as staff see it. */
+export const staffFile = (
+  id: string,
+  over: Partial<StaffComplaintFile> = {},
+  shown: Omit<ShownFile, 'status' | 'reason'> = photo(),
+): StaffComplaintFile => ({ ...{ ...shown, id, status: 'READY', isHidden: false }, ...over });
+
 export const waiting: StaffComplaint = {
   ...{ id: ID, number: 1024, version: 1, status: 'OPEN', isPriority: false },
   ...{ category: { id: roads.id, name: roads.name }, object: open.object, districtId: west.id },
@@ -53,7 +62,8 @@ export const waiting: StaffComplaint = {
   ...{ createdAt: '2026-12-20T22:30:00Z', dueAt: '2027-01-03T22:30:00Z', timeZone: 'Europe/Kyiv' },
   ...{ cityId: cityA.id, objectId: 'house', moderationStatus: 'PENDING', description: TYPED },
   ...{ subscriberCount: 3, evidence: [], actions: ['take', 'transfer', 'reject'] },
-  files: [{ ...photo(), status: 'READY' }],
+  files: [staffFile('photo-1')],
+  ...{ moderationVersion: 0, canModerate: false, earlierEvidence: [] },
   log: [{ at: '2026-12-20T22:30:00Z', action: 'submit', actor: 'RESIDENT', toStatus: 'OPEN' }],
   ...{ filesUnavailable: false, namesUnavailable: false, unitsUnavailable: false },
 };
@@ -147,6 +157,12 @@ export function fakeServer(card: StaffComplaint | null = mine) {
     act: fn<ComplaintsPort['act']>((id) =>
       answer({ id, status: state.card?.status ?? 'OPEN', version: state.card?.version ?? 1 }),
     ),
+    listModeration: fn<ComplaintsPort['listModeration']>(() =>
+      answer({ items: [], nextCursor: null }),
+    ),
+    moderate: fn<ComplaintsPort['moderate']>((id, { moderationVersion }) =>
+      answer({ id, moderationVersion: moderationVersion + 1 }),
+    ),
     listMedia: fn<ComplaintsPort['listMedia']>(() => answer([])),
     createUpload: fn<ComplaintsPort['createUpload']>(({ kind }) => {
       const id = `file-${++count}`;
@@ -211,6 +227,7 @@ export function Pages({ server, me: first = executor, path = `/complaints/${ID}`
                 path="/complaints/unrouted"
                 element={<ComplaintList isUnrouted {...{ me, port }} />}
               />
+              <Route path="/moderation" element={<WaitingList {...{ me, port }} />} />
               <Route
                 path="/complaints/:id"
                 element={<ComplaintCard {...{ me, port }} id={ID} map={MapStandIn} />}
@@ -229,6 +246,8 @@ export const text = (...args: Parameters<ReturnType<typeof texts>>) => t(...args
 /** A day of the city as the pages write it. */
 export const day = (time: string) =>
   formatDay(time, 'Europe/Kyiv', document.documentElement.lang === 'en' ? 'en' : 'uk');
+export const moment = (time: string) =>
+  formatTime(time, 'Europe/Kyiv', document.documentElement.lang === 'en' ? 'en' : 'uk');
 export const page = () => within(screen.getByRole('main'));
 export const button = (name: string) => page().findByRole('button', { name });
 export const press = async (name: string) => userEvent.click(await button(name));

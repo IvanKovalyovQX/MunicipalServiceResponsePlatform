@@ -7,6 +7,7 @@ import type {
   ComplaintSubscription,
   CreateUpload,
   District,
+  FollowedComplaint,
   GeoObject,
   Locale,
   Me,
@@ -17,6 +18,8 @@ import type {
   OwnComplaintPage,
   PublicComplaint,
   RegisterRequest,
+  ReopenComplaint,
+  ReopenedComplaint,
   SimilarComplaintPage,
   SubmitComplaint,
   SubmittedComplaint,
@@ -115,6 +118,16 @@ export class ApiClient extends HttpClient {
 
   setSubscribed(id: string, subscribed: boolean): Promise<void> {
     return this.send(subscribed ? 'PUT' : 'DELETE', at('/complaints', id, '/subscription'));
+  }
+
+  /** What a subscriber may see of a rejected complaint. */
+  getFollowedComplaint(id: string, signal?: AbortSignal): Promise<FollowedComplaint> {
+    return this.json('GET', at('/me/followed-complaints', id), { signal });
+  }
+
+  /** Repeating a request that was saved is safe: it is answered as the first time. */
+  reopen(id: string, body: ReopenComplaint): Promise<ReopenedComplaint> {
+    return this.json('POST', at('/complaints', id, '/reopen'), { body });
   }
 
   /** The same key with the same content never makes a second complaint (CMP-09). */

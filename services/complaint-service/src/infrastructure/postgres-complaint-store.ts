@@ -1,11 +1,24 @@
 import type { MediaFailure } from '@msrp/contracts';
 import type { Clock } from '@msrp/service-kit';
 import type pg from 'pg';
-import type { ComplaintStore, ListPage } from '../application/complaint-store.ts';
+import type {
+  ComplaintStore,
+  FollowedRejection,
+  ListPage,
+} from '../application/complaint-store.ts';
 import type { PublishedCity } from '../application/ports.ts';
 import type { Complaint } from '../domain/complaint.ts';
+import type { LogEntry } from '../domain/transitions.ts';
 import type { ComplaintFile } from '../domain/visibility.ts';
-import { toComplaint, toFile, type ComplaintRow, type FileRow } from './complaint-rows.ts';
+import {
+  FILE_COLUMNS,
+  toComplaint,
+  toFile,
+  toLogEntry,
+  type ComplaintRow,
+  type FileRow,
+  type LogRow,
+} from './complaint-rows.ts';
 import { inTransaction } from './database.ts';
 import { once } from './processed-events.ts';
 import { isErased, lockResident, rememberErased } from './resident-lock.ts';
@@ -66,13 +79,38 @@ export class PostgresComplaintStore implements ComplaintStore {
     const files = new Map<string, ComplaintFile[]>(complaintIds.map((id) => [id, []]));
     if (complaintIds.length === 0) return files;
     const { rows } = await this.pool.query<FileRow>(
-      `SELECT complaint_id, media_id, media_type, kind, resolution_no, status, reason, is_hidden
-       FROM complaint_media WHERE complaint_id = ANY ($1::uuid[])
+      `SELECT ${FILE_COLUMNS} FROM complaint_media WHERE complaint_id = ANY ($1::uuid[])
        ORDER BY complaint_id, kind, resolution_no, position`,
       [complaintIds],
     );
     for (const row of rows) files.get(row.complaint_id)?.push(toFile(row));
     return files;
+  }
+
+  async closings(complaintId: string): Promise<LogEntry[]> {
+    const { rows } = await this.pool.query<LogRow>(
+      `SELECT * FROM complaint_log
+       WHERE complaint_id = $1 AND action IN ('close', 'reopen') ORDER BY id`,
+      [complaintId],
+    );
+    return rows.map(toLogEntry);
+  }
+
+  async isCityPublished(cityId: string): Promise<boolean> {
+    const query = 'SELECT 1 FROM city WHERE id = $1 AND published';
+    return (await this.pool.query(query, [cityId])).rowCount !== 0;
+  }
+
+  async findFollowedRejection(citizenId: string, id: string): Promise<FollowedRejection | null> {
+    const { rows } = await this.pool.query<ComplaintRow & { rejected_at: Date }>(
+      `SELECT c.*, l.created_at AS rejected_at
+       FROM complaint c
+         JOIN complaint_subscriber s ON s.complaint_id = c.id AND s.citizen_id = $2
+         JOIN complaint_log l ON l.complaint_id = c.id AND l.action = 'reject'
+       WHERE c.id = $1 AND c.status = 'REJECTED' AND ${IN_PUBLISHED_CITY}`,
+      [id, citizenId],
+    );
+    return rows[0] ? { complaint: toComplaint(rows[0]), rejectedAt: rows[0].rejected_at } : null;
   }
 
   async joined(citizenId: string, complaintIds: readonly string[]): Promise<ReadonlySet<string>> {
@@ -114,14 +152,21 @@ export class PostgresComplaintStore implements ComplaintStore {
     eventId: string,
     { id, failure }: { readonly id: string; readonly failure: MediaFailure | null },
   ): Promise<void> {
-    return this.once(eventId, (client) =>
+    return this.once(eventId, async (client) => {
+      // One after another with a decision, which names every file that is ready (DF-3).
+      await client.query(
+        `SELECT 1 FROM complaint
+         WHERE id IN (SELECT complaint_id FROM complaint_media WHERE media_id = $1)
+         ORDER BY id FOR UPDATE`,
+        [id],
+      );
       // The first result is final. A file that this service does not know is nothing unusual.
-      client.query(
+      await client.query(
         `UPDATE complaint_media SET status = $2, reason = $3
          WHERE media_id = $1 AND status = 'PROCESSING'`,
         [id, failure ? 'FAILED' : 'READY', failure],
-      ),
-    );
+      );
+    });
   }
 
   eraseCitizen(eventId: string, citizenId: string): Promise<void> {

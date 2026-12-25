@@ -46,7 +46,7 @@ export type Action = Command['action'];
 export interface LogEntry {
   readonly complaintId: string;
   readonly actor: LogActor;
-  readonly action: Action | 'submit' | 'overdue';
+  readonly action: Action | 'submit' | 'overdue' | 'moderate';
   /** Null for a new complaint. */
   readonly fromStatus: ComplaintStatus | null;
   readonly toStatus: ComplaintStatus;
@@ -86,16 +86,15 @@ interface Effect {
   readonly payload: Readonly<Record<string, unknown>>;
 }
 
-function requireText(value: string, name: string): string {
+/** Comments and reasons are kept for ever, so their form is checked here as well. */
+export function readComment(value: string, name = 'comment'): string {
   const text = value.trim();
-  if (text === '') throw new DomainError('VALIDATION_FAILED', `${name} is required`, name);
+  if (text === '') {
+    throw new DomainError('VALIDATION_FAILED', `${name} is required`, name, 'REQUIRED');
+  }
+  const problem = commentProblem(value);
+  if (problem) throw new DomainError('VALIDATION_FAILED', name, name, problem);
   return text;
-}
-
-/** Comments are kept for ever, so their form is checked here as well. */
-function readComment(value: string): string {
-  if (commentProblem(value)) throw new DomainError('VALIDATION_FAILED', 'comment', 'comment');
-  return requireText(value, 'comment');
 }
 const readOptionalComment = (value: string | undefined) =>
   value === undefined || value.trim() === '' ? null : readComment(value);
@@ -243,30 +242,35 @@ function applyCommand(
       if (evidence.length === 0 || evidence.some(({ status }) => status !== 'READY')) {
         throw new DomainError('EVIDENCE_REQUIRED', 'no processed evidence');
       }
-      assertMediaCount(evidence, known(settings));
+      const rules = known(settings);
+      assertMediaCount(evidence, rules);
       const resolutionNo = complaint.resolutionNo + 1;
+      // A later change of the setting does not move the end (LIF-09).
+      const reopenUntil = addHours(now, rules.reopenWindowHours);
       return {
-        fields: { closedAt: now, resolutionNo, closingComment: comment },
+        fields: { closedAt: now, reopenUntil, resolutionNo, closingComment: comment },
         payload: { resolutionNo, evidenceMediaIds: evidence.map(({ id }) => id), comment },
       };
     }
     case 'reopen': {
       const { reopenWindowHours, resolutionHours } = known(settings);
-      const reason = requireText(command.reason, 'reason');
+      const reason = readComment(command.reason, 'reason');
       const { closedAt } = complaint;
-      if (!closedAt || now > addHours(closedAt, reopenWindowHours)) {
-        throw new DomainError('REOPEN_WINDOW_EXPIRED', `${reopenWindowHours} hours`);
+      if (!closedAt) throw new Error('A closed complaint has the time of its closing');
+      if (now > (complaint.reopenUntil ?? addHours(closedAt, reopenWindowHours))) {
+        throw new DomainError('REOPEN_WINDOW_EXPIRED', 'the time for reopening has ended');
       }
       return {
         fields: {
           ...NOBODY,
           closedAt: null,
+          reopenUntil: null,
           closingComment: null,
           isPriority: false,
           slaStartedAt: now,
           dueAt: addHours(now, resolutionHours),
         },
-        payload: { reason },
+        payload: { reason, closedAt: closedAt.toISOString() },
       };
     }
   }
@@ -300,6 +304,10 @@ export function transition(
     },
   };
 }
+
+/** Whether the author may ask for it. Without a stored end, only asking tells. */
+export const canReopen = ({ status, reopenUntil }: Complaint, now: Date): boolean =>
+  status === 'CLOSED' && (reopenUntil === null || now <= reopenUntil);
 
 /** Makes an overdue complaint a priority. Returns null if there is nothing to change. */
 export function markOverdue(complaint: Complaint, clock: Clock): Change | null {

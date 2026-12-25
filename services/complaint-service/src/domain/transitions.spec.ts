@@ -14,7 +14,7 @@ import {
   SNAPSHOT,
 } from './fixtures.ts';
 import { addHours } from './settings.ts';
-import { markOverdue, transition, type Action, type Command } from './transitions.ts';
+import { canReopen, markOverdue, transition, type Action, type Command } from './transitions.ts';
 
 type Transfer = Extract<Command, { action: 'transfer' }>;
 const LIGHT = { uk: 'Освітлення', en: 'Lighting' };
@@ -345,11 +345,61 @@ describe('reopening', () => {
   const closed = complaint('CLOSED', { isPriority: true, closingComment: 'Fixed' });
 
   test.each([seconds(windowEnd, -1), windowEnd])('LIF-09: is allowed until %o', (now) => {
+    expect(canReopen(closed, now)).toBe(true);
     expect(run(closed, COMMANDS.reopen, { now }).complaint.status).toBe('OPEN');
   });
   test('LIF-09: is refused 1 s after the window', () => {
     const now = seconds(windowEnd, 1);
     expect(() => run(closed, COMMANDS.reopen, { now })).toThrow('REOPEN_WINDOW_EXPIRED');
+    expect(canReopen(closed, now)).toBe(false);
+  });
+
+  test('stage1-moderation AC-21 LIF-09: closing fixes the end, whatever the setting is later', () => {
+    const done = run(complaint('IN_PROGRESS'), COMMANDS.close).complaint;
+    expect(done.reopenUntil).toEqual(windowEnd);
+    const ends = addHours(NOW, 1);
+    const early = complaint('CLOSED', { reopenUntil: ends });
+    expect(run(early, COMMANDS.reopen, { now: ends }).complaint.status).toBe('OPEN');
+    const late = { now: seconds(ends, 1) };
+    expect(() => run(early, COMMANDS.reopen, late)).toThrow('REOPEN_WINDOW_EXPIRED');
+  });
+
+  test('stage1-moderation AC-22 DF-10: without a stored end the present setting decides', () => {
+    const old = complaint('CLOSED', { reopenUntil: null });
+    expect(run(old, COMMANDS.reopen, { now: windowEnd }).complaint.status).toBe('OPEN');
+    const late = { now: seconds(windowEnd, 1) };
+    expect(() => run(old, COMMANDS.reopen, late)).toThrow('REOPEN_WINDOW_EXPIRED');
+    // Only the server can tell, so the author may ask (known limit of spec 6).
+    expect(canReopen(old, late.now)).toBe(true);
+  });
+
+  test('stage1-moderation AC-17 D-15, DF-8: the unit, category and moderation stay', () => {
+    const { complaint: after, log } = run(closed, COMMANDS.reopen);
+    const { unitId, categoryId, districtId, moderationStatus, moderationVersion } = closed;
+    expect(after).toMatchObject({
+      ...{ unitId, categoryId, districtId, moderationStatus, moderationVersion },
+      reopenUntil: null,
+    });
+    expect(log.payload).toEqual({
+      ...{ reason: 'Broken again', closedAt: NOW.toISOString(), version: after.version },
+    });
+  });
+
+  test.each([
+    ['nothing', '', 'REQUIRED'],
+    ['spaces', '  ', 'REQUIRED'],
+    ['1001 characters', 'a'.repeat(1001), 'TOO_LONG'],
+    ['U+0000', 'a\0', 'INVALID'],
+    ['half of an emoji', 'a\ud83d', 'INVALID'],
+  ])('stage1-moderation AC-19 LIF-09: refuses %s as the reason', (_name, reason, problem) => {
+    expect(() => run(closed, { action: 'reopen', reason })).toThrow(
+      expect.objectContaining({ code: 'VALIDATION_FAILED', field: 'reason', reason: problem }),
+    );
+  });
+  test('stage1-moderation AC-19: 1000 characters are enough room, an emoji is one', () => {
+    const reason = '🚧'.repeat(1000);
+    const { log } = run(closed, { action: 'reopen', reason: ` ${reason}\n` });
+    expect(log.payload.reason).toBe(reason);
   });
 
   test('SLA-04: restarts the deadline, removes the priority and keeps the resolution number', () => {

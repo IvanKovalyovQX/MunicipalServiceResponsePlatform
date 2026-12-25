@@ -11,6 +11,7 @@ import {
   StatusBadge,
   useObjectName,
 } from './complaint-parts.tsx';
+import { ContentNotes, EvidenceNote } from './public-notes.tsx';
 import { PagedList } from './paged-list.tsx';
 import type { Paged } from './paged.ts';
 import styles from './complaints.module.css';
@@ -21,10 +22,12 @@ export interface ComplaintHistoryProps {
   readonly link: LinkTo<ComplaintHistoryItem>;
   /** The evidence of a closed complaint. Rendered only when it is asked for. */
   readonly evidence: (item: ComplaintHistoryItem) => ReactNode;
+  /** For a complaint of the reader: the link to its own page. Otherwise null. */
+  readonly ownLink?: (item: ComplaintHistoryItem) => ReactNode;
 }
 
 /** Everything that was reported about one object: resolved first (HIS-02). */
-export function ComplaintHistory({ value, link, evidence }: ComplaintHistoryProps) {
+export function ComplaintHistory({ value, link, evidence, ownLink }: ComplaintHistoryProps) {
   const { t } = useTranslation();
   const group = (title: string, items: readonly ComplaintHistoryItem[]) =>
     items.length > 0 && (
@@ -32,7 +35,7 @@ export function ComplaintHistory({ value, link, evidence }: ComplaintHistoryProp
         <h3>{title}</h3>
         <ul className={styles.list} aria-label={title}>
           {items.map((item) => (
-            <HistoryEntry key={item.id} item={item} link={link} evidence={evidence} />
+            <HistoryEntry key={item.id} {...{ item, link, evidence, ownLink }} />
           ))}
         </ul>
       </section>
@@ -59,25 +62,28 @@ export function ComplaintHistory({ value, link, evidence }: ComplaintHistoryProp
   );
 }
 
-type HistoryEntryProps = Pick<ComplaintHistoryProps, 'link' | 'evidence'> & {
+type HistoryEntryProps = Omit<ComplaintHistoryProps, 'value'> & {
   readonly item: ComplaintHistoryItem;
 };
-function HistoryEntry({ item, link, evidence }: HistoryEntryProps) {
+function HistoryEntry({ item, link, evidence, ownLink }: HistoryEntryProps) {
   const { t, i18n } = useTranslation();
   const [isOpen, setOpen] = useState(false);
   const id = useId();
+  const own = ownLink?.(item);
   return (
     <li data-entry>
       <span id={id} className={styles.link}>
         {link(item, item.category.name[toLocale(i18n.language)])}
       </span>
+      {own && <span className={styles.link}>{own}</span>}
       <StatusBadge status={item.status} />
       <Dates {...item} />
-      {item.description === undefined ? (
+      {item.description !== undefined && <Description text={item.description} />}
+      {item.description === undefined && !item.notShown?.content && (
         <p className={styles.note}>{t('complaint.hiddenText')}</p>
-      ) : (
-        <Description text={item.description} />
       )}
+      <ContentNotes notShown={item.notShown} />
+      <EvidenceNote notShown={item.notShown} />
       {(item.evidenceCount ?? 0) > 0 && (
         <Button
           variant="secondary"

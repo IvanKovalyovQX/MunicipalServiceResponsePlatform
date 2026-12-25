@@ -24,6 +24,7 @@ import {
   unitNamed,
   waiting,
 } from './fixtures/staff-work.ts';
+import { reasonNote, reopen, resolved } from './fixtures/moderation.ts';
 import { expect, test } from './fixtures/test.ts';
 import { Visitor } from './fixtures/visitor.ts';
 
@@ -218,4 +219,47 @@ test('stage1-queue AC-64 PRV-07: accounts are deleted while staff work on their 
     { ...common, entries: 3 },
     ...Array.from({ length: 19 }, () => ({ ...common, entries: 2 })),
   ]);
+});
+
+test('stage1-moderation AC-27 PRV-07: accounts are deleted while their owners reopen', async ({
+  root,
+}) => {
+  test.setTimeout(300_000);
+  const road = await unitNamed('Road');
+  const [ex1, residents] = await Promise.all([
+    member(root, 'EXECUTOR', { units: [road] }),
+    authors(20),
+  ]);
+  const work = [];
+  for (const visitor of residents) {
+    const owner = await accountId(visitor, 'resident');
+    remember('resident ID', owner);
+    const id = await waiting(visitor, road);
+    await resolved(ex1, id);
+    work.push({ visitor, owner, id });
+  }
+  const owners = work.map(({ owner }) => owner);
+  expect(await placesOf(owners)).toContain('complaint');
+  const statuses = await Promise.all(
+    work.map(async ({ visitor, id }) => {
+      const [answer, deletion] = await Promise.all([
+        // Directly: looking the version up first would give the deletion a head start.
+        visitor.post(`/complaints/${id}/reopen`, { version: 3, reason: reasonNote() }),
+        visitor.call('DELETE', '/me'),
+      ]);
+      expect(deletion.status()).toBe(204);
+      return answer.status();
+    }),
+  );
+  await expect.poll(() => placesOf(owners), { timeout: 60_000 }).toEqual([]);
+  const rows = await complaintRows<{ id: string; status: string; free: boolean }>(
+    'SELECT id, status, author_id IS NULL AS free FROM complaint WHERE id = ANY ($1)',
+    [work.map(({ id }) => id)],
+  );
+  for (const [index, { visitor, id }] of work.entries()) {
+    expect([200, 401, 404]).toContain(statuses[index]);
+    const status = statuses[index] === 200 ? 'OPEN' : 'CLOSED';
+    expect(rows.find((row) => row.id === id)).toEqual({ id, status, free: true });
+    await reopen(visitor, id, {}, 401);
+  }
 });

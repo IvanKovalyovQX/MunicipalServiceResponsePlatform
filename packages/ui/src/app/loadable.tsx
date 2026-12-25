@@ -1,6 +1,7 @@
 import { useTranslation } from '@msrp/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StateMessage } from '../state-message.tsx';
+import { ApiError } from '../http.ts';
 import { problemText } from './problem-text.ts';
 
 export type Loadable<T> =
@@ -14,9 +15,18 @@ interface QueryLike<T> {
   readonly refetch: () => unknown;
 }
 
+interface LoadableOptions {
+  /** What is not there any more, or no longer for this reader, does not stay on the screen. */
+  readonly dropWhenGone?: boolean;
+}
+
 /** Data that is already here stays on the screen when refreshing it fails. */
-export function toLoadable<T>({ data, error, refetch }: QueryLike<T>): Loadable<T> {
-  if (data !== undefined) return { status: 'ready', data };
+export function toLoadable<T>(
+  { data, error, refetch }: QueryLike<T>,
+  { dropWhenGone = false }: LoadableOptions = {},
+): Loadable<T> {
+  const isGone = dropWhenGone && error instanceof ApiError && error.status === 404;
+  if (data !== undefined && !isGone) return { status: 'ready', data };
   if (error) return { status: 'error', error, retry: () => void refetch() };
   return { status: 'loading' };
 }

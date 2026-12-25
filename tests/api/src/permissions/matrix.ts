@@ -1,7 +1,7 @@
 import { CITY_A } from '../fixtures/people.ts';
 import type { Method } from '../fixtures/visitor.ts';
 
-/** Transcribed from section 5.10 of the sign-in and 4.1 of the media, complaints and queue specifications, not from the code. */
+/** Transcribed from section 5.10 of the sign-in and 4.1 of the media, complaints, queue and moderation specifications, not from the code. */
 export type Actor =
   'guest' | 'resident' | 'executor' | 'controller' | 'portalAdmin' | 'platformAdmin';
 export type Target =
@@ -15,6 +15,8 @@ export type Target =
   | 'new complaint'
   | 'own complaint'
   | 'other complaint'
+  | 'own closed complaint'
+  | 'followed and rejected'
   | WorkTarget;
 /** Complaints as the executor of the matrix sees them (stage1-queue 4.1). */
 export type WorkTarget =
@@ -93,6 +95,13 @@ const OF_BOTH = {
 };
 const OF_ANYBODY = { 'other complaint': RESIDENT.any };
 
+/** Moderation: the portal admin in the own city, and nobody else. */
+const ADMIN_OF_OTHER_CITY: Row = { ...refused, portalAdmin: 404 };
+const OF_MODERATOR = {
+  'waiting work': ADMIN,
+  ...{ 'work of another city': ADMIN_OF_OTHER_CITY, 'unknown work': ADMIN_OF_OTHER_CITY },
+};
+
 export interface Operation {
   readonly method: Method;
   readonly path: string;
@@ -163,6 +172,20 @@ export const MATRIX: readonly Operation[] = [
   op('GET /me/complaints', RESIDENT, undefined, 200),
   op('GET /me/complaints/{id}', OF_AUTHOR, undefined, 200),
   op('GET /me/similar-complaints', RESIDENT, undefined, 200),
+  op(
+    'POST /complaints/{id}/reopen',
+    { 'own closed complaint': RESIDENT.any, 'other complaint': OF_AUTHOR['other complaint'] },
+    { version: 1, reason: 'It is back' },
+    200,
+  ),
+  op(
+    'GET /me/followed-complaints/{id}',
+    { 'followed and rejected': RESIDENT.any, 'other complaint': OF_AUTHOR['other complaint'] },
+    undefined,
+    200,
+  ),
+  op('GET /staff/moderation', { any: ADMIN }, undefined, 200),
+  op('POST /staff/complaints/{id}/moderation', OF_MODERATOR, { text: 'SHOW' }, 200),
   op('GET /staff/complaints', STAFF, undefined, 200),
   op('GET /staff/complaints/units', STAFF, undefined, 200),
   op('GET /staff/complaints/{id}', OF_CARD, undefined, 200),

@@ -92,6 +92,11 @@
 .choices {
   display: grid;
 }
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
 .choices .check {
   padding: 0.375rem 0;
   line-height: 1.3;

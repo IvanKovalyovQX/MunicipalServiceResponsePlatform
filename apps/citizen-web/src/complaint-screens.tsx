@@ -1,13 +1,16 @@
 import type {
   ComplaintSubscription,
+  FollowedComplaint,
   OwnComplaint,
   OwnComplaintItem,
   PublicComplaint,
 } from '@msrp/contracts';
 import { useTranslation } from '@msrp/i18n';
+import { Stack } from '@msrp/ui';
 import { Loaded, type Loadable } from '@msrp/ui/app';
 import {
   ComplaintView,
+  FollowedView,
   Joining,
   OwnComplaints,
   SignInToSee,
@@ -56,23 +59,41 @@ interface OneComplaintProps<T> {
   readonly value: Loadable<T>;
   readonly title: string;
   readonly children: (complaint: T) => ReactNode;
+  /** Under the text that says that there is no such complaint. */
+  readonly missing?: ReactNode;
+  /** Stands in place of that text. */
+  readonly instead?: ReactNode;
 }
 /** The page and its heading stay the same while the complaint loads: they may have the focus. */
-function OneComplaint<T>({ value, title, children }: OneComplaintProps<T>) {
+function OneComplaint<T>({ value, title, children, missing, instead }: OneComplaintProps<T>) {
   const { t } = useTranslation();
+  const notFound = (
+    <Stack>
+      <p role="alert">{t('complaint.notFound')}</p>
+      {missing && <p>{missing}</p>}
+    </Stack>
+  );
   return (
     <SitePage title={title}>
-      {isMissing(value) ? (
-        <p role="alert">{t('complaint.notFound')}</p>
-      ) : (
-        <Loaded value={value}>{children}</Loaded>
-      )}
+      {isMissing(value) ? instead || notFound : <Loaded value={value}>{children}</Loaded>}
     </SitePage>
   );
 }
 
+/** To the object on the map. While the city is switched off there is nowhere to lead. */
+function objectLinkOf(place: Pick<OwnComplaint, 'cityId' | 'districtId' | 'objectId'>) {
+  const { cityId, districtId, objectId } = place;
+  if (!districtId || !objectId) return undefined;
+  return (name: string) => <Link to={mapPath({ cityId, districtId, objectId })}>{name}</Link>;
+}
+
 /** Everything that its author may see. */
-export function MyComplaintScreen({ value }: { value: Loadable<OwnComplaint> }) {
+export interface MyComplaintScreenProps {
+  readonly value: Loadable<OwnComplaint>;
+  /** Reopening, between the facts and the content. */
+  readonly reopening?: (complaint: OwnComplaint) => ReactNode;
+}
+export function MyComplaintScreen({ value, reopening }: MyComplaintScreenProps) {
   const { t } = useTranslation();
   const title =
     value.status === 'ready'
@@ -82,7 +103,9 @@ export function MyComplaintScreen({ value }: { value: Loadable<OwnComplaint> }) 
     <OneComplaint value={value} title={title}>
       {(complaint) => (
         <>
-          <ComplaintView complaint={complaint} />
+          <ComplaintView complaint={complaint} objectLink={objectLinkOf(complaint)}>
+            {reopening?.(complaint)}
+          </ComplaintView>
           <p>
             <Link to="/my-complaints">{t('complaint.mine')}</Link>
           </p>
@@ -97,20 +120,23 @@ export interface ComplaintScreenProps {
   /** Null for a guest. */
   readonly subscription: Loadable<ComplaintSubscription> | null;
   readonly onJoin: (subscribed: boolean) => Promise<unknown>;
+  /** What a subscriber sees instead of a page that is not public. Null when there is nothing. */
+  readonly followed?: Loadable<FollowedComplaint> | null;
+  /** The reader is not signed in, and may be a subscriber. */
+  readonly isGuest?: boolean;
+  readonly onLeave?: () => Promise<unknown>;
 }
 
 /** What everybody may see, and joining for residents. */
-export function ComplaintScreen({ value, subscription, onJoin }: ComplaintScreenProps) {
+export function ComplaintScreen(props: ComplaintScreenProps) {
+  const { value, subscription, onJoin, followed = null, isGuest, onLeave } = props;
   const { t } = useTranslation();
   const signIn = useSignInPath();
   const content = (complaint: PublicComplaint) => {
-    const { id, status, cityId, districtId, objectId } = complaint;
+    const { id, status } = complaint;
     const isActive = status === 'OPEN' || status === 'IN_PROGRESS';
     return (
-      <ComplaintView
-        complaint={complaint}
-        objectLink={(name) => <Link to={mapPath({ cityId, districtId, objectId })}>{name}</Link>}
-      >
+      <ComplaintView complaint={complaint} objectLink={objectLinkOf(complaint)}>
         {subscription ? (
           <Loaded value={subscription}>
             {(known) => (
@@ -129,7 +155,22 @@ export function ComplaintScreen({ value, subscription, onJoin }: ComplaintScreen
     );
   };
   return (
-    <OneComplaint value={value} title={t('complaint.page')}>
+    <OneComplaint
+      value={value}
+      title={t('complaint.page')}
+      // Also for an address that never existed, so it tells nothing about the complaint (DF-16).
+      instead={
+        followed &&
+        !isMissing(followed) && (
+          <Loaded value={followed}>
+            {(complaint) => (
+              <FollowedView complaint={complaint} onLeave={onLeave ?? (() => Promise.resolve())} />
+            )}
+          </Loaded>
+        )
+      }
+      missing={isGuest && <Link to={signIn}>{t('visibility.guest')}</Link>}
+    >
       {content}
     </OneComplaint>
   );

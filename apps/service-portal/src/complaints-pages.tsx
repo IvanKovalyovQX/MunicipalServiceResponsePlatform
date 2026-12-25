@@ -4,6 +4,7 @@ import { ComplaintCard } from './complaints/complaint-card.tsx';
 import { ComplaintList } from './complaints/complaint-list.tsx';
 import { LazyMap } from './complaints/complaint-map.tsx';
 import type { ComplaintsPort } from './complaints/port.ts';
+import { WaitingList } from './moderation/waiting-list.tsx';
 import { api, saveLocale } from './session.ts';
 import { Protected } from './staff-pages.tsx';
 
@@ -18,6 +19,8 @@ const server: ComplaintsPort = {
   listComplaintUnits: (cityId, signal) => api.listComplaintUnits(cityId, signal),
   getComplaint: (id, signal) => api.getComplaint(id, signal),
   act: (id, action, body) => api.act(id, action, body),
+  listModeration: (cursor, signal) => api.listModeration(cursor, signal),
+  moderate: (id, body) => api.moderate(id, body),
   listMedia: (signal) => api.listMedia(signal),
   createUpload: (request, signal) => api.createUpload(request, signal),
   store: storeFile,
@@ -35,6 +38,12 @@ export const ComplaintsPage = () => (
 export const UnroutedPage = () => (
   <Protected key="/complaints/unrouted" path="/complaints/unrouted">
     {(me) => <ComplaintList isUnrouted me={me} port={server} onLanguage={saveLocale} />}
+  </Protected>
+);
+
+export const ModerationPage = () => (
+  <Protected key="/moderation" path="/moderation">
+    {(me) => <WaitingList me={me} port={server} onLanguage={saveLocale} />}
   </Protected>
 );
 

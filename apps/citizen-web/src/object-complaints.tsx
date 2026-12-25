@@ -1,4 +1,4 @@
-import type { GeoObject } from '@msrp/contracts';
+import type { GeoObject, OwnComplaintPage } from '@msrp/contracts';
 import { useTranslation } from '@msrp/i18n';
 import { buttonClass } from '@msrp/ui';
 import { Loaded, toLoadable } from '@msrp/ui/app';
@@ -36,14 +36,37 @@ export function ComplaintsOfObject({ place, object }: { place: MapLocation; obje
   );
 }
 
+async function allOwnIds(objectId: string, signal: AbortSignal): Promise<ReadonlySet<string>> {
+  const ids = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    const page: OwnComplaintPage = await api.ownComplaints(objectId, cursor, signal);
+    for (const { id } of page.items) ids.add(id);
+    cursor = page.nextCursor;
+  } while (cursor !== null);
+  return ids;
+}
+
 function History({ objectId }: { objectId: string }) {
+  const { t } = useTranslation();
   const history = usePaged({
     queryKey: keys.history(objectId),
     read: (cursor, signal) => api.objectHistory(objectId, cursor, signal),
   });
+  const { me } = useSession();
+  // The public answer names nobody, so the browser finds its own ones by itself (DF-17).
+  const own = useQuery({
+    queryKey: keys.ownIds(me?.id ?? '', objectId),
+    enabled: me !== null,
+    staleTime: 0,
+    queryFn: ({ signal }) => allOwnIds(objectId, signal),
+  });
   return (
     <ComplaintHistory
       value={history}
+      ownLink={({ id }) =>
+        me && own.data?.has(id) && <Link to={`/my-complaints/${id}`}>{t('complaint.own')}</Link>
+      }
       link={({ id }, content) => <Link to={`/complaints/${id}`}>{content}</Link>}
       evidence={({ id }) => <Evidence id={id} />}
     />
@@ -58,7 +81,7 @@ function Evidence({ id }: { id: string }) {
     queryFn: ({ signal }) => api.getComplaint(id, signal),
   });
   return (
-    <Loaded value={toLoadable(page)}>
+    <Loaded value={toLoadable(page, { dropWhenGone: true })}>
       {({ evidence, filesUnavailable }) =>
         filesUnavailable ? (
           <p role="status">{t('complaint.filesUnavailable')}</p>

@@ -3,6 +3,7 @@ import type { StaffDetails, StaffListQuery, StaffReadStore } from '../applicatio
 import type { Complaint } from '../domain/complaint.ts';
 import type { StaffFilters } from '../domain/staff-cursor.ts';
 import {
+  FILE_COLUMNS,
   toComplaint,
   toFile,
   toLogEntry,
@@ -76,8 +77,8 @@ export class PostgresStaffReadStore implements StaffReadStore {
       ]);
       if (!complaint.rows[0]) return null;
       const files = await client.query<FileRow>(
-        `SELECT complaint_id, media_id, media_type, kind, resolution_no, status, reason, is_hidden
-         FROM complaint_media WHERE complaint_id = $1 ORDER BY kind, resolution_no, position`,
+        `SELECT ${FILE_COLUMNS} FROM complaint_media
+         WHERE complaint_id = $1 ORDER BY kind, resolution_no, position`,
         [id],
       );
       const log = await client.query<LogRow>(

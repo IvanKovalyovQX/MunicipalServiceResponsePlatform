@@ -54,6 +54,11 @@ export const WITH_LINKS = {
 export const keys = {
   history: (objectId: string) => ['complaints', 'history', objectId],
   own: (residentId: string, objectId: string | null) => ['complaints', 'own', residentId, objectId],
+  /** IDs of all own complaints about an object, to mark them in its history. */
+  ownIds: (residentId: string, objectId: string) => [
+    ...['complaints', 'own-ids', residentId, objectId],
+  ],
+  followed: (residentId: string, id: string) => ['complaints', 'followed', residentId, id],
   ownPage: (residentId: string, id: string) => ['complaints', 'own-page', residentId, id],
   similar: (residentId: string, objectId: string, categoryId: string) => [
     ...['complaints', 'similar', residentId, objectId, categoryId],

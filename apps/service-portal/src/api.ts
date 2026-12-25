@@ -11,6 +11,9 @@ import type {
   GeoObject,
   Locale,
   MediaItem,
+  ModerateComplaint,
+  ModerationPage,
+  ModerationResult,
   RecoveryCodes,
   RejectComplaint,
   RejectionReason,
@@ -182,6 +185,17 @@ export class PortalApi extends HttpClient {
     body: ActionBodies[A],
   ): Promise<StaffActionResult> {
     return this.json('POST', `/staff/complaints/${segment(id)}/${action}`, { body });
+  }
+
+  /** Complaints that wait for a decision about what the public sees. */
+  listModeration(cursor: string | null, signal?: AbortSignal): Promise<ModerationPage> {
+    const query = cursor ? `?cursor=${segment(cursor)}` : '';
+    return this.json('GET', `/staff/moderation${query}`, { signal });
+  }
+
+  /** Repeating a decision that was saved is safe: it is answered as the first time. */
+  moderate(id: string, body: ModerateComplaint): Promise<ModerationResult> {
+    return this.json('POST', `/staff/complaints/${segment(id)}/moderation`, { body });
   }
 
   listMedia(signal?: AbortSignal): Promise<UnattachedMedia[]> {

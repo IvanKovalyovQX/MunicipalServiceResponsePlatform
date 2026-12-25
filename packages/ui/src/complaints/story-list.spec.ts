@@ -81,3 +81,53 @@ test.each<[file: string, stories: string[]]>([
     ['UnroutedAsExecutor', 'UnroutedAsController', 'WorkOfAnotherPersonEnds'],
   ],
 ])('stage1-queue AC-NFR-04: the stories of %s exist', expectStories);
+
+const MODERATION = `${PORTAL}../moderation/`;
+test.each<[file: string, stories: string[]]>([
+  [`${MODERATION}waiting-list`, ['Waiting', 'Empty', 'Loading', 'Unavailable', 'MorePages']],
+  [
+    `${MODERATION}decision-form`,
+    [
+      ...['NothingChosen', 'ShowEverything', 'HidingEvidence', 'Processing', 'SomebodyWasFaster'],
+      ...['WithoutAnswer', 'WithoutLinks', 'AfterSigningInAgain', 'NoLongerAvailable'],
+      ...['Sending', 'LongComment', 'RejectedMeanwhile', 'RejectedBeforeSending'],
+      ...['RejectedAfterLostAnswer', 'GoneAfterLostAnswer'],
+      'ClosedTwiceInADay',
+    ],
+  ],
+  [`${PORTAL}complaint-card`, ['Reopened']],
+  [`${PORTAL}complaints`, ['Reopened']],
+  [
+    `${PORTAL}../complaints-pages`,
+    [
+      ...['ModerationAsExecutor', 'ModerationAsController'],
+      ...['ModerationAsPlatformAdmin', 'ModerationAsPortalAdmin'],
+    ],
+  ],
+  [
+    `${UI}public-notes`,
+    [
+      ...['Nothing', 'WithoutDescription', 'WithoutSomeFiles', 'WithoutFiles'],
+      ...['WithoutDescriptionAndSomeFiles', 'WithoutSomeEvidence', 'WithoutEvidence'],
+    ],
+  ],
+  [
+    `${APP}reopening`,
+    [
+      ...['Available', 'Mistakes', 'DoubleClick', 'WithoutAnswer', 'Unavailable', 'Expired'],
+      ...['SessionEnded', 'Ended', 'LongReason'],
+    ],
+  ],
+  [`${APP}my-complaints`, ['HiddenParts', 'Reopened', 'ObjectLink', 'ObjectWithoutLink']],
+  [
+    `${APP}complaint-page`,
+    ['NotFoundForGuest', 'NotFoundForResident', 'Subscriber', 'EarlierEvidence'],
+  ],
+  [
+    `${APP}complaint-wiring`,
+    [
+      ...['OwnInHistory', 'HistoryForGuest', 'AnotherResident', 'LeavingARejectedOne'],
+      ...['RejectedForSubscriber', 'RejectedForGuest', 'ReopeningWithoutAnyAnswer'],
+    ],
+  ],
+])('stage1-moderation AC-55: the stories of %s exist', expectStories);

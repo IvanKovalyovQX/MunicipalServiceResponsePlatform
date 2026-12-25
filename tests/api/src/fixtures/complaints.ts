@@ -35,13 +35,23 @@ export const complaintRows = <T extends pg.QueryResultRow = Record<string, unkno
 
 /** The first buildings of a city are for `objectNo` only. `placeOf` skips them. */
 export const RESERVED_OBJECTS = 7;
+/**
+ * The buildings with their place in the city, districts in turn. IDs are new with every seed, so
+ * by ID alone the reserved ones could take nearly all of one district.
+ */
+export const BUILDINGS = `
+  SELECT id, city_id, district_id,
+    row_number() OVER (PARTITION BY city_id ORDER BY turn, district_id) - 1 AS place
+  FROM (SELECT id, city_id, district_id,
+          row_number() OVER (PARTITION BY district_id ORDER BY id) AS turn
+        FROM geo_object WHERE status = 'ACTIVE' AND type = 'BUILDING') AS in_turn`;
 /** An object for one test only: the place in the list is its number. */
 export async function objectNo(number: number, cityId = CITY_A) {
   if (number >= RESERVED_OBJECTS) throw new Error('Reserve more objects first');
   const [found] = await query<{ id: string; districtId: string }>(
     stackEnv().GEO_DATABASE_URL,
-    `SELECT id, district_id AS "districtId" FROM geo_object
-     WHERE city_id = $1 AND status = 'ACTIVE' AND type = 'BUILDING' ORDER BY id OFFSET $2 LIMIT 1`,
+    `SELECT id, district_id AS "districtId" FROM (${BUILDINGS}) AS building
+     WHERE city_id = $1 AND place = $2`,
     [cityId, number],
   );
   if (!found) throw new Error('There are not enough objects');

@@ -4,6 +4,9 @@ import type {
   CityLimits,
   District,
   GeoObject,
+  ModerateComplaint,
+  ModerationPage,
+  ModerationResult,
   RejectionReason,
   StaffActionResult,
   StaffComplaint,
@@ -35,6 +38,8 @@ export interface ComplaintsPort extends FilesPort {
     action: A,
     body: ActionBodies[A],
   ) => Promise<StaffActionResult>;
+  listModeration: (cursor: string | null, signal?: AbortSignal) => Promise<ModerationPage>;
+  moderate: (id: string, body: ModerateComplaint) => Promise<ModerationResult>;
   listMedia: (signal?: AbortSignal) => Promise<UnattachedMedia[]>;
   /** How long to ask about a file that is being processed. */
   readonly giveUpMs?: number;
@@ -49,6 +54,7 @@ export const keys = {
     cityId,
   ],
   card: (staffId: string, id: string) => ['staff', 'complaints', staffId, 'card', id],
+  moderation: (staffId: string) => ['staff', 'complaints', staffId, 'moderation'],
   media: (staffId: string) => ['staff', 'complaints', staffId, 'media'],
   cities: ['cities'],
   districts: (cityId: string) => ['districts', cityId],

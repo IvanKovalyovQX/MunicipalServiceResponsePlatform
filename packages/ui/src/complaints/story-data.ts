@@ -2,6 +2,7 @@ import type {
   Category,
   CityLimits,
   ComplaintHistoryItem,
+  FollowedComplaint,
   OwnComplaint,
   OwnComplaintItem,
   PublicComplaint,
@@ -100,8 +101,12 @@ export const closedItem: OwnComplaintItem = {
   ...{ id: 'closed', number: 1027, status: 'CLOSED', closedAt: closed.closedAt },
 };
 const content = { description: TYPED, files: [photo()], evidence: [], filesUnavailable: false };
+const reads = {
+  ...{ cityId: 'city', districtId: 'west', objectId: 'house' },
+  ...{ version: 1, canReopen: false, earlierEvidence: [] },
+};
 export const ownPage: OwnComplaint = {
-  ...{ ...ownItem, ...content, failedFiles: 'SOME' },
+  ...{ ...ownItem, ...content, ...reads, failedFiles: 'SOME' },
   files: [
     { ...photo(), status: 'READY' },
     { kind: 'PHOTO', status: 'PROCESSING' },
@@ -110,12 +115,34 @@ export const ownPage: OwnComplaint = {
   ],
 };
 export const rejectedPage: OwnComplaint = {
-  ...{ ...rejectedItem, ...content },
+  ...{ ...rejectedItem, ...content, ...reads },
   files: [{ ...photo(), status: 'READY' }],
 };
 export const resolvedPage: OwnComplaint = {
   ...{ ...rejectedPage, ...closedItem, rejection: undefined },
   ...{ evidence: [photo('#a7b77a')], closingComment: '№ 18 / 2026' },
+  ...{ version: 3, canReopen: true, reopenUntil: '2026-12-30T10:00:42Z' },
+};
+/** Closed twice before, newest first. */
+export const earlierRounds: OwnComplaint['earlierEvidence'] = [
+  {
+    ...{ closedAt: '2026-12-22T22:30:00Z', closingComment: '№ 19 / 2026' },
+    ...{ reopenedAt: '2026-12-24T10:00:00Z', reopenReason: '19 / 2' },
+    files: [photo('#a7b77a'), photo('#7c9a92')],
+  },
+  {
+    ...{ closedAt: '2026-12-21T10:00:00Z', reopenedAt: '2026-12-22T10:00:00Z' },
+    ...{ reopenReason: '18 / 1', files: [video] },
+  },
+];
+export const reopenedPage: OwnComplaint = {
+  ...ownPage,
+  ...{ version: 7, files: rejectedPage.files, failedFiles: 'NONE', earlierEvidence: earlierRounds },
+};
+export const followed: FollowedComplaint = {
+  ...{ id: 'followed', status: 'REJECTED', category: facts.category, timeZone: KYIV },
+  ...{ createdAt: facts.createdAt, rejectedAt: '2026-12-23T22:30:00Z' },
+  reason: { name: rejection.reason.name },
 };
 
 export const similar: SimilarComplaint = { ...open, id: 'similar', own: false, subscribed: false };

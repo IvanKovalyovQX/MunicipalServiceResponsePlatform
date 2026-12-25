@@ -1,4 +1,11 @@
-import { closedPage, publicPage, ready, TYPED } from '@msrp/ui/complaints/story-data';
+import {
+  closedPage,
+  earlierRounds,
+  followed,
+  publicPage,
+  ready,
+  TYPED,
+} from '@msrp/ui/complaints/story-data';
 import { ApiError } from '@msrp/ui/http';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
@@ -111,6 +118,83 @@ export const NotFound: Story = {
   play: async () => {
     await expect(main().getByRole('alert')).toHaveTextContent(t('complaint.notFound'));
     await expect(main().queryByRole('button')).toBeNull();
+    await expect(main().queryByText(t('visibility.guest'))).toBeNull();
+  },
+};
+/** stage1-moderation AC-52 DF-16: who is not signed in may be a subscriber. */
+export const NotFoundForGuest: Story = {
+  decorators: [withSession({ me: null })],
+  args: { value: failure(new ApiError(404, 'NOT_FOUND')), subscription: null, isGuest: true },
+  play: async () => {
+    await expect(main().getByRole('alert')).toHaveTextContent(t('complaint.notFound'));
+    await expect(main().getByRole('link', { name: t('visibility.guest') })).toHaveAttribute(
+      'href',
+      `/sign-in?returnTo=${encodeURIComponent('/complaints/open')}`,
+    );
+  },
+};
+/** AC-52: R3 follows nothing, and is told only that there is no such page. */
+export const NotFoundForResident: Story = {
+  args: {
+    value: failure(new ApiError(404, 'NOT_FOUND')),
+    followed: failure(new ApiError(404, 'NOT_FOUND')),
+  },
+  play: NotFound.play,
+};
+/** AC-52 D-05 DF-15 HIS-07 */
+export const Subscriber: Story = {
+  args: {
+    value: failure(new ApiError(404, 'NOT_FOUND')),
+    followed: ready(followed),
+    onLeave: () => Promise.reject(new ApiError(503, undefined)),
+  },
+  play: async ({ globals }) => {
+    const isUk = globals.locale !== 'en';
+    const locale = isUk ? 'uk' : 'en';
+    const [submitted, rejected] = isUk
+      ? ['21 грудня 2026 р.', '24 грудня 2026 р.']
+      : ['21 December 2026', '24 December 2026'];
+    for (const text of [
+      t('complaint.status.REJECTED'),
+      t('complaint.rejectionReason', { reason: followed.reason.name[locale] }),
+      followed.category.name[locale],
+      new RegExp(t('complaint.submittedOn', { date: submitted }).replaceAll('.', '\\.')),
+      new RegExp(t('visibility.rejectedOn', { date: rejected }).replaceAll('.', '\\.')),
+    ]) {
+      await expect(main().getByText(text)).toBeVisible();
+    }
+    // Nothing that would tell more about a complaint of somebody else.
+    for (const role of ['img', 'link', 'list']) await expect(main().queryByRole(role)).toBeNull();
+    await expect(main().queryByRole('alert')).toBeNull();
+    const leave = main().getByRole('button', { name: t('complaint.leave') });
+    await expect(leave).toHaveAccessibleDescription(t('visibility.leaving'));
+    await userEvent.click(leave);
+    await expect(await main().findByRole('alert')).toHaveTextContent(t('problem.temporary'));
+    await expect(leave).toHaveFocus();
+  },
+};
+/** AC-51 D-07: the public sees when it was resolved and how, but no comment and no reason. */
+export const EarlierEvidence: Story = {
+  args: {
+    value: ready({
+      ...publicPage,
+      earlierEvidence: earlierRounds.map(({ closedAt, files }) => ({ closedAt, files })),
+    }),
+  },
+  play: async ({ globals }) => {
+    const section = main().getByRole('heading', { name: t('visibility.earlier') }).parentElement!;
+    const titles = within(section).getAllByRole('heading', { level: 3 });
+    const dates =
+      globals.locale === 'en'
+        ? ['23 December 2026', '21 December 2026']
+        : ['23 грудня 2026 р.', '21 грудня 2026 р.'];
+    await expect(titles.map(({ textContent }) => textContent)).toEqual(
+      dates.map((date) => t('complaint.resolvedOn', { date })),
+    );
+    const lists = within(section).getAllByRole('list');
+    await expect(lists.map((list) => within(list).getAllByRole('listitem').length)).toEqual([2, 1]);
+    await expect(section).not.toHaveTextContent(t('complaint.comment'));
+    await expect(section).not.toHaveTextContent(t('reopening.reason'));
   },
 };
 export const LoadingFailed: Story = {

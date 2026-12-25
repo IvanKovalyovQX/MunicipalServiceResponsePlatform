@@ -18,7 +18,7 @@
     "contracts:generate": "pnpm --filter @msrp/contracts generate",
     "dev": "turbo run dev --concurrency=30",
     "build": "turbo run build",
-    "lint": "eslint . && prettier --check .",
+    "lint": "eslint . --concurrency 3 && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "turbo run typecheck",
     "test:unit": "node --test scripts/*.spec.mjs && turbo run test:unit",

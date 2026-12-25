@@ -1,6 +1,7 @@
 import type { MediaFailure } from '@msrp/contracts';
 import type { Complaint } from '../domain/complaint.ts';
 import type { Position } from '../domain/history-cursor.ts';
+import type { LogEntry } from '../domain/transitions.ts';
 import type { ComplaintFile } from '../domain/visibility.ts';
 import type { PublishedCity } from './ports.ts';
 
@@ -8,6 +9,11 @@ export interface ListPage {
   readonly after: Position | null;
   /** One more is returned when others follow. */
   readonly limit: number;
+}
+
+export interface FollowedRejection {
+  readonly complaint: Complaint;
+  readonly rejectedAt: Date;
 }
 
 /** Reading for the public leaves out complaints of cities that are not published (OI-02). */
@@ -19,6 +25,11 @@ export interface ComplaintStore {
   findInPublishedCity(id: string): Promise<Complaint | null>;
   findOwn(citizenId: string, id: string): Promise<Complaint | null>;
   files(complaintIds: readonly string[]): Promise<ReadonlyMap<string, readonly ComplaintFile[]>>;
+  /** The log entries of closings and reopenings, oldest first. */
+  closings(complaintId: string): Promise<LogEntry[]>;
+  isCityPublished(cityId: string): Promise<boolean>;
+  /** Only a rejected complaint of a published city that this resident has joined (D-05). */
+  findFollowedRejection(citizenId: string, id: string): Promise<FollowedRejection | null>;
   /** Which of these complaints the resident has joined. */
   joined(citizenId: string, complaintIds: readonly string[]): Promise<ReadonlySet<string>>;
 

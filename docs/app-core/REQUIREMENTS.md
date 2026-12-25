@@ -80,19 +80,19 @@ Every requirement has an ID that tests, tasks and pull requests refer to. A mark
 - **HIS-01.** Any visitor can view the history of any object.
 - **HIS-02.** Resolved complaints (`CLOSED`) come first, followed by unresolved ones (`OPEN`, `IN_PROGRESS`).
 - **HIS-03.** Resolved complaints are sorted by closing date and unresolved ones by submission date, newest first.
-- **HIS-04.** Resolved complaints show their evidence.
+- **HIS-04.** Resolved complaints show their evidence, except files hidden by the portal admin.
 - **HIS-05.** The "My complaints" tab in the object window shows only the resident's complaints about that object.
 - **HIS-06.** A separate "My complaints" page shows the resident's complaints about all objects, including rejected ones with the reason.
-- **HIS-07.** Rejected complaints are not visible in the public history.
+- **HIS-07.** Rejected complaints are not visible in the public history or on the public complaint page, also when they were resolved before. A signed-in subscriber sees the status, category, dates and the reason from the list, but not the comment, text, files or evidence.
 
 ### 3.5. Privacy and moderation
 
 - **PRV-01.** The author of a complaint is never shown publicly. The public API does not return their data.
 - **PRV-02.** Before moderation, only the category, status and date are public. The text and the resident's files are hidden (A7). Evidence follows PRV-06.
 - **PRV-03.** The author and the unit's staff see the full complaint immediately. Controllers and portal admins of its city, and platform admins, can read it in full too. Moderation does not delay the work.
-- **PRV-04.** The moderator can approve the complaint, hide its text or hide individual files.
+- **PRV-04.** The portal admin decides for the text and for each of the resident's files whether the public sees it. A decision is possible once no file is being processed, can be changed later unless the complaint is rejected, and is logged each time. The text cannot be edited. The author and staff always see everything, and the author sees what is hidden from the public. The public page says what is not shown, never why.
 - **PRV-05.** Metadata, including geolocation, is removed from all files. The original is deleted after processing. Videos are stored without sound.
-- **PRV-06.** The executor's evidence is published immediately. The portal admin can hide a file from the public; the complaint's author can still see it.
+- **PRV-06.** The executor's evidence is published immediately. The portal admin can hide a file from the public, with a comment for staff, and show it again. The complaint stays closed, and the public page says that evidence is not shown. The author and staff can still see it.
 - **PRV-07.** A resident can delete their account. Their complaints remain, with text and files, but are no longer linked to them. Their subscriptions are deleted. The log never contains the author's identity.
 
 ## 4. Complaint lifecycle
@@ -122,7 +122,7 @@ Any transition not shown in the diagram is forbidden.
 - **LIF-06.** No role and no API can close a complaint without evidence.
 - **LIF-07.** Rejection requires a reason from the list and a comment. Reasons: spam, not a municipal problem, duplicate, insufficient information.
 - **LIF-08.** A transfer requires a new category or district and a comment. A portal admin can also send an unrouted complaint on without changing either; the department is looked up again. A complaint cannot be moved into a disabled category, or to a place that has no active department. The resolution deadline is not reset.
-- **LIF-09.** The author can reopen a closed complaint within 7 days by giving a reason (A6). Earlier evidence stays in the history.
+- **LIF-09.** The author can reopen a closed complaint by giving a reason, within 7 days (7 × 24 hours) after closing (A6). The end is fixed at closing and shown to the author; a later change of the setting does not move it. The complaint returns to the queue of the same unit without an assignee, also if that unit is inactive or its category is disabled. The number of reopenings is not limited. The reason is seen by the author and staff. Evidence of earlier closings stays public on the complaint page unless it is hidden or the complaint is rejected.
 - **LIF-10.** Every action is recorded in the complaint log: who, when and what changed. Entries cannot be changed or deleted.
 - **LIF-11.** The controller sees the share of rejected complaints, so that rejection does not become a way around the evidence requirement.
 

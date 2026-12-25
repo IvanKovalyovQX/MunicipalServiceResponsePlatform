@@ -33,17 +33,19 @@ test('AC-46 DOC-05: complaints of the previous version are in the queue after th
 
   // The database as the previous version left it.
   const dropped = ['active_city', 'active_unit', 'active_all', 'unrouted'];
-  const indexes = [...dropped, 'assignee', 'done_city', 'done_unit'];
+  const indexes = [...dropped, 'assignee', 'done_city', 'done_unit', 'moderation'];
   await h.rows(`DROP INDEX ${indexes.map((name) => `complaint_${name}`).join(', ')}`);
   await h.rows('DROP TABLE closing_attempt, staff_access');
-  await h.rows('ALTER TABLE complaint DROP COLUMN assignee_revision');
+  const added = ['assignee_revision', 'moderation_version', 'reopen_until'];
+  await h.rows(`ALTER TABLE complaint ${added.map((it) => `DROP COLUMN ${it}`).join(', ')}`);
   await h.rows(`DELETE FROM drizzle.__drizzle_migrations
-    WHERE created_at = (SELECT max(created_at) FROM drizzle.__drizzle_migrations)`);
+    WHERE created_at > (SELECT min(created_at) FROM drizzle.__drizzle_migrations)`);
   const old = await h.rows('SELECT * FROM complaint ORDER BY id');
 
   await migrateComplaintDatabase(h.settings.databaseUrl);
   const now = await h.rows('SELECT * FROM complaint ORDER BY id');
-  expect(now).toEqual(old.map((row) => ({ ...row, assignee_revision: null })));
+  const values = { assignee_revision: null, moderation_version: 0, reopen_until: null };
+  expect(now).toEqual(old.map((row) => ({ ...row, ...values })));
   expect(await pages()).toEqual(before);
   const listed = async (query: string) =>
     (await service.staffList(pa, query)).body.items.map(({ id }) => id);

@@ -17,6 +17,7 @@ import {
   refuse,
   sendForm,
   setLanguage,
+  staffFile,
   text as t,
   type FakeServer,
 } from './story-kit.tsx';
@@ -52,7 +53,7 @@ const expectUnavailable = async (reason: 'noFiles' | 'filesNotReady' | 'filesFai
 };
 const closed: StaffComplaint = {
   ...{ ...mine, version: 3, status: 'CLOSED', closedAt: '2026-12-22T10:00:00Z', actions: [] },
-  evidence: [photo('#a7b77a')],
+  evidence: [staffFile('proof', {}, photo('#a7b77a'))],
 };
 const confirm = async () => {
   await sendForm('close');

@@ -54,6 +54,34 @@
   font-size: 0.9375rem;
   font-weight: 600;
 }
+/* In words, so that it does not depend on the colour. */
+.mark {
+  justify-self: start;
+  padding: 0 0.5rem;
+  border-left: 3px solid var(--ink-soft);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.round {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--line);
+}
+.form {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.form p {
+  margin: 0;
+}
 .CLOSED {
   border-color: var(--accent);
   background: var(--accent-soft);

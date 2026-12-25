@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { EMPTY } from './complaints/action-form.ts';
 import { claimed, filesIn, isUnfinished, settled, updated, workOf, type Work } from './work.tsx';
 
-const nobody = { owner: '', work: { drafts: {}, complaints: {} } };
+const nobody = { owner: '', work: { drafts: {}, complaints: {}, decisions: {} } };
 const card = {} as StaffComplaint;
 const filesWith = (...ids: (string | null)[]) =>
   ({ current: () => ids.map((id) => ({ id })) }) as unknown as DraftFiles;

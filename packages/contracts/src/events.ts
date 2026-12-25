@@ -54,6 +54,13 @@ export interface EventData {
     dueAt: string;
     closedAt: string;
   };
+  /** `closedAt` is that of the closing that was undone, and `resolutionNo` is its number. */
+  'complaint.reopened.v1': ComplaintPlace & {
+    resolutionNo: number;
+    closedAt: string;
+    slaStartedAt: string;
+    dueAt: string;
+  };
 }
 export type EventType = keyof EventData;
 
@@ -148,6 +155,9 @@ export const eventDataSchemas: Record<EventType, object> = {
   }),
   'complaint.closed.v1': object({
     ...{ ...place, resolutionNo: count, slaStartedAt: time, dueAt: time, closedAt: time },
+  }),
+  'complaint.reopened.v1': object({
+    ...{ ...place, resolutionNo: count, closedAt: time, slaStartedAt: time, dueAt: time },
   }),
 };
 export const EVENT_TYPES = Object.keys(eventDataSchemas) as EventType[];

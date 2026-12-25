@@ -30,6 +30,17 @@ export function toChangeEvent({ complaint, log }: Change): Pick<DomainEvent, 'ty
       };
       return { type: 'complaint.closed.v1', data: { ...place, resolutionNo, ...times } };
     }
+    case 'reopen': {
+      const { resolutionNo, slaStartedAt, dueAt } = complaint;
+      // Of the closing that was undone: the complaint itself has none any more.
+      const { closedAt } = log.payload as { closedAt: string };
+      const times = {
+        closedAt,
+        slaStartedAt: slaStartedAt.toISOString(),
+        dueAt: dueAt.toISOString(),
+      };
+      return { type: 'complaint.reopened.v1', data: { ...place, resolutionNo, ...times } };
+    }
   }
   throw new Error(`No event for ${log.action}`);
 }

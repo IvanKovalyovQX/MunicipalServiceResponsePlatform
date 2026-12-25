@@ -295,3 +295,18 @@ export const RefreshedOnRequest: Story = {
     await expect(await page().findByRole('alert')).toHaveTextContent(t('problem.temporary'));
   },
 };
+
+/** stage1-moderation AC-54 LIF-10: the mark stands in words beside the status. */
+export const Reopened: Story = {
+  args: { me: executor },
+  beforeEach: prepare(({ port }) =>
+    port.listComplaints.mockImplementation(() =>
+      answersWith([entry({ reopened: true }), entry({ id: 'b', number: 1025 })]),
+    ),
+  ),
+  play: async () => {
+    const [reopened, other] = within(await list()).getAllByRole('listitem');
+    await expect(reopened).toHaveTextContent(t('reopening.mark'));
+    await expect(other).not.toHaveTextContent(t('reopening.mark'));
+  },
+};

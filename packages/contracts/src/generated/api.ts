@@ -225,6 +225,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/complaints/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen the own closed complaint while the time for that lasts */
+        post: operations["reopenComplaint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/complaints/{id}/subscription": {
         parameters: {
             query?: never;
@@ -270,6 +287,23 @@ export interface paths {
         };
         /** An own complaint in full */
         get: operations["getOwnComplaint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/followed-complaints/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a subscriber may know of a rejected complaint. Any other one is not found */
+        get: operations["getFollowedComplaint"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1049,6 +1083,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/complaints/{id}/moderation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide what the public sees of a complaint and its evidence */
+        post: operations["moderateComplaint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/moderation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Complaints of the own city that wait for moderation, oldest first */
+        get: operations["listComplaintsToModerate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1463,10 +1531,71 @@ export interface components {
         OwnComplaintFile: {
             kind: components["schemas"]["MediaKind"];
             status: components["schemas"]["MediaStatus"];
+            /** @description Only when hidden from the public */
+            isHidden?: boolean;
             /** @description Only when `status` is `FAILED` */
             reason?: components["schemas"]["MediaFailure"];
             preview?: components["schemas"]["SignedLink"];
             file?: components["schemas"]["SignedLink"];
+        };
+        /** @description What a decision keeps from the public, never why. Absent when nothing is */
+        ComplaintNotShown: {
+            /** @enum {string} */
+            content?: "ALL" | "DESCRIPTION" | "FILES" | "ALL_FILES" | "DESCRIPTION_AND_FILES";
+            /** @enum {string} */
+            evidence?: "SOME" | "ALL";
+        };
+        EarlierEvidence: {
+            /** Format: date-time */
+            closedAt: string;
+            files: components["schemas"]["ComplaintFile"][];
+        };
+        OwnEvidenceFile: {
+            kind: components["schemas"]["MediaKind"];
+            /** @description Only when hidden from the public */
+            isHidden?: boolean;
+            preview?: components["schemas"]["SignedLink"];
+            file?: components["schemas"]["SignedLink"];
+        };
+        OwnEarlierEvidence: {
+            /** Format: date-time */
+            closedAt: string;
+            closingComment?: string;
+            /** Format: date-time */
+            reopenedAt?: string;
+            reopenReason?: string;
+            files: components["schemas"]["OwnEvidenceFile"][];
+        };
+        ReopenComplaint: {
+            /** @description The version that the author saw */
+            version: number;
+            /** @description 1 to 1000 characters */
+            reason: string;
+        };
+        ReopenedComplaint: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["ComplaintStatus"];
+            version: number;
+        };
+        FollowedComplaint: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "REJECTED";
+            category: components["schemas"]["ComplaintCategory"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            rejectedAt: string;
+            /**
+             * @description Time zone of the city
+             * @example Europe/Kyiv
+             */
+            timeZone: string;
+            reason: {
+                name: components["schemas"]["LocalizedText"];
+            };
         };
         ComplaintHistoryItem: {
             /** Format: uuid */
@@ -1494,6 +1623,7 @@ export interface components {
             object: components["schemas"]["ComplaintObject"];
             /** @description Only when moderation allows it */
             description?: string;
+            notShown?: components["schemas"]["ComplaintNotShown"];
             /** @description Only when closed */
             evidenceCount?: number;
         };
@@ -1527,8 +1657,11 @@ export interface components {
             object: components["schemas"]["ComplaintObject"];
             /** @description Only when moderation allows it */
             description?: string;
+            notShown?: components["schemas"]["ComplaintNotShown"];
             files: components["schemas"]["ComplaintFile"][];
             evidence: components["schemas"]["ComplaintFile"][];
+            /** @description Of closings before a reopening, newest first. Absent when there is none */
+            earlierEvidence?: components["schemas"]["EarlierEvidence"][];
             /** @description There are files to show, but their links cannot be made right now */
             filesUnavailable: boolean;
         };
@@ -1558,6 +1691,7 @@ export interface components {
             object: components["schemas"]["ComplaintObject"];
             /** @description Only when moderation allows it */
             description?: string;
+            notShown?: components["schemas"]["ComplaintNotShown"];
             own: boolean;
             subscribed: boolean;
         };
@@ -1633,8 +1767,29 @@ export interface components {
             rejection?: components["schemas"]["ComplaintRejection"];
             failedFiles: components["schemas"]["FailedFiles"];
             description: string;
+            /** @description Only when hidden from the public */
+            descriptionHidden?: boolean;
+            version: number;
+            /**
+             * Format: uuid
+             * @description Absent while the city is switched off
+             */
+            objectId?: string;
+            /**
+             * Format: uuid
+             * @description Absent while the city is switched off
+             */
+            districtId?: string;
+            /**
+             * Format: date-time
+             * @description The last moment for reopening. Absent when it was not fixed at closing
+             */
+            reopenUntil?: string;
+            canReopen: boolean;
             files: components["schemas"]["OwnComplaintFile"][];
-            evidence: components["schemas"]["ComplaintFile"][];
+            evidence: components["schemas"]["OwnEvidenceFile"][];
+            /** @description Of closings before a reopening, newest first */
+            earlierEvidence: components["schemas"]["OwnEarlierEvidence"][];
             closingComment?: string;
             /** @description There are files to show, but their links cannot be made right now */
             filesUnavailable: boolean;
@@ -1698,6 +1853,8 @@ export interface components {
             timeZone: string;
             /** Format: uuid */
             cityId: string;
+            /** @description Only while a reopened complaint is active */
+            reopened?: boolean;
         };
         StaffComplaintPage: {
             items: components["schemas"]["StaffComplaintItem"][];
@@ -1719,7 +1876,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            action: "submit" | "take" | "release" | "return" | "transfer" | "reject" | "close" | "reopen" | "overdue";
+            action: "submit" | "take" | "release" | "return" | "transfer" | "reject" | "close" | "reopen" | "overdue" | "moderate";
             /**
              * @description A resident is never named
              * @enum {string}
@@ -1748,11 +1905,87 @@ export interface components {
                 to: components["schemas"]["StaffComplaintUnit"] | null;
             };
             evidenceCount?: number;
+            reopenReason?: string;
+            /** @description What a moderator decided */
+            changes?: components["schemas"]["ModerationChange"][];
             /**
              * @description Why the system returned the complaint to the queue
              * @enum {string}
              */
             cause?: "BLOCKED" | "ACCESS_CHANGED";
+        };
+        StaffComplaintFile: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["MediaKind"];
+            status: components["schemas"]["MediaStatus"];
+            /** @description Only when `status` is `FAILED` */
+            reason?: components["schemas"]["MediaFailure"];
+            /** @description Hidden from the public by a decision */
+            isHidden: boolean;
+            preview?: components["schemas"]["SignedLink"];
+            file?: components["schemas"]["SignedLink"];
+        };
+        StaffEarlierEvidence: {
+            /** Format: date-time */
+            closedAt: string;
+            closingComment?: string;
+            files: components["schemas"]["StaffComplaintFile"][];
+        };
+        ModerationChange: {
+            /** @enum {string} */
+            target: "TEXT" | "FILE" | "EVIDENCE";
+            /**
+             * Format: uuid
+             * @description Absent for the text
+             */
+            fileId?: string;
+            /** @enum {string} */
+            from: "NOT_DECIDED" | "SHOWN" | "HIDDEN";
+            /** @enum {string} */
+            to: "SHOWN" | "HIDDEN";
+        };
+        /** @description The first decision names the text and every ready file of the resident */
+        ModerateComplaint: {
+            /** @description The one that the person saw */
+            moderationVersion: number;
+            /** @enum {string} */
+            text?: "SHOW" | "HIDE";
+            files?: {
+                /** Format: uuid */
+                id: string;
+                hidden: boolean;
+            }[];
+            /** @description At most 1000 characters. Needed for hiding evidence, refused otherwise */
+            comment?: string;
+        };
+        ModerationResult: {
+            /** Format: uuid */
+            id: string;
+            moderationVersion: number;
+        };
+        ModerationItem: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+            status: components["schemas"]["ComplaintStatus"];
+            category: components["schemas"]["ComplaintCategory"];
+            object: components["schemas"]["ComplaintObject"];
+            /** Format: uuid */
+            districtId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * @description Time zone of the city
+             * @example Europe/Kyiv
+             */
+            timeZone: string;
+            /** @description No decision on the content is possible yet */
+            filesProcessing: boolean;
+        };
+        ModerationPage: {
+            items: components["schemas"]["ModerationItem"][];
+            nextCursor: string | null;
         };
         StaffComplaint: {
             /** Format: uuid */
@@ -1788,14 +2021,21 @@ export interface components {
             timeZone: string;
             /** Format: uuid */
             cityId: string;
+            /** @description Only while a reopened complaint is active */
+            reopened?: boolean;
             /** Format: uuid */
             objectId: string;
             /** @enum {string} */
             moderationStatus: "PENDING" | "APPROVED" | "TEXT_HIDDEN";
             description: string;
             subscriberCount: number;
-            files: components["schemas"]["OwnComplaintFile"][];
-            evidence: components["schemas"]["ComplaintFile"][];
+            moderationVersion: number;
+            /** @description Whether the caller may decide now */
+            canModerate: boolean;
+            files: components["schemas"]["StaffComplaintFile"][];
+            evidence: components["schemas"]["StaffComplaintFile"][];
+            /** @description Of closings before a reopening, newest first */
+            earlierEvidence: components["schemas"]["StaffEarlierEvidence"][];
             closingComment?: string;
             rejection?: components["schemas"]["ComplaintRejection"];
             /** @description Absent when nobody has the complaint */
@@ -1858,7 +2098,7 @@ export interface components {
             reason: components["schemas"]["FieldReason"];
         };
         /** @enum {string} */
-        ProblemCode: "VALIDATION_FAILED" | "PASSWORD_REJECTED" | "TOKEN_INVALID" | "INVALID_CREDENTIALS" | "UNAUTHENTICATED" | "FORBIDDEN" | "REAUTH_REQUIRED" | "CSRF_REJECTED" | "NOT_FOUND" | "CONFLICT" | "RATE_LIMITED" | "MEDIA_LIMIT_EXCEEDED" | "CATEGORY_DISABLED" | "EVIDENCE_REQUIRED" | "INVALID_TRANSITION" | "VERSION_CONFLICT" | "DAILY_LIMIT_REACHED" | "NOT_IMPLEMENTED" | "UPSTREAM_UNAVAILABLE" | "SERVICE_UNAVAILABLE" | "INTERNAL_ERROR";
+        ProblemCode: "VALIDATION_FAILED" | "PASSWORD_REJECTED" | "TOKEN_INVALID" | "INVALID_CREDENTIALS" | "UNAUTHENTICATED" | "FORBIDDEN" | "REAUTH_REQUIRED" | "CSRF_REJECTED" | "NOT_FOUND" | "CONFLICT" | "RATE_LIMITED" | "MEDIA_LIMIT_EXCEEDED" | "CATEGORY_DISABLED" | "EVIDENCE_REQUIRED" | "INVALID_TRANSITION" | "REOPEN_WINDOW_EXPIRED" | "VERSION_CONFLICT" | "DAILY_LIMIT_REACHED" | "NOT_IMPLEMENTED" | "UPSTREAM_UNAVAILABLE" | "SERVICE_UNAVAILABLE" | "INTERNAL_ERROR";
         Problem: {
             type: string;
             title: string;
@@ -2286,6 +2526,42 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    reopenComplaint: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReopenComplaint"];
+            };
+        };
+        responses: {
+            /** @description Reopened, also when a request that was saved is repeated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReopenedComplaint"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     getSubscription: {
         parameters: {
             query?: never;
@@ -2420,6 +2696,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnComplaint"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getFollowedComplaint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rejected complaint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowedComplaint"];
                 };
             };
             400: components["responses"]["Problem"];
@@ -3977,6 +4281,71 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    moderateComplaint: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModerateComplaint"];
+            };
+        };
+        responses: {
+            /** @description Saved, also when the same person repeats a request that was saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listComplaintsToModerate: {
+        parameters: {
+            query?: {
+                /** @description Opaque value from `nextCursor` of the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of complaints */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

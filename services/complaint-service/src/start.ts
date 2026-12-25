@@ -9,6 +9,7 @@ import { EventConsumer, OutboxRelay } from '@msrp/service-kit/events';
 import { createComplaintApp } from './app.ts';
 import { syncCities } from './application/city-sync.ts';
 import { ComplaintReads } from './application/complaint-reads.ts';
+import { Moderation } from './application/moderation.ts';
 import {
   receiveAccountEvent,
   receiveFileEvent,
@@ -16,6 +17,7 @@ import {
 } from './application/receive-event.ts';
 import { runRecovery } from './application/recovery.ts';
 import { releaseSpentEvidence } from './application/release-evidence.ts';
+import { Reopening } from './application/reopening.ts';
 import { StaffActions } from './application/staff-actions.ts';
 import { StaffReads } from './application/staff-reads.ts';
 import { Submissions } from './application/submissions.ts';
@@ -27,6 +29,8 @@ import { HttpIdentity } from './infrastructure/http-identity.ts';
 import { HttpMedia } from './infrastructure/http-media.ts';
 import { outboxStore } from './infrastructure/outbox.ts';
 import { PostgresComplaintStore } from './infrastructure/postgres-complaint-store.ts';
+import { PostgresModerationStore } from './infrastructure/postgres-moderation.ts';
+import { PostgresReopeningStore } from './infrastructure/postgres-reopening.ts';
 import { PostgresStaffActionStore } from './infrastructure/postgres-staff-actions.ts';
 import { PostgresStaffReadStore } from './infrastructure/postgres-staff-reads.ts';
 import { PostgresSubmissionStore } from './infrastructure/postgres-submission-store.ts';
@@ -48,7 +52,9 @@ export async function buildComplaintService(settings: Settings, clock: Clock) {
   const staffActionStore = new PostgresStaffActionStore(pool, clock);
   const app = await createComplaintApp({
     submissions: new Submissions({ store: submissionStore, geo, catalog, media, clock }),
-    reads: new ComplaintReads(store, media),
+    reads: new ComplaintReads(store, media, clock),
+    reopening: new Reopening(new PostgresReopeningStore(pool), catalog, clock),
+    moderation: new Moderation(new PostgresModerationStore(pool), clock),
     staffReads: new StaffReads({ store: staffReadStore, media, catalog, identity }),
     staffActions: new StaffActions({ store: staffActionStore, catalog, media, clock }),
     store,

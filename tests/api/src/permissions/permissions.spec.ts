@@ -15,7 +15,7 @@ import {
   type StaffPerson,
   unitsOf,
 } from '../fixtures/people.ts';
-import { stored } from '../fixtures/staff-work.ts';
+import { stored, versionOf } from '../fixtures/staff-work.ts';
 import { expect, test as base } from '../fixtures/test.ts';
 import { Visitor } from '../fixtures/visitor.ts';
 import { MATRIX, type Actor, type Target, type WorkTarget } from './matrix.ts';
@@ -88,7 +88,10 @@ const test = base.extend<object, { actors: Actors }>({
 });
 
 const TARGETS: Record<
-  Exclude<Target, 'self' | `${string} file` | `${string} complaint` | WorkTarget>,
+  Exclude<
+    Target,
+    'self' | 'followed and rejected' | `${string} file` | `${string} complaint` | WorkTarget
+  >,
   { role: StaffRole; cityId: string }
 > = {
   'lower, own city': { role: 'EXECUTOR', cityId: CITY_A },
@@ -98,6 +101,7 @@ const TARGETS: Record<
 };
 /** The acceptance criterion that a refused cell proves. */
 function criterion(path: string, target: string, actor: Actor, verdict: unknown): string {
+  if (/moderation|reopen|followed/.test(path)) return 'stage1-moderation AC-40 ';
   if (path.startsWith('/staff/complaints')) return 'stage1-queue AC-02 AC-03 ';
   if (path.includes('complaint')) return 'stage1-complaints AC-36 ';
   if (/\/media$/.test(path)) return 'stage1-complaints AC-43 ';
@@ -174,6 +178,16 @@ for (const { method, path, body, rows, success } of MATRIX) {
                  (SELECT to_jsonb(c) FROM complaint c WHERE id::text = $1) AS complaint`,
               [id, (data as { mediaIds?: string[] } | undefined)?.mediaIds ?? []],
             );
+        }
+        if (target === 'own closed complaint' && verdict === 'ok') {
+          id = await actors.work.closed(visitor);
+          data = { ...body, version: await versionOf(id) };
+        }
+        if (target === 'followed and rejected') {
+          id = await (verdict === 'ok'
+            ? actors.work.followed(visitor)
+            : actors.strangersComplaint());
+          read = () => stored(id);
         }
         if (isWork(target)) {
           // Refused calls change nothing, so they can share a complaint.

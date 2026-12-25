@@ -6,6 +6,7 @@ import { photo } from 'media-service/test-files';
 import { stackEnv } from '../../stack/env.ts';
 import { expectSchema } from '../openapi.ts';
 import {
+  BUILDINGS,
   RESERVED_OBJECTS,
   complaintRows,
   photoInCity,
@@ -22,9 +23,9 @@ export const STAFF_ACTIONS = ['take', 'release', 'transfer', 'reject', 'close'] 
 export const UNKNOWN = '00000000-0000-4000-8000-000000000000';
 
 /** A text that only staff, or only the author, may read. */
-export function note(text: string): string {
+export function note(text: string, kind = 'staff comment'): string {
   const marked = `${text} NOTE-${randomBytes(5).toString('hex')}`;
-  remember('staff comment', marked);
+  remember(kind, marked);
   return marked;
 }
 
@@ -45,8 +46,8 @@ export async function unitNamed(name: string, cityId = CITY_A): Promise<Unit> {
   return unit;
 }
 
-/** The category and an object that lead to a unit. The number tells objects apart: 1 and 2
- * belong to one test each, which reads the whole history of an object. */
+/** The category and an object that lead to a unit. The number tells objects apart: those from
+ * 1 to 5 belong to one test each, which reads the whole history of an object. */
 export async function placeOf(unit: Unit, number = 0) {
   const { rows } = await inCatalog((catalog) =>
     catalog.query<{ id: string }>('SELECT category_id AS id FROM routing_rule WHERE unit_id = $1', [
@@ -57,10 +58,8 @@ export async function placeOf(unit: Unit, number = 0) {
   await geo.connect();
   try {
     const found = await geo.query<{ id: string }>(
-      `WITH building AS (
-         SELECT id, district_id, row_number() OVER (PARTITION BY city_id ORDER BY id) AS place
-         FROM geo_object WHERE status = 'ACTIVE' AND type = 'BUILDING')
-       SELECT id FROM building WHERE district_id = $1 AND place > $3 ORDER BY id OFFSET $2 LIMIT 1`,
+      `SELECT id FROM (${BUILDINGS}) AS building
+       WHERE district_id = $1 AND place >= $3 ORDER BY place OFFSET $2 LIMIT 1`,
       [unit.districtId, number, RESERVED_OBJECTS],
     );
     const [category, object] = [rows[0], found.rows[0]];

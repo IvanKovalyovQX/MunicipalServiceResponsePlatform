@@ -38,9 +38,17 @@ After a transfer to another unit you may no longer see the complaint.
 4. Add a comment if you want. The resident will read it.
 5. Choose **Mark as resolved** and confirm.
 
-The photos and videos are public. Make sure they show no faces, documents or number plates.
+The photos and videos are public. Make sure they show no faces, documents or number plates. A portal administrator can hide a photo or video later. In the complaint it is then marked **Hidden**.
 
 If a file is still being processed after 10 minutes, choose **Check again**.
+
+## Reopened complaints
+
+A resident can reopen a resolved complaint for a limited time. It then waits in your unit again and is marked **Reopened**. Nobody has it, so any colleague can take it.
+
+- Read why under **History of actions**, at **Reopened by the resident**.
+- The photos and videos of the last time are under **Earlier evidence**.
+- To mark it as resolved again, add new photos or videos. The earlier ones cannot be used twice.
 
 ## If something goes wrong
 

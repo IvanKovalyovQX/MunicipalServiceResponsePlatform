@@ -1,6 +1,5 @@
 import type { Clock } from '@msrp/service-kit';
 import type pg from 'pg';
-import { toChangeEvent } from '../application/change-event.ts';
 import type {
   LockedComplaint,
   LockedWrites,
@@ -11,27 +10,14 @@ import type {
 import type { Complaint, LocalizedName } from '../domain/complaint.ts';
 import type { StaffAccess } from '../domain/staff-access.ts';
 import type { Change } from '../domain/transitions.ts';
-import {
-  insertLog,
-  toComplaint,
-  toLogEntry,
-  updateComplaint,
-  type ComplaintRow,
-  type LogRow,
-} from './complaint-rows.ts';
+import { toComplaint, toLogEntry, type ComplaintRow, type LogRow } from './complaint-rows.ts';
 import { inTransaction } from './database.ts';
-import { addEvent } from './outbox.ts';
+import { holdForStaff } from './locked-complaint.ts';
 import { once } from './processed-events.ts';
+import { saveChange } from './save-change.ts';
 import { lockStaff } from './staff-lock.ts';
 
 const RELEASE_BATCH = 100;
-
-/** The complaint, its log entry and its event belong to one transaction (LIF-10, invariant 6). */
-async function saveChange(client: pg.PoolClient, change: Change, correlationId: string) {
-  await updateComplaint(client, change.complaint);
-  await insertLog(client, change.log);
-  await addEvent(client, toChangeEvent(change), correlationId, change.log.createdAt);
-}
 
 export class PostgresStaffActionStore implements StaffActionStore {
   constructor(
@@ -44,15 +30,8 @@ export class PostgresStaffActionStore implements StaffActionStore {
     work: (found: LockedComplaint, writes: LockedWrites) => Promise<T>,
   ): Promise<T> {
     return inTransaction(this.pool, async (client) => {
-      const limit = String(Math.max(1, Math.round(leftMs())));
-      await client.query(`SELECT set_config('transaction_timeout', $1, true)`, [limit]);
-      await lockStaff(client, staffId);
-      const { rows } = await client.query<ComplaintRow>(
-        'SELECT * FROM complaint WHERE id = $1 FOR UPDATE',
-        [complaintId],
-      );
-      const complaint = rows[0] ? toComplaint(rows[0]) : null;
-      const found = await this.readLocked(client, complaint, staffId, version);
+      const held = await holdForStaff(client, { complaintId, staffId, leftMs });
+      const found = { ...held, ...(await this.readDone(client, held.complaint, staffId, version)) };
       return work(found, this.writes(client, complaintId, staffId));
     });
   }
@@ -127,16 +106,12 @@ export class PostgresStaffActionStore implements StaffActionStore {
     return changed;
   }
 
-  private async readLocked(
+  private async readDone(
     client: pg.PoolClient,
     complaint: Complaint | null,
     staffId: string,
     version: number,
-  ): Promise<LockedComplaint> {
-    const access = await client.query<{ revision: number }>(
-      'SELECT revision FROM staff_access WHERE staff_id = $1',
-      [staffId],
-    );
+  ): Promise<Pick<LockedComplaint, 'saved' | 'districtName'>> {
     const id = complaint?.id ?? null;
     const saved = await client.query<LogRow>(
       `SELECT * FROM complaint_log
@@ -150,8 +125,6 @@ export class PostgresStaffActionStore implements StaffActionStore {
     );
     const snapshot = complaint?.objectSnapshot.districtName ?? { uk: '', en: '' };
     return {
-      complaint,
-      knownRevision: access.rows[0]?.revision ?? null,
       saved: saved.rows[0] ? toLogEntry(saved.rows[0]) : null,
       districtName: moved.rows[0]?.name ?? snapshot,
     };

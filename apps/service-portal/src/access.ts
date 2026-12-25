@@ -5,6 +5,7 @@ export const PORTAL_PATHS = [
   '/',
   '/complaints',
   '/complaints/unrouted',
+  '/moderation',
   '/requests',
   '/staff',
 ] as const;
@@ -14,6 +15,7 @@ const isApprover = (role: StaffRole) => role === 'PORTAL_ADMIN' || role === 'PLA
 
 export function canOpen(role: StaffRole, path: PortalPath): boolean {
   if (path === '/' || path === '/complaints') return true;
+  if (path === '/moderation') return role === 'PORTAL_ADMIN';
   return path === '/complaints/unrouted' ? role !== 'EXECUTOR' : isApprover(role);
 }
 

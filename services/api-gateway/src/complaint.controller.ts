@@ -17,11 +17,13 @@ export const COMPLAINT_ROUTES: Readonly<Record<string, 'resident' | 'staff' | 'p
   'GET /objects/:id/complaints': 'public',
   'GET /complaints/:id': 'public',
   'POST /complaints': 'resident',
+  'POST /complaints/:id/reopen': 'resident',
   'GET /complaints/:id/subscription': 'resident',
   'PUT /complaints/:id/subscription': 'resident',
   'DELETE /complaints/:id/subscription': 'resident',
   'GET /me/complaints': 'resident',
   'GET /me/complaints/:id': 'resident',
+  'GET /me/followed-complaints/:id': 'resident',
   'GET /me/similar-complaints': 'resident',
   'GET /staff/complaints': 'staff',
   // Before the route with an ID, which would take the word for one.
@@ -32,6 +34,8 @@ export const COMPLAINT_ROUTES: Readonly<Record<string, 'resident' | 'staff' | 'p
   'POST /staff/complaints/:id/transfer': 'staff',
   'POST /staff/complaints/:id/reject': 'staff',
   'POST /staff/complaints/:id/close': 'staff',
+  'POST /staff/complaints/:id/moderation': 'staff',
+  'GET /staff/moderation': 'staff',
 };
 const PATHS = [...new Set(Object.keys(COMPLAINT_ROUTES).map((route) => route.split(' ')[1] ?? ''))];
 const PREFIX = '/api/v1';

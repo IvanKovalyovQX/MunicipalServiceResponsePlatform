@@ -17,7 +17,7 @@ import {
   forbidden,
   invalid,
   notFound,
-  staffRefusal,
+  refusal,
   upstreamDown,
 } from './problems.ts';
 import type { LockedComplaint, LockedWrites, StaffActionStore } from './staff-store.ts';
@@ -67,7 +67,7 @@ export class StaffActions {
       const result = await this.run(request, budget);
       return result instanceof Repeated ? result.result : result;
     } catch (error) {
-      if (error instanceof DomainError) throw staffRefusal(error);
+      if (error instanceof DomainError) throw refusal(error);
       if (!(error instanceof OutageError)) throw error;
       const { complaintId, correlationId } = request;
       const { dependency, cause } = error;

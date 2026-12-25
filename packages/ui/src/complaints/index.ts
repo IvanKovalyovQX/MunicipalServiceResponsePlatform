@@ -12,13 +12,20 @@ export {
 } from './complaint-lists.tsx';
 export { ComplaintView } from './complaint-view.tsx';
 export {
+  EarlierEvidence,
+  type EarlierEvidenceProps,
+  type EvidenceRound,
+} from './earlier-evidence.tsx';
+export { FollowedView, type FollowedViewProps } from './followed-view.tsx';
+export { ReopenForm, reasonProblem, type ReopenFormProps } from './reopen-form.tsx';
+export {
   Dates,
   Description,
   FailedFilesNote,
   StatusBadge,
   useObjectName,
 } from './complaint-parts.tsx';
-export { formatDay, formatTime } from './dates.ts';
+export { closingDates, formatDay, formatTime } from './dates.ts';
 export {
   DraftFiles,
   GIVE_UP_MS,
@@ -40,7 +47,12 @@ export {
   type JoiningProps,
   type SimilarComplaintsProps,
 } from './joining.tsx';
-export { MediaGallery, type MediaGalleryProps, type ShownFile } from './media-gallery.tsx';
+export {
+  fileName,
+  MediaGallery,
+  type MediaGalleryProps,
+  type ShownFile,
+} from './media-gallery.tsx';
 export { ObjectComplaints, SignInToSee, type ObjectComplaintsProps } from './object-complaints.tsx';
 export { storeFile } from './store-file.ts';
 export { toPaged, withoutRepeats, type Paged } from './paged.ts';

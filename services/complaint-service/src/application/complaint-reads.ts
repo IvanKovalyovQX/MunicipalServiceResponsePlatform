@@ -1,19 +1,41 @@
 import type {
   ComplaintHistoryPage,
   ComplaintSubscription,
+  FollowedComplaint,
   OwnComplaint,
   OwnComplaintPage,
   PublicComplaint,
   SimilarComplaintPage,
 } from '@msrp/contracts';
+import type { Clock } from '@msrp/service-kit';
+import { closingsOf } from '../domain/closings.ts';
 import { isActive, type Complaint } from '../domain/complaint.ts';
-import { decodePosition, encodePosition, type Position } from '../domain/history-cursor.ts';
-import { authorFiles, isPublic, publicFiles, type ComplaintFile } from '../domain/visibility.ts';
-import { toFileView, toOwnFileView, toOwnItem, toPublicFields } from './complaint-view.ts';
-import type { ComplaintStore, ListPage } from './complaint-store.ts';
+import type { Position } from '../domain/history-cursor.ts';
+import { canReopen } from '../domain/transitions.ts';
+import {
+  authorFiles,
+  isPublic,
+  isTextMarked,
+  notShown,
+  publicFiles,
+  type ComplaintFile,
+  type FilesByUse,
+} from '../domain/visibility.ts';
+import {
+  toEarlierView,
+  toFileView,
+  toFollowedView,
+  toOwnEarlierView,
+  toOwnEvidenceView,
+  toOwnFileView,
+  toOwnItem,
+  toPublicFields,
+} from './complaint-view.ts';
+import type { ComplaintStore } from './complaint-store.ts';
 import { readLinks } from './file-links.ts';
 import type { Media } from './ports.ts';
-import { badRequest, conflict, notFound, unauthenticated } from './problems.ts';
+import { readPageOf } from './page.ts';
+import { conflict, notFound, unauthenticated } from './problems.ts';
 
 export interface ListRequest {
   readonly cursor: string | null;
@@ -31,20 +53,27 @@ export class ComplaintReads {
   constructor(
     private readonly store: ComplaintStore,
     private readonly media: Pick<Media, 'links'>,
+    private readonly clock: Clock,
   ) {}
 
   async history(objectId: string, request: ListRequest): Promise<ComplaintHistoryPage> {
-    const { items, nextCursor } = await this.page(`history ${objectId}`, request, byHistory, (it) =>
-      this.store.history(objectId, it),
+    const { items, nextCursor } = await readPageOf(
+      `history ${objectId}`,
+      request,
+      byHistory,
+      (it) => this.store.history(objectId, it),
     );
     const files = await this.store.files(items.map(({ id }) => id));
     return {
-      items: items.map((complaint) => ({
-        ...toPublicFields(complaint),
-        ...(complaint.status === 'CLOSED' && {
-          evidenceCount: publicFiles(complaint, files.get(complaint.id) ?? []).evidence.length,
-        }),
-      })),
+      items: items.map((complaint) => {
+        const all = files.get(complaint.id) ?? [];
+        return {
+          ...toPublicFields(complaint, notShown(complaint, all)),
+          ...(complaint.status === 'CLOSED' && {
+            evidenceCount: publicFiles(complaint, all).evidence.length,
+          }),
+        };
+      }),
       nextCursor,
     };
   }
@@ -52,12 +81,17 @@ export class ComplaintReads {
   /** The same for everybody, also for the author and staff. */
   async publicPage(id: string): Promise<PublicComplaint> {
     const complaint = await this.findPublic(id);
-    const { files, evidence } = publicFiles(complaint, await this.filesOf(id));
-    const { links, filesUnavailable } = await readLinks(this.media, id, [...files, ...evidence]);
+    const all = await this.filesOf(id);
+    const shown = publicFiles(complaint, all);
+    const { files, evidence, earlier } = shown;
+    const { links, filesUnavailable, closings } = await this.detailsOf(id, shown);
     return {
-      ...toPublicFields(complaint),
+      ...toPublicFields(complaint, notShown(complaint, all)),
       files: files.map((file) => toFileView(file, links)),
       evidence: evidence.map((file) => toFileView(file, links)),
+      ...(earlier.length > 0 && {
+        earlierEvidence: earlier.map((round) => toEarlierView(round, closings, links)),
+      }),
       filesUnavailable,
     };
   }
@@ -67,7 +101,7 @@ export class ComplaintReads {
     objectId: string | null,
     request: ListRequest,
   ): Promise<OwnComplaintPage> {
-    const { items, nextCursor } = await this.page(`own ${objectId}`, request, byCreation, (it) =>
+    const { items, nextCursor } = await readPageOf(`own ${objectId}`, request, byCreation, (it) =>
       this.store.own(citizenId, objectId, it),
     );
     const files = await this.store.files(items.map(({ id }) => id));
@@ -78,14 +112,25 @@ export class ComplaintReads {
     const complaint = await this.store.findOwn(citizenId, id);
     if (!complaint) throw notFound();
     const all = await this.filesOf(id);
-    const { files, evidence } = authorFiles(complaint, all);
-    const { links, filesUnavailable } = await readLinks(this.media, id, [...files, ...evidence]);
-    const { description, closingComment } = complaint;
+    const shown = authorFiles(complaint, all);
+    const { files, evidence, earlier } = shown;
+    const [{ links, filesUnavailable, closings }, isCityPublished] = await Promise.all([
+      this.detailsOf(id, shown),
+      this.store.isCityPublished(complaint.cityId),
+    ]);
+    const { description, closingComment, version, objectId, districtId, reopenUntil } = complaint;
     return {
       ...toOwnItem(complaint, all),
+      version,
+      // The map has no page for a city that is switched off (DF-18).
+      ...(isCityPublished && { objectId, districtId }),
+      ...(reopenUntil && { reopenUntil: reopenUntil.toISOString() }),
+      canReopen: canReopen(complaint, this.clock.now()),
       description,
-      files: files.map((file) => toOwnFileView(file, links)),
-      evidence: evidence.map((file) => toFileView(file, links)),
+      ...(isTextMarked(complaint) && { descriptionHidden: true }),
+      files: files.map((file) => toOwnFileView(complaint, file, links)),
+      evidence: evidence.map((file) => toOwnEvidenceView(complaint, file, links)),
+      earlierEvidence: earlier.map((round) => toOwnEarlierView(complaint, round, closings, links)),
       ...(closingComment !== null && { closingComment }),
       filesUnavailable,
     };
@@ -98,16 +143,22 @@ export class ComplaintReads {
     request: ListRequest,
   ): Promise<SimilarComplaintPage> {
     const scope = `similar ${objectId} ${categoryId}`;
-    const { items, nextCursor } = await this.page(scope, request, byCreation, (it) =>
+    const { items, nextCursor } = await readPageOf(scope, request, byCreation, (it) =>
       this.store.similar(objectId, categoryId, it),
     );
-    const joined = await this.store.joined(
-      citizenId,
-      items.map(({ id }) => id),
-    );
+    const ids = items.map(({ id }) => id);
+    const [joined, files] = await Promise.all([
+      this.store.joined(citizenId, ids),
+      this.store.files(ids),
+    ]);
+    // They are not solved, so evidence of an earlier closing is a matter of their own page.
+    const contentNote = (complaint: Complaint) => {
+      const { content } = notShown(complaint, files.get(complaint.id) ?? []);
+      return content ? { content } : {};
+    };
     return {
       items: items.map((complaint) => ({
-        ...toPublicFields(complaint),
+        ...toPublicFields(complaint, contentNote(complaint)),
         own: complaint.authorId === citizenId,
         subscribed: joined.has(complaint.id),
       })),
@@ -134,6 +185,23 @@ export class ComplaintReads {
     return this.store.unsubscribe(citizenId, id);
   }
 
+  /** D-05. Any other complaint looks like an unknown one. */
+  async followed(citizenId: string, id: string): Promise<FollowedComplaint> {
+    const found = await this.store.findFollowedRejection(citizenId, id);
+    if (!found) throw notFound();
+    return toFollowedView(found.complaint, found.rejectedAt);
+  }
+
+  /** The links of the files, and when earlier evidence was given. */
+  private async detailsOf(id: string, { files, evidence, earlier }: FilesByUse) {
+    const linked = [...files, ...evidence, ...earlier.flatMap((round) => round.files)];
+    const [links, log] = await Promise.all([
+      readLinks(this.media, id, linked),
+      earlier.length > 0 ? this.store.closings(id) : [],
+    ]);
+    return { ...links, closings: closingsOf(log) };
+  }
+
   /** A rejected complaint and one of a city that is switched off look like an unknown one. */
   private async findPublic(id: string): Promise<Complaint> {
     const complaint = await this.store.findInPublishedCity(id);
@@ -143,19 +211,5 @@ export class ComplaintReads {
 
   private async filesOf(id: string): Promise<readonly ComplaintFile[]> {
     return (await this.store.files([id])).get(id) ?? [];
-  }
-
-  private async page(
-    scope: string,
-    { cursor, limit }: ListRequest,
-    positionOf: (complaint: Complaint) => Position,
-    read: (page: ListPage) => Promise<Complaint[]>,
-  ) {
-    const after = cursor === null ? null : decodePosition(scope, cursor);
-    if (cursor !== null && !after) throw badRequest('cursor is not valid');
-    const found = await read({ after, limit });
-    const items = found.slice(0, limit);
-    const last = found.length > limit ? items.at(-1) : undefined;
-    return { items, nextCursor: last ? encodePosition(scope, positionOf(last)) : null };
   }
 }

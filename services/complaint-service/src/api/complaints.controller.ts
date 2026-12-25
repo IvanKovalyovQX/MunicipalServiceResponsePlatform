@@ -1,9 +1,11 @@
 import type {
   ComplaintHistoryPage,
   ComplaintSubscription,
+  FollowedComplaint,
   OwnComplaint,
   OwnComplaintPage,
   PublicComplaint,
+  ReopenedComplaint,
   SimilarComplaintPage,
   SubmittedComplaint,
 } from '@msrp/contracts';
@@ -13,6 +15,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Headers,
   HttpCode,
   Inject,
@@ -24,13 +27,15 @@ import {
 } from '@nestjs/common';
 import type { ComplaintReads } from '../application/complaint-reads.ts';
 import { badRequest } from '../application/problems.ts';
+import type { Reopening } from '../application/reopening.ts';
 import type { Submissions } from '../application/submissions.ts';
 import { Access, CitizenId } from './access.ts';
 import { answer } from './answer.ts';
-import { readKey, readList, readSubmission } from './requests.ts';
+import { readKey, readList, readReopening, readSubmission } from './requests.ts';
 
 export const SUBMISSIONS = Symbol('SUBMISSIONS');
 export const READS = Symbol('READS');
+export const REOPENING = Symbol('REOPENING');
 
 type RawQuery = Record<string, unknown>;
 const idOf = (value: string) => parseUuid('id', value).toLowerCase();
@@ -40,6 +45,7 @@ export class ComplaintsController {
   constructor(
     @Inject(SUBMISSIONS) private readonly submissions: Submissions,
     @Inject(READS) private readonly reads: ComplaintReads,
+    @Inject(REOPENING) private readonly reopening: Reopening,
   ) {}
 
   @Get('objects/:id/complaints')
@@ -67,6 +73,21 @@ export class ComplaintsController {
     const { isNew, id, number } = await answer(this.submissions.submit(request));
     res.status(isNew ? 201 : 200);
     return { id, number };
+  }
+
+  @Post('complaints/:id/reopen')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @Access('resident')
+  reopen(
+    @CitizenId() citizenId: string,
+    @Param('id') id: string,
+    @Headers(CORRELATION_HEADER) correlationId: string,
+    @Body() body: unknown,
+  ): Promise<ReopenedComplaint> {
+    const complaintId = idOf(id);
+    const request = { citizenId, complaintId, correlationId, ...readReopening(body) };
+    return answer(this.reopening.reopen(request));
   }
 
   @Get('complaints/:id/subscription')
@@ -103,6 +124,13 @@ export class ComplaintsController {
   @Access('resident')
   ownPage(@CitizenId() citizenId: string, @Param('id') id: string): Promise<OwnComplaint> {
     return answer(this.reads.ownPage(citizenId, idOf(id)));
+  }
+
+  @Get('me/followed-complaints/:id')
+  @Header('Cache-Control', 'no-store')
+  @Access('resident')
+  followed(@CitizenId() citizenId: string, @Param('id') id: string): Promise<FollowedComplaint> {
+    return answer(this.reads.followed(citizenId, idOf(id)));
   }
 
   @Get('me/similar-complaints')

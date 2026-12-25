@@ -79,6 +79,8 @@ test('AC-NFR-09 AUTH-03 STF-05: no service printed personal data or a secret', (
     'resident ID',
     'staff name',
     'staff comment',
+    'reopening reason',
+    'hiding comment',
   ]) {
     expect(values.filter((entry) => entry.kind === kind).length, kind).toBeGreaterThan(0);
   }
@@ -132,7 +134,8 @@ test('stage1-complaints AC-NFR-01 PRV-07: events and the log of complaints name 
     expect(kinds, place).toEqual([]);
   }
   // The history of a complaint does hold the work of staff. What leaves the service may not.
-  const ofStaff = known.filter(({ kind }) => kind.startsWith('staff '));
+  const words = ['reopening reason', 'hiding comment'];
+  const ofStaff = known.filter(({ kind }) => kind.startsWith('staff ') || words.includes(kind));
   expect(ofStaff.length).toBeGreaterThan(20);
   for (const text of [stored?.outbox ?? '', JSON.stringify(events)]) {
     expect(ofStaff.filter(({ value }) => text.includes(value)).map(({ kind }) => kind)).toEqual([]);

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { EXECUTOR } from './fixtures.ts';
 import type { StaffMember } from './staff-access.ts';
-import { staffListScope, type StaffFilters } from './staff-cursor.ts';
+import { moderationScope, staffListScope, type StaffFilters } from './staff-cursor.ts';
 
 const ex1: StaffMember = { ...EXECUTOR, cityId: 'city', unitIds: ['u1', 'u2'] };
 const filters: StaffFilters = { status: 'active', categoryId: 'k', mine: true };
@@ -26,4 +26,12 @@ test.each<[string, Partial<StaffMember>, Partial<StaffFilters>]>([
   ['one filter less', {}, { mine: undefined }],
 ])('AC-09 PRT-01: another %s is another list', (_name, person, more) => {
   expect(staffListScope({ ...ex1, ...person }, { ...filters, ...more })).not.toBe(scope);
+});
+
+test('stage1-moderation AC-03 DF-1: the waiting list is one of a person in a city', () => {
+  const own = moderationScope(ex1);
+  expect(moderationScope({ ...ex1, revision: 9 })).toBe(own);
+  for (const over of [{ id: 'other' }, { cityId: 'other' }]) {
+    expect(moderationScope({ ...ex1, ...over })).not.toBe(own);
+  }
 });

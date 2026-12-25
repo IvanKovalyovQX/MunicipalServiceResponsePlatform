@@ -28,4 +28,8 @@ Open **Complaints**. At first it shows what is waiting and in progress. Priority
 
 Open a complaint to see its description, files, place on the map, assignee, deadline and evidence. **History of actions** shows who did what and when. The resident is never named.
 
+The public sees the description and files only after a portal administrator has decided. **Waiting for moderation** means that there is no decision yet. You see everything, and what is hidden from the public is marked **Hidden**.
+
+**History of actions** also shows each **Moderation decision** with its changes, and when the resident reopened the complaint and why. A reopened complaint is marked **Reopened** while it is waiting or in progress. What was shown before is under **Earlier evidence**.
+
 The photos open for a few minutes. If one does not open, choose **Refresh**.

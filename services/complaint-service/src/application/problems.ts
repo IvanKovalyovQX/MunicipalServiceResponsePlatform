@@ -38,8 +38,10 @@ export const upstreamDown = () =>
 export const unavailable = () =>
   new ProblemError(503, 'SERVICE_UNAVAILABLE', 'Service is temporarily unavailable');
 
-const changed = (code: 'VERSION_CONFLICT' | 'INVALID_TRANSITION', title: string) =>
-  new ProblemError(409, code, title);
+const changed = (
+  code: 'VERSION_CONFLICT' | 'INVALID_TRANSITION' | 'REOPEN_WINDOW_EXPIRED',
+  title: string,
+) => new ProblemError(409, code, title);
 export const evidenceRequired = (errors?: readonly FieldError[]) =>
   new ProblemError(422, 'EVIDENCE_REQUIRED', 'Processed evidence is needed', ...none, errors);
 export const tooMuchEvidence = () =>
@@ -47,8 +49,8 @@ export const tooMuchEvidence = () =>
     { field: 'evidenceMediaIds', reason: 'INVALID' },
   ]);
 
-/** What a refusal of the domain means for a staff member (spec 4.2). */
-export function staffRefusal({ code, field, message }: DomainError): Error {
+/** What a refusal of the domain means for the person who asked. */
+export function refusal({ code, field, message, reason }: DomainError): Error {
   switch (code) {
     case 'FORBIDDEN':
       return forbidden();
@@ -57,7 +59,13 @@ export function staffRefusal({ code, field, message }: DomainError): Error {
     case 'INVALID_TRANSITION':
       return changed(code, 'This is not possible in the present status');
     case 'VALIDATION_FAILED':
-      return field ? invalid(field) : badRequest(message);
+      return field ? invalid(field, reason) : badRequest(message);
+    case 'REOPEN_WINDOW_EXPIRED':
+      return changed(code, 'The time for reopening has ended');
+    case 'FILE_PROCESSING':
+      return conflict('A file is still being processed', [
+        { field: 'files', reason: 'FILE_PROCESSING' },
+      ]);
     case 'CATEGORY_DISABLED':
       return new ProblemError(422, code, 'The category is disabled', ...none, [
         { field: 'categoryId', reason: 'INVALID' },

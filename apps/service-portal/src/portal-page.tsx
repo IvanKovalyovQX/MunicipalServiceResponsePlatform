@@ -9,6 +9,7 @@ const TITLES = {
   '/': 'portal.home.title',
   '/complaints': 'queue.title',
   '/complaints/unrouted': 'queue.unrouted',
+  '/moderation': 'queue.label.moderation',
   '/requests': 'portal.requests.title',
   '/staff': 'portal.staff.title',
 } as const satisfies Record<PortalPath, string>;

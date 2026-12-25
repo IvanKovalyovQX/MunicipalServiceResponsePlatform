@@ -35,6 +35,10 @@ export class ComplaintFixture {
   reject = (id: string, who: Who & { readonly reason: string; readonly comment: string }) =>
     this.change(id, who, { action: 'reject', reason: who.reason, comment: who.comment });
 
+  /** By its author. */
+  reopen = (id: string, reason: string, at?: Date) =>
+    this.change(id, { ...(at && { at }) }, { action: 'reopen', reason });
+
   /** Of a complaint that this person has taken, with own files. */
   async close(
     id: string,
@@ -64,7 +68,7 @@ export class ComplaintFixture {
 
   private change(
     id: string,
-    { staffId, at }: Who,
+    { staffId, at }: Partial<Who>,
     command: Command,
     also: (client: pg.PoolClient, change: Change) => Promise<void> = () => Promise.resolve(),
   ): Promise<Change> {
@@ -76,7 +80,9 @@ export class ComplaintFixture {
       if (!rows[0]) throw new Error('No such complaint');
       const complaint = toComplaint(rows[0]);
       const change = transition(complaint, command, {
-        actor: { type: 'STAFF', id: staffId, role: 'EXECUTOR', revision: 1 },
+        actor: staffId
+          ? { type: 'STAFF', id: staffId, role: 'EXECUTOR', revision: 1 }
+          : { type: 'RESIDENT', id: complaint.authorId ?? '' },
         expectedVersion: complaint.version,
         settings: SETTINGS,
         clock: { now: () => at ?? new Date() },

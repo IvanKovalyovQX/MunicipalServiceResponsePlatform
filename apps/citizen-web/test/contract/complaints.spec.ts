@@ -44,6 +44,7 @@ const wish = {
   ...{ objectId: HOUSE, categoryId: CATEGORY, description: 'A pothole at the gate' },
   mediaIds: [FILE],
 };
+const again = { version: 5, reason: 'The hole is back' };
 const upload = { kind: 'PHOTO' as const, size: 1000, cityId: CITY };
 
 const READY = 'complaints can be submitted';
@@ -95,6 +96,11 @@ const cases: Case[] = [
     call: `GET /complaints/${COMPLAINT}`,
     answer: {
       ...{ ...base, ...place, object, files: [], evidence: eachLike(photo) },
+      notShown: {
+        content: regex('^(ALL|DESCRIPTION|FILES|ALL_FILES|DESCRIPTION_AND_FILES)$', 'FILES'),
+        evidence: regex('^(SOME|ALL)$', 'SOME'),
+      },
+      earlierEvidence: eachLike({ closedAt: time, files: eachLike(photo) }),
       filesUnavailable: boolean(false),
     },
     run: (api) => api.getComplaint(COMPLAINT),
@@ -117,10 +123,45 @@ const cases: Case[] = [
     ...{ name: 'an own complaint', call: `GET /me/complaints/${COMPLAINT}`, status: 200 },
     answer: {
       ...{ ...own, description: string('A pothole'), evidence: [] },
-      files: eachLike({ ...photo, status: string('READY') }),
+      ...{ ...place, version: integer(5), canReopen: boolean(true), reopenUntil: time },
+      descriptionHidden: boolean(true),
+      files: eachLike({ ...photo, status: string('READY'), isHidden: boolean(true) }),
+      earlierEvidence: eachLike({
+        ...{ closedAt: time, closingComment: string('Done'), reopenedAt: time },
+        reopenReason: string('Again'),
+        files: eachLike({ ...photo, isHidden: boolean(true) }),
+      }),
       filesUnavailable: boolean(false),
     },
     run: (api) => api.getOwnComplaint(COMPLAINT),
+  },
+  {
+    ...{ name: 'a reopening', call: `POST /complaints/${COMPLAINT}/reopen`, status: 200 },
+    ...{ body: again, answer: { id: uuid(COMPLAINT), status, version: integer(6) } },
+    run: (api) => api.reopen(COMPLAINT, again),
+  },
+  {
+    ...{ name: 'a reopening that is too late', state: 'the time for reopening has ended' },
+    ...{ call: `POST /complaints/${COMPLAINT}/reopen`, body: again, status: 409 },
+    answer: refusal('REOPEN_WINDOW_EXPIRED'),
+    run: (api) => api.reopen(COMPLAINT, again),
+    expected: { status: 409, code: 'REOPEN_WINDOW_EXPIRED' },
+  },
+  {
+    ...{ name: 'a reopening of a complaint that has changed', state: 'the complaint has changed' },
+    ...{ call: `POST /complaints/${COMPLAINT}/reopen`, body: again, status: 409 },
+    answer: refusal('VERSION_CONFLICT'),
+    run: (api) => api.reopen(COMPLAINT, again),
+    expected: { status: 409, code: 'VERSION_CONFLICT' },
+  },
+  {
+    ...{ name: 'a rejected complaint that is followed', status: 200 },
+    call: `GET /me/followed-complaints/${COMPLAINT}`,
+    answer: {
+      ...{ id: uuid(COMPLAINT), status: string('REJECTED'), category: base.category },
+      ...{ createdAt: time, rejectedAt: time, timeZone: string('Europe/Kyiv'), reason: { name } },
+    },
+    run: (api) => api.getFollowedComplaint(COMPLAINT),
   },
   {
     ...{ name: 'similar complaints', call: 'GET /me/similar-complaints', status: 200 },

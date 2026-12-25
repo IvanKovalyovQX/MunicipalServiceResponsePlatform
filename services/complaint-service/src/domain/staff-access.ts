@@ -37,6 +37,10 @@ export function allowedActions(staff: StaffMember, complaint: Complaint): StaffA
   });
 }
 
+/** D-06: only a portal admin decides what the public sees, and never of a rejected complaint. */
+export const canModerate = (staff: StaffMember, complaint: Complaint): boolean =>
+  staff.role === 'PORTAL_ADMIN' && canSee(staff, complaint) && complaint.status !== 'REJECTED';
+
 /** The access of a person as an event of identity-service tells it. */
 export interface StaffAccess {
   readonly staffId: string;

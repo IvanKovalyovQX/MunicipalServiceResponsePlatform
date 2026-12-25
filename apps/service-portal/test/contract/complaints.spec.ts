@@ -44,12 +44,16 @@ const item = {
   ...{ assigned: regex('^(NONE|ME|OTHER)$', 'NONE'), createdAt: time, dueAt: time },
   ...{ timeZone: string('Europe/Kyiv'), cityId: uuid(CITY) },
 };
+const file = {
+  ...{ id: uuid(FILE), kind: string('PHOTO'), status: string('READY') },
+  ...{ isHidden: boolean(false), preview: link, file: link },
+};
 const card = {
   ...item,
   ...{ objectId: uuid(HOUSE), description: string('A pothole'), subscriberCount: integer(2) },
   moderationStatus: regex('^(PENDING|APPROVED|TEXT_HIDDEN)$', 'PENDING'),
-  files: eachLike({ kind: string('PHOTO'), status: string('READY'), preview: link, file: link }),
-  evidence: [],
+  ...{ moderationVersion: integer(0), canModerate: boolean(false) },
+  ...{ files: eachLike(file), evidence: [], earlierEvidence: [] },
   log: eachLike({
     ...{ at: time, action: string('submit'), actor: string('RESIDENT'), toStatus: status },
   }),
@@ -121,7 +125,10 @@ test('AC-52: reads one complaint', async () => {
 test('AC-52 AC-56: reads how a complaint ended', async () => {
   const ended = {
     ...{ status: regex('^(CLOSED|REJECTED)$', 'CLOSED'), closedAt: time },
-    evidence: eachLike({ kind: string('PHOTO'), preview: link, file: link }),
+    evidence: eachLike(file),
+    earlierEvidence: eachLike({
+      ...{ closedAt: time, closingComment: string('Done'), files: eachLike(file) },
+    }),
     closingComment: string('Done'),
     rejection: { reason: { code: string('SPAM'), name }, comment: string('No') },
     assignee: { isMe: boolean(false), name: string('Petro Koval') },
@@ -139,6 +146,67 @@ test('AC-52 AC-56: reads how a complaint ended', async () => {
     expect(await new PortalApi(url).getComplaint(COMPLAINT)).toMatchObject({
       ...{ evidence: [{ kind: 'PHOTO' }], rejection: { comment: 'No' }, closingComment: 'Done' },
     });
+  });
+});
+
+const waiting = {
+  ...{ id: uuid(COMPLAINT), number: integer(100_001), status, createdAt: time },
+  ...{ category: { id: uuid(CATEGORY), name }, object: item.object, districtId: uuid(DISTRICT) },
+  ...{ timeZone: string('Europe/Kyiv'), filesProcessing: boolean(false) },
+};
+test('stage1-moderation AC-43 PRV-04: lists what waits for moderation', async () => {
+  pact
+    .given('staff can work on a complaint')
+    .uponReceiving('a request for complaints that wait for moderation')
+    .withRequest({
+      ...{ method: 'GET', path: '/api/v1/staff/moderation', query: { cursor: 'next' } },
+      headers: { Cookie: SESSION },
+    })
+    .willRespondWith(page(waiting));
+  await pact.executeTest(async ({ url }) => {
+    const found = await new PortalApi(url).listModeration('next');
+    expect(found).toMatchObject({ items: [{ id: COMPLAINT, filesProcessing: false }] });
+  });
+});
+
+const decision = {
+  ...{ moderationVersion: 0, text: 'SHOW' as const, comment: 'A face' },
+  files: [{ id: FILE, hidden: true }],
+};
+const decide = {
+  ...{ method: 'POST', path: `/api/v1/staff/complaints/${COMPLAINT}/moderation` },
+  ...{ headers: jsonBody, body: decision },
+};
+test('AC-44 PRV-04: saves a decision', async () => {
+  pact
+    .given('staff can work on a complaint')
+    .uponReceiving('a decision about what the public sees')
+    .withRequest(decide)
+    .willRespondWith(ok({ id: uuid(COMPLAINT), moderationVersion: integer(1) }));
+  await pact.executeTest(async ({ url }) => {
+    const saved = await new PortalApi(url).moderate(COMPLAINT, decision);
+    expect(saved).toEqual({ id: COMPLAINT, moderationVersion: 1 });
+  });
+});
+test.each([
+  ['the complaint has changed', 'VERSION_CONFLICT', []],
+  [
+    'a file of the resident is processing',
+    'CONFLICT',
+    [{ field: 'files', reason: 'FILE_PROCESSING' }],
+  ],
+] as const)('AC-45 AC-46: a decision is refused because %s', async (state, code, errors) => {
+  const refusal = { code, ...(errors.length > 0 && { errors: [...errors] }) };
+  pact
+    .given(state)
+    .uponReceiving(`a decision that is refused because ${state}`)
+    .withRequest(decide)
+    .willRespondWith({
+      ...{ status: 409, headers: { 'Content-Type': 'application/problem+json' }, body: refusal },
+    });
+  await pact.executeTest(async ({ url }) => {
+    const answer = new PortalApi(url).moderate(COMPLAINT, decision);
+    await expect(answer).rejects.toMatchObject({ status: 409, ...refusal });
   });
 });
 

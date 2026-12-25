@@ -7,6 +7,7 @@ import { Loaded, type Loadable } from '../app/loadable.tsx';
 import { Button } from '../button.tsx';
 import { ApiError } from '../http.ts';
 import { Dates, Description, StatusBadge } from './complaint-parts.tsx';
+import { ContentNotes } from './public-notes.tsx';
 import { PagedList } from './paged-list.tsx';
 import type { Paged } from './paged.ts';
 import styles from './complaints.module.css';
@@ -112,6 +113,7 @@ function SimilarEntry({ item, onChange }: SimilarEntryProps) {
         <Dates {...item} />
       </span>
       {item.description !== undefined && <Description text={item.description} />}
+      <ContentNotes notShown={item.notShown} />
       <Joining subscription={item} isActive onChange={onChange} describedBy={id} />
     </li>
   );

@@ -39,11 +39,15 @@ export interface Complaint {
   readonly description: string;
   readonly status: ComplaintStatus;
   readonly moderationStatus: ModerationStatus;
+  /** Counts the decisions of moderators. They never change `version`. */
+  readonly moderationVersion: number;
   readonly isPriority: boolean;
   readonly slaStartedAt: Date;
   readonly dueAt: Date;
   readonly createdAt: Date;
   readonly closedAt: Date | null;
+  /** Fixed at closing. Null for a closing that was made before the end was stored. */
+  readonly reopenUntil: Date | null;
   /** Number of closures. Evidence is stored under the number of its closure. */
   readonly resolutionNo: number;
   readonly closingComment: string | null;
@@ -81,6 +85,10 @@ export interface MediaFile {
 }
 
 export const isActive = ({ status }: Complaint) => status === 'OPEN' || status === 'IN_PROGRESS';
+
+/** Active again after a closing. The number of closings never goes down. */
+export const isReopened = (complaint: Complaint) =>
+  isActive(complaint) && complaint.resolutionNo > 0;
 
 /** A complaint is overdue from the exact moment of its deadline. */
 export const isOverdue = (complaint: Complaint, now: Date) =>

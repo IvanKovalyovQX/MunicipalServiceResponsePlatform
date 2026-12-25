@@ -60,6 +60,7 @@ const media = (id: string, change: Partial<MediaItem> = {}): MediaItem => ({
   ...change,
 });
 const submitComplaint = fn<ReportPort['submitComplaint']>();
+const listCategories = fn<ReportPort['listCategories']>();
 const removed = fn<(id: string) => Promise<void>>();
 let uploads = 0;
 const SECRETS = ['signed-field-value', 'https://storage.test/upload'] as const;
@@ -557,6 +558,23 @@ export const HiddenMeanwhile: Story = {
     await send();
     await expect(await dialog().findByRole('alert')).toHaveTextContent(
       t('report.error.objectGone'),
+    );
+    await expectKept();
+  },
+};
+
+/** stage1-complaints AC-65: the city is switched off while somebody is typing. */
+export const CityGoneMeanwhile: Story = {
+  args: { change: { listCategories: (...args) => listCategories(...args) } },
+  beforeEach: () => {
+    listCategories.mockReset().mockResolvedValue([roads, lights]);
+  },
+  play: async () => {
+    await fillIn();
+    listCategories.mockRejectedValue(problem(404, 'NOT_FOUND'));
+    await queryClient.invalidateQueries({ queryKey: ['categories', city.id] });
+    await waitFor(() =>
+      expect(queryClient.getQueryState(['categories', city.id])?.status).toBe('error'),
     );
     await expectKept();
   },

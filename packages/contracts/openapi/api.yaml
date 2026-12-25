@@ -265,6 +265,32 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /complaints/{id}/reopen:
+    post:
+      operationId: reopenComplaint
+      summary: Reopen the own closed complaint while the time for that lasts
+      security: [{ residentSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReopenComplaint' }
+      responses:
+        '200':
+          description: Reopened, also when a request that was saved is repeated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReopenedComplaint' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /complaints/{id}/subscription:
     get:
       operationId: getSubscription
@@ -349,6 +375,25 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/OwnComplaint' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /me/followed-complaints/{id}:
+    get:
+      operationId: getFollowedComplaint
+      summary: What a subscriber may know of a rejected complaint. Any other one is not found
+      security: [{ residentSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The rejected complaint
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FollowedComplaint' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -1418,6 +1463,51 @@ paths:
         '422': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /staff/complaints/{id}/moderation:
+    post:
+      operationId: moderateComplaint
+      summary: Decide what the public sees of a complaint and its evidence
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModerateComplaint' }
+      responses:
+        '200':
+          description: Saved, also when the same person repeats a request that was saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModerationResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /staff/moderation:
+    get:
+      operationId: listComplaintsToModerate
+      summary: Complaints of the own city that wait for moderation, oldest first
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of complaints
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModerationPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     residentSession: { type: apiKey, in: cookie, name: __Host-msrp_resident }
@@ -2014,11 +2104,79 @@ components:
       properties:
         kind: { $ref: '#/components/schemas/MediaKind' }
         status: { $ref: '#/components/schemas/MediaStatus' }
+        isHidden: { description: Only when hidden from the public, type: boolean }
         reason:
           description: Only when `status` is `FAILED`
           $ref: '#/components/schemas/MediaFailure'
         preview: { $ref: '#/components/schemas/SignedLink' }
         file: { $ref: '#/components/schemas/SignedLink' }
+    ComplaintNotShown:
+      description: What a decision keeps from the public, never why. Absent when nothing is
+      type: object
+      additionalProperties: false
+      properties:
+        content:
+          type: string
+          enum: [ALL, DESCRIPTION, FILES, ALL_FILES, DESCRIPTION_AND_FILES]
+        evidence: { type: string, enum: [SOME, ALL] }
+    EarlierEvidence:
+      type: object
+      additionalProperties: false
+      required: [closedAt, files]
+      properties:
+        closedAt: { type: string, format: date-time }
+        files: { type: array, items: { $ref: '#/components/schemas/ComplaintFile' } }
+    OwnEvidenceFile:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: { $ref: '#/components/schemas/MediaKind' }
+        isHidden: { description: Only when hidden from the public, type: boolean }
+        preview: { $ref: '#/components/schemas/SignedLink' }
+        file: { $ref: '#/components/schemas/SignedLink' }
+    OwnEarlierEvidence:
+      type: object
+      additionalProperties: false
+      required: [closedAt, files]
+      properties:
+        closedAt: { type: string, format: date-time }
+        closingComment: { type: string }
+        reopenedAt: { type: string, format: date-time }
+        reopenReason: { type: string }
+        files: { type: array, items: { $ref: '#/components/schemas/OwnEvidenceFile' } }
+    ReopenComplaint:
+      type: object
+      additionalProperties: false
+      required: [version, reason]
+      properties:
+        version: { description: The version that the author saw, type: integer, minimum: 1 }
+        reason: { description: 1 to 1000 characters, type: string }
+    ReopenedComplaint:
+      type: object
+      additionalProperties: false
+      required: [id, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/ComplaintStatus' }
+        version: { type: integer, minimum: 1 }
+    FollowedComplaint:
+      type: object
+      additionalProperties: false
+      required: [id, status, category, createdAt, rejectedAt, timeZone, reason]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [REJECTED] }
+        category: { $ref: '#/components/schemas/ComplaintCategory' }
+        createdAt: { type: string, format: date-time }
+        rejectedAt: { type: string, format: date-time }
+        timeZone: { description: Time zone of the city, type: string, examples: [Europe/Kyiv] }
+        reason:
+          type: object
+          additionalProperties: false
+          required: [name]
+          properties:
+            name: { $ref: '#/components/schemas/LocalizedText' }
     ComplaintHistoryItem:
       type: object
       additionalProperties: false
@@ -2035,6 +2193,7 @@ components:
         objectId: { type: string, format: uuid }
         object: { $ref: '#/components/schemas/ComplaintObject' }
         description: { description: Only when moderation allows it, type: string }
+        notShown: { $ref: '#/components/schemas/ComplaintNotShown' }
         evidenceCount: { description: Only when closed, type: integer, minimum: 0 }
     ComplaintHistoryPage:
       type: object
@@ -2073,8 +2232,13 @@ components:
         objectId: { type: string, format: uuid }
         object: { $ref: '#/components/schemas/ComplaintObject' }
         description: { description: Only when moderation allows it, type: string }
+        notShown: { $ref: '#/components/schemas/ComplaintNotShown' }
         files: { type: array, items: { $ref: '#/components/schemas/ComplaintFile' } }
         evidence: { type: array, items: { $ref: '#/components/schemas/ComplaintFile' } }
+        earlierEvidence:
+          description: Of closings before a reopening, newest first. Absent when there is none
+          type: array
+          items: { $ref: '#/components/schemas/EarlierEvidence' }
         filesUnavailable:
           description: There are files to show, but their links cannot be made right now
           type: boolean
@@ -2107,6 +2271,7 @@ components:
         objectId: { type: string, format: uuid }
         object: { $ref: '#/components/schemas/ComplaintObject' }
         description: { description: Only when moderation allows it, type: string }
+        notShown: { $ref: '#/components/schemas/ComplaintNotShown' }
         own: { type: boolean }
         subscribed: { type: boolean }
     SimilarComplaintPage:
@@ -2181,6 +2346,9 @@ components:
           files,
           evidence,
           filesUnavailable,
+          version,
+          canReopen,
+          earlierEvidence,
         ]
       properties:
         id: { type: string, format: uuid }
@@ -2195,8 +2363,24 @@ components:
         rejection: { $ref: '#/components/schemas/ComplaintRejection' }
         failedFiles: { $ref: '#/components/schemas/FailedFiles' }
         description: { type: string }
+        descriptionHidden: { description: Only when hidden from the public, type: boolean }
+        version: { type: integer, minimum: 1 }
+        objectId: { description: Absent while the city is switched off, type: string, format: uuid }
+        districtId:
+          description: Absent while the city is switched off
+          type: string
+          format: uuid
+        reopenUntil:
+          description: The last moment for reopening. Absent when it was not fixed at closing
+          type: string
+          format: date-time
+        canReopen: { type: boolean }
         files: { type: array, items: { $ref: '#/components/schemas/OwnComplaintFile' } }
-        evidence: { type: array, items: { $ref: '#/components/schemas/ComplaintFile' } }
+        evidence: { type: array, items: { $ref: '#/components/schemas/OwnEvidenceFile' } }
+        earlierEvidence:
+          description: Of closings before a reopening, newest first
+          type: array
+          items: { $ref: '#/components/schemas/OwnEarlierEvidence' }
         closingComment: { type: string }
         filesUnavailable:
           description: There are files to show, but their links cannot be made right now
@@ -2280,6 +2464,7 @@ components:
         closedAt: { description: Only when closed, type: string, format: date-time }
         timeZone: { description: Time zone of the city, type: string, examples: [Europe/Kyiv] }
         cityId: { type: string, format: uuid }
+        reopened: { description: Only while a reopened complaint is active, type: boolean }
     StaffComplaintPage:
       type: object
       additionalProperties: false
@@ -2307,7 +2492,7 @@ components:
         at: { type: string, format: date-time }
         action:
           type: string
-          enum: [submit, take, release, return, transfer, reject, close, reopen, overdue]
+          enum: [submit, take, release, return, transfer, reject, close, reopen, overdue, moderate]
         actor:
           description: A resident is never named
           type: string
@@ -2344,10 +2529,95 @@ components:
             from: { oneOf: [{ $ref: '#/components/schemas/StaffComplaintUnit' }, { type: 'null' }] }
             to: { oneOf: [{ $ref: '#/components/schemas/StaffComplaintUnit' }, { type: 'null' }] }
         evidenceCount: { type: integer, minimum: 1 }
+        reopenReason: { type: string }
+        changes:
+          description: What a moderator decided
+          type: array
+          items: { $ref: '#/components/schemas/ModerationChange' }
         cause:
           description: Why the system returned the complaint to the queue
           type: string
           enum: [BLOCKED, ACCESS_CHANGED]
+    StaffComplaintFile:
+      type: object
+      additionalProperties: false
+      required: [id, kind, status, isHidden]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/MediaKind' }
+        status: { $ref: '#/components/schemas/MediaStatus' }
+        reason:
+          description: Only when `status` is `FAILED`
+          $ref: '#/components/schemas/MediaFailure'
+        isHidden: { description: Hidden from the public by a decision, type: boolean }
+        preview: { $ref: '#/components/schemas/SignedLink' }
+        file: { $ref: '#/components/schemas/SignedLink' }
+    StaffEarlierEvidence:
+      type: object
+      additionalProperties: false
+      required: [closedAt, files]
+      properties:
+        closedAt: { type: string, format: date-time }
+        closingComment: { type: string }
+        files: { type: array, items: { $ref: '#/components/schemas/StaffComplaintFile' } }
+    ModerationChange:
+      type: object
+      additionalProperties: false
+      required: [target, from, to]
+      properties:
+        target: { type: string, enum: [TEXT, FILE, EVIDENCE] }
+        fileId: { description: Absent for the text, type: string, format: uuid }
+        from: { type: string, enum: [NOT_DECIDED, SHOWN, HIDDEN] }
+        to: { type: string, enum: [SHOWN, HIDDEN] }
+    ModerateComplaint:
+      description: The first decision names the text and every ready file of the resident
+      type: object
+      additionalProperties: false
+      required: [moderationVersion]
+      properties:
+        moderationVersion: { description: The one that the person saw, type: integer, minimum: 0 }
+        text: { type: string, enum: [SHOW, HIDE] }
+        files:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, hidden]
+            properties:
+              id: { type: string, format: uuid }
+              hidden: { type: boolean }
+        comment:
+          description: At most 1000 characters. Needed for hiding evidence, refused otherwise
+          type: string
+    ModerationResult:
+      type: object
+      additionalProperties: false
+      required: [id, moderationVersion]
+      properties:
+        id: { type: string, format: uuid }
+        moderationVersion: { type: integer, minimum: 0 }
+    ModerationItem:
+      type: object
+      additionalProperties: false
+      required:
+        [id, number, status, category, object, districtId, createdAt, timeZone, filesProcessing]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, minimum: 100001 }
+        status: { $ref: '#/components/schemas/ComplaintStatus' }
+        category: { $ref: '#/components/schemas/ComplaintCategory' }
+        object: { $ref: '#/components/schemas/ComplaintObject' }
+        districtId: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        timeZone: { description: Time zone of the city, type: string, examples: [Europe/Kyiv] }
+        filesProcessing: { description: No decision on the content is possible yet, type: boolean }
+    ModerationPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ModerationItem' } }
+        nextCursor: { type: [string, 'null'] }
     StaffComplaint:
       type: object
       additionalProperties: false
@@ -2369,10 +2639,13 @@ components:
           cityId,
           objectId,
           moderationStatus,
+          moderationVersion,
+          canModerate,
           description,
           subscriberCount,
           files,
           evidence,
+          earlierEvidence,
           log,
           actions,
           filesUnavailable,
@@ -2400,12 +2673,19 @@ components:
         closedAt: { description: Only when closed, type: string, format: date-time }
         timeZone: { description: Time zone of the city, type: string, examples: [Europe/Kyiv] }
         cityId: { type: string, format: uuid }
+        reopened: { description: Only while a reopened complaint is active, type: boolean }
         objectId: { type: string, format: uuid }
         moderationStatus: { type: string, enum: [PENDING, APPROVED, TEXT_HIDDEN] }
         description: { type: string }
         subscriberCount: { type: integer, minimum: 0 }
-        files: { type: array, items: { $ref: '#/components/schemas/OwnComplaintFile' } }
-        evidence: { type: array, items: { $ref: '#/components/schemas/ComplaintFile' } }
+        moderationVersion: { type: integer, minimum: 0 }
+        canModerate: { description: Whether the caller may decide now, type: boolean }
+        files: { type: array, items: { $ref: '#/components/schemas/StaffComplaintFile' } }
+        evidence: { type: array, items: { $ref: '#/components/schemas/StaffComplaintFile' } }
+        earlierEvidence:
+          description: Of closings before a reopening, newest first
+          type: array
+          items: { $ref: '#/components/schemas/StaffEarlierEvidence' }
         closingComment: { type: string }
         rejection: { $ref: '#/components/schemas/ComplaintRejection' }
         assignee:
@@ -2510,6 +2790,7 @@ components:
         - CATEGORY_DISABLED
         - EVIDENCE_REQUIRED
         - INVALID_TRANSITION
+        - REOPEN_WINDOW_EXPIRED
         - VERSION_CONFLICT
         - DAILY_LIMIT_REACHED
         - NOT_IMPLEMENTED

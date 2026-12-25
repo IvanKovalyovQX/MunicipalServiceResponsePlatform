@@ -3,10 +3,15 @@ import { setTimeout as pause } from 'node:timers/promises';
 import type {
   ComplaintHistoryPage,
   ComplaintSubscription,
+  FollowedComplaint,
+  ModerateComplaint,
+  ModerationPage,
+  ModerationResult,
   OwnComplaint,
   OwnComplaintPage,
   Problem,
   PublicComplaint,
+  ReopenedComplaint,
   SimilarComplaintPage,
   StaffActionResult,
   StaffComplaint,
@@ -28,6 +33,8 @@ import type { StaffAction } from '../../src/domain/staff-access.ts';
 import { CITY_A, K, O1, UNIT } from './stand-ins.ts';
 
 export const GATEWAY_TOKEN = 'complaint-gateway-token';
+/** Why the author reopens a complaint. */
+export const REASON = "Яма знову з'явилася, MARKER-9001";
 export const TEXT = "Яма біля під'їзду, MARKER-4471";
 
 type StaffActorOf = Extract<Actor, { type: 'STAFF' }>;
@@ -173,6 +180,24 @@ export class Client {
     this.read(
       'StaffActionResult',
       this.as<StaffActionResult>(actor, 'POST', `/staff/complaints/${id}/${action}`, { body }),
+    );
+  waitingList = (actor: Actor, query = '') =>
+    this.read('ModerationPage', this.as<ModerationPage>(actor, 'GET', `/staff/moderation${query}`));
+  /** Any body, because some tests send wrong ones. */
+  moderate = (actor: Actor, id: string, body: Partial<ModerateComplaint> | object) =>
+    this.read(
+      'ModerationResult',
+      this.as<ModerationResult>(actor, 'POST', `/staff/complaints/${id}/moderation`, { body }),
+    );
+  reopen = (actor: Actor, id: string, body: object) =>
+    this.read(
+      'ReopenedComplaint',
+      this.as<ReopenedComplaint>(actor, 'POST', `/complaints/${id}/reopen`, { body }),
+    );
+  followed = (actor: Actor, id: string) =>
+    this.read(
+      'FollowedComplaint',
+      this.as<FollowedComplaint>(actor, 'GET', `/me/followed-complaints/${id}`),
     );
   unsubscribe = (actor: Actor, id: string) =>
     this.as<null>(actor, 'DELETE', `/complaints/${id}/subscription`);

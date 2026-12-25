@@ -174,7 +174,7 @@ It stores no address, link or text of an email.
 `catalog-service` learns cities and districts from the public API of `geo-service`, every 60 s. It answers only from its own database and never deletes units or routes. Each city and each district gets its initial data once; later changes are never undone.
 
 ### complaint-service
-- `complaint`: id, number (ascending from 100001), author_id?, city_id, city_timezone, district_id, object_id, object_snapshot, category_id, category_name, unit_id?, assignee_id?, assignee_revision?, description, status, moderation_status, is_priority, sla_started_at, due_at, created_at, closed_at?, resolution_no, closing_comment?, rejection_code?, rejection_name?, rejection_comment?, version
+- `complaint`: id, number (ascending from 100001), author_id?, city_id, city_timezone, district_id, object_id, object_snapshot, category_id, category_name, unit_id?, assignee_id?, assignee_revision?, description, status, moderation_status, moderation_version, is_priority, sla_started_at, due_at, created_at, closed_at?, reopen_until?, resolution_no, closing_comment?, rejection_code?, rejection_name?, rejection_comment?, version
 - `complaint_media`: complaint_id, media_id, media_type (`PHOTO`, `VIDEO`), kind (`REPORT`, `EVIDENCE`), resolution_no?, status, reason?, is_hidden; the pair of complaint and file is unique. Rows exist from the attempt to submit on, so there is no reference to `complaint`
 - `complaint_log`: id, complaint_id, actor_type, actor_id? (staff only, never a resident), action, from_status?, to_status, payload, created_at. The database refuses to change or delete a row
 - `complaint_subscriber`: complaint_id, citizen_id, created_at; the pair is unique
@@ -278,6 +278,7 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | GET | `/complaints/{id}` | Public complaint page, the same for everybody |
 | GET | `/me/complaints` | My complaints, `objectId` filter |
 | GET | `/me/complaints/{id}` | Own complaint in full |
+| GET | `/me/followed-complaints/{id}` | A rejected complaint that the resident follows |
 | GET | `/me/similar-complaints` | Active complaints on an object in a category, marked own or joined |
 | GET | `/complaints/{id}/subscription` | Whether the complaint is the caller's own or joined |
 | PUT, DELETE | `/complaints/{id}/subscription` | "I have the same problem"; unsubscribe |
@@ -309,7 +310,8 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | POST | `/staff/complaints/{id}/transfer` | Transfer; send an unrouted complaint on |
 | POST | `/staff/complaints/{id}/reject` | Reject |
 | POST | `/staff/complaints/{id}/close` | Close with `evidenceMediaIds` |
-| POST | `/staff/complaints/{id}/moderation` | Moderator's decision |
+| GET | `/staff/moderation` | Complaints waiting for moderation |
+| POST | `/staff/complaints/{id}/moderation` | Decide what the public sees |
 | GET | `/staff/analytics/summary` | Metrics |
 | POST | `/staff/analytics/exports` | Start an export |
 | GET | `/staff/analytics/exports/{id}` | Status and link |
@@ -325,6 +327,7 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 - `POST /complaints` requires an `Idempotency-Key` header.
 - Status changes require `version`. A mismatch returns `409`.
 - A repeat of a saved staff action by the same person with the same content answers success and changes nothing.
+- A repeat of a saved moderation decision or reopening answers success and changes nothing. Reopening requires `version`, a decision requires `moderationVersion`.
 - There is no endpoint for setting an arbitrary status.
 - Every request that changes data needs an allowed `Origin` and the header `x-msrp-csrf: 1`.
 - Addresses under `/internal` are for services only. The gateway does not route them, and each calling service has its own credential.
@@ -334,7 +337,7 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | `EVIDENCE_REQUIRED` | 422 | Closing without ready evidence |
 | `INVALID_TRANSITION` | 409 | The transition is forbidden |
 | `VERSION_CONFLICT` | 409 | The complaint has already been changed |
-| `REOPEN_WINDOW_EXPIRED` | 409 | More than 7 days have passed |
+| `REOPEN_WINDOW_EXPIRED` | 409 | The time for reopening has ended |
 | `DAILY_LIMIT_REACHED` | 429 | The complaint limit is exceeded |
 | `MEDIA_LIMIT_EXCEEDED` | 422 | File limits are violated, including the size limit of one file |
 | `CATEGORY_DISABLED` | 422 | The category is disabled |
@@ -382,6 +385,8 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 `complaint.created.v1` holds `complaintId`, `cityId`, `districtId`, `categoryId` and `unitId` (or null). `complaint-service` has three queues, `complaint.accounts`, `complaint.media` and `complaint.staff`, so that one cannot hold up the other.
 
 `staff.access-changed.v1` holds `staffId`, `revision`, `active`, `role`, `cityId` (or null) and `unitIds`. `complaint-service` reads it from its own queue `complaint.staff`. `complaint.taken.v1` and `complaint.released.v1` hold `complaintId`, `cityId`, `districtId`, `categoryId`, `unitId` (or null) and `version`; `complaint.transferred.v1` the same; `complaint.rejected.v1` also `reasonCode`; `complaint.closed.v1` also `resolutionNo`, `slaStartedAt`, `dueAt` and `closedAt`.
+
+`complaint.reopened.v1` holds `complaintId`, `cityId`, `districtId`, `categoryId`, `unitId`, `version`, `resolutionNo`, `closedAt` (of the closing that was undone), `slaStartedAt` and `dueAt`. Moderation publishes no event.
 
 Events contain no email addresses or complaint text. `notification-service` gets the address from `identity-service` by ID at the time of sending. An incompatible change to an event requires a new version.
 

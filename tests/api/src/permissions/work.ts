@@ -1,4 +1,7 @@
 import type { Unit } from '@msrp/contracts';
+import { expect } from '@playwright/test';
+import { complaintRows } from '../fixtures/complaints.ts';
+import { choices, resolved } from '../fixtures/moderation.ts';
 import { CITY_A, CITY_B, signedInResident, unitsOf } from '../fixtures/people.ts';
 import { done, evidence, placeOf, UNKNOWN, versionOf, waiting } from '../fixtures/staff-work.ts';
 import type { Visitor } from '../fixtures/visitor.ts';
@@ -35,6 +38,10 @@ export class WorkPlace {
   /** The body of an action, with what only a real complaint can tell. */
   async bodyOf(path: string, id: string, body: object | undefined, isUsed: boolean) {
     const version = id === UNKNOWN ? 1 : await versionOf(id);
+    if (path.endsWith('/moderation')) {
+      const files = isUsed ? choices(await readyFiles(id)) : [];
+      return { moderationVersion: 0, files, ...body };
+    }
     if (path.endsWith('/transfer')) {
       const unit = await this.unit(CITY_A, 1);
       const { categoryId } = await placeOf(unit);
@@ -46,6 +53,21 @@ export class WorkPlace {
       return { version, evidenceMediaIds: [isUsed ? this.file : UNKNOWN], ...body };
     }
     return { version, ...body };
+  }
+
+  /** Of this resident, resolved by the executor. */
+  async closed(author: Visitor): Promise<string> {
+    const id = await waiting(author, await this.unit(CITY_A, 0));
+    await resolved({ visitor: await this.people.executor() }, id);
+    return id;
+  }
+  /** Of somebody else, rejected after this resident had joined it. */
+  async followed(follower: Visitor): Promise<string> {
+    const id = await waiting(await this.resident(), await this.unit(CITY_A, 0));
+    await follower.call('PUT', `/complaints/${id}/subscription`, undefined, 204);
+    const executor = { visitor: await this.people.executor() };
+    await done(executor, id, 'reject', { reason: 'DUPLICATE', comment: 'Known already' });
+    return id;
   }
 
   private async make(target: WorkTarget): Promise<string> {
@@ -83,4 +105,16 @@ export class WorkPlace {
     if (!other) throw new Error('One district only');
     return other.districtId;
   }
+}
+
+/** Nothing can be decided before all of them are processed. */
+async function readyFiles(id: string): Promise<string[]> {
+  const read = () =>
+    complaintRows<{ media_id: string; status: string }>(
+      'SELECT media_id, status FROM complaint_media WHERE complaint_id = $1',
+      [id],
+    );
+  const isReady = async () => (await read()).every(({ status }) => status === 'READY');
+  await expect.poll(isReady, { timeout: 60_000 }).toBe(true);
+  return (await read()).map(({ media_id }) => media_id);
 }

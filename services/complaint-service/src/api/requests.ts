@@ -1,7 +1,8 @@
-import type { SubmitComplaint } from '@msrp/contracts';
+import type { ReopenComplaint, SubmitComplaint } from '@msrp/contracts';
 import { isUuid } from '@msrp/service-kit';
 import type { ListRequest } from '../application/complaint-reads.ts';
 import { badRequest, invalid } from '../application/problems.ts';
+import { commentProblem } from '../domain/comment.ts';
 import { descriptionProblem } from '../domain/submit.ts';
 
 const MAX_FILES = 30;
@@ -14,11 +15,43 @@ export function readFields(body: unknown, names: readonly string[]): Record<stri
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     throw badRequest('A JSON object is needed');
   }
-  // The name is the client's own text, so it is not repeated.
-  if (Object.keys(body).some((name) => !names.includes(name))) {
+  const unknown = Object.keys(body).find((name) => !names.includes(name));
+  if (unknown !== undefined) {
+    // The name is the client's own text, so it is only repeated when it looks like a name.
+    if (/^[A-Za-z]{1,32}$/.test(unknown)) throw invalid(unknown);
     throw badRequest(`Only ${names.join(', ')} are accepted`);
   }
   return body as Record<string, unknown>;
+}
+
+const MAX_VERSION = 2_147_483_646;
+
+export function readVersion(value: unknown, name = 'version', least = 1): number {
+  if (value === undefined) throw invalid(name, 'REQUIRED');
+  if (typeof value !== 'number' || !Number.isInteger(value)) throw invalid(name);
+  if (value < least || value > MAX_VERSION) throw invalid(name);
+  return value;
+}
+
+/** Undefined for a text of spaces only. */
+export function readText(name: string, value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') throw invalid(name);
+  const problem = commentProblem(value);
+  if (problem) throw invalid(name, problem);
+  return value.trim() || undefined;
+}
+
+export function readNeededText(name: string, value: unknown): string {
+  const text = readText(name, value);
+  if (text === undefined) throw invalid(name, 'REQUIRED');
+  return text;
+}
+
+/** LIF-09. */
+export function readReopening(body: unknown): ReopenComplaint {
+  const { version, reason } = readFields(body, ['version', 'reason']);
+  return { version: readVersion(version), reason: readNeededText('reason', reason) };
 }
 
 export function readId(name: string, value: unknown): string {

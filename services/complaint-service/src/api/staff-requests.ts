@@ -1,12 +1,21 @@
 import { isUuid } from '@msrp/service-kit';
 import type { ListRequest } from '../application/complaint-reads.ts';
 import { badRequest, forbidden, invalid } from '../application/problems.ts';
-import { commentProblem } from '../domain/comment.ts';
 import { localDayOf } from '../domain/local-day.ts';
+import type { FileChoice, ModerationRequest } from '../domain/moderation.ts';
 import type { StaffRequest } from '../domain/repeat.ts';
 import type { StaffAction, StaffMember } from '../domain/staff-access.ts';
 import type { StaffFilters } from '../domain/staff-cursor.ts';
-import { readFields, readFiles, readId, readPage, type RawQuery } from './requests.ts';
+import {
+  readFields,
+  readFiles,
+  readId,
+  readNeededText,
+  readPage,
+  readText,
+  readVersion,
+  type RawQuery,
+} from './requests.ts';
 
 const STATUSES = ['active', 'OPEN', 'IN_PROGRESS', 'CLOSED', 'REJECTED'] as const;
 const IDS = ['categoryId', 'districtId', 'unitId', 'cityId'] as const;
@@ -80,30 +89,7 @@ export function readUnitsCity(query: RawQuery, { role, cityId }: StaffMember): s
   return cityId;
 }
 
-const MAX_VERSION = 2_147_483_646;
 const MAX_CODE = 64;
-
-function readVersion(value: unknown): number {
-  if (value === undefined) throw invalid('version', 'REQUIRED');
-  if (typeof value !== 'number' || !Number.isInteger(value)) throw invalid('version');
-  if (value < 1 || value > MAX_VERSION) throw invalid('version');
-  return value;
-}
-
-/** Undefined for a comment of spaces only (spec 4.2). */
-function readComment(value: unknown): string | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value !== 'string') throw invalid('comment');
-  const problem = commentProblem(value);
-  if (problem) throw invalid('comment', problem);
-  return value.trim() || undefined;
-}
-
-function readNeededComment(value: unknown): string {
-  const comment = readComment(value);
-  if (comment === undefined) throw invalid('comment', 'REQUIRED');
-  return comment;
-}
 
 function readReason(value: unknown): string {
   if (value === undefined || value === '') throw invalid('reason', 'REQUIRED');
@@ -139,27 +125,53 @@ function readWish(
     case 'release': {
       // An admin takes work away from somebody, and has to say why (STF-06).
       if (role === 'PORTAL_ADMIN') {
-        return { action: 'return', comment: readNeededComment(fields.comment) };
+        return { action: 'return', comment: readNeededText('comment', fields.comment) };
       }
-      const comment = readComment(fields.comment);
+      const comment = readText('comment', fields.comment);
       return { action, ...(comment !== undefined && { comment }) };
     }
     case 'transfer':
       return {
         ...{ action, categoryId: readId('categoryId', fields.categoryId) },
         ...{ districtId: readId('districtId', fields.districtId) },
-        comment: readNeededComment(fields.comment),
+        comment: readNeededText('comment', fields.comment),
       };
     case 'reject':
       return {
         action,
         reason: readReason(fields.reason),
-        comment: readNeededComment(fields.comment),
+        comment: readNeededText('comment', fields.comment),
       };
     case 'close': {
       const evidenceMediaIds = readFiles('evidenceMediaIds', fields.evidenceMediaIds);
-      const comment = readComment(fields.comment);
+      const comment = readText('comment', fields.comment);
       return { action, evidenceMediaIds, ...(comment !== undefined && { comment }) };
     }
   }
+}
+
+const CHOICES = ['SHOW', 'HIDE'] as const;
+
+/** PRV-04, PRV-06. What the choices mean for this complaint is for the domain to decide. */
+export function readDecision(body: unknown): ModerationRequest {
+  const fields = readFields(body, ['moderationVersion', 'text', 'files', 'comment']);
+  const moderationVersion = readVersion(fields.moderationVersion, 'moderationVersion', 0);
+  const text = CHOICES.find((it) => it === fields.text);
+  if (fields.text !== undefined && !text) throw invalid('text');
+  const files = readChoices(fields.files);
+  if (!text && files.length === 0) throw invalid('text', 'REQUIRED');
+  const comment = readText('comment', fields.comment);
+  return { moderationVersion, files, ...(text && { text }), ...(comment && { comment }) };
+}
+
+function readChoices(value: unknown): FileChoice[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw invalid('files');
+  return value.map((it: unknown, index) => {
+    const name = `files[${index}]`;
+    if (typeof it !== 'object' || it === null || Object.keys(it).length !== 2) throw invalid(name);
+    const { id, hidden } = it as Record<string, unknown>;
+    if (!isUuid(id) || typeof hidden !== 'boolean') throw invalid(name);
+    return { id: id.toLowerCase(), hidden };
+  });
 }

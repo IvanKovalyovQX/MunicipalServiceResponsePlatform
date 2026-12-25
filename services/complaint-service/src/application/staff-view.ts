@@ -1,11 +1,17 @@
 import type {
+  MediaFailure,
+  StaffComplaintFile,
   StaffComplaintItem,
   StaffComplaintLogEntry,
   StaffComplaintUnit,
+  StaffEarlierEvidence,
 } from '@msrp/contracts';
 import type { CityUnit } from '@msrp/contracts/internal';
-import type { Complaint, LocalizedName } from '../domain/complaint.ts';
+import { isReopened, type Complaint, type LocalizedName } from '../domain/complaint.ts';
+import type { ModerationChange } from '../domain/moderation.ts';
 import type { LogEntry } from '../domain/transitions.ts';
+import type { ComplaintFile, Round } from '../domain/visibility.ts';
+import { closingOf, toFileView, type ClosingsByNo, type LinksById } from './complaint-view.ts';
 
 export type UnitsById = ReadonlyMap<string, CityUnit>;
 export type NamesById = ReadonlyMap<string, string>;
@@ -37,7 +43,30 @@ export const toStaffItem = (
   ...(complaint.closedAt && { closedAt: complaint.closedAt.toISOString() }),
   timeZone: complaint.cityTimezone,
   cityId: complaint.cityId,
+  ...(isReopened(complaint) && { reopened: true }),
 });
+
+/** With its ID, which a decision names, and the flag that everybody at work may see. */
+export const toStaffFile = (file: ComplaintFile, links: LinksById): StaffComplaintFile => ({
+  id: file.id,
+  ...toFileView(file, links),
+  status: file.status,
+  ...(file.reason !== null && { reason: file.reason as MediaFailure }),
+  isHidden: file.isHidden,
+});
+
+export function toStaffRound(
+  round: Round,
+  closings: ClosingsByNo,
+  links: LinksById,
+): StaffEarlierEvidence {
+  const { closedAt, comment } = closingOf(round, closings);
+  return {
+    closedAt: closedAt.toISOString(),
+    ...(comment !== null && { closingComment: comment }),
+    files: round.files.map((file) => toStaffFile(file, links)),
+  };
+}
 
 function assignedTo({ assigneeId }: Complaint, staffId: string): StaffComplaintItem['assigned'] {
   if (assigneeId === null) return 'NONE';
@@ -52,9 +81,12 @@ interface Place {
   readonly districtName: LocalizedName;
   readonly unitId: string | null;
 }
-/** What staff may read of a payload. A reopening keeps its text elsewhere. */
+/** What staff may read of a payload. */
 interface Payload {
   readonly comment?: string | null;
+  /** Of a rejection a code, of a reopening the words of the author. */
+  readonly reason?: string;
+  readonly changes?: readonly ModerationChange[];
   readonly cause?: StaffComplaintLogEntry['cause'];
   readonly evidenceMediaIds?: readonly string[];
   readonly from?: Place;
@@ -77,7 +109,7 @@ export function toLogView(
   units: UnitsById,
 ): StaffComplaintLogEntry {
   const { actor, action, fromStatus, toStatus, createdAt } = entry;
-  const { comment, cause, evidenceMediaIds, from, to } = payloadOf(entry);
+  const { comment, reason, changes, cause, evidenceMediaIds, from, to } = payloadOf(entry);
   const name = actor.type === 'STAFF' ? names.get(actor.id) : undefined;
   return {
     at: createdAt.toISOString(),
@@ -90,6 +122,8 @@ export function toLogView(
     // A rejection is final, so there is only one.
     ...(action === 'reject' &&
       rejection && { reason: { code: rejection.code, name: rejection.name } }),
+    ...(action === 'reopen' && reason !== undefined && { reopenReason: reason }),
+    ...(changes && { changes: [...changes] }),
     ...(from && to && toMoveView(from, to, units)),
     ...(evidenceMediaIds && { evidenceCount: evidenceMediaIds.length }),
     ...(cause && { cause }),

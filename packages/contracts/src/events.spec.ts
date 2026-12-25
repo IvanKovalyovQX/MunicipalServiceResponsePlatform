@@ -50,6 +50,7 @@ test.each([
   event('complaint.transferred.v1', place),
   event('complaint.rejected.v1', { ...place, reasonCode: 'SPAM' }),
   event('complaint.closed.v1', closed),
+  event('complaint.reopened.v1', closed),
 ])('accepts $type', (value) => {
   expect(parseEvent(value)).toEqual(value);
 });
@@ -87,6 +88,8 @@ test.each([
     'the evidence of a closing',
     event('complaint.closed.v1', { ...closed, evidenceMediaIds: [ID] }),
   ],
+  ['the reason of a reopening', event('complaint.reopened.v1', { ...closed, reason: 'text' })],
+  ['who reopened', event('complaint.reopened.v1', { ...closed, citizenId: ID })],
   ['text', 'a@example.test'],
   ['null', null],
 ])('AC-NFR-13: refuses %s without repeating the value', (_name, value) => {

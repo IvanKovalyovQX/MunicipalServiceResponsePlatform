@@ -58,3 +58,21 @@ test.each(PUBLIC)('AC-NFR-02, PRV-01: the public answer of %s is closed', (path)
     /author|citizen|resident|number|unit|assignee|due|deadline|sla|priority|moderation|version|comment|rejection|email/i;
   expect(names.filter((name) => forbidden.test(name))).toEqual([]);
 });
+
+test('stage1-moderation AC-37 HIS-07: a subscriber learns the reason of a rejection, and no more', () => {
+  const answer = api.paths['/me/followed-complaints/{id}']?.get?.responses['200'];
+  const objects = objectsOf(answer?.content?.['application/json']?.schema ?? {}, 'view');
+  const fields = Object.fromEntries(
+    objects.map(([place, { properties }]) => [place, Object.keys(properties ?? {}).toSorted()]),
+  );
+  expect(fields).toEqual({
+    view: ['category', 'createdAt', 'id', 'reason', 'rejectedAt', 'status', 'timeZone'],
+    'view.category': ['id', 'name'],
+    'view.category.name': ['en', 'uk'],
+    'view.reason': ['name'],
+    'view.reason.name': ['en', 'uk'],
+  });
+  for (const [place, { additionalProperties }] of objects) {
+    expect(additionalProperties, place).toBe(false);
+  }
+});

@@ -11,6 +11,7 @@ import {
 import type { AccountAction } from './api.ts';
 import type { Assignment } from './assignment.ts';
 import { formsOf, isUnsent, type ComplaintDraft } from './complaints/action-form.ts';
+import { isDecisionUnsent, type DecisionDraft } from './moderation/decision.ts';
 
 /** An approver's unfinished decision. */
 export interface RequestDraft {
@@ -29,9 +30,11 @@ export interface Work {
   readonly dialog?: StaffDialog;
   /** Unfinished actions, by complaint. */
   readonly complaints: Readonly<Record<string, ComplaintDraft>>;
+  /** Unfinished decisions about what the public sees, by complaint. */
+  readonly decisions: Readonly<Record<string, DecisionDraft>>;
 }
 
-const NOTHING: Work = { drafts: {}, complaints: {} };
+const NOTHING: Work = { drafts: {}, complaints: {}, decisions: {} };
 
 interface OwnedWork {
   readonly owner: string;
@@ -62,7 +65,8 @@ const filesOf = ({ complaints }: Work) =>
 /** IDs of the files in all unfinished closings. */
 export const filesIn = (work: Work): ReadonlySet<string | null> =>
   new Set(filesOf(work).flatMap((files) => files.current().map(({ id }) => id)));
-const hasUnsent = ({ complaints }: Work) => Object.values(complaints).some(isUnsent);
+const hasUnsent = ({ complaints, decisions }: Work) =>
+  Object.values(complaints).some(isUnsent) || Object.values(decisions).some(isDecisionUnsent);
 
 export const isUnfinished = (work: Work) =>
   work.dialog !== undefined || Object.keys(work.drafts).length > 0 || hasUnsent(work);

@@ -16,12 +16,18 @@ export interface StaffFilters {
   readonly unrouted?: boolean;
 }
 
+const scopeOf = (list: string, parts: readonly unknown[]) =>
+  `${list} ${createHash('sha256').update(JSON.stringify(parts)).digest('base64url')}`;
+
 /** Names a list for its cursor: another person, another access or another filter is another list. */
 export function staffListScope(staff: StaffMember, filters: StaffFilters): string {
   const { id, role, cityId, unitIds } = staff;
   const chosen = Object.entries(filters)
     .filter(([, value]) => value !== undefined)
     .sort(([one], [other]) => (one < other ? -1 : 1));
-  const parts = JSON.stringify([id, role, cityId, [...unitIds].sort(), chosen]);
-  return `staff ${createHash('sha256').update(parts).digest('base64url')}`;
+  return scopeOf('staff', [id, role, cityId, [...unitIds].sort(), chosen]);
 }
+
+/** The complaints that wait for a decision. */
+export const moderationScope = ({ id, cityId }: StaffMember): string =>
+  scopeOf('moderation', [id, cityId]);

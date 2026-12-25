@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, screen, mocked, spyOn, waitFor, within } from 'storybook/test';
-import { UnroutedPage } from './complaints-pages.tsx';
+import { ModerationPage, UnroutedPage } from './complaints-pages.tsx';
 import { controller, executor, platformAdmin, portalAdmin, texts } from './story-kit.tsx';
 import { EMPTY } from './complaints/action-form.ts';
 import { useWork, WorkProvider } from './work.tsx';
@@ -25,17 +25,18 @@ function LeftBehind({ children }: { children: ReactNode }) {
 }
 
 /** The routes themselves, with the check of the role that stands before a page. */
-function RoutesOnly() {
+function RoutesOnly({ path = '/complaints/unrouted' }: { path?: string }) {
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   );
   return (
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/complaints/unrouted']}>
+      <MemoryRouter initialEntries={[path]}>
         <WorkProvider>
           <LeftBehind>
             <Routes>
               <Route path="/complaints/unrouted" element={<UnroutedPage />} />
+              <Route path="/moderation" element={<ModerationPage />} />
             </Routes>
           </LeftBehind>
         </WorkProvider>
@@ -105,5 +106,31 @@ export const WorkOfAnotherPersonEnds: Story = {
     release();
     await screen.findByRole('heading', { name: texts(globals)('queue.unrouted') });
     await waitFor(() => expect(document.querySelector('[data-kept=false]')).not.toBeNull());
+  },
+};
+
+const asked = () => requested.filter((path) => path.endsWith('/staff/moderation'));
+const mayNotModerate = (me: StaffMe): Story => ({
+  args: { path: '/moderation' },
+  beforeEach: signedInAs(me),
+  play: async ({ globals }) => {
+    const t = texts(globals);
+    await expect(await screen.findByText(t('portal.noAccess.text'))).toBeVisible();
+    await expect(screen.queryByRole('link', { name: t('queue.label.moderation') })).toBeNull();
+    await expect(asked()).toEqual([]);
+  },
+});
+/** stage1-moderation AC-43 DF-1: only the portal admin decides. */
+export const ModerationAsExecutor = mayNotModerate(executor);
+export const ModerationAsController = mayNotModerate(controller);
+export const ModerationAsPlatformAdmin = mayNotModerate(platformAdmin);
+export const ModerationAsPortalAdmin: Story = {
+  args: { path: '/moderation' },
+  beforeEach: signedInAs(portalAdmin),
+  play: async ({ globals }) => {
+    const t = texts(globals);
+    await screen.findByRole('heading', { name: t('queue.label.moderation') });
+    await waitFor(() => expect(screen.getByText(t('moderation.empty'))).toBeVisible());
+    await expect(asked()).toHaveLength(1);
   },
 };

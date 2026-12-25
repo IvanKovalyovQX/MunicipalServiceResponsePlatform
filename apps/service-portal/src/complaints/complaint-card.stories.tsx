@@ -16,6 +16,7 @@ import {
   press,
   refuse,
   setLanguage,
+  staffFile,
   text as t,
   theirs,
   waiting,
@@ -73,7 +74,10 @@ export const Everything: Story = {
   args: { me: executor },
   beforeEach: prepare({
     ...{ ...mine, status: 'CLOSED', isPriority: true, districtId: east.id, log: LOG, actions: [] },
-    ...{ closedAt: '2027-01-02T11:00:00Z', evidence: [photo('#a7b77a'), video] },
+    ...{
+      closedAt: '2027-01-02T11:00:00Z',
+      evidence: [staffFile('proof', {}, photo('#a7b77a')), staffFile('film', {}, video)],
+    },
     closingComment: '333 / 3',
   }),
   play: async () => {
@@ -272,5 +276,75 @@ export const RefreshedOnRequest: Story = {
     await expect(screen.queryByText(TYPED)).toBeNull();
     // AC-NFR-03: the button that was pressed is gone.
     await expect(page().getByRole('heading', { level: 1 })).toHaveFocus();
+  },
+};
+
+const FIRST = '2026-12-22T10:00:00Z';
+const SECOND = '2026-12-24T10:00:00Z';
+const REOPENED: StaffComplaint = {
+  ...{ ...waiting, reopened: true, moderationStatus: 'TEXT_HIDDEN', moderationVersion: 2 },
+  earlierEvidence: [
+    {
+      ...{ closedAt: SECOND, closingComment: '444 / 4' },
+      files: [staffFile('new', {}, photo('#a7b77a'))],
+    },
+    {
+      ...{ closedAt: FIRST, closingComment: '333 / 3' },
+      files: [staffFile('old', { isHidden: true }, photo('#7c9a92')), staffFile('film', {}, video)],
+    },
+  ],
+  log: [
+    ...LOG.slice(0, 1),
+    {
+      ...{ at: '2026-12-23T10:00:00Z', action: 'reopen', actor: 'RESIDENT' },
+      ...{ fromStatus: 'CLOSED', toStatus: 'OPEN', reopenReason: '555 / 5' },
+    },
+    {
+      ...{ at: '2026-12-23T11:00:00Z', action: 'moderate', actor: 'STAFF', name: 'Petro Koval' },
+      ...{ toStatus: 'OPEN', comment: '666 / 6' },
+      changes: [
+        { target: 'TEXT', from: 'SHOWN', to: 'HIDDEN' },
+        { target: 'EVIDENCE', fileId: 'old', from: 'SHOWN', to: 'HIDDEN' },
+      ],
+    },
+  ],
+};
+/** stage1-moderation AC-51 AC-54 LIF-10 DF-14: read by an executor, who decides nothing. */
+export const Reopened: Story = {
+  args: { me: executor },
+  beforeEach: prepare(REOPENED),
+  play: async () => {
+    await heading();
+    const state = document.querySelector<HTMLElement>('[data-state]');
+    await expect(state).toHaveTextContent(t('reopening.mark'));
+    await expect(page().queryByRole('form', { name: t('moderation.title') })).toBeNull();
+    await expect(page().queryByRole('heading', { name: t('moderation.title') })).toBeNull();
+    const evidence = page().getByRole('heading', { name: t('visibility.earlier') }).parentElement!;
+    const rounds = within(evidence).getAllByRole('heading', { level: 3 });
+    await expect(rounds.map(({ textContent }) => textContent)).toEqual(
+      [SECOND, FIRST].map((time) => t('complaint.resolvedOn', { date: day(time) })),
+    );
+    const [second, first] = rounds.map(({ parentElement }) => parentElement);
+    await expect(second).toHaveTextContent('444 / 4');
+    await expect(second).not.toHaveTextContent(t('moderation.state.HIDDEN'));
+    await expect(first).toHaveTextContent('333 / 3');
+    const [old, film] = within(first!).getAllByRole('listitem');
+    await expect(old).toHaveTextContent(t('moderation.state.HIDDEN'));
+    await expect(film).not.toHaveTextContent(t('moderation.state.HIDDEN'));
+    const history = within(page().getByRole('list', { name: t('queue.label.history') }));
+    const [, reopen, decision] = history.getAllByRole('listitem');
+    await expect(reopen).toHaveTextContent(t('reopening.byResident'));
+    await expect(reopen).toHaveTextContent('555 / 5');
+    await expect(decision).toHaveTextContent(t('moderation.decision'));
+    await expect(decision).toHaveTextContent('Petro Koval');
+    await expect(decision).toHaveTextContent('666 / 6');
+    const [from, to] = [t('moderation.state.SHOWN'), t('moderation.state.HIDDEN')];
+    const file = [
+      ...[t('queue.label.evidence'), t('complaint.resolvedOn', { date: day(FIRST) })],
+      t('complaint.photo', { number: 1, total: 1 }),
+    ].join(' · ');
+    for (const name of [t('queue.label.description'), file]) {
+      await expect(decision).toHaveTextContent(t('moderation.change', { name, from, to }));
+    }
   },
 };

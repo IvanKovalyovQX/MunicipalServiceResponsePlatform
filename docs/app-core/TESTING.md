@@ -36,7 +36,7 @@ A parameterised test checks every combination, including the forbidden ones.
 | Rule | Points to check |
 |---|---|
 | 14-day deadline | 1 s before, exactly at the deadline (already overdue), 1 s after |
-| 7-day reopening window | 1 s before the end, exactly 7 days (still allowed), 1 s after |
+| 7-day reopening window | 1 s before the end stored at closing, exactly the end (still allowed), 1 s after; a setting changed after closing; a closing without a stored end |
 | Description | 9, 10, 2000, 2001 characters |
 | Photos | 0, 1, 5, 6 files; 10 MB and 10 MB + 1 byte |
 | Video | 0, 1, 2 files; 100 MB and 100 MB + 1 byte |
@@ -99,10 +99,12 @@ These tests run in a Docker Compose environment with real PostgreSQL, RabbitMQ a
 | API-19 | Subscribing to a complaint again does not create a duplicate | CMP-06 |
 | API-20 | Deleting an account unlinks its complaints from the resident | PRV-07 |
 | API-21 | The threshold alert is sent once until the figure returns to normal | ANL-05 |
+| API-22 | Nothing that the portal admin has not decided on is public; hidden text and files are in no public answer | PRV-02, PRV-04, PRV-06 |
+| API-23 | A subscriber sees only status, category, dates and reason of a rejected complaint; a guest cannot tell it from an unknown one | HIS-07, PRV-01 |
 
 ### Permission matrix
 
-A separate parameterised suite covers every role × every protected endpoint × own and other city or unit. The source is the role table in `REQUIREMENTS.md`. A new endpoint without a matrix entry breaks the build.
+A separate parameterised suite covers every role × every protected endpoint × own and other city or unit. The source is the role table in `REQUIREMENTS.md`. A new endpoint without a matrix entry breaks the build. Resident routes of a rejected complaint also have the target 'followed and rejected'.
 
 ### Rules
 
@@ -122,6 +124,7 @@ Every component in `packages/ui` and every composite block in the applications h
 | Complaint card | All statuses, awaiting moderation, priority, reopened |
 | Closing a complaint | No evidence (button disabled, reason visible), processing, ready, version conflict |
 | Queue | Loading, empty, with priority complaints, unrouted |
+| Moderation | Waiting list: loading, empty, processing. Decision: nothing chosen, processing, hiding evidence, somebody was faster |
 | Dashboard | Data, no data, threshold exceeded, stale data |
 | Boundary editor | View, draft, self-intersection, gap between districts |
 

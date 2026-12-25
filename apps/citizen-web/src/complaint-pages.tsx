@@ -4,6 +4,7 @@ import { Loaded, toLoadable } from '@msrp/ui/app';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useParams } from 'react-router';
+import { ApiError } from './api.ts';
 import { keys, usePaged, WITH_LINKS } from './complaint-data.ts';
 import {
   ComplaintScreen,
@@ -11,7 +12,8 @@ import {
   MyComplaintsScreen,
   SignInFirstScreen,
 } from './complaint-screens.tsx';
-import { api, useMe } from './session.tsx';
+import { Reopening, type ReopenPort } from './reopening.tsx';
+import { api, useMe, useSessionWatch } from './session.tsx';
 import { SitePage } from './site-header.tsx';
 
 function ForResident({ children }: { children: (me: Me) => ReactNode }) {
@@ -25,6 +27,9 @@ function ForResident({ children }: { children: (me: Me) => ReactNode }) {
     </SitePage>
   );
 }
+
+/** A complaint that is rejected leaves the public page at once (AC-52). */
+const GONE = { dropWhenGone: true };
 
 export const MyComplaintsPage = () => (
   <ForResident>{({ id }) => <MyComplaints key={id} residentId={id} />}</ForResident>
@@ -47,7 +52,24 @@ function MyComplaint({ residentId, id }: { residentId: string; id: string }) {
     queryKey: keys.ownPage(residentId, id),
     queryFn: ({ signal }) => api.getOwnComplaint(id, signal),
   });
-  return <MyComplaintScreen value={toLoadable(complaint)} />;
+  const queryClient = useQueryClient();
+  const watch = useSessionWatch();
+  const port: ReopenPort = {
+    reopen: (...request) => watch(() => api.reopen(...request)),
+    reread: async () => {
+      // Without this a failed read would give the old answer, as if nothing had changed.
+      const { data } = await complaint.refetch({ throwOnError: true });
+      // Lists and the public page show it as well.
+      void queryClient.invalidateQueries({ queryKey: ['complaints'], refetchType: 'none' });
+      return data;
+    },
+  };
+  return (
+    <MyComplaintScreen
+      value={toLoadable(complaint, GONE)}
+      reopening={(known) => <Reopening residentId={residentId} complaint={known} port={port} />}
+    />
+  );
 }
 
 export function ComplaintPage() {
@@ -66,9 +88,26 @@ export function ComplaintPage() {
     staleTime: 0,
     queryFn: ({ signal }) => api.getSubscription(id, signal),
   });
+  const isMissing = complaint.error instanceof ApiError && complaint.error.status === 404;
+  const followedKey = keys.followed(me?.id ?? '', id);
+  const followed = useQuery({
+    queryKey: followedKey,
+    enabled: Boolean(me) && isMissing,
+    staleTime: 0,
+    queryFn: ({ signal }) => api.getFollowedComplaint(id, signal),
+  });
   return (
     <ComplaintScreen
-      value={toLoadable(complaint)}
+      followed={me ? toLoadable(followed, GONE) : null}
+      isGuest={me === null}
+      onLeave={async () => {
+        await api.setSubscribed(id, false);
+        // Asked again from the beginning: a refusal alone would leave the old answer here.
+        await queryClient.resetQueries({ queryKey: followedKey });
+        // The button that was pressed is gone together with the view.
+        document.querySelector<HTMLElement>('main h1')?.focus();
+      }}
+      value={toLoadable(complaint, GONE)}
       subscription={me ? toLoadable(subscription) : null}
       onJoin={async (subscribed) => {
         await api.setSubscribed(id, subscribed);

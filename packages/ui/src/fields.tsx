@@ -218,17 +218,25 @@ export interface RadioGroupProps extends FieldProps {
   readonly options: readonly RadioOption[];
   /** Empty while nothing is chosen. */
   readonly value: string;
+  /** Not possible now. The page says why. */
+  readonly disabled?: boolean;
+  /** Short options beside each other. */
+  readonly inline?: boolean;
   readonly onChange: (value: string) => void;
 }
 
 export function RadioGroup(props: RadioGroupProps) {
-  const { label, hint, error, name, options, value, onChange } = props;
+  const { label, hint, error, name, options, value, disabled, inline = false, onChange } = props;
   const { id, control } = useField(props);
   return (
-    <fieldset className={styles.group} aria-describedby={control['aria-describedby']}>
+    <fieldset
+      className={styles.group}
+      disabled={disabled}
+      aria-describedby={control['aria-describedby']}
+    >
       <legend>{label}</legend>
       <Notes id={id} hint={hint} error={error} />
-      <div className={styles.choices}>
+      <div className={inline ? styles.inline : styles.choices}>
         {options.map(({ value: option, label: text, note }, index) => (
           <label key={option} className={styles.check}>
             <input

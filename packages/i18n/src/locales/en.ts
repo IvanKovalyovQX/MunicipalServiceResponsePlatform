@@ -1,5 +1,6 @@
 import { enComplaint, enReport } from './en-complaint.ts';
 import { enObject, enSearch } from './en-map.ts';
+import { enModeration, enReopening, enVisibility } from './en-moderation.ts';
 import { enPortal } from './en-portal.ts';
 import { enQueue } from './en-queue.ts';
 import type { uk } from './uk.ts';
@@ -137,4 +138,7 @@ export const en: typeof uk = {
   },
   portal: enPortal,
   queue: enQueue,
+  moderation: enModeration,
+  reopening: enReopening,
+  visibility: enVisibility,
 };

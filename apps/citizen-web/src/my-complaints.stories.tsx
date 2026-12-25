@@ -1,12 +1,15 @@
 import {
   closedItem,
+  earlierRounds,
   failedItem,
   ownItem,
   ownPage,
   page,
+  photo,
   ready,
   rejectedItem,
   rejectedPage,
+  reopenedPage,
   resolvedPage,
   TYPED,
   UNBROKEN,
@@ -141,5 +144,70 @@ export const NotFound: Story = {
   render: () => <MyComplaintScreen value={failure(404, 'NOT_FOUND')} />,
   play: async () => {
     await expect(main().getByRole('alert')).toHaveTextContent(t('complaint.notFound'));
+  },
+};
+
+/** stage1-moderation AC-48 D-12 PRV-04: only the author is told, and never why. */
+export const HiddenParts: Story = {
+  render: () => (
+    <MyComplaintScreen
+      value={ready({
+        ...{ ...resolvedPage, descriptionHidden: true },
+        files: [
+          { ...photo(), status: 'READY', isHidden: true },
+          { ...photo('#a7b77a'), status: 'READY' },
+        ],
+        evidence: [{ ...photo(), isHidden: true }, photo('#a7b77a')],
+      })}
+    />
+  ),
+  play: async () => {
+    const mark = t('visibility.notPublic');
+    await expect(main().getByText(TYPED)).toBeVisible();
+    await expect(main().getAllByText(mark)).toHaveLength(3);
+    for (const name of [t('report.files'), t('complaint.evidence')]) {
+      const [hidden, shown] = within(main().getByRole('list', { name })).getAllByRole('listitem');
+      await expect(within(hidden!).getByRole('img')).toBeVisible();
+      await expect(hidden).toHaveTextContent(mark);
+      await expect(shown).not.toHaveTextContent(mark);
+    }
+  },
+};
+/** AC-51 LIF-10: with the comments of the staff and the own reasons. */
+export const Reopened: Story = {
+  render: () => <MyComplaintScreen value={ready(reopenedPage)} />,
+  play: async () => {
+    const section = main().getByRole('heading', { name: t('visibility.earlier') }).parentElement!;
+    const rounds = within(section)
+      .getAllByRole('heading', { level: 3 })
+      .map(({ parentElement }) => parentElement);
+    await expect(rounds).toHaveLength(2);
+    for (const [index, { closingComment, reopenReason }] of earlierRounds.entries()) {
+      if (closingComment) await expect(rounds[index]).toHaveTextContent(closingComment);
+      await expect(rounds[index]).toHaveTextContent(t('reopening.reason'));
+      await expect(rounds[index]).toHaveTextContent(reopenReason!);
+    }
+    await expect(rounds[1]).not.toHaveTextContent(t('complaint.comment'));
+  },
+};
+/** AC-53 DF-18: to the object, and to nowhere while the city is switched off. */
+export const ObjectLink: Story = {
+  render: () => <MyComplaintScreen value={ready(ownPage)} />,
+  play: async ({ globals }) => {
+    const name = ownPage.object.title[globals.locale === 'en' ? 'en' : 'uk'];
+    const href = main()
+      .getByRole('link', { name: new RegExp(name) })
+      .getAttribute('href');
+    await expect(href).toContain('house');
+  },
+};
+export const ObjectWithoutLink: Story = {
+  render: () => (
+    <MyComplaintScreen value={ready({ ...ownPage, districtId: undefined, objectId: undefined })} />
+  ),
+  play: async ({ globals }) => {
+    const name = ownPage.object.title[globals.locale === 'en' ? 'en' : 'uk'];
+    await expect(main().getByText(new RegExp(name))).toBeVisible();
+    await expect(main().queryByRole('link', { name: new RegExp(name) })).toBeNull();
   },
 };

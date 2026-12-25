@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { Harness, resident, TEXT, type Instance } from '../harness.ts';
+import { Prepared } from '../prepared.ts';
 
 let h: Harness;
 let service: Instance;
@@ -38,4 +39,22 @@ test('AC-54 invariant 7, LIF-10: the log only grows, and never names a resident'
   expect(stored).not.toContain(TEXT);
   await pool.query(insert, [id, 'STAFF', randomUUID()]);
   expect(await read()).toHaveLength(4);
+});
+
+test('AC-40 invariant 7: a decision and a reopening stay in the log as they are', async () => {
+  const given = new Prepared(h, service);
+  const { id, author } = await given.shown(given.c());
+  await h.reopened(service, author, id);
+  const { log } = await h.trace(id);
+  const { pool } = service.service;
+  for (const action of ['moderate', 'reopen']) {
+    expect(log.filter((entry) => entry.action === action)).toHaveLength(1);
+    const where = 'WHERE complaint_id = $1 AND action = $2';
+    const update = `UPDATE complaint_log SET payload = '{}' ${where}`;
+    await expect(pool.query(update, [id, action])).rejects.toThrow('append-only');
+    const remove = `DELETE FROM complaint_log ${where}`;
+    await expect(pool.query(remove, [id, action])).rejects.toThrow('append-only');
+  }
+  expect((await h.trace(id)).log).toEqual(log);
+  expect(JSON.stringify(log)).not.toContain(author.accountId);
 });

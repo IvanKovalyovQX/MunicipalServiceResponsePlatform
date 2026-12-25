@@ -9,7 +9,9 @@ import {
   StatusBadge,
   useObjectName,
 } from './complaint-parts.tsx';
+import { EarlierEvidence } from './earlier-evidence.tsx';
 import { MediaGallery, type ShownFile } from './media-gallery.tsx';
+import { ContentNotes, EvidenceNote } from './public-notes.tsx';
 import styles from './complaints.module.css';
 
 interface ViewProps {
@@ -28,7 +30,10 @@ export function ComplaintView({ complaint, objectLink, children }: ViewProps) {
   const { status, category, object, evidence, filesUnavailable } = complaint;
   const name = nameOf(object);
   const own = 'number' in complaint ? complaint : null;
+  const notShown = 'number' in complaint ? undefined : complaint.notShown;
   const files: readonly ShownFile[] = complaint.files;
+  /** Only the author sees what is hidden, and is told so. */
+  const hiddenMark = own ? t('visibility.notPublic') : undefined;
   return (
     <div className={styles.block}>
       <StatusBadge status={status} />
@@ -47,20 +52,28 @@ export function ComplaintView({ complaint, objectLink, children }: ViewProps) {
         </>
       )}
       {children}
-      {complaint.description === undefined ? (
+      {complaint.description !== undefined && <Description text={complaint.description} />}
+      {own?.descriptionHidden && <p className={styles.mark}>{hiddenMark}</p>}
+      {complaint.description === undefined && !notShown?.content && (
         <p className={styles.note}>{t('complaint.hiddenText')}</p>
-      ) : (
-        <Description text={complaint.description} />
       )}
+      <ContentNotes notShown={notShown} />
       {own && <FailedFilesNote failed={own.failedFiles} />}
-      <MediaGallery label={t('report.files')} files={files} />
+      <MediaGallery label={t('report.files')} files={files} hiddenMark={hiddenMark} />
       {(evidence.length > 0 || own?.closingComment) && (
         <section className={styles.block}>
           <h2>{t('complaint.evidence')}</h2>
           {own?.closingComment && <Comment text={own.closingComment} />}
-          <MediaGallery label={t('complaint.evidence')} files={evidence} />
+          <MediaGallery label={t('complaint.evidence')} files={evidence} hiddenMark={hiddenMark} />
         </section>
       )}
+      <EarlierEvidence
+        rounds={complaint.earlierEvidence}
+        closedAt={complaint.closedAt}
+        timeZone={complaint.timeZone}
+        hiddenMark={hiddenMark}
+      />
+      <EvidenceNote notShown={notShown} />
       {filesUnavailable && <p role="status">{t('complaint.filesUnavailable')}</p>}
     </div>
   );

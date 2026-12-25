@@ -6,10 +6,10 @@ const LISTS = ['/complaints', '/complaints/unrouted'] as const;
 test.each([
   ['EXECUTOR', ['/', '/complaints']],
   ['CONTROLLER', ['/', ...LISTS]],
-  ['PORTAL_ADMIN', ['/', ...LISTS, '/requests', '/staff']],
+  ['PORTAL_ADMIN', ['/', ...LISTS, '/moderation', '/requests', '/staff']],
   ['PLATFORM_ADMIN', ['/', ...LISTS, '/requests', '/staff']],
 ] as const)(
-  'stage1-sign-in AC-63, stage1-queue AC-48 ROLE-01: %s sees and opens only its sections',
+  'stage1-sign-in AC-63, stage1-queue AC-48, stage1-moderation AC-43 ROLE-01: %s sees and opens only its sections',
   (role, paths) => {
     expect(menuFor(role)).toEqual(paths);
     for (const path of PORTAL_PATHS) {
@@ -31,6 +31,8 @@ test.each([
   ['/requests', '/requests'],
   ['/staff', '/staff'],
   ['/staff?x=1', '/staff'],
+  ['/moderation', '/moderation'],
+  ['/moderation/x', '/'],
   ['/complaints?status=OPEN&mine=true', '/complaints?status=OPEN&mine=true'],
   ['/complaints/unrouted?from=2026-12-01', '/complaints/unrouted?from=2026-12-01'],
   [`/complaints/${CARD}`, `/complaints/${CARD}`],

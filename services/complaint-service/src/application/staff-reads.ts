@@ -1,20 +1,22 @@
 import type { StaffComplaint, StaffComplaintPage, StaffComplaintUnits } from '@msrp/contracts';
+import { closingsOf } from '../domain/closings.ts';
 import type { Complaint } from '../domain/complaint.ts';
-import { decodePosition, encodePosition } from '../domain/history-cursor.ts';
 import { localDayOf } from '../domain/local-day.ts';
-import { allowedActions, canSee, type StaffMember } from '../domain/staff-access.ts';
+import { allowedActions, canModerate, canSee, type StaffMember } from '../domain/staff-access.ts';
 import { staffListScope, type StaffFilters } from '../domain/staff-cursor.ts';
 import { authorFiles } from '../domain/visibility.ts';
 import type { ListRequest } from './complaint-reads.ts';
-import { toFileView, toOwnFileView } from './complaint-view.ts';
 import { readLinks } from './file-links.ts';
 import { logError } from './log.ts';
+import { readPageOf } from './page.ts';
 import { CALL_MS, OutageError, type Catalog, type Identity, type Media } from './ports.ts';
 import { badRequest, notFound, upstreamDown } from './problems.ts';
 import type { StaffReadStore } from './staff-store.ts';
 import {
   toLogView,
+  toStaffFile,
   toStaffItem,
+  toStaffRound,
   toUnitView,
   unitsIn,
   type NamesById,
@@ -38,20 +40,18 @@ export class StaffReads {
   async list(
     staff: StaffMember,
     filters: StaffFilters,
-    { cursor, limit }: ListRequest,
+    request: ListRequest,
   ): Promise<StaffComplaintPage> {
     const scope = staffListScope(staff, filters);
-    const after = cursor === null ? null : decodePosition(scope, cursor);
-    if (cursor !== null && !after) throw badRequest('cursor is not valid');
-    const days = await this.daysOf(filters, filters.cityId ?? staff.cityId);
-    const found = await this.options.store.list({ staff, filters, ...days, after, limit });
-    const items = found.slice(0, limit);
-    const last = found.length > limit ? items.at(-1) : undefined;
+    const { items, nextCursor } = await readPageOf(scope, request, positionOf, async (page) => {
+      const days = await this.daysOf(filters, filters.cityId ?? staff.cityId);
+      return this.options.store.list({ staff, filters, ...days, ...page });
+    });
     const routed = items.filter(({ unitId }) => unitId !== null);
     const { units, unitsUnavailable } = await this.readUnits(routed.map(({ cityId }) => cityId));
     return {
       items: items.map((complaint) => toStaffItem(complaint, staff.id, units)),
-      nextCursor: last ? encodePosition(scope, positionOf(last)) : null,
+      nextCursor,
       unitsUnavailable,
     };
   }
@@ -77,13 +77,15 @@ export class StaffReads {
     // The same answer for both, so that it tells nothing about other units and cities (T-8).
     if (!found || !canSee(staff, found.complaint)) throw notFound();
     const { complaint, files: all, log, subscriberCount } = found;
-    const { files, evidence } = authorFiles(complaint, all);
+    const { files, evidence, earlier } = authorFiles(complaint, all);
+    const linked = [...files, ...evidence, ...earlier.flatMap((round) => round.files)];
+    const closings = closingsOf(log);
     const { assigneeId, unitId, rejection, closingComment } = complaint;
     const people = log.flatMap(({ actor }) => (actor.type === 'STAFF' ? [actor.id] : []));
     const hasUnits = unitId !== null || unitsIn(log).length > 0;
     const [{ links, filesUnavailable }, { names, namesUnavailable }, { units, unitsUnavailable }] =
       await Promise.all([
-        readLinks(media, id, [...files, ...evidence]),
+        readLinks(media, id, linked),
         this.readNames(assigneeId === null ? people : [...people, assigneeId]),
         this.readUnits(hasUnits ? [complaint.cityId] : []),
       ]);
@@ -93,10 +95,13 @@ export class StaffReads {
       unit: toUnitView(unitId, units),
       objectId: complaint.objectId,
       moderationStatus: complaint.moderationStatus,
+      moderationVersion: complaint.moderationVersion,
+      canModerate: canModerate(staff, complaint),
       description: complaint.description,
       subscriberCount,
-      files: files.map((file) => toOwnFileView(file, links)),
-      evidence: evidence.map((file) => toFileView(file, links)),
+      files: files.map((file) => toStaffFile(file, links)),
+      evidence: evidence.map((file) => toStaffFile(file, links)),
+      earlierEvidence: earlier.map((round) => toStaffRound(round, closings, links)),
       ...(closingComment !== null && { closingComment }),
       ...(rejection && {
         rejection: {

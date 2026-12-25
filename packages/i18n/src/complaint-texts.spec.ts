@@ -45,6 +45,13 @@ test.each([
     atLeast: 25,
     used: ({ queue }: Translation) => texts(queue),
   },
+  {
+    name: 'stage1-moderation AC-NFR-06 NFR-01',
+    rows: approvedTexts('stage1-moderation', '### 4.10', '## 5.'),
+    atLeast: 20,
+    used: ({ moderation, reopening, visibility }: Translation) =>
+      texts({ moderation, reopening, visibility }),
+  },
 ])('$name: the interface has exactly the approved texts', ({ rows, atLeast, used }) => {
   const en = used(resources.en.translation);
   const uk = used(resources.uk.translation);

@@ -87,7 +87,9 @@ export const Controller: Story = {
 export const PortalAdmin: Story = {
   args: { me: portalAdmin },
   play: async ({ canvasElement }) => {
-    await expect(menuOf(canvasElement)).toEqual(['/', ...LISTS, '/requests', '/staff']);
+    await expect(menuOf(canvasElement)).toEqual([
+      ...['/', ...LISTS, '/moderation', '/requests', '/staff'],
+    ]);
   },
 };
 /** AC-39: no city. */

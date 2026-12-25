@@ -20,7 +20,7 @@ import type { Settings } from '../../src/settings.ts';
 import { buildComplaintService, startComplaintService } from '../../src/start.ts';
 import { ComplaintFixture } from '../fixture/complaint-fixture.ts';
 import { ChildService } from './child.ts';
-import { Client, content, GATEWAY_TOKEN, type StaffActorInTest } from './client.ts';
+import { Client, content, GATEWAY_TOKEN, REASON, type StaffActorInTest } from './client.ts';
 import type { StaffAction } from '../../src/domain/staff-access.ts';
 import { CatalogStandIn, CITY_A, GeoStandIn, IdentityStandIn } from './stand-ins.ts';
 
@@ -73,6 +73,8 @@ export interface Trace {
     readonly payload: Record<string, unknown>;
   }[];
   readonly events: readonly { readonly type: string; readonly payload: Record<string, unknown> }[];
+  /** By their IDs. */
+  readonly files: readonly Record<string, unknown>[];
 }
 
 export const event = <Type extends EventType>(type: Type, data: EventData[Type]) => ({
@@ -207,7 +209,7 @@ export class Harness {
     });
   /** Everything about one complaint. Equal before and after means that nothing has happened. */
   async trace(id: string): Promise<Trace> {
-    const [[complaint], log, events] = await Promise.all([
+    const [[complaint], log, events, files] = await Promise.all([
       this.rows('SELECT * FROM complaint WHERE id = $1', [id]),
       this.rows<Trace['log'][number]>(
         `SELECT action, actor_type, actor_id, from_status, to_status, payload FROM complaint_log
@@ -219,9 +221,10 @@ export class Harness {
          ORDER BY occurred_at`,
         [id],
       ),
+      this.rows('SELECT * FROM complaint_media WHERE complaint_id = $1 ORDER BY media_id', [id]),
     ]);
     if (!complaint) throw new Error('No such complaint');
-    return { complaint, log, events };
+    return { complaint, log, events, files };
   }
   version = async (id: string) => (await this.trace(id)).complaint.version as number;
   /** With the present version, unless the body has one. */
@@ -232,6 +235,43 @@ export class Harness {
   async done(...args: Parameters<Harness['act']>): Promise<void> {
     const { status, body } = await this.act(...args);
     if (status !== 200) throw new Error(`${args[3]}: ${status} ${JSON.stringify(body)}`);
+  }
+  moderationVersion = async (id: string) =>
+    (await this.trace(id)).complaint.moderation_version as number;
+  /** With the present version, unless the body has one. */
+  async decide(client: Client, admin: Actor, id: string, body: object) {
+    const moderationVersion = await this.moderationVersion(id);
+    return client.moderate(admin, id, { moderationVersion, ...body });
+  }
+  /** A step of the preparation. */
+  async decided(...args: Parameters<Harness['decide']>): Promise<void> {
+    const { status, body } = await this.decide(...args);
+    if (status !== 200) throw new Error(`Decision: ${status} ${JSON.stringify(body)}`);
+  }
+  /** The text and every ready file of the resident. */
+  async showAll(id: string): Promise<{ text: 'SHOW'; files: { id: string; hidden: false }[] }> {
+    const rows = await this.rows<{ media_id: string }>(
+      `SELECT media_id FROM complaint_media
+       WHERE complaint_id = $1 AND kind = 'REPORT' AND status = 'READY' ORDER BY position`,
+      [id],
+    );
+    return { text: 'SHOW', files: rows.map((row) => ({ id: row.media_id, hidden: false })) };
+  }
+  /** With the present version, unless the body has one. */
+  async reopen(client: Client, author: Actor, id: string, body: object = {}) {
+    return client.reopen(author, id, { version: await this.version(id), reason: REASON, ...body });
+  }
+  /** A step of the preparation. */
+  async reopened(...args: Parameters<Harness['reopen']>): Promise<void> {
+    const { status, body } = await this.reopen(...args);
+    if (status !== 200) throw new Error(`Reopening: ${status} ${JSON.stringify(body)}`);
+  }
+  /** Taken and closed with one new photo through the routes. The ID of the photo. */
+  async closed(client: Client, person: Actor, id: string, body: object = {}): Promise<string> {
+    const photo = await this.photo(person);
+    await this.done(client, person, id, 'take');
+    await this.done(client, person, id, 'close', { evidenceMediaIds: [photo], ...body });
+    return photo;
   }
   /** A new complaint that this person has taken. */
   async taken(client: Client, person: Actor, over: Parameters<typeof content>[1] = {}) {
