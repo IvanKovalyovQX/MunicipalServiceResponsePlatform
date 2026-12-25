@@ -110,6 +110,15 @@ export interface MediaStore {
   add(media: NewMedia, now: Date): Promise<number | 'ERASED' | null>;
   /** Only the caller's own file that was not removed. */
   findOwn(owner: Owner, id: string): Promise<Media | null>;
+  /**
+   * The caller's files that are not attached and not expired, newest first, one more than `limit`
+   * when more follow. Null when `afterId` is not a file of the caller.
+   */
+  findUnattached(
+    owner: Owner,
+    page: { readonly afterId: string | null; readonly limit: number },
+    now: Date,
+  ): Promise<Media[] | null>;
   /** Null for a file that is not there any more. */
   complete(owner: Owner, id: string, now: Date): Promise<Media | null>;
   remove(owner: Owner, id: string, now: Date): Promise<'REMOVED' | 'ATTACHED' | 'NOT_FOUND'>;

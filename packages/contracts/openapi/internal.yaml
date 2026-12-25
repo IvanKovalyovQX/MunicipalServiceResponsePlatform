@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP internal API
-  version: 0.3.0
+  version: 0.4.0
   description: Calls between services. api-gateway never routes these paths.
 security: [{ serviceToken: [] }]
 paths:
@@ -64,6 +64,23 @@ paths:
         '200':
           description: The settings of the city
           content: { application/json: { schema: { $ref: '#/components/schemas/FileLimits' } } }
+        '401': { description: No valid service credential }
+        '404': { description: Unknown city }
+        '503': { description: The settings of the city are not known }
+  /internal/cities/{cityId}/submission-rules:
+    get:
+      operationId: getSubmissionRules
+      summary: What a new complaint needs to know about its city, category and district. Called by complaint-service
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: categoryId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: districtId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The current settings and the route
+          content:
+            { application/json: { schema: { $ref: '#/components/schemas/SubmissionRules' } } }
+        '400': { description: The request is not valid }
         '401': { description: No valid service credential }
         '404': { description: Unknown city }
         '503': { description: The settings of the city are not known }
@@ -152,6 +169,55 @@ components:
         maxPhotoBytes: { type: integer }
         maxVideos: { type: integer }
         maxVideoBytes: { type: integer }
+    LocalizedText:
+      type: object
+      additionalProperties: false
+      required: [uk, en]
+      properties:
+        uk: { type: string }
+        en: { type: string }
+    SubmissionRules:
+      type: object
+      additionalProperties: false
+      required:
+        - category
+        - unitId
+        - resolutionHours
+        - reopenWindowHours
+        - complaintsPerDay
+        - maxPhotos
+        - maxVideos
+        - rejectionReasons
+      properties:
+        category:
+          description: Null when it is unknown or of another city
+          oneOf: [{ $ref: '#/components/schemas/RoutedCategory' }, { type: 'null' }]
+        unitId:
+          description: Null when there is no route or its unit is not active
+          type: [string, 'null']
+          format: uuid
+        resolutionHours: { type: integer }
+        reopenWindowHours: { type: integer }
+        complaintsPerDay: { type: integer }
+        maxPhotos: { type: integer }
+        maxVideos: { type: integer }
+        rejectionReasons:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [code, name]
+            properties:
+              code: { type: string }
+              name: { $ref: '#/components/schemas/LocalizedText' }
+    RoutedCategory:
+      type: object
+      additionalProperties: false
+      required: [id, name, enabled]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        enabled: { description: New complaints can use it, type: boolean }
     MediaPurpose:
       type: string
       enum: [REPORT, EVIDENCE]

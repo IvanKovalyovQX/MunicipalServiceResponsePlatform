@@ -1,7 +1,7 @@
 import { CITY_A } from '../fixtures/people.ts';
 import type { Method } from '../fixtures/visitor.ts';
 
-/** Transcribed from section 5.10 of the sign-in and 4.1 of the media specification, not from the code. */
+/** Transcribed from section 5.10 of the sign-in and 4.1 of the media and complaints specifications, not from the code. */
 export type Actor =
   'guest' | 'resident' | 'executor' | 'controller' | 'portalAdmin' | 'platformAdmin';
 export type Target =
@@ -11,7 +11,10 @@ export type Target =
   | 'platform admin'
   | 'self'
   | 'own file'
-  | 'other file';
+  | 'other file'
+  | 'new complaint'
+  | 'own complaint'
+  | 'other complaint';
 
 /** `ok`: not refused for lack of permission. `TOKEN_INVALID`: only a challenge cookie opens it. */
 export type Verdict = 'ok' | 401 | 403 | 404 | 'TOKEN_INVALID';
@@ -47,15 +50,23 @@ const OF_RESIDENT = {
 };
 const OF_STAFF = { 'own file': EXECUTOR, 'other file': { ...EXECUTOR, executor: 404 as const } };
 
+const OF_AUTHOR = {
+  'own complaint': RESIDENT.any,
+  'other complaint': { ...RESIDENT.any, resident: 404 as const },
+};
+const OF_ANYBODY = { 'other complaint': RESIDENT.any };
+
 export interface Operation {
   readonly method: Method;
   readonly path: string;
   readonly body?: object;
+  /** The only status of an allowed call. */
+  readonly success?: number;
   readonly rows: Partial<Record<Target | 'any', Row>>;
 }
-const op = (route: string, rows: Operation['rows'], body?: object): Operation => {
+const op = (route: string, rows: Operation['rows'], body?: object, success?: number): Operation => {
   const [method = '', path = ''] = route.split(' ');
-  return { method: method as Method, path, body, rows };
+  return { method: method as Method, path, body, rows, success };
 };
 const LOCALE = { locale: 'uk' };
 
@@ -64,10 +75,12 @@ export const MATRIX: readonly Operation[] = [
   op('GET /cities/{cityId}/districts', PUBLIC),
   op('GET /cities/{cityId}/units', PUBLIC),
   op('GET /cities/{cityId}/categories', PUBLIC),
+  op('GET /cities/{cityId}/limits', PUBLIC, undefined, 200),
   op('GET /objects/search', PUBLIC),
   op('GET /objects/{id}', PUBLIC),
   op('GET /objects/{id}/segments', PUBLIC),
   op('GET /objects/{id}/nearby', PUBLIC),
+  op('GET /objects/{id}/complaints', PUBLIC, undefined, 200),
   op('GET /auth/providers', PUBLIC),
   op('POST /auth/register', PUBLIC),
   op('POST /auth/email/confirm', PUBLIC),
@@ -104,6 +117,16 @@ export const MATRIX: readonly Operation[] = [
     cityId: CITY_A,
   }),
   op('POST /staff/accounts/{id}/2fa-reset', ON_ACCOUNT),
+  op('GET /complaints/{id}', { 'other complaint': everyone('ok') }, undefined, 200),
+  op('POST /complaints', { 'new complaint': RESIDENT.any }, undefined, 201),
+  op('GET /complaints/{id}/subscription', OF_ANYBODY, undefined, 200),
+  op('PUT /complaints/{id}/subscription', OF_ANYBODY, undefined, 204),
+  op('DELETE /complaints/{id}/subscription', OF_ANYBODY, undefined, 204),
+  op('GET /me/complaints', RESIDENT, undefined, 200),
+  op('GET /me/complaints/{id}', OF_AUTHOR, undefined, 200),
+  op('GET /me/similar-complaints', RESIDENT, undefined, 200),
+  op('GET /media', RESIDENT, undefined, 200),
+  op('GET /staff/media', { any: EXECUTOR }, undefined, 200),
   op('POST /media/uploads', RESIDENT, { kind: 'PHOTO', size: 1000, cityId: CITY_A }),
   op('POST /media/{id}/complete', OF_RESIDENT),
   op('GET /media/{id}', OF_RESIDENT),

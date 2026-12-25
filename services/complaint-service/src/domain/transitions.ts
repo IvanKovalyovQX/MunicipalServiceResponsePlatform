@@ -1,8 +1,10 @@
 import {
   isOverdue,
+  toLogActor,
   type Actor,
   type Complaint,
   type ComplaintStatus,
+  type LogActor,
   type MediaFile,
 } from './complaint.ts';
 import { DomainError } from './errors.ts';
@@ -28,9 +30,10 @@ export type Action = Command['action'];
 /** A line of the complaint log. The payload can hold comments, so it is never sent in events. */
 export interface LogEntry {
   readonly complaintId: string;
-  readonly actor: Actor;
-  readonly action: Action | 'overdue';
-  readonly fromStatus: ComplaintStatus;
+  readonly actor: LogActor;
+  readonly action: Action | 'submit' | 'overdue';
+  /** Null for a new complaint. */
+  readonly fromStatus: ComplaintStatus | null;
   readonly toStatus: ComplaintStatus;
   readonly payload: Readonly<Record<string, unknown>>;
   readonly createdAt: Date;
@@ -112,12 +115,13 @@ function applyCommand(
     }
     case 'reject': {
       requireStaff(actor);
-      const { reason } = command;
       const comment = requireText(command.comment, 'comment');
-      if (!settings.rejectionReasons.includes(reason)) {
-        throw new DomainError('VALIDATION_FAILED', 'unknown rejection reason');
-      }
-      return { fields: { assigneeId: null }, payload: { reason, comment } };
+      const reason = settings.rejectionReasons.find(({ code }) => code === command.reason);
+      if (!reason) throw new DomainError('VALIDATION_FAILED', 'unknown rejection reason');
+      return {
+        fields: { assigneeId: null, rejection: { ...reason, comment } },
+        payload: { reason: reason.code, comment },
+      };
     }
     case 'close': {
       const staffId = requireAssignee(complaint, actor);
@@ -129,7 +133,7 @@ function applyCommand(
       assertMediaCount(evidence, settings);
       const resolutionNo = complaint.resolutionNo + 1;
       return {
-        fields: { closedAt: now, resolutionNo },
+        fields: { closedAt: now, resolutionNo, closingComment: comment?.trim() || null },
         payload: { resolutionNo, evidenceMediaIds: evidence.map(({ id }) => id), comment },
       };
     }
@@ -146,6 +150,7 @@ function applyCommand(
         fields: {
           assigneeId: null,
           closedAt: null,
+          closingComment: null,
           isPriority: false,
           slaStartedAt: now,
           dueAt: addHours(now, settings.resolutionHours),
@@ -178,7 +183,7 @@ export function transition(
     complaint: { ...complaint, ...fields, status, version: complaint.version + 1 },
     log: {
       complaintId: complaint.id,
-      actor: context.actor,
+      actor: toLogActor(context.actor),
       action: command.action,
       fromStatus: complaint.status,
       toStatus: status,

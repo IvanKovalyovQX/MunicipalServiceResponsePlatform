@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { MediaItem, MediaKind, UploadTicket } from '@msrp/contracts';
+import type { MediaItem, MediaKind, UnattachedMediaPage, UploadTicket } from '@msrp/contracts';
 import type { FileLimits } from '@msrp/contracts/internal';
-import type { Clock } from '@msrp/service-kit';
+import { ProblemError, toApiPage, type Clock, type PageRequest } from '@msrp/service-kit';
 import { effectiveLimit } from '../domain/limits.ts';
 import { after, LINK_SECONDS, UPLOAD_MS, type Media, type Owner } from '../domain/media.ts';
 import type { Discard } from './discard.ts';
@@ -69,6 +69,21 @@ export class Uploads {
     const media = await this.options.store.findOwn(owner, id);
     if (!media) throw notFound();
     return this.toItem(media);
+  }
+
+  /** DF-11: everything that a person can still use or remove, in every state. */
+  async list(owner: Owner, page: PageRequest): Promise<UnattachedMediaPage> {
+    const { store, clock } = this.options;
+    const found = await store.findUnattached(owner, page, clock.now());
+    if (!found) {
+      throw new ProblemError(400, 'VALIDATION_FAILED', 'Invalid request', 'cursor is not valid');
+    }
+    const { items, nextCursor } = toApiPage(found, page.limit);
+    const files = items.map(async (media) => ({
+      ...(await this.toItem(media)),
+      cityId: media.cityId,
+    }));
+    return { items: await Promise.all(files), nextCursor };
   }
 
   async remove(owner: Owner, id: string): Promise<void> {

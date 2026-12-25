@@ -1,11 +1,9 @@
 /** Creates missing databases. Works on a new volume and on one from an earlier version. */
 import { execFileSync } from 'node:child_process';
 
-const DATABASES = ['geo', 'identity', 'notification', 'catalog', 'media'].flatMap((name) => [
-  name,
-  `${name}_test`,
-  `${name}_api`,
-]);
+const DATABASES = ['geo', 'identity', 'notification', 'catalog', 'media', 'complaint'].flatMap(
+  (name) => [name, `${name}_test`, `${name}_api`],
+);
 const root = new URL('../', import.meta.url);
 
 /** @param {string} sql */

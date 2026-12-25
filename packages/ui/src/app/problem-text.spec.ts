@@ -22,5 +22,7 @@ test.each([
 test('AC-02: a field error is specific where it helps and general elsewhere', () => {
   expect(fieldText(t, 'password', 'TOO_SHORT')).toBe(t('fieldError.passwordShort'));
   expect(fieldText(t, 'name', 'REQUIRED')).toBe(t('fieldError.REQUIRED'));
+  expect(fieldText(t, 'name', 'INVALID')).toBe(t('fieldError.INVALID'));
+  expect(fieldText(t, 'mediaIds[1]', 'FILE_FAILED')).toBe(t('fieldError.INVALID'));
   expect(fieldText(t, 'name', undefined)).toBeUndefined();
 });

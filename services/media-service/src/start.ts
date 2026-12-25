@@ -1,7 +1,7 @@
 import { mkdir, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MEDIA_QUEUE } from '@msrp/contracts/events';
+import { COMPLAINT_MEDIA_QUEUE, MEDIA_QUEUE } from '@msrp/contracts/events';
 import { readPublicKey, type Clock } from '@msrp/service-kit';
 import { EventConsumer, OutboxRelay } from '@msrp/service-kit/events';
 import { createMediaApp } from './app.ts';
@@ -64,8 +64,7 @@ export async function buildMediaService(settings: Settings, clock: Clock) {
     service: 'media-service',
     store: outboxStore(pool, clock),
     rabbitUrl: settings.rabbitUrl,
-    // Step 5 adds the queue of complaint-service. Until then nobody needs these events.
-    queues: [],
+    queues: [COMPLAINT_MEDIA_QUEUE],
   });
   const consumer = new EventConsumer({
     service: 'media-service',

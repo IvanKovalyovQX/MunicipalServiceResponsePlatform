@@ -23,12 +23,13 @@ export class ApiError extends Error {
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-interface RequestOptions {
+export interface RequestOptions {
+  readonly headers?: Readonly<Record<string, string>>;
   readonly body?: object;
   readonly signal?: AbortSignal;
 }
 
-interface PageOf<T> {
+export interface PageOf<T> {
   readonly items: T[];
   readonly nextCursor: string | null;
 }
@@ -78,9 +79,9 @@ export class HttpClient {
   private async request(
     method: Method,
     path: string,
-    { body, signal }: RequestOptions = {},
+    { body, signal, headers: extra }: RequestOptions = {},
   ): Promise<Response> {
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { ...extra };
     if (method !== 'GET') headers['x-msrp-csrf'] = '1';
     if (body) headers['content-type'] = 'application/json';
     const res = await fetch(`${this.origin}/api/v1${path}`, {

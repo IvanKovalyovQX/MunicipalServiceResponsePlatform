@@ -1,4 +1,9 @@
-import { MEDIA_QUEUE, NOTIFICATION_QUEUE, type DomainEvent } from '@msrp/contracts/events';
+import {
+  COMPLAINT_ACCOUNTS_QUEUE,
+  MEDIA_QUEUE,
+  NOTIFICATION_QUEUE,
+  type DomainEvent,
+} from '@msrp/contracts/events';
 import type { Clock } from '@msrp/service-kit';
 import { OutboxRelay as Relay, type OutboxStore } from '@msrp/service-kit/events';
 import { asc, inArray, isNull } from 'drizzle-orm';
@@ -43,7 +48,7 @@ export class OutboxRelay extends Relay {
       service: 'identity-service',
       store: outboxStore(db, clock),
       rabbitUrl,
-      queues: [NOTIFICATION_QUEUE, MEDIA_QUEUE],
+      queues: [NOTIFICATION_QUEUE, MEDIA_QUEUE, COMPLAINT_ACCOUNTS_QUEUE],
     });
   }
 }

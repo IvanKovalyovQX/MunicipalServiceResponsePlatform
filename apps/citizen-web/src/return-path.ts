@@ -11,6 +11,8 @@ const AUTH_PATHS = [
   '/reset-password',
 ];
 
+export const isSignInPath = (pathname: string): boolean => AUTH_PATHS.includes(pathname);
+
 const looksLocal = (value: string) => /^\/(?!\/)/.test(value) && !value.includes('\\');
 
 /** A path of this application, or `/` for anything that could lead out of it. */
@@ -34,7 +36,7 @@ interface PageLocation {
 
 /** Where to return after signing in from this page. */
 export function returnPathFrom({ pathname, search }: PageLocation): string {
-  if (!AUTH_PATHS.includes(pathname)) return safeReturnPath(pathname + search);
+  if (!isSignInPath(pathname)) return safeReturnPath(pathname + search);
   return safeReturnPath(new URLSearchParams(search).get('returnTo'));
 }
 

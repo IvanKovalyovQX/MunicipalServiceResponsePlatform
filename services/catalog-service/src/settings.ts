@@ -21,10 +21,12 @@ export function readTokens() {
   const gateway = requireEnv('CATALOG_GATEWAY_TOKEN');
   const identity = requireEnv('CATALOG_IDENTITY_TOKEN');
   const media = requireEnv('CATALOG_MEDIA_TOKEN');
-  if (new Set([gateway, identity, media]).size < 3) {
+  const complaint = requireEnv('CATALOG_COMPLAINT_TOKEN');
+  if (new Set([gateway, identity, media, complaint]).size < 4) {
     throw new Error(
-      'CATALOG_GATEWAY_TOKEN, CATALOG_IDENTITY_TOKEN and CATALOG_MEDIA_TOKEN must differ',
+      'CATALOG_GATEWAY_TOKEN, CATALOG_IDENTITY_TOKEN, CATALOG_MEDIA_TOKEN and ' +
+        'CATALOG_COMPLAINT_TOKEN must differ',
     );
   }
-  return { gateway, identity, media };
+  return { gateway, identity, media, complaint };
 }

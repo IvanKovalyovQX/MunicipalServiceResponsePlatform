@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.5.0
+  version: 0.6.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -77,6 +77,23 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CategoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /cities/{cityId}/limits:
+    get:
+      operationId: getCityLimits
+      summary: File limits and complaints per day of a city. Served by catalog-service
+      security: []
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The settings of the city
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CityLimits' }
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -163,6 +180,185 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /objects/{id}/complaints:
+    get:
+      operationId: listObjectComplaints
+      summary: Public history of an object. Closed complaints first, rejected ones never
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of complaints. Empty for an unknown object
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplaintHistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /complaints:
+    post:
+      operationId: submitComplaint
+      summary: Submit a complaint. Repeating it with the same key returns the first one
+      security: [{ residentSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubmitComplaint' }
+      responses:
+        '200':
+          description: Submitted earlier with this key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubmittedComplaint' }
+        '201':
+          description: Submitted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubmittedComplaint' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /complaints/{id}:
+    get:
+      operationId: getComplaint
+      summary: Public view of a complaint, the same for everybody
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The complaint
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicComplaint' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /complaints/{id}/subscription:
+    get:
+      operationId: getSubscription
+      summary: Whether the complaint is the own one or joined
+      security: [{ residentSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The relation of the resident to the complaint
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplaintSubscription' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: subscribe
+      summary: '"I have the same problem". Repeating it changes nothing'
+      security: [{ residentSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Joined
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: unsubscribe
+      summary: Leave a complaint. Also succeeds when it was not joined
+      security: [{ residentSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Not joined any more
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /me/complaints:
+    get:
+      operationId: listOwnComplaints
+      summary: Own complaints, newest first
+      security: [{ residentSession: [] }]
+      parameters:
+        - { name: objectId, in: query, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of complaints
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OwnComplaintPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /me/complaints/{id}:
+    get:
+      operationId: getOwnComplaint
+      summary: An own complaint in full
+      security: [{ residentSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The complaint
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OwnComplaint' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /me/similar-complaints:
+    get:
+      operationId: listSimilarComplaints
+      summary: Active complaints on an object in a category, newest first
+      security: [{ residentSession: [] }]
+      parameters:
+        - { name: objectId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: categoryId, in: query, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of complaints
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SimilarComplaintPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /auth/providers:
     get:
       operationId: listAuthProviders
@@ -782,6 +978,25 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /media:
+    get:
+      operationId: listMedia
+      summary: Own files that are not attached to a complaint, newest first
+      security: [{ residentSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of files
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnattachedMediaPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /media/uploads:
     post:
       operationId: createUpload
@@ -862,6 +1077,25 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /staff/media:
+    get:
+      operationId: listStaffMedia
+      summary: Own files that are not attached, newest first. Only for executors
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of files
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnattachedMediaPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
   /staff/media/uploads:
@@ -976,6 +1210,12 @@ components:
       name: limit
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      description: A new UUID for each complaint. A repeat after a lost answer uses the same one
+      required: true
+      schema: { type: string, format: uuid }
   responses:
     Problem:
       description: Error
@@ -1436,9 +1676,305 @@ components:
         preview:
           description: Only for a ready file that is not attached
           $ref: '#/components/schemas/SignedLink'
+    UnattachedMedia:
+      type: object
+      additionalProperties: false
+      required: [id, cityId, kind, status, size, attached]
+      properties:
+        id: { type: string, format: uuid }
+        cityId: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/MediaKind' }
+        status: { $ref: '#/components/schemas/MediaStatus' }
+        size: { description: Declared length in bytes, type: integer }
+        attached: { type: boolean }
+        reason:
+          description: Only when `status` is `FAILED`
+          $ref: '#/components/schemas/MediaFailure'
+        expiresAt:
+          description: When an unattached file is removed
+          type: string
+          format: date-time
+        preview:
+          description: Only for a ready file that is not attached
+          $ref: '#/components/schemas/SignedLink'
+    UnattachedMediaPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/UnattachedMedia' } }
+        nextCursor: { type: [string, 'null'] }
+    CityLimits:
+      type: object
+      additionalProperties: false
+      required: [maxPhotos, maxPhotoBytes, maxVideos, maxVideoBytes, complaintsPerDay]
+      properties:
+        maxPhotos: { type: integer }
+        maxPhotoBytes: { type: integer }
+        maxVideos: { type: integer }
+        maxVideoBytes: { type: integer }
+        complaintsPerDay: { type: integer }
+    ComplaintStatus:
+      type: string
+      enum: [OPEN, IN_PROGRESS, CLOSED, REJECTED]
+    SubmitComplaint:
+      description: City, district and unit follow from the object and the category
+      type: object
+      additionalProperties: false
+      required: [objectId, categoryId, description, mediaIds]
+      properties:
+        objectId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        description:
+          description: 10 to 2000 characters without the spaces around it
+          type: string
+        mediaIds:
+          type: array
+          minItems: 1
+          maxItems: 30
+          uniqueItems: true
+          items: { type: string, format: uuid }
+    SubmittedComplaint:
+      type: object
+      additionalProperties: false
+      required: [id, number]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, minimum: 100001 }
+    ComplaintCategory:
+      description: The category as it was named when the complaint was submitted
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+    ComplaintObject:
+      description: The object as it was when the complaint was submitted
+      type: object
+      additionalProperties: false
+      required: [type, title, detail, districtName]
+      properties:
+        type: { $ref: '#/components/schemas/ObjectType' }
+        title: { $ref: '#/components/schemas/LocalizedText' }
+        detail:
+          oneOf: [{ $ref: '#/components/schemas/LocalizedText' }, { type: 'null' }]
+        districtName: { $ref: '#/components/schemas/LocalizedText' }
+    ComplaintFile:
+      description: A photo or video that the reader may see. Without links when they cannot be made
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: { $ref: '#/components/schemas/MediaKind' }
+        preview: { $ref: '#/components/schemas/SignedLink' }
+        file: { $ref: '#/components/schemas/SignedLink' }
+    OwnComplaintFile:
+      type: object
+      additionalProperties: false
+      required: [kind, status]
+      properties:
+        kind: { $ref: '#/components/schemas/MediaKind' }
+        status: { $ref: '#/components/schemas/MediaStatus' }
+        reason:
+          description: Only when `status` is `FAILED`
+          $ref: '#/components/schemas/MediaFailure'
+        preview: { $ref: '#/components/schemas/SignedLink' }
+        file: { $ref: '#/components/schemas/SignedLink' }
+    ComplaintHistoryItem:
+      type: object
+      additionalProperties: false
+      required: [id, status, category, createdAt, timeZone, cityId, districtId, objectId, object]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/ComplaintStatus' }
+        category: { $ref: '#/components/schemas/ComplaintCategory' }
+        createdAt: { type: string, format: date-time }
+        closedAt: { description: Only when closed, type: string, format: date-time }
+        timeZone: { description: Time zone of the city, type: string, examples: [Europe/Kyiv] }
+        cityId: { type: string, format: uuid }
+        districtId: { type: string, format: uuid }
+        objectId: { type: string, format: uuid }
+        object: { $ref: '#/components/schemas/ComplaintObject' }
+        description: { description: Only when moderation allows it, type: string }
+        evidenceCount: { description: Only when closed, type: integer, minimum: 0 }
+    ComplaintHistoryPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ComplaintHistoryItem' } }
+        nextCursor: { type: [string, 'null'] }
+    PublicComplaint:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          status,
+          category,
+          createdAt,
+          timeZone,
+          cityId,
+          districtId,
+          objectId,
+          object,
+          files,
+          evidence,
+          filesUnavailable,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/ComplaintStatus' }
+        category: { $ref: '#/components/schemas/ComplaintCategory' }
+        createdAt: { type: string, format: date-time }
+        closedAt: { description: Only when closed, type: string, format: date-time }
+        timeZone: { description: Time zone of the city, type: string, examples: [Europe/Kyiv] }
+        cityId: { type: string, format: uuid }
+        districtId: { type: string, format: uuid }
+        objectId: { type: string, format: uuid }
+        object: { $ref: '#/components/schemas/ComplaintObject' }
+        description: { description: Only when moderation allows it, type: string }
+        files: { type: array, items: { $ref: '#/components/schemas/ComplaintFile' } }
+        evidence: { type: array, items: { $ref: '#/components/schemas/ComplaintFile' } }
+        filesUnavailable:
+          description: There are files to show, but their links cannot be made right now
+          type: boolean
+    SimilarComplaint:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          status,
+          category,
+          createdAt,
+          timeZone,
+          cityId,
+          districtId,
+          objectId,
+          object,
+          own,
+          subscribed,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/ComplaintStatus' }
+        category: { $ref: '#/components/schemas/ComplaintCategory' }
+        createdAt: { type: string, format: date-time }
+        closedAt: { description: Only when closed, type: string, format: date-time }
+        timeZone: { description: Time zone of the city, type: string, examples: [Europe/Kyiv] }
+        cityId: { type: string, format: uuid }
+        districtId: { type: string, format: uuid }
+        objectId: { type: string, format: uuid }
+        object: { $ref: '#/components/schemas/ComplaintObject' }
+        description: { description: Only when moderation allows it, type: string }
+        own: { type: boolean }
+        subscribed: { type: boolean }
+    SimilarComplaintPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SimilarComplaint' } }
+        nextCursor: { type: [string, 'null'] }
+    ComplaintSubscription:
+      type: object
+      additionalProperties: false
+      required: [own, subscribed]
+      properties:
+        own: { type: boolean }
+        subscribed: { type: boolean }
+    ComplaintRejection:
+      type: object
+      additionalProperties: false
+      required: [reason, comment]
+      properties:
+        reason:
+          type: object
+          additionalProperties: false
+          required: [code, name]
+          properties:
+            code: { type: string }
+            name: { $ref: '#/components/schemas/LocalizedText' }
+        comment: { type: string }
+    FailedFiles:
+      description: How many of the submitted files could not be processed
+      type: string
+      enum: [NONE, SOME, ALL]
+    OwnComplaintItem:
+      type: object
+      additionalProperties: false
+      required: [id, number, status, category, createdAt, object, cityId, timeZone, failedFiles]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, minimum: 100001 }
+        status: { $ref: '#/components/schemas/ComplaintStatus' }
+        category: { $ref: '#/components/schemas/ComplaintCategory' }
+        createdAt: { type: string, format: date-time }
+        closedAt: { description: Only when closed, type: string, format: date-time }
+        object: { $ref: '#/components/schemas/ComplaintObject' }
+        cityId: { type: string, format: uuid }
+        timeZone: { description: Time zone of the city, type: string, examples: [Europe/Kyiv] }
+        rejection: { $ref: '#/components/schemas/ComplaintRejection' }
+        failedFiles: { $ref: '#/components/schemas/FailedFiles' }
+    OwnComplaintPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/OwnComplaintItem' } }
+        nextCursor: { type: [string, 'null'] }
+    OwnComplaint:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          number,
+          status,
+          category,
+          createdAt,
+          object,
+          cityId,
+          timeZone,
+          failedFiles,
+          description,
+          files,
+          evidence,
+          filesUnavailable,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, minimum: 100001 }
+        status: { $ref: '#/components/schemas/ComplaintStatus' }
+        category: { $ref: '#/components/schemas/ComplaintCategory' }
+        createdAt: { type: string, format: date-time }
+        closedAt: { description: Only when closed, type: string, format: date-time }
+        object: { $ref: '#/components/schemas/ComplaintObject' }
+        cityId: { type: string, format: uuid }
+        timeZone: { description: Time zone of the city, type: string, examples: [Europe/Kyiv] }
+        rejection: { $ref: '#/components/schemas/ComplaintRejection' }
+        failedFiles: { $ref: '#/components/schemas/FailedFiles' }
+        description: { type: string }
+        files: { type: array, items: { $ref: '#/components/schemas/OwnComplaintFile' } }
+        evidence: { type: array, items: { $ref: '#/components/schemas/ComplaintFile' } }
+        closingComment: { type: string }
+        filesUnavailable:
+          description: There are files to show, but their links cannot be made right now
+          type: boolean
     FieldReason:
       type: string
-      enum: [REQUIRED, INVALID, TOO_SHORT, TOO_LONG, COMMON_PASSWORD]
+      enum:
+        - REQUIRED
+        - INVALID
+        - TOO_SHORT
+        - TOO_LONG
+        - COMMON_PASSWORD
+        - FILE_UNAVAILABLE
+        - FILE_UPLOADING
+        - FILE_FAILED
+        - REUSED
     FieldError:
       type: object
       additionalProperties: false
@@ -1461,6 +1997,8 @@ components:
         - CONFLICT
         - RATE_LIMITED
         - MEDIA_LIMIT_EXCEEDED
+        - CATEGORY_DISABLED
+        - DAILY_LIMIT_REACHED
         - NOT_IMPLEMENTED
         - UPSTREAM_UNAVAILABLE
         - SERVICE_UNAVAILABLE

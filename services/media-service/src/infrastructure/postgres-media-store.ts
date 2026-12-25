@@ -80,6 +80,31 @@ export class PostgresMediaStore extends PostgresJobStore implements MediaStore {
     return rows[0] ? toMedia(rows[0]) : null;
   }
 
+  async findUnattached(
+    owner: Owner,
+    { afterId, limit }: { readonly afterId: string | null; readonly limit: number },
+    now: Date,
+  ): Promise<Media[] | null> {
+    let after: { created_at: Date } | undefined;
+    if (afterId) {
+      // A file that was removed or attached meanwhile still marks its place.
+      const { rows } = await this.pool.query<{ created_at: Date }>(
+        'SELECT created_at FROM media WHERE owner_type = $1 AND owner_id = $2 AND id = $3',
+        [owner.type, owner.id, afterId],
+      );
+      [after] = rows;
+      if (!after) return null;
+    }
+    const { rows } = await this.pool.query<MediaRow>(
+      `SELECT ${MEDIA_COLUMNS} FROM media
+       WHERE owner_type = $1 AND owner_id = $2 AND deleted_at IS NULL AND complaint_id IS NULL
+         AND expires_at > $3 AND ($4::uuid IS NULL OR (created_at, id) < ($5, $4))
+       ORDER BY created_at DESC, id DESC LIMIT $6`,
+      [owner.type, owner.id, now, afterId, after?.created_at ?? null, limit + 1],
+    );
+    return rows.map(toMedia);
+  }
+
   async complete(owner: Owner, id: string, now: Date): Promise<Media | null> {
     await this.pool.query(
       `UPDATE media SET status = 'PROCESSING', completed_at = $4

@@ -24,20 +24,23 @@ export function toLoadable<T>({ data, error, refetch }: QueryLike<T>): Loadable<
 export interface LoadedProps<T> {
   readonly value: Loadable<T>;
   readonly children: (data: T) => ReactNode;
+  /** Instead of the general texts. */
+  readonly loadingText?: string;
+  readonly errorText?: string;
 }
 
 /**
  * "Try again" disappears as soon as it is pressed. From then on the place where the result will
  * be holds the focus, so that a keyboard user does not start again from the top of the page.
  */
-export function Loaded<T>({ value, children }: LoadedProps<T>) {
+export function Loaded<T>({ children, ...props }: LoadedProps<T>) {
   const [attempts, setAttempts] = useState(0);
   const place = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (attempts > 0) place.current?.focus();
   }, [attempts]);
   const content = (
-    <Content value={value} onRetry={() => setAttempts((count) => count + 1)}>
+    <Content {...props} onRetry={() => setAttempts((count) => count + 1)}>
       {children}
     </Content>
   );
@@ -49,14 +52,19 @@ export function Loaded<T>({ value, children }: LoadedProps<T>) {
   );
 }
 
-function Content<T>({ value, children, onRetry }: LoadedProps<T> & { onRetry: () => void }) {
+function Content<T>(props: LoadedProps<T> & { onRetry: () => void }) {
+  const { value, children, onRetry, loadingText, errorText } = props;
   const { t } = useTranslation();
   if (value.status === 'ready') return children(value.data);
-  if (value.status === 'loading') return <StateMessage kind="loading" text={t('common.loading')} />;
+  if (value.status === 'loading') {
+    return <StateMessage kind="loading" text={loadingText ?? t('common.loading')} />;
+  }
   const onClick = () => {
     onRetry();
     value.retry();
   };
   const action = { label: t('state.retry'), onClick };
-  return <StateMessage kind="error" text={problemText(t, value.error)} action={action} />;
+  return (
+    <StateMessage kind="error" text={errorText ?? problemText(t, value.error)} action={action} />
+  );
 }

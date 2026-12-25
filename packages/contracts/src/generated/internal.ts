@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/cities/{cityId}/submission-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a new complaint needs to know about its city, category and district. Called by complaint-service */
+        get: operations["getSubmissionRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/media/attachments": {
         parameters: {
             query?: never;
@@ -167,6 +184,35 @@ export interface components {
             maxPhotoBytes: number;
             maxVideos: number;
             maxVideoBytes: number;
+        };
+        LocalizedText: {
+            uk: string;
+            en: string;
+        };
+        SubmissionRules: {
+            /** @description Null when it is unknown or of another city */
+            category: components["schemas"]["RoutedCategory"] | null;
+            /**
+             * Format: uuid
+             * @description Null when there is no route or its unit is not active
+             */
+            unitId: string | null;
+            resolutionHours: number;
+            reopenWindowHours: number;
+            complaintsPerDay: number;
+            maxPhotos: number;
+            maxVideos: number;
+            rejectionReasons: {
+                code: string;
+                name: components["schemas"]["LocalizedText"];
+            }[];
+        };
+        RoutedCategory: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
+            /** @description New complaints can use it */
+            enabled: boolean;
         };
         /** @enum {string} */
         MediaPurpose: "REPORT" | "EVIDENCE";
@@ -455,6 +501,59 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FileLimits"];
                 };
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown city */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The settings of the city are not known */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSubmissionRules: {
+        parameters: {
+            query: {
+                categoryId: string;
+                districtId: string;
+            };
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current settings and the route */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionRules"];
+                };
+            };
+            /** @description The request is not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No valid service credential */
             401: {

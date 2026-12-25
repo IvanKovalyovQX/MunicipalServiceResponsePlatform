@@ -88,13 +88,15 @@ test('geo-service honours the contracts of its consumers', { timeout: 30_000 }, 
   await new Verifier({
     provider: 'geo-service',
     providerBaseUrl: `http://127.0.0.1:${port}`,
-    pactUrls: ['api-gateway', 'identity-service', 'catalog-service'].map((consumer) =>
-      fileURLToPath(new URL(`../../../../pacts/${consumer}-geo-service.json`, import.meta.url)),
+    pactUrls: ['api-gateway', 'identity-service', 'catalog-service', 'complaint-service'].map(
+      (consumer) =>
+        fileURLToPath(new URL(`../../../../pacts/${consumer}-geo-service.json`, import.meta.url)),
     ),
     stateHandlers: {
       'a published city exists': () => Promise.resolve(),
       'the city does not exist': () => Promise.resolve(),
       'the city has objects': setSearchFails(false),
+      'the object does not exist': () => Promise.resolve(),
       'the search is unavailable': setSearchFails(true),
     },
     logLevel: 'warn',

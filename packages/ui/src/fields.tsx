@@ -48,6 +48,8 @@ export interface TextFieldProps extends FieldProps {
   readonly inputMode?: 'numeric' | 'text';
   readonly optional?: boolean;
   readonly multiline?: boolean;
+  /** Height of a multiline field in lines. */
+  readonly rows?: number;
   /** For moving the focus here. Not for a multiline field. */
   readonly inputRef?: Ref<HTMLInputElement>;
 }
@@ -67,7 +69,11 @@ export function TextField(props: TextFieldProps) {
     <div className={styles.field}>
       <label htmlFor={id}>{label}</label>
       {props.multiline ? (
-        <textarea {...shared} rows={4} onChange={(event) => onChange(event.target.value)} />
+        <textarea
+          {...shared}
+          rows={props.rows ?? 4}
+          onChange={(event) => onChange(event.target.value)}
+        />
       ) : (
         <input
           {...shared}
@@ -193,6 +199,50 @@ export function CheckboxGroup(props: CheckboxGroupProps) {
           ))}
         </div>
       )}
+    </fieldset>
+  );
+}
+
+export interface RadioOption extends Option {
+  /** More about the option, for example what belongs to it. */
+  readonly note?: string;
+}
+
+export interface RadioGroupProps extends FieldProps {
+  readonly name: string;
+  readonly options: readonly RadioOption[];
+  /** Empty while nothing is chosen. */
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+}
+
+export function RadioGroup(props: RadioGroupProps) {
+  const { label, hint, error, name, options, value, onChange } = props;
+  const { id, control } = useField(props);
+  return (
+    <fieldset className={styles.group} aria-describedby={control['aria-describedby']}>
+      <legend>{label}</legend>
+      <Notes id={id} hint={hint} error={error} />
+      <div className={styles.choices}>
+        {options.map(({ value: option, label: text, note }, index) => (
+          <label key={option} className={styles.check}>
+            <input
+              type="radio"
+              name={name}
+              value={option}
+              checked={option === value}
+              required
+              aria-describedby={index === 0 && error ? `${id}-error` : undefined}
+              data-invalid={index === 0 && error ? true : undefined}
+              onChange={() => onChange(option)}
+            />
+            <span>
+              {text}
+              {note && <span className={styles.note}> {note}</span>}
+            </span>
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
 }

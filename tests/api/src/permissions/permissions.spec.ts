@@ -1,5 +1,6 @@
 import type { StaffRole } from '@msrp/contracts';
 import { findOne } from '../fixtures/map.ts';
+import { complaintRows, contentOf, send, submitted } from '../fixtures/complaints.ts';
 import { ownRow, sentFile } from '../fixtures/media.ts';
 import {
   accountOf,
@@ -31,6 +32,8 @@ interface Actors {
   visitor(name: Actor): Promise<Visitor>;
   /** Somebody else who can own files on this side. */
   stranger(side: 'resident' | 'staff'): Promise<Visitor>;
+  /** One complaint of that resident, because a day has a limit. */
+  strangersComplaint(): Promise<string>;
 }
 const test = base.extend<object, { actors: Actors }>({
   actors: [
@@ -60,14 +63,19 @@ const test = base.extend<object, { actors: Actors }>({
         strangers.set(side, opened);
         return opened;
       };
-      await use({ staff, visitor, stranger });
+      let complaint: Promise<string> | undefined;
+      const strangersComplaint = () =>
+        (complaint ??= stranger('resident')
+          .then((person) => submitted(person))
+          .then(({ id }) => id));
+      await use({ staff, visitor, stranger, strangersComplaint });
     },
     { scope: 'worker' },
   ],
 });
 
 const TARGETS: Record<
-  Exclude<Target, 'self' | 'own file' | 'other file'>,
+  Exclude<Target, 'self' | `${string} file` | `${string} complaint`>,
   { role: StaffRole; cityId: string }
 > = {
   'lower, own city': { role: 'EXECUTOR', cityId: CITY_A },
@@ -77,6 +85,8 @@ const TARGETS: Record<
 };
 /** The acceptance criterion that a refused cell proves. */
 function criterion(path: string, target: string, actor: Actor, verdict: unknown): string {
+  if (path.includes('complaint')) return 'stage1-complaints AC-36 ';
+  if (/\/media$/.test(path)) return 'stage1-complaints AC-43 ';
   if (path.includes('/media/')) {
     return target === 'other file' ? 'stage1-media AC-10 ' : 'stage1-media AC-09 ';
   }
@@ -87,7 +97,7 @@ function criterion(path: string, target: string, actor: Actor, verdict: unknown)
 /** These end the session that calls them. */
 const ENDS_SESSION = ['POST /auth/logout', 'DELETE /me', 'POST /staff/auth/logout'];
 
-for (const { method, path, body, rows } of MATRIX) {
+for (const { method, path, body, rows, success } of MATRIX) {
   const operation = `${method} ${path}`;
   for (const [target, row] of Object.entries(rows)) {
     for (const [actor, verdict] of Object.entries(row) as [Actor, (typeof row)[Actor]][]) {
@@ -132,18 +142,42 @@ for (const { method, path, body, rows } of MATRIX) {
           id = await sentFile(owner, side);
           read = () => ownRow(id);
         }
+        let data = body;
+        if (target.endsWith(' complaint')) {
+          const owner =
+            verdict === 'ok' && target !== 'other complaint'
+              ? visitor
+              : await actors.stranger('resident');
+          if (target === 'new complaint') data = await contentOf(owner);
+          else if (target === 'own complaint' && verdict === 'ok') {
+            ({ id } = await submitted(owner));
+          } else id = await actors.strangersComplaint();
+          read = () =>
+            complaintRows(
+              `SELECT (SELECT count(*)::int FROM complaint_subscriber WHERE complaint_id::text = $1),
+                 (SELECT count(*)::int FROM complaint_media WHERE media_id::text = ANY ($2)) AS files,
+                 (SELECT to_jsonb(c) FROM complaint c WHERE id::text = $1) AS complaint`,
+              [id, (data as { mediaIds?: string[] } | undefined)?.mediaIds ?? []],
+            );
+        }
         const before = await read();
-        const url = path.replace(/\{\w+\}/, id);
-        const response = await visitor.call(
-          method,
-          url,
-          method === 'GET' ? undefined : (body ?? {}),
-        );
+        const query = path.endsWith('/similar-complaints')
+          ? `?objectId=${CITY_A}&categoryId=${CITY_A}`
+          : '';
+        const url = path.replace(/\{\w+\}/, id) + query;
+        const response =
+          target === 'new complaint'
+            ? await send(visitor, data ?? {})
+            : await visitor.call(method, url, method === 'GET' ? undefined : (data ?? {}));
 
         if (verdict === 'ok') {
           expect([401, 403, 404]).not.toContain(response.status());
           if (operation === 'POST /auth/diia') expect(response.status()).toBe(501);
           else expect(response.status()).toBeLessThan(500);
+          if (success !== undefined) {
+            expect(response.status()).toBe(success);
+            return;
+          }
           // Public operations get an empty body here: a 400 shows that access was not refused.
           if (target !== 'any') {
             expect(response.status()).toBe(

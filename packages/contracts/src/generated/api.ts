@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cities/{cityId}/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** File limits and complaints per day of a city. Served by catalog-service */
+        get: operations["getCityLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/objects/search": {
         parameters: {
             query?: never;
@@ -132,6 +149,127 @@ export interface paths {
         };
         /** Objects around this one, closest first. Empty for a hidden object */
         get: operations["listNearbyObjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/objects/{id}/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public history of an object. Closed complaints first, rejected ones never */
+        get: operations["listObjectComplaints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a complaint. Repeating it with the same key returns the first one */
+        post: operations["submitComplaint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/complaints/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public view of a complaint, the same for everybody */
+        get: operations["getComplaint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/complaints/{id}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the complaint is the own one or joined */
+        get: operations["getSubscription"];
+        /** "I have the same problem". Repeating it changes nothing */
+        put: operations["subscribe"];
+        post?: never;
+        /** Leave a complaint. Also succeeds when it was not joined */
+        delete: operations["unsubscribe"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Own complaints, newest first */
+        get: operations["listOwnComplaints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/complaints/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An own complaint in full */
+        get: operations["getOwnComplaint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/similar-complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active complaints on an object in a category, newest first */
+        get: operations["listSimilarComplaints"];
         put?: never;
         post?: never;
         delete?: never;
@@ -620,6 +758,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Own files that are not attached to a complaint, newest first */
+        get: operations["listMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/media/uploads": {
         parameters: {
             query?: never;
@@ -667,6 +822,23 @@ export interface paths {
         post?: never;
         /** Remove an own file that is not attached to a complaint */
         delete: operations["deleteMedia"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Own files that are not attached, newest first. Only for executors */
+        get: operations["listStaffMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1068,14 +1240,260 @@ export interface components {
             /** @description Only for a ready file that is not attached */
             preview?: components["schemas"]["SignedLink"];
         };
+        UnattachedMedia: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            cityId: string;
+            kind: components["schemas"]["MediaKind"];
+            status: components["schemas"]["MediaStatus"];
+            /** @description Declared length in bytes */
+            size: number;
+            attached: boolean;
+            /** @description Only when `status` is `FAILED` */
+            reason?: components["schemas"]["MediaFailure"];
+            /**
+             * Format: date-time
+             * @description When an unattached file is removed
+             */
+            expiresAt?: string;
+            /** @description Only for a ready file that is not attached */
+            preview?: components["schemas"]["SignedLink"];
+        };
+        UnattachedMediaPage: {
+            items: components["schemas"]["UnattachedMedia"][];
+            nextCursor: string | null;
+        };
+        CityLimits: {
+            maxPhotos: number;
+            maxPhotoBytes: number;
+            maxVideos: number;
+            maxVideoBytes: number;
+            complaintsPerDay: number;
+        };
         /** @enum {string} */
-        FieldReason: "REQUIRED" | "INVALID" | "TOO_SHORT" | "TOO_LONG" | "COMMON_PASSWORD";
+        ComplaintStatus: "OPEN" | "IN_PROGRESS" | "CLOSED" | "REJECTED";
+        /** @description City, district and unit follow from the object and the category */
+        SubmitComplaint: {
+            /** Format: uuid */
+            objectId: string;
+            /** Format: uuid */
+            categoryId: string;
+            /** @description 10 to 2000 characters without the spaces around it */
+            description: string;
+            mediaIds: string[];
+        };
+        SubmittedComplaint: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+        };
+        /** @description The category as it was named when the complaint was submitted */
+        ComplaintCategory: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
+        };
+        /** @description The object as it was when the complaint was submitted */
+        ComplaintObject: {
+            type: components["schemas"]["ObjectType"];
+            title: components["schemas"]["LocalizedText"];
+            detail: components["schemas"]["LocalizedText"] | null;
+            districtName: components["schemas"]["LocalizedText"];
+        };
+        /** @description A photo or video that the reader may see. Without links when they cannot be made */
+        ComplaintFile: {
+            kind: components["schemas"]["MediaKind"];
+            preview?: components["schemas"]["SignedLink"];
+            file?: components["schemas"]["SignedLink"];
+        };
+        OwnComplaintFile: {
+            kind: components["schemas"]["MediaKind"];
+            status: components["schemas"]["MediaStatus"];
+            /** @description Only when `status` is `FAILED` */
+            reason?: components["schemas"]["MediaFailure"];
+            preview?: components["schemas"]["SignedLink"];
+            file?: components["schemas"]["SignedLink"];
+        };
+        ComplaintHistoryItem: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["ComplaintStatus"];
+            category: components["schemas"]["ComplaintCategory"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Only when closed
+             */
+            closedAt?: string;
+            /**
+             * @description Time zone of the city
+             * @example Europe/Kyiv
+             */
+            timeZone: string;
+            /** Format: uuid */
+            cityId: string;
+            /** Format: uuid */
+            districtId: string;
+            /** Format: uuid */
+            objectId: string;
+            object: components["schemas"]["ComplaintObject"];
+            /** @description Only when moderation allows it */
+            description?: string;
+            /** @description Only when closed */
+            evidenceCount?: number;
+        };
+        ComplaintHistoryPage: {
+            items: components["schemas"]["ComplaintHistoryItem"][];
+            nextCursor: string | null;
+        };
+        PublicComplaint: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["ComplaintStatus"];
+            category: components["schemas"]["ComplaintCategory"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Only when closed
+             */
+            closedAt?: string;
+            /**
+             * @description Time zone of the city
+             * @example Europe/Kyiv
+             */
+            timeZone: string;
+            /** Format: uuid */
+            cityId: string;
+            /** Format: uuid */
+            districtId: string;
+            /** Format: uuid */
+            objectId: string;
+            object: components["schemas"]["ComplaintObject"];
+            /** @description Only when moderation allows it */
+            description?: string;
+            files: components["schemas"]["ComplaintFile"][];
+            evidence: components["schemas"]["ComplaintFile"][];
+            /** @description There are files to show, but their links cannot be made right now */
+            filesUnavailable: boolean;
+        };
+        SimilarComplaint: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["ComplaintStatus"];
+            category: components["schemas"]["ComplaintCategory"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Only when closed
+             */
+            closedAt?: string;
+            /**
+             * @description Time zone of the city
+             * @example Europe/Kyiv
+             */
+            timeZone: string;
+            /** Format: uuid */
+            cityId: string;
+            /** Format: uuid */
+            districtId: string;
+            /** Format: uuid */
+            objectId: string;
+            object: components["schemas"]["ComplaintObject"];
+            /** @description Only when moderation allows it */
+            description?: string;
+            own: boolean;
+            subscribed: boolean;
+        };
+        SimilarComplaintPage: {
+            items: components["schemas"]["SimilarComplaint"][];
+            nextCursor: string | null;
+        };
+        ComplaintSubscription: {
+            own: boolean;
+            subscribed: boolean;
+        };
+        ComplaintRejection: {
+            reason: {
+                code: string;
+                name: components["schemas"]["LocalizedText"];
+            };
+            comment: string;
+        };
+        /**
+         * @description How many of the submitted files could not be processed
+         * @enum {string}
+         */
+        FailedFiles: "NONE" | "SOME" | "ALL";
+        OwnComplaintItem: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+            status: components["schemas"]["ComplaintStatus"];
+            category: components["schemas"]["ComplaintCategory"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Only when closed
+             */
+            closedAt?: string;
+            object: components["schemas"]["ComplaintObject"];
+            /** Format: uuid */
+            cityId: string;
+            /**
+             * @description Time zone of the city
+             * @example Europe/Kyiv
+             */
+            timeZone: string;
+            rejection?: components["schemas"]["ComplaintRejection"];
+            failedFiles: components["schemas"]["FailedFiles"];
+        };
+        OwnComplaintPage: {
+            items: components["schemas"]["OwnComplaintItem"][];
+            nextCursor: string | null;
+        };
+        OwnComplaint: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+            status: components["schemas"]["ComplaintStatus"];
+            category: components["schemas"]["ComplaintCategory"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Only when closed
+             */
+            closedAt?: string;
+            object: components["schemas"]["ComplaintObject"];
+            /** Format: uuid */
+            cityId: string;
+            /**
+             * @description Time zone of the city
+             * @example Europe/Kyiv
+             */
+            timeZone: string;
+            rejection?: components["schemas"]["ComplaintRejection"];
+            failedFiles: components["schemas"]["FailedFiles"];
+            description: string;
+            files: components["schemas"]["OwnComplaintFile"][];
+            evidence: components["schemas"]["ComplaintFile"][];
+            closingComment?: string;
+            /** @description There are files to show, but their links cannot be made right now */
+            filesUnavailable: boolean;
+        };
+        /** @enum {string} */
+        FieldReason: "REQUIRED" | "INVALID" | "TOO_SHORT" | "TOO_LONG" | "COMMON_PASSWORD" | "FILE_UNAVAILABLE" | "FILE_UPLOADING" | "FILE_FAILED" | "REUSED";
         FieldError: {
             field: string;
             reason: components["schemas"]["FieldReason"];
         };
         /** @enum {string} */
-        ProblemCode: "VALIDATION_FAILED" | "PASSWORD_REJECTED" | "TOKEN_INVALID" | "INVALID_CREDENTIALS" | "UNAUTHENTICATED" | "FORBIDDEN" | "REAUTH_REQUIRED" | "CSRF_REJECTED" | "NOT_FOUND" | "CONFLICT" | "RATE_LIMITED" | "MEDIA_LIMIT_EXCEEDED" | "NOT_IMPLEMENTED" | "UPSTREAM_UNAVAILABLE" | "SERVICE_UNAVAILABLE" | "INTERNAL_ERROR";
+        ProblemCode: "VALIDATION_FAILED" | "PASSWORD_REJECTED" | "TOKEN_INVALID" | "INVALID_CREDENTIALS" | "UNAUTHENTICATED" | "FORBIDDEN" | "REAUTH_REQUIRED" | "CSRF_REJECTED" | "NOT_FOUND" | "CONFLICT" | "RATE_LIMITED" | "MEDIA_LIMIT_EXCEEDED" | "CATEGORY_DISABLED" | "DAILY_LIMIT_REACHED" | "NOT_IMPLEMENTED" | "UPSTREAM_UNAVAILABLE" | "SERVICE_UNAVAILABLE" | "INTERNAL_ERROR";
         Problem: {
             type: string;
             title: string;
@@ -1115,6 +1533,8 @@ export interface components {
         /** @description Opaque value from `nextCursor` of the previous page */
         Cursor: string;
         Limit: number;
+        /** @description A new UUID for each complaint. A repeat after a lost answer uses the same one */
+        IdempotencyKey: string;
     };
     requestBodies: never;
     headers: never;
@@ -1237,6 +1657,32 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    getCityLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings of the city */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityLimits"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     searchObjects: {
         parameters: {
             query: {
@@ -1345,6 +1791,283 @@ export interface operations {
             400: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+        };
+    };
+    listObjectComplaints: {
+        parameters: {
+            query?: {
+                /** @description Opaque value from `nextCursor` of the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of complaints. Empty for an unknown object */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintHistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    submitComplaint: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A new UUID for each complaint. A repeat after a lost answer uses the same one */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitComplaint"];
+            };
+        };
+        responses: {
+            /** @description Submitted earlier with this key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmittedComplaint"];
+                };
+            };
+            /** @description Submitted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmittedComplaint"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            429: components["responses"]["RateLimited"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getComplaint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The complaint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicComplaint"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The relation of the resident to the complaint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintSubscription"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    subscribe: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Joined */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    unsubscribe: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not joined any more */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listOwnComplaints: {
+        parameters: {
+            query?: {
+                objectId?: string;
+                /** @description Opaque value from `nextCursor` of the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of complaints */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnComplaintPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getOwnComplaint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The complaint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnComplaint"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listSimilarComplaints: {
+        parameters: {
+            query: {
+                objectId: string;
+                categoryId: string;
+                /** @description Opaque value from `nextCursor` of the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of complaints */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarComplaintPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     listAuthProviders: {
@@ -2279,6 +3002,35 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    listMedia: {
+        parameters: {
+            query?: {
+                /** @description Opaque value from `nextCursor` of the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of files */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnattachedMediaPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     createUpload: {
         parameters: {
             query?: never;
@@ -2399,6 +3151,35 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listStaffMedia: {
+        parameters: {
+            query?: {
+                /** @description Opaque value from `nextCursor` of the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of files */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnattachedMediaPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

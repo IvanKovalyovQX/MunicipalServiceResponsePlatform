@@ -1,0 +1,280 @@
+import 'reflect-metadata';
+import { randomBytes, randomUUID } from 'node:crypto';
+import type { AddressInfo } from 'node:net';
+import { setTimeout as pause } from 'node:timers/promises';
+import { EVENT_EXCHANGE, type EventData, type EventType } from '@msrp/contracts/events';
+import { requireEnv, type Actor, type Clock } from '@msrp/service-kit';
+import { connect, type Channel, type ChannelModel } from 'amqplib';
+import { ChildService as MediaChild } from 'media-service/test-child';
+import {
+  executor,
+  Harness as MediaHarness,
+  resident,
+  TOKENS,
+  type HarnessOptions as MediaOptions,
+  type Seed,
+} from 'media-service/test-harness';
+import pg from 'pg';
+import { migrateComplaintDatabase } from '../../src/infrastructure/migrate.ts';
+import type { Settings } from '../../src/settings.ts';
+import { buildComplaintService, startComplaintService } from '../../src/start.ts';
+import { ComplaintFixture } from '../fixture/complaint-fixture.ts';
+import { ChildService } from './child.ts';
+import { Client, content, GATEWAY_TOKEN } from './client.ts';
+import { CatalogStandIn, CITY_A, GeoStandIn } from './stand-ins.ts';
+
+export * from './client.ts';
+export * from './stand-ins.ts';
+export { executor, resident, type Actor };
+
+type Service = Awaited<ReturnType<typeof buildComplaintService>>;
+
+/** In this process. Regular work runs only when a test calls it, or in `running`. */
+export class Instance extends Client {
+  constructor(
+    readonly service: Service,
+    url: string,
+  ) {
+    super(url);
+  }
+}
+
+/** Fixed when a test sets it, otherwise the present. */
+export class TestClock implements Clock {
+  private fixed: Date | null = null;
+  now = () => this.fixed ?? new Date();
+  set(time: string | Date | null): void {
+    this.fixed = time === null ? null : new Date(time);
+  }
+}
+
+export interface MediaRow {
+  readonly complaint_id: string | null;
+  readonly purpose: string | null;
+  readonly expires_at: Date | null;
+  readonly deleted_at: Date | null;
+}
+export interface FileRow {
+  readonly media_id: string;
+  readonly status: string;
+  readonly reason: string | null;
+}
+
+export const event = <Type extends EventType>(type: Type, data: EventData[Type]) => ({
+  ...{ eventId: randomUUID(), type, occurredAt: new Date().toISOString() },
+  ...{ correlationId: randomUUID(), data },
+});
+
+/** Own databases, buckets and broker space, and a real media-service in its own process. */
+export class Harness {
+  readonly clock = new TestClock();
+  readonly geo = new GeoStandIn();
+  readonly catalog = new CatalogStandIn();
+  readonly fixture: ComplaintFixture;
+  private readonly cleanups: (() => Promise<unknown>)[] = [];
+  private broker: ChannelModel | undefined;
+
+  private constructor(
+    readonly settings: Settings,
+    readonly pool: pg.Pool,
+    readonly media: MediaHarness,
+    readonly mediaService: MediaChild,
+  ) {
+    const mediaUrl = mediaService.url;
+    this.fixture = new ComplaintFixture({ pool, mediaUrl, mediaToken: TOKENS.complaint });
+  }
+
+  static async create(mediaOptions: MediaOptions = {}): Promise<Harness> {
+    const base = new URL(requireEnv('COMPLAINT_TEST_DATABASE_URL'));
+    if (base.pathname !== '/complaint_test') throw new Error('Refusing to use this database');
+    const id = randomBytes(6).toString('hex');
+    const name = `complaint_test_${id}`;
+    const administer = async (statement: string) => {
+      const client = new pg.Client({ connectionString: base.href });
+      await client.connect();
+      await client.query(statement).finally(() => client.end());
+    };
+    await administer(`CREATE DATABASE ${name}`);
+    const url = new URL(base);
+    url.pathname = `/${name}`;
+    await migrateComplaintDatabase(url.href);
+
+    const media = await MediaHarness.create();
+    const mediaService = new MediaChild(media.settingsWith(mediaOptions), media.clock);
+    await mediaService.start();
+    // It answers before it has made its buckets.
+    for (let round = 0; ; round++) {
+      const buckets = [media.objects('upload'), media.objects('result')];
+      const isReady = await Promise.all(buckets).then(
+        () => true,
+        () => false,
+      );
+      if (isReady) break;
+      if (round === 100) throw new Error('media-service made no buckets');
+      await pause(100);
+    }
+    const pool = new pg.Pool({ connectionString: url.href, max: 3 });
+    pool.on('error', () => undefined);
+    const settings: Settings = {
+      port: 30_000 + (parseInt(id.slice(0, 6), 16) % 10_000),
+      databaseUrl: url.href,
+      rabbitUrl: media.vhost.url(),
+      ...{ geoUrl: '', catalogUrl: '', catalogToken: 'catalog-complaint-token' },
+      mediaUrl: mediaService.url,
+      mediaToken: TOKENS.complaint,
+      gatewayToken: GATEWAY_TOKEN,
+      assertionPublicKey: media.settings.assertionPublicKey,
+      ...{ recoverySeconds: 1, recoveryAfterSeconds: 10, citySyncSeconds: 1 },
+    };
+    const h = new Harness(settings, pool, media, mediaService);
+    await h.geo.start();
+    await h.catalog.start();
+    h.cleanups.push(
+      () => h.geo.stop(),
+      () => h.catalog.stop(),
+      async () => h.broker?.close(),
+      () => mediaService.dispose(),
+      () => pool.end(),
+      () => administer(`DROP DATABASE ${name} WITH (FORCE)`),
+      () => media.close(),
+    );
+    return h;
+  }
+
+  settingsWith(over: Partial<Settings> = {}): Settings {
+    return { ...this.settings, geoUrl: this.geo.url, catalogUrl: this.catalog.url, ...over };
+  }
+
+  /** Knows the published cities, and does no regular work. */
+  async instance(over: Partial<Settings> = {}): Promise<Instance> {
+    const service = await buildComplaintService(this.settingsWith(over), this.clock);
+    await service.app.listen(0, '127.0.0.1');
+    this.cleanups.unshift(async () => {
+      await service.app.close();
+      await service.pool.end();
+    });
+    await service.syncCities().catch(() => undefined);
+    const { port } = (service.app.getHttpServer() as { address(): AddressInfo }).address();
+    return new Instance(service, `http://127.0.0.1:${port}`);
+  }
+
+  /** With all its regular work, as `main.ts` starts it. */
+  async running(over: Partial<Settings> = {}): Promise<Instance & { stop(): Promise<void> }> {
+    const settings = this.settingsWith(over);
+    const service = await startComplaintService(settings, this.clock);
+    let stopped: Promise<void> | undefined;
+    const stop = () => (stopped ??= service.stop());
+    this.cleanups.unshift(stop);
+    const instance = new Instance(service, `http://127.0.0.1:${settings.port}`);
+    return Object.assign(instance, { stop });
+  }
+
+  /** The program itself, started, in a process of its own. */
+  async child(over: Partial<Settings> = {}): Promise<ChildService> {
+    const child = new ChildService(this.settingsWith(over));
+    this.cleanups.unshift(() => child.end());
+    await child.start();
+    return child;
+  }
+
+  photo = (owner: Actor, seed: Seed = {}) => this.media.seed(owner, seed);
+  /** A complaint about a new photo, submitted now. */
+  async complaint(client: Client, author: Actor, over: Parameters<typeof content>[1] = {}) {
+    const cityId = this.geo.objects.get(over.objectId ?? '')?.cityId ?? CITY_A;
+    return client.submitted(author, content([await this.photo(author, { cityId })], over));
+  }
+  /** Closed by a new executor with one photo as evidence. */
+  async close(id: string, at?: Date, comment?: string): Promise<string> {
+    const staff = executor(CITY_A);
+    const evidence = await this.photo(staff);
+    const who = { staffId: staff.accountId, ...(at && { at }) };
+    await this.fixture.take(id, who);
+    const more = { mediaIds: [evidence], ...(comment !== undefined && { comment }) };
+    await this.fixture.close(id, { ...who, ...more });
+    return evidence;
+  }
+  reject = (id: string, at?: Date) =>
+    this.fixture.reject(id, {
+      ...{ staffId: randomUUID(), reason: 'DUPLICATE', comment: 'Same as another' },
+      ...(at && { at }),
+    });
+
+  async rows<T = Record<string, unknown>>(text: string, values: unknown[] = []): Promise<T[]> {
+    return (await this.pool.query(text, values)).rows as T[];
+  }
+  count = async (table: string): Promise<number> =>
+    (await this.rows<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`))[0]?.n ?? 0;
+  async mediaRow(id: string): Promise<MediaRow> {
+    const [row] = await this.media.rows<MediaRow>(
+      'SELECT complaint_id, purpose, expires_at, deleted_at FROM media WHERE id = $1',
+      [id],
+    );
+    if (!row) throw new Error('No such file');
+    return row;
+  }
+  filesOf = (complaintId: string) =>
+    this.rows<FileRow>(
+      `SELECT media_id, status, reason FROM complaint_media WHERE complaint_id = $1
+       ORDER BY kind DESC, position`,
+      [complaintId],
+    );
+  events = () =>
+    this.rows<{ id: string; type: string; payload: Record<string, unknown> }>(
+      'SELECT id, type, payload FROM outbox ORDER BY occurred_at',
+    );
+
+  /** What a refusal must leave as it was: rows of the service and the files. */
+  async state(...mediaIds: string[]) {
+    const tables = ['complaint', 'complaint_log', 'outbox', 'submission', 'complaint_media'];
+    return {
+      rows: await Promise.all(tables.map(this.count)),
+      files: await Promise.all(mediaIds.map((id) => this.mediaRow(id))),
+    };
+  }
+
+  async channel(): Promise<Channel> {
+    this.broker ??= await connect(this.media.vhost.url());
+    return this.broker.createChannel();
+  }
+  /** Through the exchange, or to one queue only. */
+  async publish(message: object, queue?: string): Promise<void> {
+    const channel = await this.channel();
+    const bytes = Buffer.from(JSON.stringify(message));
+    if (queue) channel.sendToQueue(queue, bytes);
+    else channel.publish(EVENT_EXCHANGE, (message as { type: string }).type, bytes);
+    await channel.close();
+  }
+  waiting = async (queue: string): Promise<number> => {
+    const channel = await this.channel();
+    const { messageCount } = await channel.checkQueue(queue);
+    await channel.close();
+    return messageCount;
+  };
+  isProcessed = async (eventId: string): Promise<boolean> =>
+    (await this.rows('SELECT 1 FROM processed_event WHERE event_id = $1', [eventId])).length > 0;
+  /** Every place that can hold the ID of a resident. */
+  async placesOf({ accountId }: Actor): Promise<string[]> {
+    const tables = ['complaint', 'complaint_log', 'complaint_subscriber', 'submission'];
+    const places = [];
+    for (const table of [...tables, 'complaint_media', 'outbox', 'erased_citizen']) {
+      const query = `SELECT 1 FROM ${table} t WHERE position($1 in t::text) > 0`;
+      if ((await this.rows(query, [accountId])).length > 0) places.push(table);
+    }
+    return places;
+  }
+  unfinished = () =>
+    this.rows<{ complaint_id: string; state: string }>(
+      `SELECT complaint_id, state FROM submission WHERE state <> 'SAVED'`,
+    );
+  /** Makes the attempt look `seconds` old, instead of waiting. */
+  age = (seconds: number) =>
+    this.rows(
+      `UPDATE submission SET updated_at = updated_at - make_interval(secs => $1),
+         lease_until = lease_until - make_interval(secs => $1) WHERE state <> 'SAVED'`,
+      [seconds],
+    );
+
+  async end(): Promise<void> {
+    for (const clean of this.cleanups) await clean();
+  }
+}

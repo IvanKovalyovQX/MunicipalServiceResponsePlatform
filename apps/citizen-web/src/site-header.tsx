@@ -13,7 +13,10 @@ export function SiteHeader() {
     <AppHeader name={<Link to="/">{t('app.name')}</Link>}>
       <HeaderLinks>
         {me ? (
-          <NavLink to="/account">{t('auth.account')}</NavLink>
+          <>
+            <NavLink to="/my-complaints">{t('complaint.mine')}</NavLink>
+            <NavLink to="/account">{t('auth.account')}</NavLink>
+          </>
         ) : (
           <NavLink to={signIn}>{t('auth.signIn')}</NavLink>
         )}

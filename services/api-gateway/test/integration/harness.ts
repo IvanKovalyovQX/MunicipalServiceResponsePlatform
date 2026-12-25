@@ -51,6 +51,7 @@ export async function startGateway(
   trustedProxyHops = 0,
   catalogUrl?: string,
   mediaUrl?: string,
+  complaintUrl?: string,
 ) {
   const app = await createGatewayApp(
     new HttpUpstream(await emptyPages()),
@@ -67,6 +68,10 @@ export async function startGateway(
     {
       upstream: new HttpUpstream(mediaUrl ?? (await emptyPages())),
       serviceToken: 'media-credential',
+    },
+    {
+      upstream: new HttpUpstream(complaintUrl ?? (await emptyPages())),
+      serviceToken: 'complaint-credential',
     },
   );
   await app.listen(0, '127.0.0.1');

@@ -18,6 +18,7 @@ import {
 import { ApiError } from './api.ts';
 import { AppShell } from './app-shell.tsx';
 import { MapPage } from './map-page.tsx';
+import { ComplaintPage, MyComplaintPage, MyComplaintsPage } from './complaint-pages.tsx';
 import { HomePage, NotFoundPage } from './pages.tsx';
 
 const i18n = startBrowserI18n();
@@ -54,6 +55,9 @@ const router = createBrowserRouter([
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
       { path: '/account', element: <AccountPage /> },
+      { path: '/my-complaints', element: <MyComplaintsPage /> },
+      { path: '/my-complaints/:id', element: <MyComplaintPage /> },
+      { path: '/complaints/:id', element: <ComplaintPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

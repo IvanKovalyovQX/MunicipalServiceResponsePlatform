@@ -173,13 +173,16 @@ It stores no address, link or text of an email.
 `catalog-service` learns cities and districts from the public API of `geo-service`, every 60 s. It answers only from its own database and never deletes units or routes. Each city and each district gets its initial data once; later changes are never undone.
 
 ### complaint-service
-- `complaint`: id, number, author_id?, city_id, district_id, object_id, object_snapshot, category_id, unit_id?, assignee_id?, description, status, moderation_status, is_priority, sla_started_at, due_at, created_at, closed_at?, version
-- `complaint_media`: complaint_id, media_id, kind (`REPORT`, `EVIDENCE`), resolution_no?, is_hidden
-- `complaint_log`: id, complaint_id, actor_type, actor_id?, action, from_status, to_status, payload, created_at
-- `complaint_subscriber`: complaint_id, citizen_id; the pair is unique
+- `complaint`: id, number (ascending from 100001), author_id?, city_id, city_timezone, district_id, object_id, object_snapshot, category_id, category_name, unit_id?, assignee_id?, description, status, moderation_status, is_priority, sla_started_at, due_at, created_at, closed_at?, resolution_no, closing_comment?, rejection_code?, rejection_name?, rejection_comment?, version
+- `complaint_media`: complaint_id, media_id, media_type (`PHOTO`, `VIDEO`), kind (`REPORT`, `EVIDENCE`), resolution_no?, status, reason?, is_hidden; the pair of complaint and file is unique. Rows exist from the attempt to submit on, so there is no reference to `complaint`
+- `complaint_log`: id, complaint_id, actor_type, actor_id? (staff only, never a resident), action, from_status?, to_status, payload, created_at. The database refuses to change or delete a row
+- `complaint_subscriber`: complaint_id, citizen_id, created_at; the pair is unique
+- `submission`: id, author_id?, idempotency_key?, request_hash?, complaint_id, city_id, state, lease_token?, lease_until?, updated_at. An attempt to submit; author and key are unique together
+- `city`: id, published, timezone, synced_at. A copy of the public city list
+- `erased_citizen`: id_hash, erased_at. Hashes of accounts deleted in the last 10 minutes
 - `outbox`, `processed_event`
 
-`object_snapshot` stores the object's address and type at the time of submission. `unit_id` is empty if no route is configured. `version` is used for optimistic locking.
+`object_snapshot` stores the object's type, title, detail and district name at the time of submission. The category name and the city's time zone are copied as well. `unit_id` is empty if no route is configured. `version` is used for optimistic locking.
 
 ### media-service
 - `media`: id, owner_type (`RESIDENT`, `STAFF`), owner_id?, city_id, kind (`PHOTO`, `VIDEO`), status (`UPLOADING`, `PROCESSING`, `READY`, `FAILED`), reason?, size, limit_bytes, checksum?, original_key?, file_key?, preview_key?, complaint_id?, purpose?, resolution_no?, attempts, lease_token?, lease_until?, next_attempt_at?, last_claimed_at?, created_at, upload_expires_at, expires_at?, completed_at?, finished_at?, deleted_at?
@@ -265,10 +268,15 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | GET | `/cities/{id}/categories` | Categories with examples, also disabled ones; served by `catalog-service` |
 | POST | `/media/uploads`, `/media/{id}/complete` | File upload |
 | GET, DELETE | `/media/{id}` | Own file: status; remove while unattached |
+| GET | `/media` | Own unattached files |
+| GET | `/cities/{id}/limits` | File limits and complaints per day; served by `catalog-service` |
 | POST | `/complaints` | Submit a complaint |
-| GET | `/complaints/{id}` | Complaint page; contents depend on permissions |
+| GET | `/complaints/{id}` | Public complaint page, the same for everybody |
 | GET | `/me/complaints` | My complaints, `objectId` filter |
-| PUT | `/complaints/{id}/subscription` | "I have the same problem" |
+| GET | `/me/complaints/{id}` | Own complaint in full |
+| GET | `/me/similar-complaints` | Active complaints on an object in a category, marked own or joined |
+| GET | `/complaints/{id}/subscription` | Whether the complaint is the caller's own or joined |
+| PUT, DELETE | `/complaints/{id}/subscription` | "I have the same problem"; unsubscribe |
 | POST | `/complaints/{id}/reopen` | Reopen |
 | GET, PATCH, DELETE | `/me` | Profile, language, account deletion |
 
@@ -288,6 +296,7 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | PUT | `/staff/accounts/{id}/role` | Role and units |
 | POST | `/staff/media/uploads`, `/staff/media/{id}/complete` | Evidence upload |
 | GET, DELETE | `/staff/media/{id}` | Own file: status; remove while unattached |
+| GET | `/staff/media` | Own unattached files |
 | GET | `/staff/complaints` | Queue |
 | POST | `/staff/complaints/{id}/take` | Take |
 | POST | `/staff/complaints/{id}/release` | Return to the queue |
@@ -361,6 +370,8 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | `threshold.exceeded.v1` | notification |
 
 `media.ready.v1` holds `mediaId`; `media.failed.v1` holds `mediaId` and a fixed reason code.
+
+`complaint.created.v1` holds `complaintId`, `cityId`, `districtId`, `categoryId` and `unitId` (or null). `complaint-service` has two queues, `complaint.accounts` and `complaint.media`, so that one cannot hold up the other.
 
 Events contain no email addresses or complaint text. `notification-service` gets the address from `identity-service` by ID at the time of sending. An incompatible change to an event requires a new version.
 

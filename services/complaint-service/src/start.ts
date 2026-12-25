@@ -1,0 +1,89 @@
+import { COMPLAINT_ACCOUNTS_QUEUE, COMPLAINT_MEDIA_QUEUE } from '@msrp/contracts/events';
+import { readPublicKey, systemClock, type Clock } from '@msrp/service-kit';
+import { EventConsumer, OutboxRelay } from '@msrp/service-kit/events';
+import { createComplaintApp } from './app.ts';
+import { syncCities } from './application/city-sync.ts';
+import { ComplaintReads } from './application/complaint-reads.ts';
+import { receiveAccountEvent, receiveFileEvent } from './application/receive-event.ts';
+import { runRecovery } from './application/recovery.ts';
+import { Submissions } from './application/submissions.ts';
+import { Background } from './infrastructure/background.ts';
+import { openPool } from './infrastructure/database.ts';
+import { HttpCatalog } from './infrastructure/http-catalog.ts';
+import { HttpGeo } from './infrastructure/http-geo.ts';
+import { HttpMedia } from './infrastructure/http-media.ts';
+import { outboxStore } from './infrastructure/outbox.ts';
+import { PostgresComplaintStore } from './infrastructure/postgres-complaint-store.ts';
+import { PostgresSubmissionStore } from './infrastructure/postgres-submission-store.ts';
+import type { Settings } from './settings.ts';
+
+const SERVICE = 'complaint-service';
+
+/** Builds the service from its settings, without starting any regular work. */
+export async function buildComplaintService(settings: Settings, clock: Clock) {
+  const { rabbitUrl } = settings;
+  const pool = openPool(settings.databaseUrl);
+  const store = new PostgresComplaintStore(pool, clock);
+  const submissionStore = new PostgresSubmissionStore(pool, clock);
+  const geo = new HttpGeo(settings.geoUrl);
+  const catalog = new HttpCatalog(settings.catalogUrl, settings.catalogToken);
+  const media = new HttpMedia(settings.mediaUrl, settings.mediaToken);
+  const app = await createComplaintApp({
+    submissions: new Submissions({ store: submissionStore, geo, catalog, media, clock }),
+    reads: new ComplaintReads(store, media),
+    store,
+    access: {
+      gatewayToken: settings.gatewayToken,
+      assertionKey: readPublicKey(settings.assertionPublicKey),
+      // Always real time: identity-service signs with it, whatever a test does to the other clock.
+      clock: systemClock,
+    },
+  });
+  // Nobody listens to complaint events yet, so no queue is declared for them (spec 5.5).
+  const relay = new OutboxRelay({
+    ...{ service: SERVICE, store: outboxStore(pool, clock), rabbitUrl, queues: [] },
+  });
+  // Two consumers: a file event that keeps failing must not hold up the deletion of an account.
+  const consumers = [
+    new EventConsumer({
+      ...{ service: SERVICE, url: rabbitUrl, queue: COMPLAINT_ACCOUNTS_QUEUE },
+      receive: (event) => receiveAccountEvent(event, store),
+    }),
+    new EventConsumer({
+      ...{ service: SERVICE, url: rabbitUrl, queue: COMPLAINT_MEDIA_QUEUE },
+      receive: (event) => receiveFileEvent(event, store),
+    }),
+  ];
+  return {
+    ...{ app, pool, relay, consumers },
+    recover: () => runRecovery(submissionStore, media, settings.recoveryAfterSeconds),
+    syncCities: () => syncCities(geo, store),
+  };
+}
+
+export async function startComplaintService(settings: Settings, clock: Clock) {
+  const service = await buildComplaintService(settings, clock);
+  const { app, pool, relay, consumers, recover, syncCities } = service;
+  try {
+    await app.listen(settings.port);
+  } catch (error) {
+    await pool.end();
+    throw error;
+  }
+  const background = new Background();
+  background.every(settings.citySyncSeconds, 'reading cities', syncCities);
+  background.every(settings.recoverySeconds, 'recovery', recover);
+  relay.start();
+  for (const consumer of consumers) consumer.start();
+
+  const stop = async () => {
+    await app.close();
+    await Promise.all([
+      background.stop(),
+      relay.stop(),
+      ...consumers.map((consumer) => consumer.stop()),
+    ]);
+    await pool.end();
+  };
+  return { ...service, stop };
+}

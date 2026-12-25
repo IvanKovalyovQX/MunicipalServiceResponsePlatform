@@ -5,7 +5,10 @@
   "exports": {
     "./migrate": "./src/infrastructure/migrate.ts",
     "./storage": "./src/infrastructure/s3-storage.ts",
-    "./test-files": "./test/integration/files.ts"
+    "./test-harness": "./test/integration/harness.ts",
+    "./test-child": "./test/integration/child.ts",
+    "./test-files": "./test/integration/files.ts",
+    "./test-scanner": "./test/integration/own-scanner.ts"
   },
   "scripts": {
     "dev": "tsx watch --env-file=../../.env src/main.ts",

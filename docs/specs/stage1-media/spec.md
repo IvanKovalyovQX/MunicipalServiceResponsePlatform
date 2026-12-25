@@ -383,4 +383,12 @@ Not covered by D-01 to D-06 or the accepted defaults. The criteria are written t
 
 ## 8. As built
 
-Filled in at Stage 9 (spec sync).
+Accepted on 2026-12-25, commit `a08b0da`. Built as specified, with these differences:
+
+- DF-14: the time limit for one file covers the conversion container, not the download or the scan. The scan has its own limit of 150 s.
+- 5.8: `ffprobe` restricts containers only. With a list of codecs it refuses every video with sound.
+- A cut-off HEIC file is refused as `DAMAGED` before conversion.
+- Added after review: `last_claimed_at` (files of one account cannot hold up others) and `erased_owner` (an upload cannot overtake the deletion of its account).
+- Added after the security pass: a job is stopped when its output exceeds 10 files or 1 GiB; a fast writer can exceed it for a moment.
+
+Open: files of a real phone (AC-15). How AC-03, AC-28 and AC-64 are read: `reviews/human-review.stage1-media.md`, Q-1 to Q-3.

@@ -23,6 +23,7 @@ export const TOKENS = {
   gateway: 'gateway-token',
   identity: 'identity-token',
   media: 'media-token',
+  complaint: 'complaint-token',
 };
 
 const district = (id: string, uk: string, en: string) => ({ id, name: { uk, en } });
@@ -84,6 +85,12 @@ export class Instance {
   units = (cityId = A, query = '') => this.get(`/api/v1/cities/${cityId}/units${query}`);
   categories = (cityId = A, query = '') => this.get(`/api/v1/cities/${cityId}/categories${query}`);
   fileLimits = (cityId = A) => this.get(`/internal/cities/${cityId}/file-limits`, TOKENS.media);
+  limits = (cityId = A) => this.get(`/api/v1/cities/${cityId}/limits`);
+  rules = (categoryId: string, districtId: string, cityId = A) =>
+    this.get(
+      `/internal/cities/${cityId}/submission-rules?categoryId=${categoryId}&districtId=${districtId}`,
+      TOKENS.complaint,
+    );
   allUnits = (cityId = A) => this.get(`/internal/cities/${cityId}/units`, TOKENS.identity);
 }
 

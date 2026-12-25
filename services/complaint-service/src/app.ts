@@ -1,0 +1,38 @@
+import { correlationMiddleware, ProblemFilter } from '@msrp/service-kit';
+import { Module, type INestApplication } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { AccessGuard, type AccessOptions } from './api/access.ts';
+import { ComplaintsController, READS, SUBMISSIONS } from './api/complaints.controller.ts';
+import { COMPLAINT_STORE, HealthController } from './api/health.controller.ts';
+import type { ComplaintReads } from './application/complaint-reads.ts';
+import type { ComplaintStore } from './application/complaint-store.ts';
+import type { Submissions } from './application/submissions.ts';
+
+@Module({})
+class ComplaintModule {}
+
+export interface ComplaintAppOptions {
+  readonly submissions: Submissions;
+  readonly reads: ComplaintReads;
+  readonly store: ComplaintStore;
+  readonly access: AccessOptions;
+}
+
+export async function createComplaintApp(options: ComplaintAppOptions): Promise<INestApplication> {
+  const app = await NestFactory.create(
+    {
+      module: ComplaintModule,
+      controllers: [ComplaintsController, HealthController],
+      providers: [
+        { provide: SUBMISSIONS, useValue: options.submissions },
+        { provide: READS, useValue: options.reads },
+        { provide: COMPLAINT_STORE, useValue: options.store },
+      ],
+    },
+    { logger: ['error', 'warn'] },
+  );
+  app.use(correlationMiddleware('complaint-service'));
+  app.useGlobalGuards(new AccessGuard(options.access));
+  app.useGlobalFilters(new ProblemFilter());
+  return app;
+}

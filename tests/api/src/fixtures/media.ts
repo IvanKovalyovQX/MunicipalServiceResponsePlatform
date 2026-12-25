@@ -32,6 +32,9 @@ export async function sendForm({ upload }: UploadTicket, bytes: Buffer): Promise
   return (await fetch(upload.url, { method: 'POST', body: form })).status;
 }
 
+/** A small photo that the service accepts. */
+export const photoBytes = (): Promise<Buffer> => photo('jpg', 320, 240);
+
 /** Requested and sent, but not completed. */
 export async function sentFile(
   visitor: Visitor,

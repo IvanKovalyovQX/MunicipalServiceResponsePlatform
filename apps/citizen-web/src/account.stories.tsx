@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
-import { useTranslation } from '@msrp/i18n';
+import { toLocale, useTranslation } from '@msrp/i18n';
 import { ForgotPasswordScreen, Loaded, SetPasswordScreen, type Loadable } from '@msrp/ui/app';
 import { ApiError } from '@msrp/ui/http';
 import { Link } from 'react-router';
@@ -25,7 +25,20 @@ const openDialog: Play = async ({ canvasElement, globals }) => {
   await userEvent.click(canvas.getByRole('button', { name: texts(globals)('account.delete') }));
 };
 
-export const DeleteDialog: Story = { ...Account, play: openDialog };
+/** Word for word from spec 4.11. */
+const DELETION_TEXT = {
+  uk: 'Ваші дані буде видалено назавжди, а на всіх пристроях буде виконано вихід. Подані вами звернення залишаться разом із текстом і файлами, але більше не будуть пов’язані з вами. Робота над ними триватиме, проте ви не отримуватимете листів про них і не зможете відкрити їх повторно. Скасувати це неможливо.',
+  en: 'Your data will be erased for good and you will be signed out on every device. Complaints you have submitted will stay, with their text and files, but will no longer be linked to you. Work on them will continue, but you will not get emails about them or be able to reopen them. This cannot be undone.',
+};
+/** stage1-complaints AC-72 PRV-07: what happens to the complaints. */
+export const DeleteDialog: Story = {
+  ...Account,
+  play: async (context) => {
+    await openDialog(context);
+    const text = DELETION_TEXT[toLocale(String(context.globals.locale))];
+    await expect(within(context.canvasElement).getByRole('dialog')).toHaveTextContent(text);
+  },
+};
 
 /** AC-30 */
 export const DeleteCancelled: Story = {

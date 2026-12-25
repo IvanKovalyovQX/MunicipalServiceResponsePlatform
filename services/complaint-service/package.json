@@ -2,16 +2,46 @@
   "name": "complaint-service",
   "private": true,
   "type": "module",
+  "exports": {
+    "./migrate": "./src/infrastructure/migrate.ts",
+    "./test-fixture": "./test/fixture/complaint-fixture.ts"
+  },
   "scripts": {
+    "dev": "tsx watch --env-file=../../.env src/main.ts",
+    "start": "tsx --env-file-if-exists=../../.env src/main.ts",
+    "start:test": "tsx --env-file-if-exists=../../.env src/main.test.ts",
+    "db:migrate": "tsx --env-file=../../.env src/infrastructure/migrate-cli.ts",
     "typecheck": "tsc -p .",
-    "test:unit": "vitest run --coverage"
+    "test:unit": "vitest run src --coverage",
+    "test:contract": "tsx --env-file=../../.env ./node_modules/vitest/vitest.mjs run test/contract",
+    "test:integration": "tsx --env-file=../../.env ./node_modules/vitest/vitest.mjs run test/integration/service --maxWorkers=4 --testTimeout=60000 --hookTimeout=60000 && tsx --env-file=../../.env ./node_modules/vitest/vitest.mjs run test/integration/faults --no-file-parallelism --testTimeout=120000 --hookTimeout=60000"
+  },
+  "dependencies": {
+    "@msrp/contracts": "workspace:*",
+    "@msrp/service-kit": "workspace:*",
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/core": "^12.7.6",
+    "@nestjs/platform-express": "^12.7.6",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "tsx": "^4.23.16"
   },
   "devDependencies": {
     "@msrp/config": "workspace:*",
+    "@msrp/test-kit": "workspace:*",
+    "@pact-foundation/pact": "^17.1.6",
+    "@types/amqplib": "^2.2.1",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@vitest/coverage-v8": "^5.1.2",
+    "ajv": "^8.20.0",
+    "amqplib": "^2.4.4",
+    "media-service": "workspace:*",
     "typescript": "~6.0.3",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   }
 }

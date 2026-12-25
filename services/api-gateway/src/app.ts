@@ -4,6 +4,11 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
 import { CATALOG_OPTIONS, CatalogController, type CatalogOptions } from './catalog.controller.ts';
+import {
+  COMPLAINT_OPTIONS,
+  ComplaintController,
+  type ComplaintOptions,
+} from './complaint.controller.ts';
 import { CsrfGuard } from './csrf.guard.ts';
 import { GEO_UPSTREAM, GeoController } from './geo.controller.ts';
 import { HealthController } from './health.controller.ts';
@@ -24,6 +29,7 @@ export async function createGatewayApp(
   identity?: IdentityOptions,
   catalog?: CatalogOptions,
   media?: MediaOptions,
+  complaints?: ComplaintOptions,
 ): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(
     {
@@ -34,12 +40,14 @@ export async function createGatewayApp(
         ...(identity ? [IdentityController] : []),
         ...(catalog ? [CatalogController] : []),
         ...(identity && media ? [MediaController] : []),
+        ...(identity && complaints ? [ComplaintController] : []),
       ],
       providers: [
         { provide: GEO_UPSTREAM, useValue: geo },
         ...(identity ? [{ provide: IDENTITY_OPTIONS, useValue: identity }] : []),
         ...(catalog ? [{ provide: CATALOG_OPTIONS, useValue: catalog }] : []),
         ...(media ? [{ provide: MEDIA_OPTIONS, useValue: media }] : []),
+        ...(complaints ? [{ provide: COMPLAINT_OPTIONS, useValue: complaints }] : []),
       ],
     },
     { logger: ['error', 'warn'], bodyParser: false },

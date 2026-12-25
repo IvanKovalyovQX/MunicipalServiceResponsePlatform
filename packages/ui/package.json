@@ -6,6 +6,8 @@
     ".": "./src/index.ts",
     "./app": "./src/app/index.ts",
     "./objects": "./src/objects/index.ts",
+    "./complaints": "./src/complaints/index.ts",
+    "./complaints/story-data": "./src/complaints/story-data.ts",
     "./http": "./src/http.ts",
     "./tokens.css": "./src/tokens.css"
   },

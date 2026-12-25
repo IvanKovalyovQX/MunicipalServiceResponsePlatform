@@ -1,6 +1,6 @@
 import type { GeoObject } from '@msrp/contracts';
 import { useTranslation } from '@msrp/i18n';
-import { buttonClass, revealFocus } from '@msrp/ui';
+import { buttonClass } from '@msrp/ui';
 import type { Loadable } from '@msrp/ui/app';
 import { ObjectWindow } from '@msrp/ui/objects';
 import { useEffect, useRef, type RefObject } from 'react';
@@ -13,8 +13,11 @@ import {
   windowOrigin,
   type MapLocation,
 } from './map-location.ts';
+import { ComplaintsOfObject } from './object-complaints.tsx';
+import { SubmittedDialog } from './report-dialog.tsx';
 import { returnPathFrom, withReturnPath } from './return-path.ts';
 import { useSession } from './session.tsx';
+import { useFocusAfterWindow } from './window-focus.ts';
 
 export interface ObjectDialogProps {
   readonly place: MapLocation;
@@ -36,18 +39,9 @@ export function ObjectDialog({ place, object, searchField }: ObjectDialogProps) 
     if (corrected) void navigate(corrected, { replace: true });
   }, [corrected, navigate]);
 
-  useEffect(
-    () => () => {
-      // The browser has returned the focus, unless what had it is gone or there was nothing.
-      if (document.activeElement === document.body) {
-        searchField.current?.focus({ preventScroll: true });
-      }
-      revealFocus();
-    },
-    [searchField],
-  );
+  useFocusAfterWindow(searchField);
 
-  const { closesWithBack } = windowOrigin(location.state);
+  const { closesWithBack, submitted } = windowOrigin(location.state);
   const closing = useRef<string>(undefined);
   const close = () => {
     // Going back takes a moment. A second Escape meanwhile must not go back twice.
@@ -57,6 +51,7 @@ export function ObjectDialog({ place, object, searchField }: ObjectDialogProps) 
     else void navigate(mapPath({ ...place, objectId: null }), { replace: true });
   };
 
+  if (submitted !== undefined) return <SubmittedDialog number={submitted} onClose={close} />;
   return (
     <ObjectWindow
       object={object}
@@ -81,6 +76,7 @@ export function ObjectDialog({ place, object, searchField }: ObjectDialogProps) 
           </Link>
         )
       }
+      complaints={data && <ComplaintsOfObject key={data.id} place={place} object={data} />}
       onClose={close}
     />
   );

@@ -4,7 +4,11 @@ import type { Request, Response } from 'express';
 import type { ReadUpstream } from './upstream.ts';
 
 /** Every catalog route, listed explicitly: its internal routes are not reachable from outside. */
-export const CATALOG_ROUTES = ['cities/:cityId/categories', 'cities/:cityId/units'] as const;
+export const CATALOG_ROUTES = [
+  'cities/:cityId/categories',
+  'cities/:cityId/units',
+  'cities/:cityId/limits',
+] as const;
 
 export interface CatalogOptions {
   readonly upstream: ReadUpstream;

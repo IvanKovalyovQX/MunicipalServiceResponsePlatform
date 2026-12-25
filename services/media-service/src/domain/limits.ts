@@ -1,7 +1,8 @@
 import type { MediaKind } from '@msrp/contracts';
+import { FILE_CEILING_BYTES } from '@msrp/contracts/internal';
 
-/** The scanner reads no more than this, so no city can allow more (OI-03). */
-export const CEILING_BYTES = 256 * 1024 * 1024;
+/** OI-03. The catalog tells residents the same number. */
+export const CEILING_BYTES = FILE_CEILING_BYTES;
 
 export const effectiveLimit = (cityLimit: number) => Math.min(cityLimit, CEILING_BYTES);
 

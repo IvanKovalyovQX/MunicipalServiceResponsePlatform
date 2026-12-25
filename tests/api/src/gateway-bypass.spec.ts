@@ -7,9 +7,25 @@ import { MATRIX } from './permissions/matrix.ts';
 
 /** Moved from identity-service to catalog-service. Exact paths, so no other check is lost. */
 const TOKEN = 'x-msrp-service-token';
-const CATALOG_PATHS = ['/cities/{cityId}/units', '/cities/{cityId}/categories'];
+const CATALOG_PATHS = [
+  '/cities/{cityId}/units',
+  '/cities/{cityId}/categories',
+  '/cities/{cityId}/limits',
+];
+const COMPLAINT_PATHS = [
+  '/complaints',
+  '/complaints/{id}',
+  '/complaints/{id}/subscription',
+  '/me/complaints',
+  '/me/complaints/{id}',
+  '/me/similar-complaints',
+  '/objects/{id}/complaints',
+];
 
-const MEDIA_PATHS = MATRIX.filter(({ path }) => /^(\/staff)?\/media\//.test(path));
+const MEDIA_LISTS = ['/media', '/staff/media'];
+const MEDIA_PATHS = MATRIX.filter(
+  ({ path }) => MEDIA_LISTS.includes(path) || /^(\/staff)?\/media\//.test(path),
+);
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const now = Math.floor(Date.now() / 1000);
@@ -63,6 +79,7 @@ test('AC-NFR-08 ROLE-02: identity-service answers nobody but the gateway', async
     (operation) =>
       !/districts|^\/cities$|^\/objects/.test(operation.path) &&
       !CATALOG_PATHS.includes(operation.path) &&
+      !COMPLAINT_PATHS.includes(operation.path) &&
       !MEDIA_PATHS.includes(operation),
   );
   expect(operations.length).toBeGreaterThan(25);
@@ -104,7 +121,7 @@ test('stage1-catalog AC-NFR-02: identity-service has no unit list left', async (
 test('stage1-media AC-48 ROLE-02: media-service answers nobody but its two callers', async () => {
   const { MEDIA_GATEWAY_TOKEN, MEDIA_COMPLAINT_TOKEN } = stackEnv();
   const as = (token: string) => ({ 'content-type': 'application/json', [TOKEN]: token });
-  expect(MEDIA_PATHS).toHaveLength(8);
+  expect(MEDIA_PATHS).toHaveLength(10);
   for (const { method, path } of MEDIA_PATHS) {
     const target = `/api/v1${path.replace('{id}', CITY_A)}`;
     for (const headers of [{}, INVENTED, as(MEDIA_COMPLAINT_TOKEN), as(MEDIA_GATEWAY_TOKEN)]) {
@@ -148,6 +165,70 @@ test('stage1-media AC-48: the file limits are open to media-service only, and no
   }
 });
 
+test('stage1-complaints AC-55 ROLE-02: complaint-service answers nobody but the gateway', async () => {
+  const { COMPLAINT_GATEWAY_TOKEN, MEDIA_COMPLAINT_TOKEN, CATALOG_COMPLAINT_TOKEN } = stackEnv();
+  const { visitor } = await signedInResident();
+  const introspected = async (audience: string) => {
+    const response = await fetch(
+      `http://localhost:${PORTS.identity}/internal/sessions/introspect`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          [TOKEN]: process.env.IDENTITY_GATEWAY_TOKEN ?? '',
+        },
+        body: JSON.stringify({
+          token: await visitor.cookie('__Host-msrp_resident'),
+          ...{ accountType: 'RESIDENT', audience },
+        }),
+      },
+    );
+    return ((await response.json()) as { assertion: string }).assertion;
+  };
+  const own = { 'content-type': 'application/json', [TOKEN]: COMPLAINT_GATEWAY_TOKEN };
+  const right = { 'x-msrp-assertion': await introspected('complaint-service') };
+  const wrong = { 'x-msrp-assertion': await introspected('media-service') };
+  const operations = MATRIX.filter(({ path }) => COMPLAINT_PATHS.includes(path));
+  expect(operations).toHaveLength(9);
+  for (const { method, path } of operations) {
+    const target = `/api/v1${path.replace('{id}', CITY_A)}`;
+    const isPublic = /^\/(complaints|objects)\/\{id\}(\/complaints)?$/.test(path);
+    const refused = [
+      ...[{}, INVENTED, right],
+      ...[MEDIA_COMPLAINT_TOKEN, CATALOG_COMPLAINT_TOKEN].map((token) => ({
+        ...{ ...right, [TOKEN]: token },
+      })),
+      ...(isPublic ? [] : [own, { ...own, ...wrong }]),
+    ];
+    for (const headers of refused) {
+      expect(await send(PORTS.complaint, method, target, headers), `${method} ${path}`).toBe(401);
+    }
+    const open = await send(PORTS.complaint, method, target, { ...own, ...right });
+    expect([200, 204, 400, 404], `${method} ${path}`).toContain(open);
+  }
+});
+
+test('stage1-complaints AC-55: the submission rules are open to complaint-service only', async () => {
+  const env = stackEnv();
+  const query = `categoryId=${CITY_A}&districtId=${CITY_A}`;
+  const rules = `/internal/cities/${CITY_A}/submission-rules?${query}`;
+  const get = (path: string, token?: string) =>
+    send(PORTS.catalog, 'GET', path, token ? { [TOKEN]: token } : {});
+  for (const token of [
+    ...[undefined, 'guess', env.CATALOG_GATEWAY_TOKEN, env.CATALOG_IDENTITY_TOKEN],
+    env.CATALOG_MEDIA_TOKEN,
+  ]) {
+    expect(await get(rules, token)).toBe(401);
+  }
+  expect(await get(rules, env.CATALOG_COMPLAINT_TOKEN)).toBe(200);
+  for (const path of [
+    ...[`/internal/cities/${CITY_A}/units`, `/internal/cities/${CITY_A}/file-limits`],
+    ...CATALOG_PATHS.map((path) => `/api/v1${path.replace('{cityId}', CITY_A)}`),
+  ]) {
+    expect(await get(path, env.CATALOG_COMPLAINT_TOKEN), path).toBe(401);
+  }
+});
+
 test('AC-NFR-08 ROLE-02: internal addresses are closed', async () => {
   const internal = [
     ['POST', '/internal/sessions/introspect'],
@@ -155,6 +236,7 @@ test('AC-NFR-08 ROLE-02: internal addresses are closed', async () => {
     ['GET', `/internal/access-requests/${CITY_A}/notice`],
     ['GET', `/internal/cities/${CITY_A}/units`, PORTS.catalog],
     ['GET', `/internal/cities/${CITY_A}/file-limits`, PORTS.catalog],
+    ['GET', `/internal/cities/${CITY_A}/submission-rules`, PORTS.catalog],
     ['POST', '/internal/media/attachments', PORTS.media],
     ['POST', '/internal/media/releases', PORTS.media],
     ['POST', '/internal/media/query', PORTS.media],

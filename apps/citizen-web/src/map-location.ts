@@ -1,12 +1,14 @@
 import type { BoundingBox, GeoObject, ObjectSearchItem } from '@msrp/contracts';
 
-/** The addresses of the map: `/cities/{c}/districts/{d}?street={id}&object={id}`. */
+/** The addresses of the map: `/cities/{c}/districts/{d}?street={id}&object={id}&view=report`. */
 export interface MapLocation {
   readonly cityId: string;
   readonly districtId: string;
   readonly objectId?: string | null;
   /** Any section of the street that is being viewed. */
   readonly streetId?: string | null;
+  /** Instead of the object itself, the form of a complaint about it. */
+  readonly isReport?: boolean;
 }
 
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -18,10 +20,12 @@ export const isObjectId = (value: string | null): value is string =>
 export const idFrom = (query: URLSearchParams, name: 'object' | 'street'): string | null =>
   query.get(name)?.toLowerCase() ?? null;
 
-export function mapPath({ cityId, districtId, objectId, streetId }: MapLocation): string {
+export function mapPath(location: MapLocation): string {
+  const { cityId, districtId, objectId, streetId, isReport } = location;
   const query = new URLSearchParams();
   if (streetId) query.set('street', streetId);
   if (objectId) query.set('object', objectId);
+  if (objectId && isReport) query.set('view', 'report');
   const search = query.size > 0 ? `?${query}` : '';
   return `/cities/${encodeURIComponent(cityId)}/districts/${encodeURIComponent(districtId)}${search}`;
 }
@@ -35,6 +39,7 @@ export const objectPath = (from: MapLocation, { id, cityId, districtId }: Placed
     districtId,
     objectId: id,
     streetId: districtId === from.districtId ? from.streetId : null,
+    isReport: from.isReport,
   });
 
 /** The correct address of an object that is not in the district of this one, otherwise null. */
@@ -73,13 +78,16 @@ export interface WindowOrigin {
   readonly closesWithBack?: boolean;
   /** The map in which the object was clicked, so it is already in sight there. */
   readonly clickedIn?: number;
+  /** The number of the complaint that has just been sent about this object. */
+  readonly submitted?: number;
 }
 
 export function windowOrigin(state: unknown): WindowOrigin {
   if (typeof state !== 'object' || state === null) return {};
-  const { closesWithBack, clickedIn } = state as Record<string, unknown>;
+  const { closesWithBack, clickedIn, submitted } = state as Record<string, unknown>;
   return {
     closesWithBack: closesWithBack === true,
     ...(typeof clickedIn === 'number' ? { clickedIn } : {}),
+    ...(typeof submitted === 'number' ? { submitted } : {}),
   };
 }

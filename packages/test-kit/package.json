@@ -6,7 +6,8 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "test:unit": "vitest run"
   },
   "dependencies": {
     "@msrp/service-kit": "workspace:*"
@@ -14,6 +15,8 @@
   "devDependencies": {
     "@msrp/config": "workspace:*",
     "@types/node": "^26.6.12",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }

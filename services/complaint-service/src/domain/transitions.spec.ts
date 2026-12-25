@@ -76,7 +76,8 @@ describe('LIF: status transitions', () => {
     expect(after).toMatchObject({ status: to, version: before.version + 1 });
     // LIF-10: who, when and what changed.
     expect(log).toMatchObject({ action, fromStatus: from, toStatus: to, createdAt: NOW });
-    expect(log.actor).toEqual(action === 'reopen' ? AUTHOR : EXECUTOR);
+    // PRV-07: a resident is never named.
+    expect(log.actor).toEqual(action === 'reopen' ? { type: 'RESIDENT' } : EXECUTOR);
   });
 });
 
@@ -113,6 +114,15 @@ describe('closing', () => {
     expect(log.payload).toMatchObject({ resolutionNo: 1, evidenceMediaIds: ['a', 'media'] });
   });
 
+  test.each([
+    ['Fixed', 'Fixed'],
+    [' ', null],
+    [undefined, null],
+  ])('OI-03: a closing comment %j is kept as %j', (comment, kept) => {
+    const command: Command = { action: 'close', evidence: [file()], comment };
+    expect(run(complaint('IN_PROGRESS'), command).complaint.closingComment).toBe(kept);
+  });
+
   test.each<{ name: string; evidence: MediaFile[] }>([
     { name: 'no files', evidence: [] },
     { name: 'an uploading file', evidence: [file({ status: 'UPLOADING' })] },
@@ -136,6 +146,18 @@ describe('closing', () => {
 });
 
 describe('transferring and rejecting', () => {
+  test('HIS-06, LIF-07: a rejection keeps its reason, both names and the comment', () => {
+    const { complaint: rejected, log } = run(complaint('OPEN'), {
+      ...{ action: 'reject', reason: 'DUPLICATE', comment: ' Same as another ' },
+    });
+    expect(rejected.rejection).toEqual({
+      code: 'DUPLICATE',
+      name: { uk: 'Дублікат', en: 'Duplicate' },
+      comment: 'Same as another',
+    });
+    expect(log.payload).toEqual({ reason: 'DUPLICATE', comment: 'Same as another' });
+  });
+
   test('LIF-08: a transfer changes the unit and keeps the deadline and priority', () => {
     const before = complaint('IN_PROGRESS', { isPriority: true });
     const { complaint: after, log } = run(before, COMMANDS.transfer, { now: addHours(NOW, 48) });
@@ -208,7 +230,7 @@ describe('transferring and rejecting', () => {
 
 describe('reopening', () => {
   const windowEnd = addHours(NOW, SETTINGS.reopenWindowHours);
-  const closed = complaint('CLOSED', { isPriority: true });
+  const closed = complaint('CLOSED', { isPriority: true, closingComment: 'Fixed' });
 
   test.each([seconds(windowEnd, -1), windowEnd])('LIF-09: is allowed until %o', (now) => {
     expect(run(closed, COMMANDS.reopen, { now }).complaint.status).toBe('OPEN');
@@ -224,6 +246,7 @@ describe('reopening', () => {
       isPriority: false,
       assigneeId: null,
       closedAt: null,
+      closingComment: null,
       slaStartedAt: now,
       dueAt: addHours(now, SETTINGS.resolutionHours),
       resolutionNo: 1,

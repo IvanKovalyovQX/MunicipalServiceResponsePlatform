@@ -10,6 +10,12 @@ export function assertMediaCount(files: readonly MediaFile[], settings: Complain
   }
 }
 
+/** Why a complaint cannot be submitted with this file. Processing may still go on (CMP-02). */
+export function fileProblem({ status }: MediaFile): 'FILE_UPLOADING' | 'FILE_FAILED' | null {
+  if (status === 'UPLOADING') return 'FILE_UPLOADING';
+  return status === 'FAILED' ? 'FILE_FAILED' : null;
+}
+
 export function assertOwnFiles(files: readonly MediaFile[], ownerId: string): void {
   if (files.some((file) => file.ownerId !== ownerId)) {
     throw new DomainError('FORBIDDEN', 'a file belongs to another account');

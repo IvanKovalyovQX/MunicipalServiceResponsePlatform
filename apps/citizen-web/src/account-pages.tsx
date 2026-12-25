@@ -13,6 +13,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { AccountDeletedScreen, AccountScreen } from './account-screen.tsx';
 import { ApiError } from './api.ts';
 import { CheckEmailScreen, ConfirmEmailScreen, RegisterScreen } from './register-screens.tsx';
+import { drafts } from './report-draft.ts';
 import { returnPathFrom, safeReturnPath, withReturnPath } from './return-path.ts';
 import { api, registered, useMe, useSession, useSetMe } from './session.tsx';
 import { SignInScreen, type SignInNotice } from './sign-in-screen.tsx';
@@ -153,6 +154,7 @@ export function AccountPage() {
           // The session has already ended, which is what the resident asked for.
           if (!(error instanceof ApiError && error.status === 401)) throw error;
         });
+        drafts.clear();
         // Rendered at once: this page would answer a missing session by asking to sign in.
         await navigate('/', { flushSync: true });
         await setMe(null);
@@ -170,6 +172,7 @@ export function AccountPage() {
           await setMe(null);
           return;
         }
+        drafts.clear();
         flushSync(() => setDeleted(true));
         await setMe(null);
       }}

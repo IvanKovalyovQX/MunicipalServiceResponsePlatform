@@ -62,15 +62,16 @@ Every requirement has an ID that tests, tasks and pull requests refer to. A mark
 ### 3.3. Submitting a complaint
 
 - **CMP-01.** The modal window has two tabs, "Object history" and "My complaints", and a "Submit a complaint" button.
-- **CMP-02.** Required fields: category, description (10–2000 characters) and at least one photo or video.
+- **CMP-02.** Required fields: category, description (10–2000 characters) and at least one photo or video. A file still being processed is accepted; one still uploading or failed is not. If files fail later, the complaint stays valid and its author sees this.
 - **CMP-03.** Limits: up to 5 photos of 10 MB each and 1 video of up to 100 MB (1 MB = 1,048,576 bytes). Counts and sizes are settings; the formats are fixed. Photos: JPEG, PNG, WebP, HEIC. Video: MP4, MOV, WebM. A video lasts at most 5 minutes and is at most 4K; a photo has at most 100 megapixels. These are fixed rules.
 - **CMP-04.** An error in one file does not erase the text or the other files.
 - **CMP-05.** If the object has active complaints in the same category, the form shows them and offers an "I have the same problem" button.
-- **CMP-06.** "I have the same problem" subscribes the resident to emails about that complaint. No new complaint is created, and pressing it again changes nothing.
+- **CMP-06.** "I have the same problem" subscribes the resident to emails about that complaint. No new complaint is created, and pressing it again changes nothing. The resident can unsubscribe. The button is not offered for the resident's own complaint.
 - **CMP-07.** After submission, the user sees: "Your complaint has been submitted. We will email you about the outcome."
 - **CMP-08.** After closing the message, the resident returns to the map of the district where the complaint was submitted.
 - **CMP-09.** Resubmitting the same form because of a double click or network failure does not create a second complaint.
-- **CMP-10.** A resident can submit up to 10 complaints per calendar day in each city; the day follows the city's time zone. The limit is configurable in the admin panel.
+- **CMP-10.** A resident can submit up to 10 complaints per calendar day in each city; the day follows the city's time zone. The limit is configurable in the admin panel. Every accepted complaint counts, also one rejected later.
+- **CMP-11.** The form shows the file limits of the city. A resident can see and remove their own files that are not attached to a complaint; an executor can do the same.
 
 ### 3.4. History
 
@@ -90,7 +91,7 @@ Every requirement has an ID that tests, tasks and pull requests refer to. A mark
 - **PRV-04.** The moderator can approve the complaint, hide its text or hide individual files.
 - **PRV-05.** Metadata, including geolocation, is removed from all files. The original is deleted after processing. Videos are stored without sound.
 - **PRV-06.** The executor's evidence is published immediately. The portal admin can hide a file from the public; the complaint's author can still see it.
-- **PRV-07.** A resident can delete their account. Their complaints remain but are no longer linked to them.
+- **PRV-07.** A resident can delete their account. Their complaints remain, with text and files, but are no longer linked to them. Their subscriptions are deleted. The log never contains the author's identity.
 
 ## 4. Complaint lifecycle
 

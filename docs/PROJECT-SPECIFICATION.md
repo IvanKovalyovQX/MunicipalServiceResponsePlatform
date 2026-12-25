@@ -2,25 +2,26 @@
 
 This document describes what the Municipal Service Response Platform does **now**. It is not the target product: [REQUIREMENTS.md](app-core/REQUIREMENTS.md) defines required behaviour and wins any conflict, and [ARCHITECTURE.md](app-core/ARCHITECTURE.md) describes the target design. Differences are listed in [Open points](#12-open-points-and-drift), not resolved here.
 
-State on 2026-12-25: stage 0 (foundation) and stage 1 step 1, sign-in (`stage1-sign-in`, including Change 1), step 2, map objects and search (`stage1-map-objects`), and step 3, the catalog (`stage1-catalog`), are built and accepted.
+State on 2026-12-25: stage 0 (foundation) and stage 1 step 1, sign-in (`stage1-sign-in`, including Change 1), step 2, map objects and search (`stage1-map-objects`), step 3, the catalog (`stage1-catalog`), and step 4, photos and videos (`stage1-media`), are built and accepted. Step 4 is an API only, and one of its criteria, AC-15, is only partly verified (section 3.5).
 
 ## 1. Overview
 
-| Part                   | What it does now                                                                                           |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `citizen-web`          | Public city and district map with objects and search; resident registration, sign-in, recovery and account |
-| `service-portal`       | Staff access request, sign-in with 2FA, request decisions, staff administration                            |
-| `api-gateway`          | Single public entry: forwards listed routes, CSRF check, session check                                     |
-| `geo-service`          | Published cities and districts, map objects, search, map releases                                          |
-| `identity-service` | Accounts, access requests, roles, 2FA, sessions, one-time links, attempt limits |
-| `catalog-service` | Categories, departments, units, routes, settings and rejection reasons of each city; public categories and units |
-| `notification-service` | Sends account and access-decision emails                                                                   |
-| `complaint-service`    | Domain model only: no API, database or events                                                              |
-| `tools/osm-import`     | Imports and updates a city from OpenStreetMap, names objects, seeds a test city, publishes map tiles       |
-| `tools/google-double`  | Local stand-in for Google in development and tests                                                         |
-| Shared packages        | Contracts, UI components and Storybook, map, i18n, service kit, test kit, configuration                    |
+| Part                   | What it does now                                                                                                 |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `citizen-web`          | Public city and district map with objects and search; resident registration, sign-in, recovery and account       |
+| `service-portal`       | Staff access request, sign-in with 2FA, request decisions, staff administration                                  |
+| `api-gateway`          | Single public entry: forwards listed routes, CSRF check, session check                                           |
+| `geo-service`          | Published cities and districts, map objects, search, map releases                                                |
+| `identity-service`     | Accounts, access requests, roles, 2FA, sessions, one-time links, attempt limits                                  |
+| `catalog-service`      | Categories, departments, units, routes, settings and rejection reasons of each city; public categories and units |
+| `media-service`        | Upload, scan, conversion and deletion of photos and videos; API only                                             |
+| `notification-service` | Sends account and access-decision emails                                                                         |
+| `complaint-service`    | Domain model only: no API, database or events                                                                    |
+| `tools/osm-import`     | Imports and updates a city from OpenStreetMap, names objects, seeds a test city, publishes map tiles             |
+| `tools/google-double`  | Local stand-in for Google in development and tests                                                               |
+| Shared packages        | Contracts, UI components and Storybook, map, i18n, service kit, test kit, configuration                          |
 
-Not built: complaint submission, object history, "My complaints", media, any change of the catalog (API or screen), complaint queue, analytics, admin panel (including the map editor), SSO, real Diia.
+Not built: complaint submission, object history, "My complaints", any screen for photos or videos (the upload form is step 5), any change of the catalog (API or screen), complaint queue, analytics, admin panel (including the map editor), SSO, real Diia.
 
 ## 2. Public map
 
@@ -77,7 +78,7 @@ Loading, empty, not-found and error states are shown. The map is replaced by a m
 - A street is one result per district; a street with one section there opens that section. Order: exact house number, streets, objects with their own address or name, generated labels. 10 results, then "Show more"; no total.
 - Hidden objects are not found. The query stays out of the page address and logs and is lost on reload.
 
-## 3. Catalog and complaint rules
+## 3. Catalog, complaint rules and files
 
 ### 3.1 Catalog data
 
@@ -90,7 +91,7 @@ Detail: [catalog feature spec](specs/stage1-catalog/spec.md). `catalog-service` 
 
 Unit, department and category IDs are computed (UUIDv5) from the district or city ID and the code, so they are permanent; unit IDs are the same as before the catalog existed. A unit is **active** when its city is published and its district is active. Units are never deleted. A synchronisation never overwrites or recreates data given earlier, including values changed directly in the database.
 
-**Stored, not used yet:** departments, routes, settings and rejection reasons have no API and no reader. Nothing applies a limit, the deadline or a route. Nothing can change the catalog, so ADM-06, ADM-07, ADM-08, SLA-05 and the configurable limit of CMP-10 are met only in part.
+**Stored, not used yet:** departments, routes and rejection reasons have no API and no reader. Of the settings, only the file size limits are used, by `media-service` when an upload is requested (section 3.5), through the internal `GET /internal/cities/{cityId}/file-limits`. That read also returns the photo and video counts, which nothing applies. No public answer names these limits. Nothing applies the daily limit, the deadline or a route. Nothing can change the catalog, so ADM-06, ADM-07, ADM-08, SLA-05 and the configurable limits of CMP-03 and CMP-10 are met only in part.
 
 ### 3.2 Public catalog API
 
@@ -114,9 +115,40 @@ A failed, partial or invalid answer changes nothing for what it concerns; one ci
 - **Unrouted (LIF-02):** a complaint without a unit is `OPEN` and cannot be taken. There is no queue.
 - **Deadline (SLA-01, SLA-02, SLA-04):** set from settings at submission and reopening; overdue from the exact deadline; `markOverdue` sets the priority once. No scheduled job runs it.
 - **Log and concurrency (LIF-04, LIF-10):** each change returns a log entry and raises a version; a stale version is refused. The log is not stored.
-- Limits, windows and reasons are passed in as settings; the description length is a constant. The model is not connected to the catalog's settings and reasons.
+- Limits, windows and reasons are passed in as settings; the description length is a constant. The model is not connected to the catalog's settings and reasons, or to `media-service`.
 
 Permission checks by role, city and unit are left to the caller, which does not exist yet.
+
+### 3.5 Photos and videos
+
+Detail: [media feature spec](specs/stage1-media/spec.md). **There is no screen:** residents and staff see nothing new, and files can be sent only through the API. `media-service` has its own `media` database and two private buckets (uploads, results).
+
+**Who (ROLE-02).** A resident with a confirmed email (`/api/v1/media/...`) and an executor (`/api/v1/staff/media/...`). Guests get 401; an unconfirmed resident, controllers and administrators get 403 on their own prefix. A file belongs to one account; another account's, an unknown or a removed file answers 404.
+
+| Operation              | Behaviour                                                                                                                                                                   |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST …/uploads`       | `kind` (`PHOTO`, `VIDEO`), `size`, and for a resident `cityId`. 201 with the file ID and a form that uploads straight to storage: one key, exactly `size` bytes, 15 minutes |
+| `POST …/{id}/complete` | Starts processing; 409 if nothing was uploaded; repeating it returns the current state                                                                                      |
+| `GET …/{id}`           | Kind, status, size, whether attached, reason, expiry, and a 10-minute preview link for an own `READY` unattached file. No link to the full file or to the upload            |
+| `DELETE …/{id}`        | Removes an unattached file and stops its processing; 409 for an attached one                                                                                                |
+
+- **Upload limits.** The size limit is the city's setting (10 MB photo, 100 MB video), never above 256 MiB; over it is 422 `MEDIA_LIMIT_EXCEEDED`. An account has at most 30 unattached files, then 429 with `Retry-After`; a removed file keeps its place until its form expires. The photo and video counts of CMP-03 are not applied. A resident needs a published, active city (400 otherwise); an executor can also upload for a switched-off city.
+- **Formats (CMP-03).** Decided by the content, never by a name. Photos: JPEG, PNG, WebP, HEIC. Video: MP4, MOV, WebM with H.264, HEVC, VP8, VP9 or AV1. At most 100 megapixels; at most 4096 by 2160 in either orientation and 300 whole seconds.
+- **Statuses.** `UPLOADING`, `PROCESSING`, then `READY` or `FAILED`, both final. Reasons: `TOO_LARGE`, `UNSUPPORTED_FORMAT`, `TOO_LONG`, `DAMAGED`, `UNSAFE`, `PROCESSING_FAILED`. No email and no penalty follow.
+- **Processing.** The service reads the upload once, scans the whole copy with ClamAV, then checks the type and converts in a container without a network, one per file. A photo becomes an upright sRGB JPEG of at most 4096 px; a video an MP4 (H.264, at most 1080p and 60 frames a second, HDR tone-mapped) without sound; each gets a JPEG preview of at most 480 px. Nothing is enlarged.
+- **Privacy (PRV-05).** Results carry no location, time, device or other tag of the source. The original is deleted once the file is `READY` or `FAILED`; a failed file keeps only its record.
+- **Retries.** A file is never `READY` without a completed scan. While the scanner, storage or Docker is away it stays `PROCESSING` and is retried every 30 s without using up its 3 attempts; 24 hours after completion it fails. Photos and videos have separate workers, and accounts take turns. The time limits of 60 s (photo) and 20 min (video) apply to the conversion container.
+- **Deletion.** An unattached file is removed 24 hours after the upload request (up to an hour later, at the hourly cleanup). A deleted resident account loses its unattached files; attached files stay without an owner (PRV-07). Attached files are never deleted. Records are kept, and only objects that the database knows are deleted.
+
+**Internal calls for steps 5 and 6**, with a credential of their own and not routed by the gateway. Nothing calls them yet.
+
+- `attachments`: 1 to 30 `PROCESSING` or `READY` files of one owner and city to one complaint (`REPORT` by a resident, `EVIDENCE` with a closure number by staff), all or nothing; a repeat changes nothing.
+- `releases`: undoes an attachment whose complaint or closure was not saved; the files get 24 hours. The caller must do this, or the files stay for ever.
+- `query`: facts of up to 100 files. `links`: 10-minute links to files and previews of one complaint. Who may see them is the caller's decision (PRV-02, PRV-06 are not built).
+
+**Events.** `media.ready.v1` and `media.failed.v1` (ID, and the reason) are published through the outbox; no queue keeps them yet.
+
+**Verification of AC-15: partly.** On 2026-12-25 the human supplied one photo (860x573) and one 12 s SDR video with sound; both became `READY` with the same picture and no sound. Neither looks like a phone original (no location, camera data or HDR). HEIC photos, HDR video and turned shots of a real phone have not been looked at by a person, only tested with generated files; playback of the supplied video in a browser was not confirmed.
 
 ## 4. Resident accounts
 
@@ -140,7 +172,7 @@ Every page header has "Sign in" or "Account" and the language switch.
 - **Diia (AUTH-04).** The button shows "Coming soon"; the API answers 501.
 - **Return path (AUTH-05).** After sign-in the resident returns to the page they came from, also across email confirmation; from an object window, to the same object. Only paths of the application are accepted. There is no "Submit a complaint" button yet.
 - **Session.** 30 days from sign-in.
-- **Deletion (PRV-07).** Needs a sign-in within the last 10 minutes. It is immediate and final: email, password, Google link, language, sessions, links and the address's attempt counters are removed; the ID and deletion time remain, and `citizen.deleted.v1` is published. The address can be registered again. Unlinking complaints is not built.
+- **Deletion (PRV-07).** Needs a sign-in within the last 10 minutes. It is immediate and final: email, password, Google link, language, sessions, links and the address's attempt counters are removed; the ID and deletion time remain, and `citizen.deleted.v1` is published. `media-service` then removes the account's unattached files and removes its ID from attached ones (section 3.5). The address can be registered again. Unlinking complaints is not built.
 
 ## 5. Staff access
 
@@ -189,6 +221,7 @@ Detail: [feature spec](specs/stage1-sign-in/spec.md), sections 4.3 to 4.6. Help 
 - Resident and staff accounts, cookies and sessions are separate (ROLE-04); one email address may have both.
 - The server checks every protected request (ROLE-02).
 - Map, object, search, category and unit data are public (A8): guests and every role see the same. No endpoint changes the catalog, for any role.
+- Only residents with a confirmed email and executors upload files, and each reaches only their own (section 3.5).
 
 | Action                                             | Portal admin                          | Platform admin |
 | -------------------------------------------------- | ------------------------------------- | -------------- |
@@ -212,9 +245,9 @@ Guests, residents, executors and controllers have none of these. The per-endpoin
 | Staff password reset      | Staff recovery                        | Set password, 1 h or 72 h          |
 
 - Each is in `uk` and `en` (NOT-08), in the language of registration or request, updated when a signed-in person switches language. Links never sign in and carry no personal data (NOT-06).
-- Events go through a transactional outbox to RabbitMQ and hold IDs only. `catalog-service` publishes none and has no outbox. `identity.email-requested.v1` and `staff.access-decided.v1` are consumed by `notification-service`, once per event ID.
+- Events go through a transactional outbox to RabbitMQ and hold IDs and fixed codes only. `catalog-service` publishes none and has no outbox. `identity.email-requested.v1` and `staff.access-decided.v1` are consumed by `notification-service`, and `citizen.deleted.v1` by `media-service` (queue `media.events` with a dead-letter queue), each once per event ID.
 - A failed email is retried for up to 24 hours (NOT-07). Cancelled, used or expired links are not sent. A crash between sending and recording can send a second copy. Only a message that can never be processed goes to the dead-letter queue.
-- `staff.blocked.v1` and `citizen.deleted.v1` are published but no queue receives them (see section 11).
+- `staff.blocked.v1`, `media.ready.v1` and `media.failed.v1` are published but no queue receives them (see section 11).
 
 ## 8. Security and limits
 
@@ -230,26 +263,30 @@ Guests, residents, executors and controllers have none of these. The per-endpoin
 - Passwords are hashed with Argon2id, the TOTP secret is encrypted, recovery codes and session tokens are stored as hashes.
 - Cookies are `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`. Every unsafe request needs an allowed `Origin` and `x-msrp-csrf: 1`; there is no CORS.
 - The gateway checks the session with `identity-service` on every protected request, without cache, and passes a signed 60-second assertion. `/internal` routes are not reachable through the gateway.
-- `catalog-service` has two separate credentials and refuses to start if they are equal: the gateway's opens only the public reads, identity's only `/internal`. The gateway passes it no cookie or client identity. The catalog stores no personal data.
-- Logs hold route patterns, not addresses or request values. Each synchronisation logs its outcome with city IDs, counts and the kind of failure.
+- `catalog-service` has three separate credentials and refuses to start if any two are equal: the gateway's opens only the public reads, identity's only the unit read, media's only the file limits. The gateway passes it no cookie or client identity. The catalog stores no personal data.
+- `media-service` has two, which must differ: the gateway's for the public routes, the complaint service's for `/internal`. Its buckets allow no anonymous access; links last 10 minutes and cannot be withdrawn. Uploaded content is treated as hostile: scanned, then decoded in a container with no network, a read-only root, no capabilities, a non-root user and limits on memory, CPU, processes, time and output. Upload requests have no rate limit of their own, only the 30 places.
+- Logs hold route patterns, not addresses or request values. Each synchronisation logs its outcome with city IDs, counts and the kind of failure. Media logs hold IDs, statuses, reasons and durations, never links, file metadata, scanner signature names or tool output.
 
 ## 9. Non-functional behaviour
 
-- **Outages.** Email or RabbitMQ down: user actions succeed and emails follow. Redis down: sign-in and other limited endpoints answer 503; existing sessions and the map work. `identity-service` down: protected routes answer 502; the map works. `geo-service` down: map, objects and search answer 502; public categories and units keep answering from the catalog; assigning any role with a city answers 502, and screens may show a dash for city names. `catalog-service` down: public categories and units answer 502; maps, sign-in, lists, reject, block, unblock, 2FA reset and requests or decisions for non-executor roles work; requesting, approving or saving an executor's units answers 502. Catalog database down: the two public reads answer 503 and recover without a restart. Identity answers within the gateway's 5 s while the catalog hangs. A failed search, object or nearby request affects only its own block and can be retried.
+- **Outages.** Email or RabbitMQ down: user actions succeed and emails follow. Redis down: sign-in and other limited endpoints answer 503; existing sessions and the map work. `identity-service` down: protected routes answer 502; the map works. `geo-service` down: map, objects and search answer 502; public categories and units keep answering from the catalog; assigning any role with a city answers 502, and screens may show a dash for city names. `catalog-service` down: public categories and units answer 502; maps, sign-in, lists, reject, block, unblock, 2FA reset and requests or decisions for non-executor roles work; requesting, approving or saving an executor's units answers 502. Catalog database down: the two public reads answer 503 and recover without a restart. Identity answers within the gateway's 5 s while the catalog hangs. A failed search, object or nearby request affects only its own block and can be retried. Scanner or Docker down: files wait in `PROCESSING`. Storage down: an upload request succeeds but the upload fails, and completion answers 503. Catalog down: new upload requests answer 502; other file operations work. `media-service` down: its routes answer 502, and account deletion is applied to files later. Media database down: its routes answer 503.
 - **Accessibility (NFR-03).** The target is WCAG 2.2 AA; automated checks, keyboard use and error announcement were accepted. Every active object can be reached by keyboard through search and lists. The 12-hour session limit is a deliberate exception to 2.2.1. **AC-NFR-06 as built:** the language cannot be changed while the object window is open, because it is modal; it can with search results open. No real screen reader was used.
-- **Performance (NFR-04, NFR-05).** Locally: session-checked reads well under 500 ms (p95) with 100 accounts and 100 requests; on Kyiv (132,602 objects) the slowest search p95 was 83 ms and the slowest district opened in 2.20 s on a simulated 4G link. Catalog, locally: p95 of 13 ms (categories), 10 ms (units) and 40 ms (staff list with 100 accounts). No production-like measurement.
+- **Performance (NFR-04, NFR-05).** Locally: session-checked reads well under 500 ms (p95) with 100 accounts and 100 requests; on Kyiv (132,602 objects) the slowest search p95 was 83 ms and the slowest district opened in 2.20 s on a simulated 4G link. Catalog, locally: p95 of 13 ms (categories), 10 ms (units) and 40 ms (staff list with 100 accounts). Media, locally: own status, facts and links p95 at most 65 ms; a photo ready within 3 s (target 10 s), a minute of 1080p video in 19 s (target 2 min), 5 minutes of 4K HDR in about 3 min (target 10 min), on 10 CPUs with generated files. No production-like measurement.
 - **Observability.** Services with an HTTP server expose `/health/live` and `/health/ready`; a correlation ID passes through HTTP, events and logs.
 
 ## 10. Running it
 
-Node 24.7 or later, Docker. `pnpm env:start` starts infrastructure, migrates, seeds, imports Kyiv if missing or outdated (section 2.2) and runs the applications and services; `catalog-service` (port 3005) then fills itself from the map (`db:seed` does not fill it), and until its first run units answer 503. `citizen-web` is on port 5173, `service-portal` on 5174, the email inbox on 8025. Migrations exist for the `geo`, `identity`, `notification` and `catalog` databases. An existing installation needs only `pnpm env:start`, which adds the new settings and the database and keeps unit IDs, roles and requests; `pnpm dev` alone stops at a missing variable. API tests use their own catalog database and port 4005. There is no production deployment or web hosting.
+Node 24.7 or later, Docker. `pnpm env:start` starts infrastructure, migrates, seeds, imports Kyiv if missing or outdated (section 2.2) and runs the applications and services; `catalog-service` (port 3005) then fills itself from the map (`db:seed` does not fill it), and until its first run units answer 503. `media-service` (port 3006) needs ClamAV and the `msrp-media-tools` image, which `infra:up` builds (about 1.5 GB on the first start; give Docker about 6 GB of memory). `citizen-web` is on port 5173, `service-portal` on 5174, the email inbox on 8025. Migrations exist for the `geo`, `identity`, `notification`, `catalog` and `media` databases. An existing installation needs only `pnpm env:start`, which adds the new settings and databases and keeps unit IDs, roles and requests; `pnpm dev` alone stops at a missing variable. API tests use their own databases, buckets and ports (catalog 4005, media 4006). There is no production deployment or web hosting.
 
 ## 11. Known limits
 
-- **Catalog:** settings, routes, departments and reasons are stored but not used (section 3.1). The name of a unit that the catalog never knew (district hidden before the upgrade, or a recreated database) is not recovered. Changing an executor to another role removes an inactive unit without a special warning. For a switched-off city the staff card and the own page show no city. When two administrators edit the same person, the last save wins, though a removed inactive unit is not restored.
-- **Events without a consumer:** blocked-staff and deleted-account events are marked as published and are not kept by any queue. The complaint step must declare its queue before it accepts complaints (STF-06, PRV-07).
+- **Catalog:** routes, departments, reasons and all settings except the file size limits are stored but not used (section 3.1). The name of a unit that the catalog never knew (district hidden before the upgrade, or a recreated database) is not recovered. Changing an executor to another role removes an inactive unit without a special warning. For a switched-off city the staff card and the own page show no city. When two administrators edit the same person, the last save wins, though a removed inactive unit is not restored.
+- **Photos and videos:** no screen, and AC-15 partly verified (section 3.5). Conversion uses the local Docker; production must not give the service a Docker socket and needs another adapter. A decoder taken over by a hostile file can exceed the output limit for a moment. `ffprobe` has no list of allowed codecs, because with one it refuses every video with sound. A cut WebM that never recorded its length may become `READY`. Stored results are not rescanned when virus signatures improve.
+- **Agreed for step 5, not built:** a list of the own unattached files (Q-4: an application that loses the IDs cannot free those places for up to 24 hours) and the city's size limits in the public city data (Q-5).
+- **Media, not verified:** real phone files (above), videos watched by a person, a machine with 4 CPUs, CI jobs, a signature update during an upload, and an independent review of the last three fixes (N-09 to N-11).
+- **Events without a consumer:** blocked-staff and media events are marked as published and are kept by no queue; deleted-account events reach only `media-service`. The complaint step must declare its queue before it accepts complaints (STF-06, PRV-07) or relies on media events.
 - **Not yet enforceable:** refusing complaints from unconfirmed residents (AUTH-02), returning to an object through "Submit a complaint" (AUTH-05), and the complaint, moderation, statistics and settings rows of the role table.
-- **Not verified by anyone:** a real phone, a real authenticator app, a real screen reader, Safari and Firefox, real Google sign-in, a native reader of the Ukrainian texts, the CI jobs (never run).
+- **Not verified by anyone:** a real phone (for files, only the partial check of section 3.5), a real authenticator app, a real screen reader, Safari and Firefox, real Google sign-in, a native reader of the Ukrainian texts, the CI jobs (never run).
 - **Behaviour accepted as is:** returning to a background portal tab extends the session; Escape on the warning extends it; five refused sign-ins on an unconfirmed account also block its confirmation link from the same address for up to 15 minutes; the "too many attempts" message does not mention confirmation; `/check-email` is headed "Check your email" before anything is sent.
 - **Usability remarks:** a signed-in employee opening `/sign-in` sees an empty form; a blocked employee gets no hint what to do; the message about an outdated action also mentions platform administrators; a used reset link is refused only on submit.
 - **Search gaps:** a query with the city name or a flat number ("м. Київ, вул. Хрещатик 22"), a house number joined to the street ("хрещатик22") or "зупинка" before a stop name finds nothing. A former name leads to the current one without saying why.
@@ -257,10 +294,10 @@ Node 24.7 or later, Docker. `pnpm env:start` starts infrastructure, migrates, se
 - **Search cost:** repeated one-letter words ("в в в") pass the three-character minimum and search for one letter (up to 340 ms). To be decided with OI-01.
 - **Security and performance:** no CSP or HSTS; services listen on all interfaces; moderate advisories in Storybook tooling; account deletion scans the whole Redis database and could fail with millions of keys.
 - **Accessibility:** short status messages may not be read out (finding F3).
-- **Before real users:** legal status of complaints, consent text and retention periods, and organisational roles are open in [README.md](app-core/README.md#to-clarify-before-launch).
+- **Before real users:** retention of attached files, erasure of illegal content, backups, video codec patents and production storage are not settled ([media spec](specs/stage1-media/spec.md), section 2.2), and legal status of complaints, consent text and retention periods, and organisational roles are open in [README.md](app-core/README.md#to-clarify-before-launch).
 - The API and browser tests cannot start while `pnpm dev` runs.
 
-Full lists: acceptance reports for [sign-in](../reviews/acceptance.stage1-sign-in.md) and [map objects](../reviews/acceptance.stage1-map-objects.md); for the catalog, the [pipeline log](../reviews/pipeline.stage1-catalog.md) and [final check](../reviews/human-review.stage1-catalog.md).
+Full lists: acceptance reports for [sign-in](../reviews/acceptance.stage1-sign-in.md), [map objects](../reviews/acceptance.stage1-map-objects.md) and [media](../reviews/acceptance.stage1-media.md); for the catalog, the [pipeline log](../reviews/pipeline.stage1-catalog.md) and [final check](../reviews/human-review.stage1-catalog.md); for media also the [final check](../reviews/human-review.stage1-media.md).
 
 ## 12. Open points and drift
 
@@ -271,6 +308,9 @@ Full lists: acceptance reports for [sign-in](../reviews/acceptance.stage1-sign-i
 | OP-07 | NOT-06 says a link contains no sign-in tokens or personal data. One-time confirm and set-password links carry a single-use token, which never signs in; the spec reads NOT-06 as covering notices (DF-07), and REQUIREMENTS does not say so | REQUIREMENTS vs spec and code         |
 | OP-08 | ARCHITECTURE section 6 says the import takes courtyards. MAP-03 now leaves them to the stage 3 map editor, and the import does not take them                                                                                                | ARCHITECTURE vs REQUIREMENTS and code |
 | OI-01 | The public search has no per-client rate limit. Waived for this step by the human on 2026-12-24; to be decided before launch                                                                                                                | Security, open decision               |
+| OP-09 | stage1-media AC-03: storage does not refuse a form with a changed bucket; it ignores the field and stores the file in the permitted bucket. Accepted as read by the human (Q-1)                                                             | Locked criterion vs behaviour         |
+| OP-10 | AC-64: a test bucket equal to a development one stops only the API suite; the integration suite invents its bucket names (Q-2)                                                                                                              | Locked criterion vs tests             |
+| OP-11 | AC-28: a longer video with an edit list that trims it to the limit is accepted, and only the trimmed part is kept (Q-3)                                                                                                                     | Locked criterion, reading accepted    |
 
 ARCHITECTURE and TESTING also describe services, endpoints and scenarios of later steps; those are plans, not drift.
 
@@ -279,3 +319,4 @@ ARCHITECTURE and TESTING also describe services, endpoints and scenarios of late
 - 2026-12-24 · stage1-sign-in · Created the specification: stage 0 as built, and sign-in for residents and staff including Change 1 · sections: all
 - 2026-12-24 · stage1-map-objects · Added map objects, object window and link, names, street view, search, nearby objects, city list, data update and public object API; closed OP-01, OP-03, OP-06 · sections: header, 1, 2, 4, 6, 8, 9, 10, 11, 12
 - 2026-12-25 · stage1-catalog · Added the catalog service, its data, synchronisation and public reads; units moved from identity to the catalog; inactive units, staff rules and outages · sections: header, 1, 3, 5, 6, 7, 8, 9, 10, 11
+- 2026-12-25 · stage1-media · Added the media service (API only): upload, scan, conversion, deletion, internal calls, events; file limits read from the catalog; AC-15 partly verified · sections: header, 1, 3, 4, 6, 7, 8, 9, 10, 11, 12

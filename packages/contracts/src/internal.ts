@@ -19,3 +19,7 @@ export type MediaFacts = Schemas['MediaFacts'];
 export type MediaFactsList = Schemas['MediaFactsList'];
 export type MediaLinks = Schemas['MediaLinks'];
 export type MediaLinksList = Schemas['MediaLinksList'];
+export type SubmissionRules = Schemas['SubmissionRules'];
+
+/** The scanner of media-service reads no more than this, so no city can allow larger files. */
+export const FILE_CEILING_BYTES = 256 * 1024 * 1024;

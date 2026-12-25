@@ -7,7 +7,7 @@ import { SignInPage } from './account-pages.tsx';
 import { SessionContextProvider } from './session.tsx';
 
 const me = { id: '1', email: 'o@example.test', emailConfirmed: true, locale: 'en' } as const;
-const session = { me, saveLocale: () => undefined };
+const session = { me, isLoading: false, saveLocale: () => undefined };
 
 /** The page as a signed-in resident first sees it. A redirect draws nothing. */
 const open = (address: string) =>

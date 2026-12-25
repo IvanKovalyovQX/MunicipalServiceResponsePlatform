@@ -54,7 +54,21 @@ jobs:
       - run: pnpm db:migrate
       # Needs the database: identity-service is verified as a real provider.
       - run: pnpm test:contract
-      - run: pnpm turbo run test:integration --filter=!media-service
+      - run: pnpm turbo run test:integration --filter=!media-service --filter=!complaint-service
+
+  # With a real media-service, and processes that are killed.
+  integration-complaint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with: { node-version: 26, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm infra:up
+      - run: pnpm db:migrate
+      - run: pnpm test:integration:complaint
 
   # Real files, a real scanner and one container per file.
   integration-media:

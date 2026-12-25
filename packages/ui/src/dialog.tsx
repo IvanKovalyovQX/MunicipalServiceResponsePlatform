@@ -33,7 +33,10 @@ export function Dialog({ title, warning, beside = false, children, onClose }: Di
     const kept = activeElement !== ref.current && ref.current?.contains(activeElement);
     const first = shownTitle.current === undefined;
     const changed = shownTitle.current !== title || lastFocused.current?.isConnected === false;
-    if (first || (changed && !kept)) heading.current?.focus();
+    if (first || (changed && !kept)) {
+      const chosen = first && ref.current?.querySelector<HTMLElement>('[data-first-focus]');
+      (chosen || heading.current)?.focus();
+    }
     shownTitle.current = title;
   });
   return (

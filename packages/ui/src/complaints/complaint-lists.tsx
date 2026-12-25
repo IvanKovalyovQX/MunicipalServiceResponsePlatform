@@ -1,0 +1,140 @@
+import type { ComplaintHistoryItem, OwnComplaintItem } from '@msrp/contracts';
+import { toLocale, useTranslation } from '@msrp/i18n';
+import { useId, useState, type ReactNode } from 'react';
+import { Loaded, type Loadable } from '../app/loadable.tsx';
+import { Button } from '../button.tsx';
+import type { LinkTo } from '../objects/object-list.tsx';
+import {
+  Dates,
+  Description,
+  FailedFilesNote,
+  StatusBadge,
+  useObjectName,
+} from './complaint-parts.tsx';
+import { PagedList } from './paged-list.tsx';
+import type { Paged } from './paged.ts';
+import styles from './complaints.module.css';
+
+export interface ComplaintHistoryProps {
+  readonly value: Loadable<Paged<ComplaintHistoryItem>>;
+  /** Leads to the public page. */
+  readonly link: LinkTo<ComplaintHistoryItem>;
+  /** The evidence of a closed complaint. Rendered only when it is asked for. */
+  readonly evidence: (item: ComplaintHistoryItem) => ReactNode;
+}
+
+/** Everything that was reported about one object: resolved first (HIS-02). */
+export function ComplaintHistory({ value, link, evidence }: ComplaintHistoryProps) {
+  const { t } = useTranslation();
+  const group = (title: string, items: readonly ComplaintHistoryItem[]) =>
+    items.length > 0 && (
+      <section className={styles.block}>
+        <h3>{title}</h3>
+        <ul className={styles.list} aria-label={title}>
+          {items.map((item) => (
+            <HistoryEntry key={item.id} item={item} link={link} evidence={evidence} />
+          ))}
+        </ul>
+      </section>
+    );
+  return (
+    <Loaded value={value} loadingText={t('complaint.loading')}>
+      {(page) => (
+        <PagedList page={page} empty={t('complaint.historyEmpty')}>
+          {(items) => (
+            <>
+              {group(
+                t('complaint.resolved'),
+                items.filter(({ status }) => status === 'CLOSED'),
+              )}
+              {group(
+                t('complaint.active'),
+                items.filter(({ status }) => status !== 'CLOSED'),
+              )}
+            </>
+          )}
+        </PagedList>
+      )}
+    </Loaded>
+  );
+}
+
+type HistoryEntryProps = Pick<ComplaintHistoryProps, 'link' | 'evidence'> & {
+  readonly item: ComplaintHistoryItem;
+};
+function HistoryEntry({ item, link, evidence }: HistoryEntryProps) {
+  const { t, i18n } = useTranslation();
+  const [isOpen, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <li data-entry>
+      <span id={id} className={styles.link}>
+        {link(item, item.category.name[toLocale(i18n.language)])}
+      </span>
+      <StatusBadge status={item.status} />
+      <Dates {...item} />
+      {item.description === undefined ? (
+        <p className={styles.note}>{t('complaint.hiddenText')}</p>
+      ) : (
+        <Description text={item.description} />
+      )}
+      {(item.evidenceCount ?? 0) > 0 && (
+        <Button
+          variant="secondary"
+          expanded={isOpen}
+          describedBy={id}
+          onClick={() => setOpen(!isOpen)}
+        >
+          {t('complaint.showEvidence')}
+        </Button>
+      )}
+      {isOpen && evidence(item)}
+    </li>
+  );
+}
+
+export interface OwnComplaintsProps {
+  readonly value: Loadable<Paged<OwnComplaintItem>>;
+  readonly link: LinkTo<OwnComplaintItem>;
+  readonly empty: string;
+  /** Where the entries are about different objects. */
+  readonly showsObject?: boolean;
+}
+
+/** Complaints of the resident who is signed in, also the rejected ones (HIS-06). */
+export function OwnComplaints({ value, link, empty, showsObject = false }: OwnComplaintsProps) {
+  const { t, i18n } = useTranslation();
+  const locale = toLocale(i18n.language);
+  const nameOf = useObjectName();
+  return (
+    <Loaded value={value} loadingText={t('complaint.loading')}>
+      {(page) => (
+        <PagedList page={page} empty={empty}>
+          {(items) => (
+            <ul className={styles.list} aria-label={t('complaint.mine')}>
+              {items.map((item) => (
+                <li key={item.id} data-entry>
+                  <span className={styles.link}>
+                    {link(item, t('complaint.pageNumber', { number: item.number }))}
+                  </span>
+                  <span>{item.category.name[locale]}</span>
+                  {showsObject && <span>{nameOf(item.object)}</span>}
+                  <StatusBadge status={item.status} />
+                  <Dates {...item} />
+                  {item.rejection && (
+                    <p>
+                      {t('complaint.rejectionReason', {
+                        reason: item.rejection.reason.name[locale],
+                      })}
+                    </p>
+                  )}
+                  <FailedFilesNote failed={item.failedFiles} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </PagedList>
+      )}
+    </Loaded>
+  );
+}

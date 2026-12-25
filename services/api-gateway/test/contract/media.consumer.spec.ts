@@ -4,7 +4,7 @@ import { MatchersV3, PactV3 } from '@pact-foundation/pact';
 import { describe, expect, test } from 'vitest';
 import { HttpUpstream } from '../../src/upstream.ts';
 
-const { boolean, datetime, integer, like, regex, string, uuid } = MatchersV3;
+const { boolean, datetime, eachLike, integer, like, regex, string, uuid } = MatchersV3;
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
 const FILE = '4b1f2a10-6d3f-4e0a-8a43-0f7c2e1d9b11';
 const UNKNOWN = '00000000-0000-4000-8000-000000000000';
@@ -35,6 +35,10 @@ describe.each([
   const exists = `a ready file of the ${side} exists`;
   test.each([
     ['an upload request', 'POST', '/uploads', wish, 'the city accepts files', 201, ticket],
+    [
+      ...(['a request for unattached files', 'GET', '', undefined, exists, 200] as const),
+      { items: eachLike({ ...item, cityId: uuid(CITY) }), nextCursor: null },
+    ],
     ['a request for a file', 'GET', `/${FILE}`, undefined, exists, 200, item],
     ['a completed upload', 'POST', `/${FILE}/complete`, undefined, exists, 200, item],
     ['a removal', 'DELETE', `/${FILE}`, undefined, exists, 204, undefined],

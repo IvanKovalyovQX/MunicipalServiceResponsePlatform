@@ -3,6 +3,8 @@
  * running `pnpm dev` is never touched and never answers a test.
  */
 export const VHOST = 'msrp-api';
+/** Keeps a copy of every event about a complaint. No service reads it. */
+export const COMPLAINT_EVENTS = 'api-tests.complaint-events';
 export const PORTS = {
   gateway: 4000,
   geo: 4002,
@@ -10,7 +12,9 @@ export const PORTS = {
   notification: 4004,
   catalog: 4005,
   media: 4006,
+  complaint: 4007,
   identityClock: 4013,
+  complaintClock: 4017,
   google: 4099,
   citizenWeb: 5273,
   servicePortal: 5274,
@@ -38,6 +42,7 @@ export function stackEnv() {
     CATALOG_DATABASE_URL: withPath('CATALOG_DATABASE_URL', '/catalog_api'),
     NOTIFICATION_DATABASE_URL: withPath('NOTIFICATION_DATABASE_URL', '/notification_api'),
     MEDIA_DATABASE_URL: withPath('MEDIA_DATABASE_URL', '/media_api'),
+    COMPLAINT_DATABASE_URL: withPath('COMPLAINT_DATABASE_URL', '/complaint_api'),
     RABBITMQ_URL: withPath('RABBITMQ_URL', `/${VHOST}`),
     REDIS_URL: withPath('REDIS_URL', '/1'),
     API_GATEWAY_PORT: String(PORTS.gateway),
@@ -51,6 +56,7 @@ export function stackEnv() {
     CATALOG_GATEWAY_TOKEN: 'api-tests-catalog-gateway',
     CATALOG_IDENTITY_TOKEN: 'api-tests-catalog-identity',
     CATALOG_MEDIA_TOKEN: 'api-tests-catalog-media',
+    CATALOG_COMPLAINT_TOKEN: 'api-tests-catalog-complaint',
     CATALOG_SYNC_SECONDS: '1',
     CATALOG_SYNC_RETRY_SECONDS: '1',
     MEDIA_SERVICE_PORT: String(PORTS.media),
@@ -62,6 +68,13 @@ export function stackEnv() {
     MEDIA_RETRY_SECONDS: '1',
     MEDIA_SWEEP_SECONDS: '1',
     MEDIA_CLEANUP_SECONDS: '1',
+    COMPLAINT_SERVICE_PORT: String(PORTS.complaint),
+    COMPLAINT_SERVICE_URL: url('complaint'),
+    COMPLAINT_GATEWAY_TOKEN: 'api-tests-complaint-gateway',
+    COMPLAINT_TEST_CLOCK_PORT: String(PORTS.complaintClock),
+    COMPLAINT_RECOVERY_SECONDS: '1',
+    COMPLAINT_RECOVERY_AFTER_SECONDS: '10',
+    COMPLAINT_CITY_SYNC_SECONDS: '1',
     NOTIFICATION_SERVICE_PORT: String(PORTS.notification),
     CITIZEN_WEB_URL: url('citizenWeb'),
     SERVICE_PORTAL_URL: url('servicePortal'),

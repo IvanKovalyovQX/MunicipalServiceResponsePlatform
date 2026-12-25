@@ -16,7 +16,7 @@ const isStackSetting = (name: string) =>
 void test('stage1-catalog AC-32 DF-16: no database, address or port of development is used', () => {
   for (const [name, value] of development) {
     if (
-      /^(GEO|IDENTITY|NOTIFICATION|CATALOG|MEDIA)_DATABASE_URL$|^RABBITMQ_URL$|^REDIS_URL$/.test(
+      /^(GEO|IDENTITY|NOTIFICATION|CATALOG|MEDIA|COMPLAINT)_DATABASE_URL$|^RABBITMQ_URL$|^REDIS_URL$/.test(
         name,
       )
     ) {
@@ -25,8 +25,13 @@ void test('stage1-catalog AC-32 DF-16: no database, address or port of developme
   }
   const stack: Record<string, string> = stackEnv();
   const names = [...development.keys()].filter(isStackSetting);
-  assert.ok(names.includes('CATALOG_DATABASE_URL') && names.length >= 17, names.join());
-  for (const name of ['MEDIA_DATABASE_URL', 'MEDIA_UPLOAD_BUCKET', 'MEDIA_BUCKET']) {
+  assert.ok(names.includes('CATALOG_DATABASE_URL') && names.length >= 20, names.join());
+  for (const name of [
+    'MEDIA_DATABASE_URL',
+    'COMPLAINT_DATABASE_URL',
+    'MEDIA_BUCKET',
+    'MEDIA_UPLOAD_BUCKET',
+  ]) {
     assert.ok(names.includes(name), name);
   }
   for (const name of names) {

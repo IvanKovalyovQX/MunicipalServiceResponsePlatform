@@ -13,9 +13,12 @@ export interface FormProps<F extends string> {
   readonly children: ReactNode;
   /** Messages that differ from the general ones on this form. */
   readonly texts?: Partial<Record<ProblemCode, ReactNode>>;
+  /** For a long form: decides every message, which also takes the focus to be in sight. */
+  readonly failureText?: (failure: unknown) => ReactNode;
 }
 
-export function Form<F extends string>({ form, onSubmit, children, texts }: FormProps<F>) {
+export function Form<F extends string>(props: FormProps<F>) {
+  const { form, onSubmit, children, texts, failureText } = props;
   const { t } = useTranslation();
   const { ref, failure, announcement } = form;
   const own = failure instanceof ApiError && failure.code ? texts?.[failure.code] : undefined;
@@ -29,7 +32,11 @@ export function Form<F extends string>({ form, onSubmit, children, texts }: Form
         onSubmit();
       }}
     >
-      {failure !== undefined && <Alert kind="error">{own ?? problemText(t, failure)}</Alert>}
+      {failure !== undefined && (
+        <Alert kind="error" takeFocus={failureText !== undefined}>
+          {failureText?.(failure) ?? own ?? problemText(t, failure)}
+        </Alert>
+      )}
       {children}
       {/* Always present: a region that appears together with its text may not be read out. */}
       <div aria-live="assertive" className={styles.announcement}>

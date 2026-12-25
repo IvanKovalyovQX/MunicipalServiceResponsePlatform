@@ -1,4 +1,4 @@
-import type { Actor, Complaint, ComplaintStatus, MediaFile } from './complaint.ts';
+import type { Actor, Complaint, ComplaintStatus, MediaFile, ObjectSnapshot } from './complaint.ts';
 import { addHours, type Clock, type ComplaintSettings } from './settings.ts';
 
 /** Test data. Values follow the initial settings in REQUIREMENTS.md. */
@@ -12,10 +12,21 @@ export const SETTINGS: ComplaintSettings = {
   complaintsPerDay: 10,
   maxPhotos: 5,
   maxVideos: 1,
-  rejectionReasons: ['SPAM', 'NOT_MUNICIPAL', 'DUPLICATE', 'INSUFFICIENT_INFORMATION'],
+  rejectionReasons: [
+    { code: 'SPAM', name: { uk: 'Спам', en: 'Spam' } },
+    { code: 'DUPLICATE', name: { uk: 'Дублікат', en: 'Duplicate' } },
+  ],
 };
 export const AUTHOR: Actor = { type: 'RESIDENT', id: 'author' };
 export const EXECUTOR: Actor = { type: 'STAFF', id: 'executor' };
+
+export const SNAPSHOT: ObjectSnapshot = {
+  type: 'BUILDING',
+  title: { uk: 'Тестова вулиця, 1', en: '1 Test Street' },
+  detail: null,
+  districtName: { uk: 'Західний район', en: 'West District' },
+};
+export const ROAD = { uk: 'Дорожнє покриття', en: 'Road surfacing' };
 
 export const file = (over: Partial<MediaFile> = {}): MediaFile => ({
   id: 'media',
@@ -27,21 +38,28 @@ export const file = (over: Partial<MediaFile> = {}): MediaFile => ({
 
 export const complaint = (status: ComplaintStatus, over: Partial<Complaint> = {}): Complaint => ({
   id: 'complaint',
+  number: 100_001,
   authorId: 'author',
   cityId: 'city',
+  cityTimezone: 'Europe/Kyiv',
   districtId: 'district',
   objectId: 'object',
+  objectSnapshot: SNAPSHOT,
   categoryId: 'category',
+  categoryName: ROAD,
   unitId: 'unit',
   assigneeId: status === 'IN_PROGRESS' || status === 'CLOSED' ? 'executor' : null,
   description: 'The street light is broken',
   status,
+  moderationStatus: 'PENDING',
   isPriority: false,
   slaStartedAt: NOW,
   dueAt: addHours(NOW, SETTINGS.resolutionHours),
   createdAt: NOW,
   closedAt: status === 'CLOSED' ? NOW : null,
   resolutionNo: status === 'CLOSED' ? 1 : 0,
+  closingComment: null,
+  rejection: null,
   version: 3,
   ...over,
 });

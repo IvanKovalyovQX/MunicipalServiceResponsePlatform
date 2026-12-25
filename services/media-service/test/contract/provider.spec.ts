@@ -1,8 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import { ASSERTION_HEADER, SERVICE_TOKEN_HEADER, signAssertion } from '@msrp/service-kit';
-import { Verifier } from '@pact-foundation/pact';
+import { MessageProviderPact, Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
+import { outboxStore } from '../../src/infrastructure/outbox.ts';
 import { LIMITS } from '../integration/catalog-stand-in.ts';
+import { photo } from '../integration/files.ts';
 import {
   executor,
   Harness,
@@ -53,4 +55,80 @@ test('media-service honours the api-gateway contract', { timeout: 60_000 }, asyn
     },
     logLevel: 'warn',
   }).verifyProvider();
+});
+
+interface OfComplaint {
+  readonly id: string;
+  readonly ownerId: string;
+  readonly cityId: string;
+  readonly complaintId: string;
+}
+async function freeFile(parameters: unknown): Promise<OfComplaint> {
+  const wanted = parameters as OfComplaint;
+  await h.rows('DELETE FROM media');
+  const owner = { ...people.resident, accountId: wanted.ownerId };
+  const id = await h.seed(owner, { cityId: wanted.cityId });
+  await h.rows('UPDATE media SET id = $2 WHERE id = $1', [id, wanted.id]);
+  return wanted;
+}
+
+test('media-service honours the complaint-service contract', { timeout: 60_000 }, async () => {
+  const file = '../../../../pacts/complaint-service-media-service.json';
+  await new Verifier({
+    provider: 'media-service',
+    providerBaseUrl: service.url,
+    pactUrls: [fileURLToPath(new URL(file, import.meta.url))],
+    requestFilter: (req, _res, next) => {
+      req.headers[SERVICE_TOKEN_HEADER] = TOKENS.complaint;
+      next();
+    },
+    stateHandlers: {
+      'a ready file of a resident is not attached': async (parameters) => {
+        await freeFile(parameters);
+      },
+      'the file is attached to the complaint': async (parameters) => {
+        const { id, ownerId, complaintId, cityId } = await freeFile(parameters);
+        const response = await fetch(`${service.url}/internal/media/attachments`, {
+          method: 'POST',
+          headers: {
+            [SERVICE_TOKEN_HEADER]: TOKENS.complaint,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            ...{ complaintId, ownerType: 'RESIDENT', ownerId, cityId },
+            ...{ purpose: 'REPORT', mediaIds: [id] },
+          }),
+        });
+        if (response.status !== 200) throw new Error(`Not attached: ${response.status}`);
+      },
+    },
+    logLevel: 'warn',
+  }).verifyProvider();
+});
+
+/** The event of a file that has really been processed, as the relay sends it. */
+const eventOf = async (bytes: Buffer): Promise<unknown> => {
+  await h.rows('DELETE FROM outbox');
+  await service.process(people.resident, 'PHOTO', bytes);
+  const events: unknown[] = [];
+  await outboxStore(service.service.pool, h.clock).publishBatch(10, (event) => {
+    events.push(event);
+    return Promise.resolve();
+  });
+  if (events.length !== 1) throw new Error(`${events.length} events instead of one`);
+  return events[0];
+};
+
+test('media-service publishes the agreed events', { timeout: 60_000 }, async () => {
+  const file = '../../../../pacts/complaint-service-media-service-events.json';
+  await new MessageProviderPact({
+    provider: 'media-service-events',
+    pactUrls: [fileURLToPath(new URL(file, import.meta.url))],
+    messageProviders: {
+      'a ready file': async () => eventOf(await photo('jpg')),
+      'a failed file': () => eventOf(Buffer.from('not a photo')),
+    },
+    stateHandlers: { 'files have been processed': () => Promise.resolve() },
+    logLevel: 'warn',
+  }).verify();
 });

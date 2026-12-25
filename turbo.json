@@ -33,19 +33,21 @@
       "dependsOn": [
         "api-gateway#test:contract",
         "identity-service#test:contract",
-        "catalog-service#test:contract"
+        "catalog-service#test:contract",
+        "complaint-service#test:contract"
       ]
     },
     "media-service#test:contract": {
       "cache": false,
-      "dependsOn": ["api-gateway#test:contract"]
+      "dependsOn": ["api-gateway#test:contract", "complaint-service#test:contract"]
     },
     "catalog-service#test:contract": {
       "cache": false,
       "dependsOn": [
         "api-gateway#test:contract",
         "identity-service#test:contract",
-        "media-service#test:contract"
+        "media-service#test:contract",
+        "complaint-service#test:contract"
       ]
     },
     "identity-service#test:contract": {
@@ -53,8 +55,13 @@
       "dependsOn": [
         "api-gateway#test:contract",
         "notification-service#test:contract",
-        "media-service#test:contract"
+        "media-service#test:contract",
+        "complaint-service#test:contract"
       ]
+    },
+    "complaint-service#test:contract": {
+      "cache": false,
+      "dependsOn": ["api-gateway#test:contract"]
     }
   },
   "globalPassThroughEnv": ["PACT_DO_NOT_TRACK"]

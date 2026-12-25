@@ -129,13 +129,13 @@ const newest = async () => {
   return toEvent(row);
 };
 
-test(
-  'stage1-media D-05: a deleted account is announced as agreed',
+test.each(['media-service', 'complaint-service'])(
+  'stage1-media D-05, stage1-complaints PRV-07: %s learns about a deleted account',
   { timeout: 60_000 },
-  async () => {
+  async (consumer) => {
     await new MessageProviderPact({
       provider: 'identity-service-events',
-      pactUrls: [pact('media-service-identity-service-events')],
+      pactUrls: [pact(`${consumer}-identity-service-events`)],
       messageProviders: {
         'a deleted account': async () => {
           const email = await h.resident();

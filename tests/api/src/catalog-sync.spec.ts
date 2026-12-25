@@ -67,6 +67,24 @@ test('AC-10 D-02 D-03 ADM-04: a city fills itself, and a hidden district comes b
   expect((await units(request)).items).toEqual(before);
 });
 
+test('stage1-complaints AC-42 D-07: without a setting there are no limits to show', async ({
+  request,
+}) => {
+  await expect.poll(() => count(request), SOON).toBe(10);
+  const limits = () => request.get(`/api/v1/cities/${CITY}/limits`);
+  expect((await limits()).status()).toBe(200);
+  const catalog = new pg.Client({ connectionString: stackEnv().CATALOG_DATABASE_URL });
+  await catalog.connect();
+  try {
+    await catalog.query(`DELETE FROM setting WHERE city_id = $1 AND key = 'max_photos'`, [CITY]);
+  } finally {
+    await catalog.end();
+  }
+  const refused = await limits();
+  expect(refused.status()).toBe(503);
+  expect(await refused.json()).toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+});
+
 test('AC-06 ADM-07: a disabled city disappears and returns with the same units', async ({
   request,
 }) => {

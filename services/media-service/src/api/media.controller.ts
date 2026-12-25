@@ -1,6 +1,16 @@
-import type { MediaItem, UploadTicket } from '@msrp/contracts';
-import { parseUuid } from '@msrp/service-kit';
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import type { MediaItem, UnattachedMediaPage, UploadTicket } from '@msrp/contracts';
+import { parsePageRequest, parseUuid } from '@msrp/service-kit';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import type { Uploads } from '../application/uploads.ts';
 import { Access, CurrentUploader, type Uploader } from './access.ts';
 import { answer } from './answer.ts';
@@ -13,6 +23,15 @@ const FILE = { kind: oneOf('PHOTO', 'VIDEO'), size: wholeNumber };
 @Controller('api/v1/media')
 export class MediaController {
   constructor(@Inject(UPLOADS) private readonly uploads: Uploads) {}
+
+  @Get()
+  @Access('resident')
+  list(
+    @CurrentUploader() { owner }: Uploader,
+    @Query() query: Record<string, unknown>,
+  ): Promise<UnattachedMediaPage> {
+    return answer(this.uploads.list(owner, parsePageRequest(query)));
+  }
 
   @Post('uploads')
   @Access('resident')
@@ -45,6 +64,15 @@ export class MediaController {
 @Controller('api/v1/staff/media')
 export class StaffMediaController {
   constructor(@Inject(UPLOADS) private readonly uploads: Uploads) {}
+
+  @Get()
+  @Access('staff')
+  list(
+    @CurrentUploader() { owner }: Uploader,
+    @Query() query: Record<string, unknown>,
+  ): Promise<UnattachedMediaPage> {
+    return answer(this.uploads.list(owner, parsePageRequest(query)));
+  }
 
   @Post('uploads')
   @Access('staff')

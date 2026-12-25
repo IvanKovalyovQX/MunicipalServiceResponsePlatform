@@ -27,6 +27,7 @@ import {
 } from './map-location.ts';
 import { MapScreen } from './map-screen.tsx';
 import { ObjectDialog } from './object-dialog.tsx';
+import { canReport, ReportDialog } from './report-dialog.tsx';
 import { Cities, CityPanel, DistrictLegend, DistrictLinks, DistrictPanel } from './panels.tsx';
 import { api } from './session.tsx';
 
@@ -56,6 +57,7 @@ export function MapPage() {
   const [query] = useSearchParams();
   const objectId = districtId ? idFrom(query, 'object') : null;
   const streetId = districtId ? idFrom(query, 'street') : null;
+  const isReport = query.get('view') === 'report';
 
   const cities = useCities();
   const districts = useDistricts(cityId);
@@ -125,13 +127,22 @@ export function MapPage() {
         {district && <DistrictLegend />}
         {cities.status === 'ready' && <Cities cities={cities.data} currentId={cityId} />}
       </MapScreen>
-      {districtId && objectId !== null && (
-        <ObjectDialog
-          place={{ cityId, districtId, streetId }}
-          object={object}
-          searchField={searchField}
-        />
-      )}
+      {districtId &&
+        objectId !== null &&
+        (isReport && city && object.status === 'ready' && canReport(object.data) ? (
+          <ReportDialog
+            place={{ cityId, districtId, streetId, isReport }}
+            object={object.data}
+            city={city}
+            searchField={searchField}
+          />
+        ) : (
+          <ObjectDialog
+            place={{ cityId, districtId, streetId }}
+            object={object}
+            searchField={searchField}
+          />
+        ))}
     </>
   );
 }

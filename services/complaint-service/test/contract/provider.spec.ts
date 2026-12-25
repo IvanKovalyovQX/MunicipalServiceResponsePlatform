@@ -1,0 +1,100 @@
+import { fileURLToPath } from 'node:url';
+import {
+  ASSERTION_HEADER,
+  SERVICE_TOKEN_HEADER,
+  signAssertion,
+  systemClock,
+} from '@msrp/service-kit';
+import { Verifier } from '@pact-foundation/pact';
+import { keys } from 'media-service/test-harness';
+import { afterAll, beforeAll, test } from 'vitest';
+import {
+  CITY_A,
+  content,
+  GATEWAY_TOKEN,
+  Harness,
+  O1,
+  resident,
+  type Actor,
+  type Instance,
+} from '../integration/harness.ts';
+
+let h: Harness;
+let service: Instance;
+beforeAll(async () => {
+  h = await Harness.create();
+  service = await h.instance();
+});
+afterAll(() => h.end());
+
+/** The IDs of `api-gateway/test/contract/complaint.consumer.spec.ts`. */
+interface Ids {
+  readonly complaint: string;
+  readonly object: string;
+  readonly category: string;
+  readonly file: string;
+}
+/** A new one for each interaction, so that no state is left over from the one before. */
+let caller = resident();
+
+function prepare(parameters: unknown): Ids {
+  const ids = parameters as Ids;
+  const known = h.geo.objects.get(O1);
+  if (known) h.geo.objects.set(ids.object, { ...known, id: ids.object });
+  const name = { uk: 'Дорожнє покриття', en: 'Road surfacing' };
+  h.catalog.categories.set(ids.category, { cityId: CITY_A, name, enabled: true });
+  caller = resident();
+  return ids;
+}
+/** Submitted as usual. Only then its ID becomes the agreed one. */
+async function complaintOf(author: Actor, { complaint, object, category }: Ids) {
+  await h.rows('TRUNCATE complaint_media, complaint_subscriber');
+  await h.rows('UPDATE complaint SET object_id = gen_random_uuid(), id = gen_random_uuid()');
+  const photo = await h.photo(author);
+  const wish = { objectId: object, categoryId: category };
+  const id = await service.submitted(author, content([photo], wish));
+  await h.rows('UPDATE complaint SET id = $2 WHERE id = $1', [id, complaint]);
+  await h.rows('UPDATE complaint_media SET complaint_id = $2 WHERE complaint_id = $1', [
+    ...[id, complaint],
+  ]);
+}
+
+test('complaint-service honours the api-gateway contract', { timeout: 60_000 }, async () => {
+  const file = '../../../../pacts/api-gateway-complaint-service.json';
+  // The log is append-only and refers to complaints, whose IDs are changed here.
+  await h.rows('ALTER TABLE complaint_log DROP CONSTRAINT complaint_log_complaint_id_fkey');
+  await h.rows(
+    'ALTER TABLE complaint_media DROP CONSTRAINT IF EXISTS complaint_media_complaint_id_fkey',
+  );
+  await new Verifier({
+    provider: 'complaint-service',
+    providerBaseUrl: service.url,
+    pactUrls: [fileURLToPath(new URL(file, import.meta.url))],
+    // The contract holds examples: a real credential and identity are made for each request.
+    requestFilter: (req, _res, next) => {
+      req.headers[SERVICE_TOKEN_HEADER] = GATEWAY_TOKEN;
+      if (req.headers[ASSERTION_HEADER]) {
+        req.headers[ASSERTION_HEADER] = signAssertion(
+          ...([caller, 'complaint-service', keys.privateKey, systemClock] as const),
+        );
+      }
+      next();
+    },
+    stateHandlers: {
+      'a resident has a ready file': async (parameters) => {
+        const { file: wanted } = prepare(parameters);
+        await h.media.rows('DELETE FROM media WHERE id = $1', [wanted]);
+        const id = await h.photo(caller);
+        await h.media.rows('UPDATE media SET id = $2 WHERE id = $1', [id, wanted]);
+      },
+      'a complaint of the resident exists': async (parameters) => {
+        const ids = prepare(parameters);
+        await complaintOf(caller, ids);
+      },
+      'a complaint of somebody else exists': async (parameters) => {
+        await complaintOf(resident(), prepare(parameters));
+      },
+    },
+    logLevel: 'warn',
+  }).verifyProvider();
+});

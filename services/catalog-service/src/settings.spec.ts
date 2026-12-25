@@ -14,20 +14,24 @@ test.each(['0', '-1', '1.5', 'soon', '3601'])('refuses an interval of %s', (valu
   expect(() => readSyncSettings()).toThrow('CATALOG_SYNC_SECONDS');
 });
 
-test.each([
-  ['first', 'first', 'third'],
-  ['first', 'second', 'first'],
-  ['first', 'second', 'second'],
-])('AC-NFR-02: no two callers can share one token (%s, %s, %s)', (gateway, identity, media) => {
-  vi.stubEnv('CATALOG_GATEWAY_TOKEN', gateway);
-  vi.stubEnv('CATALOG_IDENTITY_TOKEN', identity);
-  vi.stubEnv('CATALOG_MEDIA_TOKEN', media);
+const CALLERS = ['gateway', 'identity', 'media', 'complaint'];
+const variable = (caller: string) => `CATALOG_${caller.toUpperCase()}_TOKEN`;
+const PAIRS = CALLERS.flatMap((one, index) => CALLERS.slice(index + 1).map((two) => [one, two]));
+
+test.each(PAIRS)('AC-NFR-02 AC-55: %s and %s cannot share one token', (one = '', two = '') => {
+  for (const caller of CALLERS) vi.stubEnv(variable(caller), caller);
+  vi.stubEnv(variable(two), one);
   expect(() => readTokens()).toThrow('must differ');
 });
 
-test('AC-NFR-02: three different tokens are accepted', () => {
-  vi.stubEnv('CATALOG_GATEWAY_TOKEN', 'first');
-  vi.stubEnv('CATALOG_IDENTITY_TOKEN', 'second');
-  vi.stubEnv('CATALOG_MEDIA_TOKEN', 'third');
-  expect(readTokens()).toEqual({ gateway: 'first', identity: 'second', media: 'third' });
+test.each(CALLERS)('AC-NFR-02: the token of %s is required', (missing) => {
+  for (const caller of CALLERS) vi.stubEnv(variable(caller), caller);
+  vi.stubEnv(variable(missing), '');
+  expect(() => readTokens()).toThrow(variable(missing));
+});
+
+test('AC-NFR-02: four different tokens are accepted', () => {
+  for (const caller of CALLERS) vi.stubEnv(variable(caller), caller);
+  expect(PAIRS).toHaveLength(6);
+  expect(readTokens()).toEqual(Object.fromEntries(CALLERS.map((caller) => [caller, caller])));
 });

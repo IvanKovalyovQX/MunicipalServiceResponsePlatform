@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { parse } from 'yaml';
 import { createGatewayApp } from './app.ts';
 import { CATALOG_ROUTES } from './catalog.controller.ts';
+import { COMPLAINT_ROUTES } from './complaint.controller.ts';
 import { IDENTITY_ROUTES } from './identity-routes.ts';
 import { MEDIA_ROUTES } from './media.controller.ts';
 import type { ForwardRequest, UpstreamResponse } from './upstream.ts';
@@ -20,7 +21,7 @@ const ok: UpstreamResponse = { status: 200, contentType: 'application/json', bod
 
 let app: NestExpressApplication;
 let base: string;
-let calls: (ForwardRequest & { to: 'geo' | 'identity' | 'catalog' | 'media' })[] = [];
+let calls: (ForwardRequest & { to: 'geo' | 'identity' | 'catalog' | 'media' | 'complaint' })[] = [];
 let reply: UpstreamResponse = ok;
 let identityDown = false;
 
@@ -70,6 +71,16 @@ beforeAll(async () => {
         },
       },
     },
+    {
+      serviceToken: 'complaint-credential',
+      upstream: {
+        get: () => Promise.reject(new Error('not used')),
+        send: (request) => {
+          calls.push({ ...request, to: 'complaint' });
+          return Promise.resolve(reply);
+        },
+      },
+    },
   );
   await app.listen(0, '127.0.0.1');
   base = await app.getUrl();
@@ -113,7 +124,7 @@ test.each([
 
 test.each([
   '/objects',
-  `/objects/${OBJECT}/complaints`,
+  `/objects/${OBJECT}/complaints/more`,
   `/objects/${OBJECT}/nearby/more`,
   '/map-releases',
 ])('MAP-04: %s is not public', async (path) => {
@@ -137,7 +148,8 @@ test.each(operations)('AC-62 ROLE-02: $route is served as documented', async (op
   await call(method, path, { ...SAFE, cookie: `${RESIDENT}; ${STAFF}` });
   const isCatalog = CATALOG_ROUTES.some((known) => route === `GET /${known}`);
   const isKnown = route in IDENTITY_ROUTES ? 'identity' : 'geo';
-  const target = isCatalog ? 'catalog' : route in MEDIA_ROUTES ? 'media' : isKnown;
+  const isComplaint = route in COMPLAINT_ROUTES ? 'complaint' : isKnown;
+  const target = isCatalog ? 'catalog' : route in MEDIA_ROUTES ? 'media' : isComplaint;
   expect(calls.at(-1)).toMatchObject({ method, path: `/api/v1${path}`, to: target });
   expect(calls).toHaveLength(isSession ? 2 : 1);
 });
@@ -147,6 +159,7 @@ test('no route is served without being documented', () => {
   const served = [
     ...Object.keys(IDENTITY_ROUTES),
     ...Object.keys(MEDIA_ROUTES),
+    ...Object.keys(COMPLAINT_ROUTES),
     ...CATALOG_ROUTES.map((path) => `GET /${path}`),
   ];
   expect(served.filter((route) => !documented.includes(route))).toEqual([]);
@@ -204,7 +217,7 @@ test('AC-NFR-08: identity headers of a client are replaced or dropped', async ()
 });
 
 test('AC-NFR-02 AC-NFR-08: the catalog gets its credential and nothing from the client', async () => {
-  for (const name of ['units', 'categories']) {
+  for (const name of ['units', 'categories', 'limits']) {
     calls = [];
     const path = `/cities/7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01/${name}`;
     const res = await call('GET', `${path}?limit=1&cursor=a%2Fb`, {
@@ -256,10 +269,80 @@ test.each([
   },
 );
 
+const FORGED = {
+  'x-msrp-assertion': 'forged',
+  'x-msrp-service-token': 'forged',
+  'x-user-id': MEDIA_ID,
+  authorization: 'Bearer forged',
+};
+test('AC-29 PRV-01: complaint-service learns nothing about the visitor of a public page', async () => {
+  for (const path of [`/complaints/${MEDIA_ID}`, `/objects/${MEDIA_ID}/complaints`]) {
+    calls = [];
+    const cookie = `${RESIDENT}; ${STAFF}`;
+    const key = { 'idempotency-key': MEDIA_ID };
+    const res = await call('GET', `${path}?limit=1`, { ...FORGED, ...key, cookie });
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(calls).toEqual([
+      expect.objectContaining({
+        ...{ to: 'complaint', path: `/api/v1${path}`, query: '?limit=1' },
+        headers: { 'x-msrp-service-token': 'complaint-credential' },
+      }),
+    ]);
+  }
+});
+
+test('AC-03 AC-14 CMP-09: a submission is passed on with its key and a signed identity', async () => {
+  const headers = {
+    ...{ ...SAFE, ...FORGED, cookie: `${RESIDENT}; ${STAFF}` },
+    'content-type': 'application/json',
+  };
+  const sent = {
+    'x-msrp-service-token': 'complaint-credential',
+    'x-msrp-assertion': 'signed',
+    'content-type': 'application/json',
+  };
+  reply = { ...ok, status: 429, headers: { 'retry-after': '43200' } };
+  const res = await call(
+    'POST',
+    '/complaints',
+    { ...headers, 'idempotency-key': 'a, b' },
+    '{"a":1}',
+  );
+  expect([res.status, res.headers.get('retry-after')]).toEqual([429, '43200']);
+  expect(JSON.parse(calls[0]?.body ?? '')).toMatchObject({
+    ...{ accountType: 'RESIDENT', audience: 'complaint-service' },
+  });
+  expect(calls[1]).toMatchObject({ to: 'complaint', body: '{"a":1}' });
+  expect(calls[1]?.headers).toEqual({ ...sent, 'idempotency-key': 'a, b' });
+
+  await call('POST', '/complaints', headers, '{}');
+  expect(calls.at(-1)?.headers).toEqual(sent);
+  await call('PUT', `/complaints/${MEDIA_ID}/subscription`, {
+    ...headers,
+    'idempotency-key': 'a',
+  });
+  expect(calls.at(-1)?.headers).toEqual(sent);
+});
+
+test('AC-55 ROLE-02: other complaint addresses do not exist', async () => {
+  const both = { ...SAFE, cookie: `${RESIDENT}; ${STAFF}` };
+  for (const [method, path] of [
+    ['GET', '/complaints'],
+    ['PATCH', `/complaints/${MEDIA_ID}`],
+    ['POST', `/complaints/${MEDIA_ID}/subscription`],
+    ['GET', `/complaints/${MEDIA_ID}/log`],
+    ['DELETE', `/me/complaints/${MEDIA_ID}`],
+  ] as const) {
+    expect((await call(method, path, both)).status, path).toBe(404);
+  }
+  expect((await call('GET', '/complaints/not-an-id', both)).status).toBe(400);
+  expect(calls).toEqual([]);
+});
+
 test('AC-48 DF-08: other media addresses do not exist', async () => {
   const both = { ...SAFE, cookie: `${RESIDENT}; ${STAFF}` };
   for (const [method, path] of [
-    ['GET', '/media'],
+    ['POST', '/media'],
     ['PUT', `/media/${MEDIA_ID}`],
     ['POST', '/media/links'],
     ['GET', `/media/${MEDIA_ID}/file`],

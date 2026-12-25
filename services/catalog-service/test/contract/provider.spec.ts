@@ -22,10 +22,37 @@ const wasRead = (at: Date | null) => async () => {
   await h.sql.query('UPDATE city SET synced_at = $1', [at]);
 };
 
+/** The agreed ID for a category with a unit. No other table but the routes refers to it. */
+async function withCategoryId(id: string): Promise<void> {
+  const client = await h.sql.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<Record<string, unknown>>(
+      `DELETE FROM routing_rule WHERE category_id =
+         (SELECT id FROM category WHERE city_id = $1 AND code = 'road') RETURNING *`,
+      [CITY],
+    );
+    await client.query(`UPDATE category SET id = $2 WHERE city_id = $1 AND code = 'road'`, [
+      CITY,
+      id,
+    ]);
+    for (const row of rows) {
+      await client.query(
+        'INSERT INTO routing_rule SELECT * FROM jsonb_populate_record(NULL::routing_rule, $1)',
+        [{ ...row, category_id: id }],
+      );
+    }
+    await client.query('COMMIT');
+  } finally {
+    client.release();
+  }
+}
+
 test.each([
   ['api-gateway', TOKENS.gateway],
   ['identity-service', TOKENS.identity],
   ['media-service', TOKENS.media],
+  ['complaint-service', TOKENS.complaint],
 ])('catalog-service honours the %s contract', { timeout: 60_000 }, async (consumer, token) => {
   const file = `../../../../pacts/${consumer}-catalog-service.json`;
   await new Verifier({
@@ -39,6 +66,10 @@ test.each([
     },
     stateHandlers: {
       'the city has a catalog': wasRead(NOW),
+      'the city has a catalog and a category': async (parameters) => {
+        await wasRead(NOW)();
+        await withCategoryId((parameters as { id: string }).id);
+      },
       'the city does not exist': wasRead(NOW),
       'the catalog is not ready': wasRead(null),
     },

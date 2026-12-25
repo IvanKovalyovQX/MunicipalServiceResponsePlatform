@@ -1,17 +1,38 @@
 import type {
   AuthProviders,
+  Category,
   City,
+  CityLimits,
+  ComplaintHistoryPage,
+  ComplaintSubscription,
+  CreateUpload,
   District,
   GeoObject,
   Locale,
   Me,
+  MediaItem,
   NearbyObjects,
   ObjectSearchPage,
+  OwnComplaint,
+  OwnComplaintPage,
+  PublicComplaint,
   RegisterRequest,
+  SimilarComplaintPage,
+  SubmitComplaint,
+  SubmittedComplaint,
+  UnattachedMedia,
+  UploadTicket,
 } from '@msrp/contracts';
 import { ApiError, HttpClient } from '@msrp/ui/http';
 
 export { ApiError };
+
+/** A path with its query. What is missing is left out. */
+const withQuery = (path: string, query: Record<string, string | null | undefined>): string => {
+  const known = Object.entries(query).filter((entry): entry is [string, string] => !!entry[1]);
+  return known.length > 0 ? `${path}?${new URLSearchParams(known)}` : path;
+};
+const at = (path: string, id: string, rest = '') => `${path}/${encodeURIComponent(id)}${rest}`;
 
 export class ApiClient extends HttpClient {
   listCities(signal?: AbortSignal): Promise<City[]> {
@@ -42,6 +63,84 @@ export class ApiClient extends HttpClient {
   async listNearby(id: string, signal?: AbortSignal): Promise<GeoObject[]> {
     const path = `/objects/${encodeURIComponent(id)}/nearby`;
     return (await this.json<NearbyObjects>('GET', path, { signal })).items;
+  }
+
+  listCategories(cityId: string, signal?: AbortSignal): Promise<Category[]> {
+    return this.all(at('/cities', cityId, '/categories'), signal);
+  }
+
+  getLimits(cityId: string, signal?: AbortSignal): Promise<CityLimits> {
+    return this.json('GET', at('/cities', cityId, '/limits'), { signal });
+  }
+
+  objectHistory(
+    objectId: string,
+    cursor: string | null,
+    signal?: AbortSignal,
+  ): Promise<ComplaintHistoryPage> {
+    const path = withQuery(at('/objects', objectId, '/complaints'), { cursor });
+    return this.json('GET', path, { signal });
+  }
+
+  /** The public view of a complaint. */
+  getComplaint(id: string, signal?: AbortSignal): Promise<PublicComplaint> {
+    return this.json('GET', at('/complaints', id), { signal });
+  }
+
+  ownComplaints(
+    objectId: string | null,
+    cursor: string | null,
+    signal?: AbortSignal,
+  ): Promise<OwnComplaintPage> {
+    return this.json('GET', withQuery('/me/complaints', { objectId, cursor }), { signal });
+  }
+
+  getOwnComplaint(id: string, signal?: AbortSignal): Promise<OwnComplaint> {
+    return this.json('GET', at('/me/complaints', id), { signal });
+  }
+
+  similarComplaints(
+    objectId: string,
+    categoryId: string,
+    cursor: string | null,
+    signal?: AbortSignal,
+  ): Promise<SimilarComplaintPage> {
+    const path = withQuery('/me/similar-complaints', { objectId, categoryId, cursor });
+    return this.json('GET', path, { signal });
+  }
+
+  getSubscription(id: string, signal?: AbortSignal): Promise<ComplaintSubscription> {
+    return this.json('GET', at('/complaints', id, '/subscription'), { signal });
+  }
+
+  setSubscribed(id: string, subscribed: boolean): Promise<void> {
+    return this.send(subscribed ? 'PUT' : 'DELETE', at('/complaints', id, '/subscription'));
+  }
+
+  /** The same key with the same content never makes a second complaint (CMP-09). */
+  submitComplaint(body: SubmitComplaint, key: string): Promise<SubmittedComplaint> {
+    return this.json('POST', '/complaints', { body, headers: { 'idempotency-key': key } });
+  }
+
+  /** Own files that belong to no complaint. */
+  listMedia(signal?: AbortSignal): Promise<UnattachedMedia[]> {
+    return this.all('/media', signal);
+  }
+
+  createUpload(body: CreateUpload, signal?: AbortSignal): Promise<UploadTicket> {
+    return this.json('POST', '/media/uploads', { body, signal });
+  }
+
+  completeUpload(id: string, signal?: AbortSignal): Promise<MediaItem> {
+    return this.json('POST', at('/media', id, '/complete'), { signal });
+  }
+
+  getMedia(id: string, signal?: AbortSignal): Promise<MediaItem> {
+    return this.json('GET', at('/media', id), { signal });
+  }
+
+  deleteMedia(id: string): Promise<void> {
+    return this.send('DELETE', at('/media', id));
   }
 
   listProviders(signal?: AbortSignal): Promise<AuthProviders> {

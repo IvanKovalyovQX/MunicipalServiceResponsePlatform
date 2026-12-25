@@ -4,7 +4,7 @@ import { MatchersV3, PactV3 } from '@pact-foundation/pact';
 import { expect, test } from 'vitest';
 import { HttpUpstream } from '../../src/upstream.ts';
 
-const { boolean, eachLike, string, uuid } = MatchersV3;
+const { boolean, eachLike, integer, string, uuid } = MatchersV3;
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
 const UNKNOWN = '00000000-0000-4000-8000-000000000000';
 const TOKEN = 'contract-example';
@@ -23,10 +23,15 @@ const headers = { [SERVICE_TOKEN_HEADER]: string(TOKEN) };
 
 const unit = { id: uuid(), districtId: uuid(), name: text };
 const category = { id: uuid(), name: text, examples: text, enabled: boolean(true) };
+const limits = {
+  ...{ maxPhotos: integer(5), maxPhotoBytes: integer(10_485_760), maxVideos: integer(1) },
+  ...{ maxVideoBytes: integer(104_857_600), complaintsPerDay: integer(10) },
+};
 const ready = 'the city has a catalog';
 test.each([
   ['units', ready, CITY, 200, { items: eachLike(unit), nextCursor: null }],
   ['categories', ready, CITY, 200, { items: eachLike(category), nextCursor: null }],
+  ['limits', ready, CITY, 200, limits],
   ['units', 'the city does not exist', UNKNOWN, 404, { code: 'NOT_FOUND' }],
   ['units', 'the catalog is not ready', CITY, 503, { code: 'SERVICE_UNAVAILABLE' }],
 ])('STF-01 CMP-02: %s when %s', async (list, state, cityId, status, body) => {

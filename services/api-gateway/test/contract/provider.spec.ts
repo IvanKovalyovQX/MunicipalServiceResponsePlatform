@@ -6,6 +6,7 @@ import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
 import { createGatewayApp } from '../../src/app.ts';
 import { catalogStub } from './catalog-stub.ts';
+import { COMPLAINT_STATES, createComplaintStub } from './complaint-stub.ts';
 import { createIdentityStub } from './identity-stub.ts';
 
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
@@ -65,6 +66,7 @@ function geoAnswer(path: string): [status: number, body: unknown] {
 }
 
 const identity = createIdentityStub();
+const complaints = createComplaintStub();
 const STATES = [
   '2FA setup is open',
   'Google sign-in is enabled',
@@ -98,6 +100,7 @@ const setSearchFails = (value: boolean) => () => {
 };
 const stateHandlers = {
   ...Object.fromEntries(STATES.map((name) => [name, identity.setState(name)])),
+  ...Object.fromEntries(COMPLAINT_STATES.map((name) => [name, complaints.setState(name)])),
   'the city has objects': setSearchFails(false),
   'the object does not exist': () => Promise.resolve(),
   'the search is unavailable': setSearchFails(true),
@@ -115,6 +118,8 @@ beforeAll(async () => {
     },
     identity.options,
     catalogStub,
+    complaints.options,
+    complaints.options,
   );
   await app.listen(0, '127.0.0.1');
 });

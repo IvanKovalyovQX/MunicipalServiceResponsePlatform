@@ -91,3 +91,40 @@ test('stage1-media AC-NFR-03: a body of 10 MB does not reach media-service', asy
   expect(refused.status).toBe(413);
   expect(isReached).toBe(false);
 });
+
+test('stage1-complaints AC-44 NFR-06: complaints are public while identity-service is stopped', async () => {
+  const complaints = await answer((path) => ({ status: 200, body: { path } }));
+  const identity = await closedAddress();
+  const gateway = await startGateway(identity, 0, undefined, undefined, complaints);
+  // Even a browser with a session gets them. The own list shows that identity-service is stopped.
+  for (const path of [`/api/v1/objects/${CITY}/complaints`, `/api/v1/complaints/${CITY}`]) {
+    const reply = await gateway.get(path, { cookie: RESIDENT });
+    expect([reply.status, await reply.json()]).toEqual([200, { path }]);
+  }
+  const own = await gateway.get('/api/v1/me/complaints', { cookie: RESIDENT });
+  expect(own.status).toBe(502);
+});
+
+test.each([
+  ['stopped', closedAddress],
+  ['hanging', () => serve(() => undefined)],
+])(
+  'stage1-complaints AC-44 NFR-06: while complaint-service is %s, sign-in and the map work',
+  async (_state, complaints) => {
+    const url = await complaints();
+    const gateway = await startGateway(await working(), 0, undefined, undefined, url);
+    const history = gateway.get(`/api/v1/objects/${CITY}/complaints`);
+    const own = gateway.get('/api/v1/me/complaints', { cookie: RESIDENT });
+    const startedAt = performance.now();
+    expect(await gateway.mapStatuses()).toEqual([200, 200]);
+    expect((await gateway.signIn()).status).toBe(200);
+    expect(performance.now() - startedAt).toBeLessThan(2_000);
+    for (const refused of await Promise.all([history, own])) {
+      expect([refused.status, await refused.json()]).toMatchObject([
+        502,
+        { code: 'UPSTREAM_UNAVAILABLE' },
+      ]);
+    }
+  },
+  15_000,
+);

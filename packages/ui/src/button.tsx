@@ -17,6 +17,8 @@ export interface ButtonProps {
   readonly unavailable?: boolean;
   readonly onClick?: () => void;
   readonly expanded?: boolean;
+  /** In a dialog that opens: the focus starts here instead of at the title. */
+  readonly firstFocus?: boolean;
   /** Extra context for screen readers, for example whose row the button belongs to. */
   readonly describedBy?: string;
 }
@@ -29,6 +31,7 @@ export function Button({
   unavailable = false,
   onClick,
   expanded,
+  firstFocus,
   describedBy,
 }: ButtonProps) {
   return (
@@ -39,6 +42,7 @@ export function Button({
       aria-busy={pending || undefined}
       aria-expanded={expanded}
       aria-describedby={describedBy}
+      data-first-focus={firstFocus || undefined}
       onClick={(event) => {
         if (pending || unavailable) event.preventDefault();
         else onClick?.();

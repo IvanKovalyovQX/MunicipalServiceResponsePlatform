@@ -17,6 +17,8 @@ export interface ObjectWindowProps {
   readonly nearbyLink: LinkTo<GeoObject>;
   /** For guests: a link that leads to signing in and back. */
   readonly signIn?: ReactNode;
+  /** What was reported about the object. Shown also when it is no longer on the map. */
+  readonly complaints?: ReactNode;
   readonly onClose: () => void;
 }
 
@@ -24,7 +26,8 @@ const isMissing = (error: unknown) =>
   error instanceof ApiError && (error.status === 404 || error.status === 400);
 
 /** An object of the map: what it is, where it is and what is around it. */
-export function ObjectWindow({ object, nearby, nearbyLink, signIn, onClose }: ObjectWindowProps) {
+export function ObjectWindow(props: ObjectWindowProps) {
+  const { object, nearby, nearbyLink, signIn, complaints, onClose } = props;
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
   const data = object.status === 'ready' ? object.data : null;
@@ -52,9 +55,13 @@ export function ObjectWindow({ object, nearby, nearbyLink, signIn, onClose }: Ob
         />
       )}
       <Actions>
-        <Button onClick={onClose}>{t('common.close')}</Button>
+        {/* Beside complaints, submitting one is the main action. */}
+        <Button variant={complaints ? 'secondary' : 'primary'} onClick={onClose}>
+          {t('common.close')}
+        </Button>
         {shown && signIn}
       </Actions>
+      {data && complaints}
       {shown && (
         <section className={form.sections}>
           <h3>{t('object.nearby')}</h3>

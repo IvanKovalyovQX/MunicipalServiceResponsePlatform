@@ -1,0 +1,65 @@
+import { fileURLToPath } from 'node:url';
+import { SERVICE_TOKEN_HEADER } from '@msrp/service-kit';
+import { MatchersV3, PactV3 } from '@pact-foundation/pact';
+import { expect, test } from 'vitest';
+import { HttpCatalog } from '../../src/infrastructure/http-catalog.ts';
+
+const { boolean, eachLike, integer, string, uuid } = MatchersV3;
+const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
+const DISTRICT = 'b3b8f6a2-0c57-4c36-8a53-9f6a1f0e2d11';
+const UNKNOWN = '00000000-0000-4000-8000-000000000000';
+/** Of the city in the provider state, by its key. */
+const CATEGORY = '1e7f2f3e-52c5-4c0a-9d55-3f5a5b7a1c02';
+const TOKEN = 'contract-example';
+const pact = new PactV3({
+  consumer: 'complaint-service',
+  provider: 'catalog-service',
+  dir: fileURLToPath(new URL('../../../../pacts', import.meta.url)),
+  logLevel: 'warn',
+});
+const request = (cityId: string) => ({
+  method: 'GET',
+  path: `/internal/cities/${cityId}/submission-rules`,
+  query: { categoryId: CATEGORY, districtId: DISTRICT },
+  // The provider test replaces the example credential with a real one.
+  headers: { [SERVICE_TOKEN_HEADER]: string(TOKEN) },
+});
+const rules = (url: string, cityId: string) =>
+  new HttpCatalog(url, TOKEN).rules({ cityId, categoryId: CATEGORY, districtId: DISTRICT }, 5_000);
+
+test('CMP-02 LIF-02 ADM-08: reads the category, the unit and the settings together', async () => {
+  const name = { uk: string('Назва'), en: string('Name') };
+  pact
+    .given('the city has a catalog and a category', { id: CATEGORY })
+    .uponReceiving('a request for submission rules')
+    .withRequest(request(CITY))
+    .willRespondWith({
+      ...{ status: 200, headers: { 'Content-Type': 'application/json' } },
+      body: {
+        category: { id: string(CATEGORY), name, enabled: boolean(true) },
+        unitId: uuid(),
+        ...{ resolutionHours: integer(336), maxPhotos: integer(5), maxVideos: integer(1) },
+        complaintsPerDay: integer(10),
+        rejectionReasons: eachLike({ code: string('DUPLICATE'), name }),
+      },
+    });
+  await pact.executeTest(async ({ url }) => {
+    expect(await rules(url, CITY)).toMatchObject({
+      ...{ category: { id: CATEGORY, enabled: true }, resolutionHours: 336, complaintsPerDay: 10 },
+    });
+  });
+});
+
+test.each([
+  ['the city does not exist', UNKNOWN, 404],
+  ['the catalog is not ready', CITY, 503],
+])('CMP-09: %s: nothing can be submitted now', async (state, cityId, status) => {
+  pact
+    .given(state)
+    .uponReceiving(`a request for submission rules when ${state}`)
+    .withRequest(request(cityId))
+    .willRespondWith({ status });
+  await pact.executeTest(async ({ url }) => {
+    await expect(rules(url, cityId)).rejects.toThrow('catalog');
+  });
+});

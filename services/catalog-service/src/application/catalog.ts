@@ -1,5 +1,5 @@
-import type { Category, LocalizedText, Unit } from '@msrp/contracts';
-import type { CityUnit, FileLimits } from '@msrp/contracts/internal';
+import type { Category, CityLimits, LocalizedText, Unit } from '@msrp/contracts';
+import type { CityUnit, FileLimits, SubmissionRules } from '@msrp/contracts/internal';
 import type { PublishedDistrict } from '../domain/published.ts';
 
 export interface PageRequest {
@@ -23,6 +23,14 @@ export interface CatalogReader {
   allUnits(cityId: string): Promise<CityUnit[] | Refusal>;
   /** Also of a disabled city. `NOT_READY` when a setting is missing: there is no built-in value. */
   fileLimits(cityId: string): Promise<FileLimits | Refusal>;
+  /** What residents are told about a published city, with the sizes that really apply. */
+  cityLimits(cityId: string): Promise<CityLimits | Refusal>;
+  /** Everything that a new complaint of this category in this district depends on. */
+  submissionRules(
+    cityId: string,
+    categoryId: string,
+    districtId: string,
+  ): Promise<SubmissionRules | Refusal>;
 }
 
 /** Complete lists of what geo-service publishes. Throws `IncompleteReadError` otherwise. */

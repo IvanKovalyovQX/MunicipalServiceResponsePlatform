@@ -1,7 +1,8 @@
-import type { CategoryPage, UnitPage } from '@msrp/contracts';
-import type { CityUnits, FileLimits } from '@msrp/contracts/internal';
+import type { CategoryPage, CityLimits, UnitPage } from '@msrp/contracts';
+import type { CityUnits, FileLimits, SubmissionRules } from '@msrp/contracts/internal';
 import {
   describeError,
+  isUuid,
   parsePageRequest,
   parseUuid,
   ProblemError,
@@ -59,6 +60,12 @@ export class CatalogController {
     return toApiPage(categories, page.limit);
   }
 
+  @Get('api/v1/cities/:cityId/limits')
+  @AllowCaller('gateway')
+  limits(@Param('cityId') cityId: string): Promise<CityLimits> {
+    return answer(this.catalog.cityLimits(parseUuid('cityId', cityId)));
+  }
+
   @Get('internal/cities/:cityId/units')
   @AllowCaller('identity')
   async allUnits(@Param('cityId') cityId: string): Promise<CityUnits> {
@@ -69,5 +76,20 @@ export class CatalogController {
   @AllowCaller('media')
   fileLimits(@Param('cityId') cityId: string): Promise<FileLimits> {
     return answer(this.catalog.fileLimits(parseUuid('cityId', cityId)));
+  }
+
+  @Get('internal/cities/:cityId/submission-rules')
+  @AllowCaller('complaint')
+  submissionRules(
+    @Param('cityId') cityId: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<SubmissionRules> {
+    const city = parseUuid('cityId', cityId);
+    const { categoryId, districtId } = query;
+    if (!isUuid(categoryId) || !isUuid(districtId)) {
+      const detail = 'categoryId and districtId must be UUIDs';
+      throw new ProblemError(400, 'VALIDATION_FAILED', 'Invalid request', detail);
+    }
+    return answer(this.catalog.submissionRules(city, categoryId, districtId));
   }
 }

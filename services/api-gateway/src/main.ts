@@ -19,6 +19,10 @@ const app = await createGatewayApp(
     upstream: new HttpUpstream(requireEnv('MEDIA_SERVICE_URL')),
     serviceToken: requireEnv('MEDIA_GATEWAY_TOKEN'),
   },
+  {
+    upstream: new HttpUpstream(requireEnv('COMPLAINT_SERVICE_URL')),
+    serviceToken: requireEnv('COMPLAINT_GATEWAY_TOKEN'),
+  },
 );
 app.enableShutdownHooks();
 await app.listen(requirePort('API_GATEWAY_PORT'));

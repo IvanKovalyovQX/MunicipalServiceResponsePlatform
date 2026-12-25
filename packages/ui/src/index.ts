@@ -6,11 +6,14 @@ export { Dialog, type DialogProps } from './dialog.tsx';
 export {
   Checkbox,
   CheckboxGroup,
+  RadioGroup,
   SelectField,
   TextField,
   type CheckboxGroupProps,
   type CheckboxProps,
   type Option,
+  type RadioGroupProps,
+  type RadioOption,
   type SelectFieldProps,
   type TextFieldProps,
 } from './fields.tsx';
@@ -20,4 +23,5 @@ export { LinkList, type LinkListProps } from './link-list.tsx';
 export { MapLegend, type MapLegendProps } from './map-legend.tsx';
 export { revealFocus } from './reveal-focus.ts';
 export { PageLayout, useDocumentTitle, useHeadingFocus, type PageLayoutProps } from './page.tsx';
+export { Tabs, type Tab, type TabsProps } from './tabs.tsx';
 export { StateMessage, type StateMessageProps } from './state-message.tsx';

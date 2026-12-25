@@ -16,6 +16,14 @@ export interface EventData {
   'citizen.deleted.v1': { citizenId: string };
   'media.ready.v1': { mediaId: string };
   'media.failed.v1': { mediaId: string; reason: MediaFailure };
+  'complaint.created.v1': {
+    complaintId: string;
+    cityId: string;
+    districtId: string;
+    categoryId: string;
+    /** Null when no department is configured for the category and district. */
+    unitId: string | null;
+  };
 }
 export type EventType = keyof EventData;
 
@@ -33,6 +41,7 @@ const id = {
   type: 'string',
   pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$',
 } as const;
+const idOrNull = { ...id, type: ['string', 'null'] } as const;
 const object = (properties: Record<string, object>) => ({
   type: 'object',
   additionalProperties: false,
@@ -74,6 +83,13 @@ export const eventDataSchemas: Record<EventType, object> = {
         'PROCESSING_FAILED',
       ] satisfies MediaFailure[],
     },
+  }),
+  'complaint.created.v1': object({
+    complaintId: id,
+    cityId: id,
+    districtId: id,
+    categoryId: id,
+    unitId: idOrNull,
   }),
 };
 export const EVENT_TYPES = Object.keys(eventDataSchemas) as EventType[];
@@ -152,3 +168,28 @@ export const MEDIA_QUEUE = {
   },
   deadLetterArguments: { 'x-queue-type': 'quorum', 'x-delivery-limit': -1 },
 } as const;
+
+const complaintQueue = (name: string, bindings: readonly EventType[]): EventQueue => ({
+  name,
+  deadLetterName: `${name}.dlq`,
+  bindings,
+  arguments: {
+    'x-queue-type': 'quorum',
+    'x-delivery-limit': -1,
+    'x-dead-letter-exchange': '',
+    'x-dead-letter-routing-key': `${name}.dlq`,
+  },
+  deadLetterArguments: { 'x-queue-type': 'quorum', 'x-delivery-limit': -1 },
+});
+
+/**
+ * What complaint-service listens to. Two queues, so that a file event that keeps failing never
+ * holds up the deletion of an account. The relays of the senders declare them as well.
+ */
+export const COMPLAINT_ACCOUNTS_QUEUE = complaintQueue('complaint.accounts', [
+  'citizen.deleted.v1',
+]);
+export const COMPLAINT_MEDIA_QUEUE = complaintQueue('complaint.media', [
+  'media.ready.v1',
+  'media.failed.v1',
+]);

@@ -41,6 +41,14 @@ const SPECIFIC = {
   'code.INVALID': 'fieldError.code',
 } as const;
 
+/** Reasons about files and repeats belong to the complaint form, which names the file itself. */
+const GENERAL = {
+  REQUIRED: 'fieldError.REQUIRED',
+  TOO_SHORT: 'fieldError.TOO_SHORT',
+  TOO_LONG: 'fieldError.TOO_LONG',
+  COMMON_PASSWORD: 'fieldError.COMMON_PASSWORD',
+} as const;
+
 export function fieldText(
   t: TFunction,
   field: string,
@@ -48,5 +56,6 @@ export function fieldText(
 ): string | undefined {
   if (!reason) return undefined;
   const key = `${field}.${reason}`;
-  return key in SPECIFIC ? t(SPECIFIC[key as keyof typeof SPECIFIC]) : t(`fieldError.${reason}`);
+  if (key in SPECIFIC) return t(SPECIFIC[key as keyof typeof SPECIFIC]);
+  return t(reason in GENERAL ? GENERAL[reason as keyof typeof GENERAL] : 'fieldError.INVALID');
 }

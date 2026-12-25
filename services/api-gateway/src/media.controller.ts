@@ -14,10 +14,12 @@ import type { Upstream } from './upstream.ts';
 
 /** Every media route, listed explicitly: its internal routes are not reachable from outside. */
 export const MEDIA_ROUTES: Readonly<Record<string, 'resident' | 'staff'>> = {
+  'GET /media': 'resident',
   'POST /media/uploads': 'resident',
   'POST /media/:id/complete': 'resident',
   'GET /media/:id': 'resident',
   'DELETE /media/:id': 'resident',
+  'GET /staff/media': 'staff',
   'POST /staff/media/uploads': 'staff',
   'POST /staff/media/:id/complete': 'staff',
   'GET /staff/media/:id': 'staff',

@@ -1,3 +1,10 @@
+import type { LocalizedName } from './complaint.ts';
+
+export interface RejectionReason {
+  readonly code: string;
+  readonly name: LocalizedName;
+}
+
 /** City settings from catalog-service. They are never replaced by constants in this service. */
 export interface ComplaintSettings {
   readonly resolutionHours: number;
@@ -5,7 +12,7 @@ export interface ComplaintSettings {
   readonly complaintsPerDay: number;
   readonly maxPhotos: number;
   readonly maxVideos: number;
-  readonly rejectionReasons: readonly string[];
+  readonly rejectionReasons: readonly RejectionReason[];
 }
 
 export interface Clock {

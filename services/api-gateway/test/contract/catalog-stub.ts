@@ -1,5 +1,6 @@
 import type { CategoryPage, UnitPage } from '@msrp/contracts';
 import type { CatalogOptions } from '../../src/catalog.controller.ts';
+import { limits } from './complaint-stub.ts';
 
 const units: UnitPage = {
   items: [
@@ -23,6 +24,11 @@ const categories: CategoryPage = {
   nextCursor: null,
 };
 
+const answerTo = (path: string) => {
+  if (path.endsWith('/limits')) return limits;
+  return path.endsWith('/units') ? units : categories;
+};
+
 /** What catalog-service answers. Its own contract proves that it really does. */
 export const catalogStub: CatalogOptions = {
   serviceToken: 'contract',
@@ -31,7 +37,7 @@ export const catalogStub: CatalogOptions = {
       Promise.resolve({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(path.endsWith('/units') ? units : categories),
+        body: JSON.stringify(answerTo(path)),
       }),
   },
 };

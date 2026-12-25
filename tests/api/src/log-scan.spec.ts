@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { LOGS, ROOT, stackEnv } from '../stack/env.ts';
 import { requestSearch, search } from './fixtures/map.ts';
+import { complaintEvents, complaintRows } from './fixtures/complaints.ts';
 import { remembered } from './fixtures/secrets.ts';
 
 const passwordOf = (address: string) => decodeURIComponent(new URL(address).password);
@@ -10,11 +11,18 @@ const passwordOf = (address: string) => decodeURIComponent(new URL(address).pass
 /** Credentials of the services themselves (stage1-catalog AC-NFR-03). */
 function serviceSecrets() {
   const env = stackEnv();
-  const databases = [env.CATALOG_DATABASE_URL, env.IDENTITY_DATABASE_URL, env.MEDIA_DATABASE_URL];
+  const databases = [
+    env.CATALOG_DATABASE_URL,
+    env.IDENTITY_DATABASE_URL,
+    env.MEDIA_DATABASE_URL,
+    env.COMPLAINT_DATABASE_URL,
+  ];
   return [
     { kind: 'service token', value: env.CATALOG_GATEWAY_TOKEN },
     { kind: 'service token', value: env.CATALOG_IDENTITY_TOKEN },
     { kind: 'service token', value: env.CATALOG_MEDIA_TOKEN },
+    { kind: 'service token', value: env.CATALOG_COMPLAINT_TOKEN },
+    { kind: 'service token', value: env.COMPLAINT_GATEWAY_TOKEN },
     { kind: 'service token', value: env.MEDIA_GATEWAY_TOKEN },
     { kind: 'service token', value: env.MEDIA_COMPLAINT_TOKEN },
     { kind: 'storage password', value: process.env.S3_SECRET_KEY ?? '' },
@@ -65,13 +73,18 @@ test('AC-NFR-09 AUTH-03 STF-05: no service printed personal data or a secret', (
     'signature',
     'file tag',
     'file name',
+    'complaint text',
+    'idempotency key',
+    'resident ID',
   ]) {
     expect(values.filter((entry) => entry.kind === kind).length, kind).toBeGreaterThan(0);
   }
   const files = readdirSync(LOGS).filter((name) => name.endsWith('.log'));
   expect(files.sort()).toEqual([
+    'api-gateway-lost-answer.log',
     'api-gateway.log',
     'catalog-service.log',
+    'complaint-service.log',
     'geo-service.log',
     'google-double.log',
     'identity-service.log',
@@ -84,7 +97,11 @@ test('AC-NFR-09 AUTH-03 STF-05: no service printed personal data or a secret', (
   for (const [file, text] of [...texts, ['scanner', scannerLog()] as const]) {
     if (file !== 'google-double.log') expect(text.length, file).toBeGreaterThan(100);
     // Reports the kind and the place, never the value.
-    const kinds = values.filter(({ value }) => text.includes(value)).map(({ kind }) => kind);
+    const kinds = values
+      .filter(({ value }) => text.includes(value))
+      .map(({ kind }) => kind)
+      // Other services may name an account. This one may not (stage1-complaints AC-NFR-01).
+      .filter((kind) => kind !== 'resident ID' || file === 'complaint-service.log');
     found.push(...new Set(kinds.map((kind) => `${kind} in ${file}`)));
     if (/\$argon2|@example\.test/.test(text)) found.push(`hash or address in ${file}`);
     if (/X-Amz-/i.test(text)) found.push(`signed link in ${file}`);
@@ -93,4 +110,20 @@ test('AC-NFR-09 AUTH-03 STF-05: no service printed personal data or a secret', (
       found.push(`virus name in ${file}`);
   }
   expect(found).toEqual([]);
+});
+
+test('stage1-complaints AC-NFR-01 PRV-07: events and the log of complaints name no resident', async () => {
+  const known = remembered();
+  const values = known.filter(({ kind }) => ['resident ID', 'complaint text'].includes(kind));
+  const events = await complaintEvents();
+  expect(events.length).toBeGreaterThan(20);
+  const [stored] = await complaintRows<{ log: string; outbox: string }>(
+    `SELECT (SELECT string_agg(l::text, ' ') FROM complaint_log l) AS log,
+       (SELECT string_agg(o::text, ' ') FROM outbox o) AS outbox`,
+  );
+  for (const [place, text] of Object.entries({ ...stored, events: JSON.stringify(events) })) {
+    expect(text.length, place).toBeGreaterThan(1_000);
+    const kinds = values.filter(({ value }) => text.includes(value)).map(({ kind }) => kind);
+    expect(kinds, place).toEqual([]);
+  }
 });

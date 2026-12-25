@@ -33,6 +33,7 @@ export const withSession =
     <SessionContextProvider
       value={{
         me: resident,
+        isLoading: false,
         saveLocale: () => undefined,
         ...session,
       }}

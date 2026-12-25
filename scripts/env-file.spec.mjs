@@ -95,3 +95,21 @@ test('stage1-media AC-63 DF-16: an older installation gets everything media-serv
   for (const name of tokens) assert.ok(SECRETS.includes(name), name);
   assert.equal(new Set(tokens.map((name) => values.get(name))).size, 3);
 });
+
+test('stage1-complaints AC-56: an older installation gets everything complaint-service needs', () => {
+  const values = parseEnv(completeEnv(example, old).text);
+  assert.equal(
+    values.get('COMPLAINT_DATABASE_URL'),
+    'postgres://msrp:p%40ss%2Fword@localhost:6543/complaint',
+  );
+  assert.equal(values.get('COMPLAINT_SERVICE_PORT'), '3007');
+  assert.equal(values.get('COMPLAINT_SERVICE_URL'), 'http://localhost:3007');
+  assert.equal(values.get('COMPLAINT_RECOVERY_SECONDS'), '30');
+  assert.equal(values.get('COMPLAINT_RECOVERY_AFTER_SECONDS'), '120');
+  assert.equal(values.get('COMPLAINT_CITY_SYNC_SECONDS'), '60');
+  // Only for tests: a service that could change its own time must not be configured by default.
+  assert.equal(values.has('COMPLAINT_TEST_CLOCK_PORT'), false);
+  const tokens = ['CATALOG_COMPLAINT_TOKEN', 'COMPLAINT_GATEWAY_TOKEN', 'MEDIA_COMPLAINT_TOKEN'];
+  for (const name of tokens) assert.ok(SECRETS.includes(name), name);
+  assert.equal(new Set(tokens.map((name) => values.get(name))).size, 3);
+});

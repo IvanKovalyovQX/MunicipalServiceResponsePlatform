@@ -1,3 +1,4 @@
+import { enComplaint, enReport } from './en-complaint.ts';
 import { enObject, enSearch } from './en-map.ts';
 import { enPortal } from './en-portal.ts';
 import type { uk } from './uk.ts';
@@ -16,6 +17,8 @@ export const en: typeof uk = {
   cities: 'Cities',
   object: enObject,
   search: enSearch,
+  complaint: enComplaint,
+  report: enReport,
   state: {
     loading: 'Loading the map…',
     error: 'Could not load the data. Check your connection and try again.',
@@ -126,7 +129,7 @@ export const en: typeof uk = {
     delete: 'Delete account',
     deleteTitle: 'Delete your account?',
     deleteText:
-      'Your data will be erased for good and you will be signed out on every device. This cannot be undone.',
+      'Your data will be erased for good and you will be signed out on every device. Complaints you have submitted will stay, with their text and files, but will no longer be linked to you. Work on them will continue, but you will not get emails about them or be able to reopen them. This cannot be undone.',
     deletedTitle: 'Account deleted',
     deleted: 'Your data has been erased. You can register again if you wish.',
     toMap: 'To the city map',
