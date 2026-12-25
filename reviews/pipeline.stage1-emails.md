@@ -1,9 +1,9 @@
 # Pipeline: stage1-emails (Stage 1, slice 7a)
 
 ## Current state
-Stage: S9 · review 1/3 (PASS) · acceptance 1/3 (ACCEPTED) · accepted by the human
+Stage: done · review 1/3 (PASS) · acceptance 1/3 (ACCEPTED) · accepted by the human on 2026-12-26
 Open blocking: none
-Next action: product specification update for 7a, then `guard.mjs close`. Do not start 7b without approval
+Next action: none. Slice 7b needs the human's approval
 Waiting for human: no
 
 ## Tier
@@ -34,3 +34,4 @@ NOT-01, NOT-02, NOT-03, NOT-05, NOT-06, NOT-07, NOT-08. Not in this slice: NOT-0
 - **Clean-up:** copies a, b, c with their databases, broker spaces, buckets and mail containers removed. Databases and broker spaces `*_acc_a/b/c` left by earlier steps had been replaced when these copies were made. Copies d to h and the containers `msrp-acc-clamav-*` of earlier steps were not touched.
 - **S8:** waiting for the human.
 - **S8 (2026-12-26):** 7a accepted by the human, who asked for a local commit without a push. **S9:** traceability, "As built" and SLICES done; `ba-spec-update` started for 7a only, since the description of 6b is on hold.
+- **S9 done (2026-12-26):** product specification updated for 7a; 6b still to be described there. Run closed. Commits are local, not pushed.
