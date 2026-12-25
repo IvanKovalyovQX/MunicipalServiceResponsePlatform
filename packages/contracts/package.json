@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./schema": "./src/generated/api.ts",
     "./openapi.yaml": "./openapi/api.yaml",
+    "./internal.yaml": "./openapi/internal.yaml",
     "./events": "./src/events.ts",
     "./internal": "./src/internal.ts"
   },

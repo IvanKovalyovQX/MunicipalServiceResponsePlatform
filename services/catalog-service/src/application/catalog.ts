@@ -1,5 +1,5 @@
 import type { Category, LocalizedText, Unit } from '@msrp/contracts';
-import type { CityUnit } from '@msrp/contracts/internal';
+import type { CityUnit, FileLimits } from '@msrp/contracts/internal';
 import type { PublishedDistrict } from '../domain/published.ts';
 
 export interface PageRequest {
@@ -21,6 +21,8 @@ export interface CatalogReader {
   categories(cityId: string, page: PageRequest): Promise<Category[] | Refusal>;
   /** Every unit, also of a city that is no longer published. */
   allUnits(cityId: string): Promise<CityUnit[] | Refusal>;
+  /** Also of a disabled city. `NOT_READY` when a setting is missing: there is no built-in value. */
+  fileLimits(cityId: string): Promise<FileLimits | Refusal>;
 }
 
 /** Complete lists of what geo-service publishes. Throws `IncompleteReadError` otherwise. */

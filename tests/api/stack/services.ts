@@ -25,6 +25,7 @@ export const services = () => [
   service('google-double', 'start', `${url('google')}/.well-known/openid-configuration`),
   service('identity-service', 'start:test', `${url('identity')}/health/ready`),
   service('notification-service', 'start:test', `${url('notification')}/health/ready`),
+  service('media-service', 'start', `${url('media')}/health/ready`),
   service('api-gateway', 'start', `${url('gateway')}/health/ready`),
 ];
 export const webApps = () => [

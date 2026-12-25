@@ -57,3 +57,37 @@ test('AC-13 DF-03: a catalog that is not ready says so itself', async () => {
   const refused = await gateway.get(UNITS);
   expect([refused.status, await refused.json()]).toEqual([503, { code: 'SERVICE_UNAVAILABLE' }]);
 });
+
+test.each([
+  ['stopped', closedAddress],
+  ['hanging', () => serve(() => undefined)],
+])(
+  'stage1-media NFR-06: while media-service is %s, sign-in and the map work',
+  async (_state, media) => {
+    const gateway = await startGateway(await working(), 0, undefined, await media());
+    const file = gateway.get(`/api/v1/media/${CITY}`, { cookie: RESIDENT });
+    const startedAt = performance.now();
+    expect(await gateway.mapStatuses()).toEqual([200, 200]);
+    expect((await gateway.signIn()).status).toBe(200);
+    expect(performance.now() - startedAt).toBeLessThan(2_000);
+    const refused = await file;
+    expect([refused.status, await refused.json()]).toMatchObject([
+      502,
+      { code: 'UPSTREAM_UNAVAILABLE' },
+    ]);
+  },
+  15_000,
+);
+
+test('stage1-media AC-NFR-03: a body of 10 MB does not reach media-service', async () => {
+  let isReached = false;
+  const media = await serve((_req, res) => {
+    isReached = true;
+    res.end('{}');
+  });
+  const gateway = await startGateway(await working(), 0, undefined, media);
+  const body = JSON.stringify({ kind: 'x'.repeat(10_000_000) });
+  const refused = await gateway.post('/api/v1/media/uploads', { cookie: RESIDENT }, body);
+  expect(refused.status).toBe(413);
+  expect(isReached).toBe(false);
+});

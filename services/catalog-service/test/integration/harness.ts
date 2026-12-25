@@ -19,7 +19,11 @@ export const WEST = 'aaaaaaaa-0000-4000-8000-0000000000a1';
 export const EAST = 'aaaaaaaa-0000-4000-8000-0000000000a2';
 export const NORTH = 'aaaaaaaa-0000-4000-8000-0000000000a3';
 export const NOW = new Date('2026-12-24T10:00:00Z');
-export const TOKENS = { gateway: 'gateway-token', identity: 'identity-token' };
+export const TOKENS = {
+  gateway: 'gateway-token',
+  identity: 'identity-token',
+  media: 'media-token',
+};
 
 const district = (id: string, uk: string, en: string) => ({ id, name: { uk, en } });
 export const west = () => district(WEST, 'Західний район', 'West District');
@@ -79,6 +83,7 @@ export class Instance {
 
   units = (cityId = A, query = '') => this.get(`/api/v1/cities/${cityId}/units${query}`);
   categories = (cityId = A, query = '') => this.get(`/api/v1/cities/${cityId}/categories${query}`);
+  fileLimits = (cityId = A) => this.get(`/internal/cities/${cityId}/file-limits`, TOKENS.media);
   allUnits = (cityId = A) => this.get(`/internal/cities/${cityId}/units`, TOKENS.identity);
 }
 

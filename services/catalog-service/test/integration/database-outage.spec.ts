@@ -46,7 +46,7 @@ test('AC-34 DF-09: without its database the service says 503 and recovers by its
     await proxy.down();
     await h.close();
   }
-});
+}, 20_000);
 
 test('AC-34 DF-09: losing the database while geo-service answers ends only that run', async () => {
   const h = await Harness.create();
@@ -99,7 +99,7 @@ test('AC-34 DF-09: a silently lost database connection ends reads and runs', asy
     await proxy.down();
     await h.close();
   }
-});
+}, 20_000);
 
 test('AC-12 D-05: a connection that stalls and comes back leaves no city half filled', async () => {
   const h = await Harness.create();

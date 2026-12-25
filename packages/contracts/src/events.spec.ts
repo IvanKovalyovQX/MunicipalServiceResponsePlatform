@@ -15,6 +15,8 @@ const valid = event('staff.blocked.v1', { staffId: ID });
 test.each([
   valid,
   event('citizen.deleted.v1', { citizenId: ID }),
+  event('media.ready.v1', { mediaId: ID }),
+  event('media.failed.v1', { mediaId: ID, reason: 'UNSAFE' }),
   event('staff.access-decided.v1', { accessRequestId: ID, decision: 'APPROVED' }),
   event('identity.email-requested.v1', { emailRequestId: ID, kind: 'password-reset' }),
 ])('accepts $type', (value) => {
@@ -27,6 +29,8 @@ test.each([
   ['an email as the ID', event('staff.blocked.v1', { staffId: 'a@example.test' })],
   ['an extra field in the envelope', { ...valid, email: 'a@example.test' }],
   ['a missing event ID', { ...valid, eventId: undefined }],
+  ['a reason of its own', event('media.failed.v1', { mediaId: ID, reason: 'Eicar-Test' })],
+  ['more than the file', event('media.ready.v1', { mediaId: ID, key: 'x' })],
   ['text', 'a@example.test'],
   ['null', null],
 ])('AC-NFR-13: refuses %s without repeating the value', (_name, value) => {

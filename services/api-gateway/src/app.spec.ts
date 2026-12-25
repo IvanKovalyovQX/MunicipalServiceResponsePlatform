@@ -9,6 +9,7 @@ import { parse } from 'yaml';
 import { createGatewayApp } from './app.ts';
 import { CATALOG_ROUTES } from './catalog.controller.ts';
 import { IDENTITY_ROUTES } from './identity-routes.ts';
+import { MEDIA_ROUTES } from './media.controller.ts';
 import type { ForwardRequest, UpstreamResponse } from './upstream.ts';
 
 const ORIGIN = 'http://localhost:5173';
@@ -19,7 +20,7 @@ const ok: UpstreamResponse = { status: 200, contentType: 'application/json', bod
 
 let app: NestExpressApplication;
 let base: string;
-let calls: (ForwardRequest & { to: 'geo' | 'identity' | 'catalog' })[] = [];
+let calls: (ForwardRequest & { to: 'geo' | 'identity' | 'catalog' | 'media' })[] = [];
 let reply: UpstreamResponse = ok;
 let identityDown = false;
 
@@ -56,6 +57,16 @@ beforeAll(async () => {
         get: (request) => {
           calls.push({ ...request, method: 'GET', to: 'catalog' });
           return Promise.resolve(ok);
+        },
+      },
+    },
+    {
+      serviceToken: 'media-credential',
+      upstream: {
+        get: () => Promise.reject(new Error('not used')),
+        send: (request) => {
+          calls.push({ ...request, to: 'media' });
+          return Promise.resolve(reply);
         },
       },
     },
@@ -125,14 +136,19 @@ test.each(operations)('AC-62 ROLE-02: $route is served as documented', async (op
   calls = [];
   await call(method, path, { ...SAFE, cookie: `${RESIDENT}; ${STAFF}` });
   const isCatalog = CATALOG_ROUTES.some((known) => route === `GET /${known}`);
-  const target = isCatalog ? 'catalog' : route in IDENTITY_ROUTES ? 'identity' : 'geo';
+  const isKnown = route in IDENTITY_ROUTES ? 'identity' : 'geo';
+  const target = isCatalog ? 'catalog' : route in MEDIA_ROUTES ? 'media' : isKnown;
   expect(calls.at(-1)).toMatchObject({ method, path: `/api/v1${path}`, to: target });
   expect(calls).toHaveLength(isSession ? 2 : 1);
 });
 
 test('no route is served without being documented', () => {
   const documented = operations.map(({ route }) => route);
-  const served = [...Object.keys(IDENTITY_ROUTES), ...CATALOG_ROUTES.map((path) => `GET /${path}`)];
+  const served = [
+    ...Object.keys(IDENTITY_ROUTES),
+    ...Object.keys(MEDIA_ROUTES),
+    ...CATALOG_ROUTES.map((path) => `GET /${path}`),
+  ];
   expect(served.filter((route) => !documented.includes(route))).toEqual([]);
 });
 
@@ -210,7 +226,53 @@ test('AC-NFR-02 AC-NFR-08: the catalog gets its credential and nothing from the 
   }
 });
 
+const MEDIA_ID = '5d1f3f0e-3c7a-4a52-9c1e-2f6b8d7a9e01';
 test.each([
+  ['/media', RESIDENT, 'RESIDENT'],
+  ['/staff/media', STAFF, 'STAFF'],
+])(
+  'AC-09 ROLE-02: %s gets a signed identity and nothing else of the client',
+  async (path, cookie, accountType) => {
+    reply = { ...ok, status: 429, headers: { 'retry-after': '60' } };
+    const headers = {
+      ...SAFE,
+      'content-type': 'application/json',
+      'x-msrp-assertion': 'forged',
+      'x-msrp-service-token': 'forged',
+      authorization: 'Bearer forged',
+      cookie,
+    };
+    const res = await call('POST', `${path}/uploads`, headers, '{"kind":"PHOTO"}');
+    expect([res.status, res.headers.get('retry-after')]).toEqual([429, '60']);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    const [asked, sent] = calls;
+    expect(JSON.parse(asked?.body ?? '')).toMatchObject({ accountType, audience: 'media-service' });
+    expect(sent).toMatchObject({ to: 'media', body: '{"kind":"PHOTO"}' });
+    expect(sent?.headers).toEqual({
+      'x-msrp-service-token': 'media-credential',
+      'x-msrp-assertion': 'signed',
+      'content-type': 'application/json',
+    });
+  },
+);
+
+test('AC-48 DF-08: other media addresses do not exist', async () => {
+  const both = { ...SAFE, cookie: `${RESIDENT}; ${STAFF}` };
+  for (const [method, path] of [
+    ['GET', '/media'],
+    ['PUT', `/media/${MEDIA_ID}`],
+    ['POST', '/media/links'],
+    ['GET', `/media/${MEDIA_ID}/file`],
+    ['POST', '/internal/media/links'],
+  ] as const) {
+    expect((await call(method, path, both)).status, path).toBe(404);
+  }
+  expect((await call('GET', '/media/not-an-id', both)).status).toBe(400);
+  expect(calls).toEqual([]);
+});
+
+test.each([
+  '/internal/media/query',
   '/internal/sessions/introspect',
   '/api/v1/internal/email-requests/1',
   '/internal/cities/7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01/units',

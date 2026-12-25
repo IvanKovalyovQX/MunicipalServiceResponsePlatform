@@ -39,6 +39,43 @@ exports[`event schemas are unchanged 1`] = `
     ],
     "type": "object",
   },
+  "media.failed.v1": {
+    "additionalProperties": false,
+    "properties": {
+      "mediaId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "reason": {
+        "enum": [
+          "TOO_LARGE",
+          "UNSUPPORTED_FORMAT",
+          "TOO_LONG",
+          "DAMAGED",
+          "UNSAFE",
+          "PROCESSING_FAILED",
+        ],
+      },
+    },
+    "required": [
+      "mediaId",
+      "reason",
+    ],
+    "type": "object",
+  },
+  "media.ready.v1": {
+    "additionalProperties": false,
+    "properties": {
+      "mediaId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+    },
+    "required": [
+      "mediaId",
+    ],
+    "type": "object",
+  },
   "staff.access-decided.v1": {
     "additionalProperties": false,
     "properties": {

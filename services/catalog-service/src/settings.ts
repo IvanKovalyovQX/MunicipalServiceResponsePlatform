@@ -20,8 +20,11 @@ export const readSyncSettings = () => ({
 export function readTokens() {
   const gateway = requireEnv('CATALOG_GATEWAY_TOKEN');
   const identity = requireEnv('CATALOG_IDENTITY_TOKEN');
-  if (gateway === identity) {
-    throw new Error('CATALOG_GATEWAY_TOKEN and CATALOG_IDENTITY_TOKEN must differ');
+  const media = requireEnv('CATALOG_MEDIA_TOKEN');
+  if (new Set([gateway, identity, media]).size < 3) {
+    throw new Error(
+      'CATALOG_GATEWAY_TOKEN, CATALOG_IDENTITY_TOKEN and CATALOG_MEDIA_TOKEN must differ',
+    );
   }
-  return { gateway, identity };
+  return { gateway, identity, media };
 }

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.4.0
+  version: 0.5.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -782,6 +782,170 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /media/uploads:
+    post:
+      operationId: createUpload
+      summary: Ask for permission to upload a photo or video of the resident. Served by media-service
+      security: [{ residentSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateUpload' }
+      responses:
+        '201':
+          description: The file goes to storage as a form with these fields, `file` last
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadTicket' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /media/{id}/complete:
+    post:
+      operationId: completeUpload
+      summary: Say that the file is in storage. Repeating it changes nothing
+      security: [{ residentSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: The current state of the file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaItem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /media/{id}:
+    get:
+      operationId: getMedia
+      summary: State of an own file
+      security: [{ residentSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The current state of the file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaItem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteMedia
+      summary: Remove an own file that is not attached to a complaint
+      security: [{ residentSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Removed
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /staff/media/uploads:
+    post:
+      operationId: createStaffUpload
+      summary: Ask for permission to upload evidence of an executor. Served by media-service
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateStaffUpload' }
+      responses:
+        '201':
+          description: The file goes to storage as a form with these fields, `file` last
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadTicket' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /staff/media/{id}/complete:
+    post:
+      operationId: completeStaffUpload
+      summary: Say that the file is in storage. Repeating it changes nothing
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: The current state of the file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaItem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /staff/media/{id}:
+    get:
+      operationId: getStaffMedia
+      summary: State of an own file
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The current state of the file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaItem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteStaffMedia
+      summary: Remove an own file that is not attached to a complaint
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Removed
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     residentSession: { type: apiKey, in: cookie, name: __Host-msrp_resident }
@@ -1206,6 +1370,72 @@ components:
         role: { $ref: '#/components/schemas/StaffRole' }
         cityId: { type: string, format: uuid }
         unitIds: { type: array, items: { type: string, format: uuid } }
+    MediaKind:
+      type: string
+      enum: [PHOTO, VIDEO]
+    MediaStatus:
+      type: string
+      enum: [UPLOADING, PROCESSING, READY, FAILED]
+    MediaFailure:
+      type: string
+      enum: [TOO_LARGE, UNSUPPORTED_FORMAT, TOO_LONG, DAMAGED, UNSAFE, PROCESSING_FAILED]
+    CreateUpload:
+      type: object
+      additionalProperties: false
+      required: [kind, size, cityId]
+      properties:
+        kind: { $ref: '#/components/schemas/MediaKind' }
+        size: { description: Exact length in bytes, type: integer, minimum: 1 }
+        cityId: { type: string, format: uuid }
+    CreateStaffUpload:
+      type: object
+      additionalProperties: false
+      required: [kind, size]
+      properties:
+        kind: { $ref: '#/components/schemas/MediaKind' }
+        size: { description: Exact length in bytes, type: integer, minimum: 1 }
+    UploadTicket:
+      type: object
+      additionalProperties: false
+      required: [id, upload, expiresAt]
+      properties:
+        id: { type: string, format: uuid }
+        upload:
+          type: object
+          additionalProperties: false
+          required: [url, fields]
+          properties:
+            url: { type: string, format: uri }
+            fields: { type: object, additionalProperties: { type: string } }
+        expiresAt:
+          { description: Until when storage accepts the form, type: string, format: date-time }
+    SignedLink:
+      type: object
+      additionalProperties: false
+      required: [url, expiresAt]
+      properties:
+        url: { type: string, format: uri }
+        expiresAt: { type: string, format: date-time }
+    MediaItem:
+      type: object
+      additionalProperties: false
+      required: [id, kind, status, size, attached]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/MediaKind' }
+        status: { $ref: '#/components/schemas/MediaStatus' }
+        size: { description: Declared length in bytes, type: integer }
+        attached: { type: boolean }
+        reason:
+          description: Only when `status` is `FAILED`
+          $ref: '#/components/schemas/MediaFailure'
+        expiresAt:
+          description: When an unattached file is removed
+          type: string
+          format: date-time
+        preview:
+          description: Only for a ready file that is not attached
+          $ref: '#/components/schemas/SignedLink'
     FieldReason:
       type: string
       enum: [REQUIRED, INVALID, TOO_SHORT, TOO_LONG, COMMON_PASSWORD]
@@ -1230,6 +1460,7 @@ components:
         - NOT_FOUND
         - CONFLICT
         - RATE_LIMITED
+        - MEDIA_LIMIT_EXCEEDED
         - NOT_IMPLEMENTED
         - UPSTREAM_UNAVAILABLE
         - SERVICE_UNAVAILABLE

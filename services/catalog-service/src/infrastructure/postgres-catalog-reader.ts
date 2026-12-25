@@ -1,5 +1,5 @@
 import type { Category, LocalizedText, Unit } from '@msrp/contracts';
-import type { CityUnit } from '@msrp/contracts/internal';
+import type { CityUnit, FileLimits } from '@msrp/contracts/internal';
 import type pg from 'pg';
 import {
   unitName,
@@ -81,6 +81,33 @@ export class PostgresCatalogReader implements CatalogReader {
     if (refusal) return refusal;
     const { rows } = await this.pool.query<UnitRow>(`${UNITS} ${UNIT_ORDER}`, [cityId]);
     return rows.map((row) => ({ ...toUnit(row), active: row.active }));
+  }
+
+  async fileLimits(cityId: string): Promise<FileLimits | Refusal> {
+    const refusal = await this.refusal(cityId, false);
+    if (refusal) return refusal;
+    const { rows } = await this.pool.query<{ published: boolean; limits: Record<string, number> }>(
+      `SELECT c.published, jsonb_object_agg(s.key, s.value) AS limits
+       FROM city c JOIN setting s ON s.city_id = c.id WHERE c.id = $1 GROUP BY c.id`,
+      [cityId],
+    );
+    const { published = false, limits = {} } = rows[0] ?? {};
+    const { max_photos, max_photo_bytes, max_videos, max_video_bytes } = limits;
+    if (
+      max_photos === undefined ||
+      max_photo_bytes === undefined ||
+      max_videos === undefined ||
+      max_video_bytes === undefined
+    ) {
+      return 'NOT_READY';
+    }
+    return {
+      published,
+      maxPhotos: max_photos,
+      maxPhotoBytes: max_photo_bytes,
+      maxVideos: max_videos,
+      maxVideoBytes: max_video_bytes,
+    };
   }
 
   private async refusal(cityId: string, mustBePublished: boolean): Promise<Refusal | null> {

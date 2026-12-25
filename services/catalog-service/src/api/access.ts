@@ -2,7 +2,7 @@ import { isServiceToken, ProblemError, SERVICE_TOKEN_HEADER } from '@msrp/servic
 import { SetMetadata, type CanActivate, type ExecutionContext } from '@nestjs/common';
 
 /** Who may call an endpoint: `open` is for health checks, the others are services. */
-export type Caller = 'open' | 'gateway' | 'identity';
+export type Caller = 'open' | 'gateway' | 'identity' | 'media';
 
 interface Headers {
   header(name: string): string | undefined;
@@ -14,6 +14,7 @@ export const AllowCaller = (caller: Caller) => SetMetadata(CALLER, caller);
 export interface CallerTokens {
   readonly gateway: string;
   readonly identity: string;
+  readonly media: string;
 }
 
 /** Applies to every route. A route that does not say who may call it is refused. */

@@ -25,6 +25,7 @@ const wasRead = (at: Date | null) => async () => {
 test.each([
   ['api-gateway', TOKENS.gateway],
   ['identity-service', TOKENS.identity],
+  ['media-service', TOKENS.media],
 ])('catalog-service honours the %s contract', { timeout: 60_000 }, async (consumer, token) => {
   const file = `../../../../pacts/${consumer}-catalog-service.json`;
   await new Verifier({

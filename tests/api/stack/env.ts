@@ -9,6 +9,7 @@ export const PORTS = {
   identity: 4003,
   notification: 4004,
   catalog: 4005,
+  media: 4006,
   identityClock: 4013,
   google: 4099,
   citizenWeb: 5273,
@@ -36,6 +37,7 @@ export function stackEnv() {
     IDENTITY_DATABASE_URL: withPath('IDENTITY_DATABASE_URL', '/identity_api'),
     CATALOG_DATABASE_URL: withPath('CATALOG_DATABASE_URL', '/catalog_api'),
     NOTIFICATION_DATABASE_URL: withPath('NOTIFICATION_DATABASE_URL', '/notification_api'),
+    MEDIA_DATABASE_URL: withPath('MEDIA_DATABASE_URL', '/media_api'),
     RABBITMQ_URL: withPath('RABBITMQ_URL', `/${VHOST}`),
     REDIS_URL: withPath('REDIS_URL', '/1'),
     API_GATEWAY_PORT: String(PORTS.gateway),
@@ -48,8 +50,18 @@ export function stackEnv() {
     CATALOG_SERVICE_URL: url('catalog'),
     CATALOG_GATEWAY_TOKEN: 'api-tests-catalog-gateway',
     CATALOG_IDENTITY_TOKEN: 'api-tests-catalog-identity',
+    CATALOG_MEDIA_TOKEN: 'api-tests-catalog-media',
     CATALOG_SYNC_SECONDS: '1',
     CATALOG_SYNC_RETRY_SECONDS: '1',
+    MEDIA_SERVICE_PORT: String(PORTS.media),
+    MEDIA_SERVICE_URL: url('media'),
+    MEDIA_GATEWAY_TOKEN: 'api-tests-media-gateway',
+    MEDIA_COMPLAINT_TOKEN: 'api-tests-media-complaint',
+    MEDIA_UPLOAD_BUCKET: 'media-uploads-api',
+    MEDIA_BUCKET: 'media-files-api',
+    MEDIA_RETRY_SECONDS: '1',
+    MEDIA_SWEEP_SECONDS: '1',
+    MEDIA_CLEANUP_SECONDS: '1',
     NOTIFICATION_SERVICE_PORT: String(PORTS.notification),
     CITIZEN_WEB_URL: url('citizenWeb'),
     SERVICE_PORTAL_URL: url('servicePortal'),
@@ -64,4 +76,27 @@ export function stackEnv() {
     RATE_PUBLIC_IP_MAX: '10000',
     VITE_API_PROXY_TARGET: url('gateway'),
   };
+}
+
+/** The stack is emptied before each run, so it must never name anything of development. */
+export function assertSeparate(
+  stack: Readonly<Record<string, string>>,
+  development: Readonly<Record<string, string | undefined>>,
+): void {
+  for (const [name, value] of Object.entries(stack)) {
+    const isOwned = /_(DATABASE_URL|BUCKET)$|^(RABBITMQ|REDIS)_URL$/.test(name);
+    if (isOwned && value === development[name])
+      throw new Error(`${name} is the one of development`);
+    if (name.endsWith('_BUCKET') && !value.endsWith('-api')) {
+      throw new Error(`${name} must end with -api`);
+    }
+  }
+  const taken = [
+    development.MEDIA_UPLOAD_BUCKET,
+    development.MEDIA_BUCKET,
+    development.TILES_BUCKET,
+  ];
+  for (const name of ['MEDIA_UPLOAD_BUCKET', 'MEDIA_BUCKET']) {
+    if (taken.includes(stack[name])) throw new Error(`${name} is a bucket of development`);
+  }
 }

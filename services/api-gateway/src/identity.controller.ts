@@ -11,6 +11,7 @@ import {
 import { All, Controller, Inject, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { IDENTITY_PATHS, IDENTITY_ROUTES } from './identity-routes.ts';
+import { passOn } from './pass-on.ts';
 import { SessionGate } from './session.ts';
 import type { Upstream } from './upstream.ts';
 
@@ -59,25 +60,6 @@ export class IdentityController {
       if (value) headers.cookie = `${COOKIES[access]}=${value}`;
     }
 
-    // An empty body with a JSON content type is parsed as `{}`, but a GET cannot carry one.
-    const body = req.method === 'GET' ? undefined : (req.body as unknown);
-    if (body !== undefined) headers['content-type'] = 'application/json';
-    const queryStart = req.originalUrl.indexOf('?');
-    const response = await this.options.upstream.send({
-      method: req.method,
-      path: req.path,
-      query: queryStart === -1 ? '' : req.originalUrl.slice(queryStart),
-      correlationId,
-      headers,
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-
-    res.status(response.status).setHeader('Cache-Control', 'no-store');
-    for (const [name, value] of Object.entries(response.headers ?? {})) {
-      if (name !== 'cache-control') res.setHeader(name, value);
-    }
-    if (response.setCookie) res.setHeader('Set-Cookie', [...response.setCookie]);
-    if (response.body === '') res.end();
-    else res.type(response.contentType).send(response.body);
+    await passOn(req, res, this.options.upstream, headers);
   }
 }

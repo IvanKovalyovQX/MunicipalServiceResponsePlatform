@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP internal API
-  version: 0.2.0
+  version: 0.3.0
   description: Calls between services. api-gateway never routes these paths.
 security: [{ serviceToken: [] }]
 paths:
@@ -54,6 +54,78 @@ paths:
         '401': { description: No valid service credential }
         '404': { description: Unknown city }
         '503': { description: The units of the city are not known yet }
+  /internal/cities/{cityId}/file-limits:
+    get:
+      operationId: getFileLimits
+      summary: Limits of files in a city, also of a disabled one. Called by media-service
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The settings of the city
+          content: { application/json: { schema: { $ref: '#/components/schemas/FileLimits' } } }
+        '401': { description: No valid service credential }
+        '404': { description: Unknown city }
+        '503': { description: The settings of the city are not known }
+  /internal/media/attachments:
+    post:
+      operationId: attachMedia
+      summary: Attach files to a complaint or closure, all or none. Repeating it changes nothing. Called by complaint-service
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AttachRequest' } } }
+      responses:
+        '200':
+          description: All files are attached
+          content: { application/json: { schema: { $ref: '#/components/schemas/MediaFactsList' } } }
+        '400': { description: The request is not valid }
+        '401': { description: No valid service credential }
+        '404': { description: 'A file is unknown, removed, expired or of another owner' }
+        '409':
+          { description: 'A file is of another city, not uploaded, failed or attached elsewhere' }
+        '503': { description: The database is not available }
+  /internal/media/releases:
+    post:
+      operationId: releaseMedia
+      summary: Undo an attachment whose complaint or closure was not saved. Called by complaint-service
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReleaseRequest' } } }
+      responses:
+        '204': { description: Nothing is attached this way any more }
+        '400': { description: The request is not valid }
+        '401': { description: No valid service credential }
+        '503': { description: The database is not available }
+  /internal/media/query:
+    post:
+      operationId: queryMedia
+      summary: Facts about files. Unknown and removed ones are left out. Called by complaint-service
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MediaQuery' } } }
+      responses:
+        '200':
+          description: The files that exist
+          content: { application/json: { schema: { $ref: '#/components/schemas/MediaFactsList' } } }
+        '400': { description: The request is not valid }
+        '401': { description: No valid service credential }
+        '503': { description: The database is not available }
+  /internal/media/links:
+    post:
+      operationId: createMediaLinks
+      summary: Links for 10 minutes. The caller has checked who may see the files. Called by complaint-service
+      requestBody:
+        required: true
+        content:
+          { application/json: { schema: { $ref: '#/components/schemas/MediaLinksRequest' } } }
+      responses:
+        '200':
+          description: Links of ready files; the others have none
+          content: { application/json: { schema: { $ref: '#/components/schemas/MediaLinksList' } } }
+        '400': { description: The request is not valid }
+        '401': { description: No valid service credential }
+        '404': { description: A file is not attached to this complaint }
+        '503': { description: The database is not available }
 components:
   securitySchemes:
     serviceToken: { type: apiKey, in: header, name: x-msrp-service-token }
@@ -70,6 +142,135 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Notice' }
   schemas:
+    FileLimits:
+      type: object
+      additionalProperties: false
+      required: [published, maxPhotos, maxPhotoBytes, maxVideos, maxVideoBytes]
+      properties:
+        published: { type: boolean }
+        maxPhotos: { type: integer }
+        maxPhotoBytes: { type: integer }
+        maxVideos: { type: integer }
+        maxVideoBytes: { type: integer }
+    MediaPurpose:
+      type: string
+      enum: [REPORT, EVIDENCE]
+    MediaState:
+      type: string
+      enum: [UPLOADING, PROCESSING, READY, FAILED]
+    AttachRequest:
+      type: object
+      additionalProperties: false
+      required: [complaintId, ownerType, ownerId, cityId, purpose, mediaIds]
+      properties:
+        complaintId: { type: string, format: uuid }
+        ownerType: { $ref: '#/components/schemas/AccountType' }
+        ownerId: { type: string, format: uuid }
+        cityId: { type: string, format: uuid }
+        purpose: { $ref: '#/components/schemas/MediaPurpose' }
+        resolutionNo: { description: Only for evidence, type: integer, minimum: 1 }
+        mediaIds:
+          {
+            type: array,
+            minItems: 1,
+            maxItems: 30,
+            uniqueItems: true,
+            items: { type: string, format: uuid },
+          }
+    ReleaseRequest:
+      type: object
+      additionalProperties: false
+      required: [complaintId, purpose, mediaIds]
+      properties:
+        complaintId: { type: string, format: uuid }
+        purpose: { $ref: '#/components/schemas/MediaPurpose' }
+        resolutionNo: { description: Only for evidence, type: integer, minimum: 1 }
+        mediaIds:
+          {
+            type: array,
+            minItems: 1,
+            maxItems: 30,
+            uniqueItems: true,
+            items: { type: string, format: uuid },
+          }
+    MediaQuery:
+      type: object
+      additionalProperties: false
+      required: [mediaIds]
+      properties:
+        mediaIds:
+          {
+            type: array,
+            minItems: 1,
+            maxItems: 100,
+            uniqueItems: true,
+            items: { type: string, format: uuid },
+          }
+    MediaLinksRequest:
+      type: object
+      additionalProperties: false
+      required: [complaintId, mediaIds]
+      properties:
+        complaintId: { type: string, format: uuid }
+        mediaIds:
+          {
+            type: array,
+            minItems: 1,
+            maxItems: 100,
+            uniqueItems: true,
+            items: { type: string, format: uuid },
+          }
+    MediaFacts:
+      type: object
+      additionalProperties: false
+      required: [id, kind, status, size, ownerType, cityId]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [PHOTO, VIDEO] }
+        status: { $ref: '#/components/schemas/MediaState' }
+        reason:
+          type: string
+          enum: [TOO_LARGE, UNSUPPORTED_FORMAT, TOO_LONG, DAMAGED, UNSAFE, PROCESSING_FAILED]
+        size: { type: integer }
+        ownerType: { $ref: '#/components/schemas/AccountType' }
+        ownerId: { description: Absent when the account was deleted, type: string, format: uuid }
+        cityId: { type: string, format: uuid }
+        attachment:
+          type: object
+          additionalProperties: false
+          required: [complaintId, purpose]
+          properties:
+            complaintId: { type: string, format: uuid }
+            purpose: { $ref: '#/components/schemas/MediaPurpose' }
+            resolutionNo: { type: integer }
+    MediaFactsList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MediaFacts' } }
+    MediaLink:
+      type: object
+      additionalProperties: false
+      required: [url, expiresAt]
+      properties:
+        url: { type: string, format: uri }
+        expiresAt: { type: string, format: date-time }
+    MediaLinks:
+      type: object
+      additionalProperties: false
+      required: [id, status]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/MediaState' }
+        file: { $ref: '#/components/schemas/MediaLink' }
+        preview: { $ref: '#/components/schemas/MediaLink' }
+    MediaLinksList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MediaLinks' } }
     CityUnits:
       type: object
       additionalProperties: false

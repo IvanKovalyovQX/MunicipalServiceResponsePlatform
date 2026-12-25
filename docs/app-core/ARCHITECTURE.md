@@ -20,6 +20,7 @@ flowchart TB
     ID -. HTTP .-> GEO
     ID -. HTTP .-> CAT
     CAT -. HTTP .-> GEO
+    MED -. HTTP .-> CAT
     ID --> REDIS[(Redis)]
     ID -. OIDC .-> GOOGLE[Google]
     NOT -. HTTP .-> ID
@@ -181,7 +182,10 @@ It stores no address, link or text of an email.
 `object_snapshot` stores the object's address and type at the time of submission. `unit_id` is empty if no route is configured. `version` is used for optimistic locking.
 
 ### media-service
-- `media`: id, owner_id, type, status (`UPLOADING`, `PROCESSING`, `READY`, `FAILED`), size, checksum, original_key, public_key, preview_key
+- `media`: id, owner_type (`RESIDENT`, `STAFF`), owner_id?, city_id, kind (`PHOTO`, `VIDEO`), status (`UPLOADING`, `PROCESSING`, `READY`, `FAILED`), reason?, size, limit_bytes, checksum?, original_key?, file_key?, preview_key?, complaint_id?, purpose?, resolution_no?, attempts, lease_token?, lease_until?, next_attempt_at?, last_claimed_at?, created_at, upload_expires_at, expires_at?, completed_at?, finished_at?, deleted_at?
+- `outbox`, `processed_event`, `erased_owner` (hashes of accounts deleted in the last 10 minutes)
+
+`original_key` is empty once the original has been deleted, which happens as soon as the file is ready or has failed. `owner_id` is emptied when the resident deletes the account. A removed file keeps its record, without files or owner.
 
 ### analytics-service
 - `complaint_fact`: complaint facts built from events, without resident data
@@ -230,15 +234,15 @@ It stores no address, link or text of an email.
 
 ## 7. Files
 
-1. The client requests an upload; `media-service` checks the limits and issues a temporary S3 link.
+1. The client requests an upload; `media-service` reads the city's size limit from `catalog-service` and issues a 15-minute S3 upload policy for exactly the declared length.
 2. The client uploads the file directly to S3 and confirms the upload.
-3. The service checks the file's actual type and size and scans it for malicious content.
-4. The service removes metadata, creates a preview and converts video to MP4.
-5. The file gets status `READY`.
+3. The service scans the whole file, then checks its actual type, dimensions and length.
+4. In an isolated container it removes metadata, creates a preview and converts the file: photos to JPEG, video to MP4 without sound.
+5. The file gets status `READY`, and the original is deleted. A file that cannot be accepted gets `FAILED` with a reason, and nothing of it is kept.
 
-A complaint can be submitted while its files are still being processed. It can be closed only with evidence in status `READY`. If processing fails for all of a complaint's files, the author sees this in "My complaints" and can upload them again.
+A complaint can be submitted while its files are still being processed. It can be closed only with evidence in status `READY`. If processing fails for all of a complaint's files, the author sees this in "My complaints" (what they can do then is decided with the complaint step). `complaint-service` attaches files through an internal call; a file is attached once. If the complaint or the closure is then not saved, `complaint-service` releases the files.
 
-Files are private by default. Access is granted through a short-lived link after a permission check. Unattached files are deleted after 24 hours.
+Files are private. The uploader sees an own unattached file; for an attached file `complaint-service` checks permission and asks for a link that lasts 10 minutes. Unattached files are deleted 24 hours after the upload request or release. The number of files per complaint is checked at submission and closing.
 
 ## 8. API
 
@@ -260,6 +264,7 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | GET | `/objects/{id}/complaints` | Public history |
 | GET | `/cities/{id}/categories` | Categories with examples, also disabled ones; served by `catalog-service` |
 | POST | `/media/uploads`, `/media/{id}/complete` | File upload |
+| GET, DELETE | `/media/{id}` | Own file: status; remove while unattached |
 | POST | `/complaints` | Submit a complaint |
 | GET | `/complaints/{id}` | Complaint page; contents depend on permissions |
 | GET | `/me/complaints` | My complaints, `objectId` filter |
@@ -281,6 +286,8 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | GET | `/staff/accounts` | Staff the caller can manage |
 | POST | `/staff/accounts/{id}/block`, `/staff/accounts/{id}/unblock`, `/staff/accounts/{id}/2fa-reset` | Access of a staff member |
 | PUT | `/staff/accounts/{id}/role` | Role and units |
+| POST | `/staff/media/uploads`, `/staff/media/{id}/complete` | Evidence upload |
+| GET, DELETE | `/staff/media/{id}` | Own file: status; remove while unattached |
 | GET | `/staff/complaints` | Queue |
 | POST | `/staff/complaints/{id}/take` | Take |
 | POST | `/staff/complaints/{id}/release` | Return to the queue |
@@ -313,7 +320,7 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | `VERSION_CONFLICT` | 409 | The complaint has already been changed |
 | `REOPEN_WINDOW_EXPIRED` | 409 | More than 7 days have passed |
 | `DAILY_LIMIT_REACHED` | 429 | The complaint limit is exceeded |
-| `MEDIA_LIMIT_EXCEEDED` | 422 | File limits are violated |
+| `MEDIA_LIMIT_EXCEEDED` | 422 | File limits are violated, including the size limit of one file |
 | `CATEGORY_DISABLED` | 422 | The category is disabled |
 | `VALIDATION_FAILED` | 400 | A field is wrong; `errors` names it |
 | `PASSWORD_REJECTED` | 422 | The password is too short, too long or common |
@@ -347,10 +354,13 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | `complaint.reopened.v1` | analytics |
 | `complaint.overdue.v1` | analytics |
 | `media.ready.v1`, `media.failed.v1` | complaint |
-| `staff.blocked.v1`, `citizen.deleted.v1` | complaint |
+| `staff.blocked.v1` | complaint |
+| `citizen.deleted.v1` | complaint, media |
 | `staff.access-decided.v1`, `identity.email-requested.v1` | notification |
 | `catalog.changed.v1`, `geo.changed.v1` (none is published yet) | analytics |
 | `threshold.exceeded.v1` | notification |
+
+`media.ready.v1` holds `mediaId`; `media.failed.v1` holds `mediaId` and a fixed reason code.
 
 Events contain no email addresses or complaint text. `notification-service` gets the address from `identity-service` by ID at the time of sending. An incompatible change to an event requires a new version.
 

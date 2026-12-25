@@ -1,4 +1,5 @@
 import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js';
+import type { MediaFailure } from './index.ts';
 
 export type EmailRequestKind =
   | 'email-confirmation'
@@ -13,6 +14,8 @@ export interface EventData {
   'staff.access-decided.v1': { accessRequestId: string; decision: 'APPROVED' | 'REJECTED' };
   'staff.blocked.v1': { staffId: string };
   'citizen.deleted.v1': { citizenId: string };
+  'media.ready.v1': { mediaId: string };
+  'media.failed.v1': { mediaId: string; reason: MediaFailure };
 }
 export type EventType = keyof EventData;
 
@@ -58,6 +61,20 @@ export const eventDataSchemas: Record<EventType, object> = {
   }),
   'staff.blocked.v1': object({ staffId: id }),
   'citizen.deleted.v1': object({ citizenId: id }),
+  'media.ready.v1': object({ mediaId: id }),
+  'media.failed.v1': object({
+    mediaId: id,
+    reason: {
+      enum: [
+        'TOO_LARGE',
+        'UNSUPPORTED_FORMAT',
+        'TOO_LONG',
+        'DAMAGED',
+        'UNSAFE',
+        'PROCESSING_FAILED',
+      ] satisfies MediaFailure[],
+    },
+  }),
 };
 export const EVENT_TYPES = Object.keys(eventDataSchemas) as EventType[];
 
@@ -98,6 +115,15 @@ export function parseEvent(value: unknown): DomainEvent {
 
 export const EVENT_EXCHANGE = 'msrp.events';
 
+/** A queue with its dead-letter queue. The relay and the consumer assert the same objects. */
+export interface EventQueue {
+  readonly name: string;
+  readonly deadLetterName: string;
+  readonly bindings: readonly EventType[];
+  readonly arguments: Readonly<Record<string, string | number>>;
+  readonly deadLetterArguments: Readonly<Record<string, string | number>>;
+}
+
 /** Shared by the outbox relay and the consumer: both assert the same queue. */
 export const NOTIFICATION_QUEUE = {
   name: 'notification.events',
@@ -109,6 +135,20 @@ export const NOTIFICATION_QUEUE = {
     'x-delivery-limit': -1,
     'x-dead-letter-exchange': '',
     'x-dead-letter-routing-key': 'notification.events.dlq',
+  },
+  deadLetterArguments: { 'x-queue-type': 'quorum', 'x-delivery-limit': -1 },
+} as const;
+
+/** What media-service listens to. The relay of identity-service declares it as well. */
+export const MEDIA_QUEUE = {
+  name: 'media.events',
+  deadLetterName: 'media.events.dlq',
+  bindings: ['citizen.deleted.v1'] satisfies EventType[],
+  arguments: {
+    'x-queue-type': 'quorum',
+    'x-delivery-limit': -1,
+    'x-dead-letter-exchange': '',
+    'x-dead-letter-routing-key': 'media.events.dlq',
   },
   deadLetterArguments: { 'x-queue-type': 'quorum', 'x-delivery-limit': -1 },
 } as const;

@@ -1,5 +1,5 @@
 import type { CategoryPage, UnitPage } from '@msrp/contracts';
-import type { CityUnits } from '@msrp/contracts/internal';
+import type { CityUnits, FileLimits } from '@msrp/contracts/internal';
 import {
   describeError,
   parsePageRequest,
@@ -23,7 +23,7 @@ const REFUSALS: Record<Refusal, () => ProblemError> = {
 };
 
 /** A failed read is a 503, which callers may repeat. */
-async function answer<T>(reading: Promise<T[] | Refusal>): Promise<T[]> {
+async function answer<T extends object>(reading: Promise<T | Refusal>): Promise<T> {
   const found = await reading.catch((error: unknown) => {
     const service = 'catalog-service';
     console.error(JSON.stringify({ service, level: 'error', error: describeError(error) }));
@@ -63,5 +63,11 @@ export class CatalogController {
   @AllowCaller('identity')
   async allUnits(@Param('cityId') cityId: string): Promise<CityUnits> {
     return { items: await answer(this.catalog.allUnits(parseUuid('cityId', cityId))) };
+  }
+
+  @Get('internal/cities/:cityId/file-limits')
+  @AllowCaller('media')
+  fileLimits(@Param('cityId') cityId: string): Promise<FileLimits> {
+    return answer(this.catalog.fileLimits(parseUuid('cityId', cityId)));
   }
 }

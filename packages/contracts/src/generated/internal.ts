@@ -72,10 +72,178 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/cities/{cityId}/file-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Limits of files in a city, also of a disabled one. Called by media-service */
+        get: operations["getFileLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/media/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach files to a complaint or closure, all or none. Repeating it changes nothing. Called by complaint-service */
+        post: operations["attachMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/media/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo an attachment whose complaint or closure was not saved. Called by complaint-service */
+        post: operations["releaseMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/media/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Facts about files. Unknown and removed ones are left out. Called by complaint-service */
+        post: operations["queryMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/media/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Links for 10 minutes. The caller has checked who may see the files. Called by complaint-service */
+        post: operations["createMediaLinks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        FileLimits: {
+            published: boolean;
+            maxPhotos: number;
+            maxPhotoBytes: number;
+            maxVideos: number;
+            maxVideoBytes: number;
+        };
+        /** @enum {string} */
+        MediaPurpose: "REPORT" | "EVIDENCE";
+        /** @enum {string} */
+        MediaState: "UPLOADING" | "PROCESSING" | "READY" | "FAILED";
+        AttachRequest: {
+            /** Format: uuid */
+            complaintId: string;
+            ownerType: components["schemas"]["AccountType"];
+            /** Format: uuid */
+            ownerId: string;
+            /** Format: uuid */
+            cityId: string;
+            purpose: components["schemas"]["MediaPurpose"];
+            /** @description Only for evidence */
+            resolutionNo?: number;
+            mediaIds: string[];
+        };
+        ReleaseRequest: {
+            /** Format: uuid */
+            complaintId: string;
+            purpose: components["schemas"]["MediaPurpose"];
+            /** @description Only for evidence */
+            resolutionNo?: number;
+            mediaIds: string[];
+        };
+        MediaQuery: {
+            mediaIds: string[];
+        };
+        MediaLinksRequest: {
+            /** Format: uuid */
+            complaintId: string;
+            mediaIds: string[];
+        };
+        MediaFacts: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "PHOTO" | "VIDEO";
+            status: components["schemas"]["MediaState"];
+            /** @enum {string} */
+            reason?: "TOO_LARGE" | "UNSUPPORTED_FORMAT" | "TOO_LONG" | "DAMAGED" | "UNSAFE" | "PROCESSING_FAILED";
+            size: number;
+            ownerType: components["schemas"]["AccountType"];
+            /**
+             * Format: uuid
+             * @description Absent when the account was deleted
+             */
+            ownerId?: string;
+            /** Format: uuid */
+            cityId: string;
+            attachment?: {
+                /** Format: uuid */
+                complaintId: string;
+                purpose: components["schemas"]["MediaPurpose"];
+                resolutionNo?: number;
+            };
+        };
+        MediaFactsList: {
+            items: components["schemas"]["MediaFacts"][];
+        };
+        MediaLink: {
+            /** Format: uri */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        MediaLinks: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["MediaState"];
+            file?: components["schemas"]["MediaLink"];
+            preview?: components["schemas"]["MediaLink"];
+        };
+        MediaLinksList: {
+            items: components["schemas"]["MediaLinks"][];
+        };
         CityUnits: {
             items: components["schemas"]["CityUnit"][];
         };
@@ -260,6 +428,248 @@ export interface operations {
                 content?: never;
             };
             /** @description The units of the city are not known yet */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getFileLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings of the city */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileLimits"];
+                };
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown city */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The settings of the city are not known */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    attachMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachRequest"];
+            };
+        };
+        responses: {
+            /** @description All files are attached */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaFactsList"];
+                };
+            };
+            /** @description The request is not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A file is unknown, removed, expired or of another owner */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A file is of another city, not uploaded, failed or attached elsewhere */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The database is not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    releaseMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Nothing is attached this way any more */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The database is not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    queryMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaQuery"];
+            };
+        };
+        responses: {
+            /** @description The files that exist */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaFactsList"];
+                };
+            };
+            /** @description The request is not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The database is not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createMediaLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaLinksRequest"];
+            };
+        };
+        responses: {
+            /** @description Links of ready files; the others have none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaLinksList"];
+                };
+            };
+            /** @description The request is not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A file is not attached to this complaint */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The database is not available */
             503: {
                 headers: {
                     [name: string]: unknown;

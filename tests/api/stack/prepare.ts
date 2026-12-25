@@ -3,9 +3,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { management } from '@msrp/test-kit';
 import pg from 'pg';
-import { LOGS, ROOT, stackEnv, VHOST } from './env.ts';
+import { S3Storage } from 'media-service/storage';
+import { assertSeparate, LOGS, ROOT, stackEnv, VHOST } from './env.ts';
 
 const stack = stackEnv();
+assertSeparate(stack, process.env);
 const env = { ...process.env, ...stack, SEED_SECOND_CITY: 'true' };
 const root = new URL('../../../', import.meta.url);
 const pnpm = (args: string[], input = '') =>
@@ -26,7 +28,7 @@ const admin = new URL(stack.IDENTITY_DATABASE_URL);
 admin.pathname = '/postgres';
 const client = new pg.Client({ connectionString: admin.href });
 await client.connect();
-for (const name of ['geo_api', 'identity_api', 'notification_api', 'catalog_api']) {
+for (const name of ['geo_api', 'identity_api', 'notification_api', 'catalog_api', 'media_api']) {
   await client.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
   await client.query(`CREATE DATABASE ${name}`);
 }
@@ -37,6 +39,22 @@ await management('PUT', `vhosts/${VHOST}`, {});
 const user = new URL(stack.RABBITMQ_URL).username;
 const all = { configure: '.*', write: '.*', read: '.*' };
 await management('PUT', `permissions/${VHOST}/${user}`, all);
+
+// Files of earlier runs belong to records that no longer exist.
+const { S3_ENDPOINT = '', S3_REGION = '', S3_ACCESS_KEY = '', S3_SECRET_KEY = '' } = process.env;
+const storage = new S3Storage({
+  endpoint: S3_ENDPOINT,
+  publicEndpoint: S3_ENDPOINT,
+  region: S3_REGION,
+  accessKeyId: S3_ACCESS_KEY,
+  secretAccessKey: S3_SECRET_KEY,
+  uploadBucket: stack.MEDIA_UPLOAD_BUCKET,
+  resultBucket: stack.MEDIA_BUCKET,
+});
+await storage.prepare();
+for await (const keys of storage.uploadKeys())
+  for (const key of keys) await storage.deleteUpload(key);
+await storage.deleteResults('');
 
 pnpm(['db:migrate']);
 pnpm(['db:seed']);

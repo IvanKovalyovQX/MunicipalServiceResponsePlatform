@@ -1,5 +1,6 @@
 import type { StaffRole } from '@msrp/contracts';
 import { findOne } from '../fixtures/map.ts';
+import { ownRow, sentFile } from '../fixtures/media.ts';
 import {
   accountOf,
   activeStaff,
@@ -28,6 +29,8 @@ interface Actors {
   /** Created on first use, then shared by the tests of a worker. All staff belong to city A. */
   staff(name: StaffActorName): Promise<StaffPerson>;
   visitor(name: Actor): Promise<Visitor>;
+  /** Somebody else who can own files on this side. */
+  stranger(side: 'resident' | 'staff'): Promise<Visitor>;
 }
 const test = base.extend<object, { actors: Actors }>({
   actors: [
@@ -45,20 +48,38 @@ const test = base.extend<object, { actors: Actors }>({
         resident ??= signedInResident().then((person) => person.visitor);
         return resident;
       };
-      await use({ staff, visitor });
+      const strangers = new Map<string, Promise<Visitor>>();
+      const stranger = (side: 'resident' | 'staff') => {
+        const known = strangers.get(side);
+        if (known) return known;
+        const made =
+          side === 'resident'
+            ? signedInResident()
+            : activeStaff(root, { role: 'EXECUTOR', cityId: CITY_A });
+        const opened = made.then((person) => person.visitor);
+        strangers.set(side, opened);
+        return opened;
+      };
+      await use({ staff, visitor, stranger });
     },
     { scope: 'worker' },
   ],
 });
 
-const TARGETS: Record<Exclude<Target, 'self'>, { role: StaffRole; cityId: string }> = {
+const TARGETS: Record<
+  Exclude<Target, 'self' | 'own file' | 'other file'>,
+  { role: StaffRole; cityId: string }
+> = {
   'lower, own city': { role: 'EXECUTOR', cityId: CITY_A },
   'lower, other city': { role: 'EXECUTOR', cityId: CITY_B },
   'admin, own city': { role: 'PORTAL_ADMIN', cityId: CITY_A },
   'platform admin': { role: 'PLATFORM_ADMIN', cityId: CITY_A },
 };
 /** The acceptance criterion that a refused cell proves. */
-function criterion(target: string, actor: Actor, verdict: unknown): string {
+function criterion(path: string, target: string, actor: Actor, verdict: unknown): string {
+  if (path.includes('/media/')) {
+    return target === 'other file' ? 'stage1-media AC-10 ' : 'stage1-media AC-09 ';
+  }
   if (verdict === 'ok' || (target === 'any' && verdict !== 403)) return '';
   if (target === 'self') return 'AC-60 ';
   return actor === 'portalAdmin' ? 'AC-59 ' : 'AC-62 ';
@@ -72,7 +93,7 @@ for (const { method, path, body, rows } of MATRIX) {
     for (const [actor, verdict] of Object.entries(row) as [Actor, (typeof row)[Actor]][]) {
       if (target === 'self' && (actor === 'guest' || actor === 'resident')) continue;
 
-      test(`${criterion(target, actor, verdict)}ROLE-02: ${operation}, ${target}: ${actor} → ${verdict}`, async ({
+      test(`${criterion(path, target, actor, verdict)}ROLE-02: ${operation}, ${target}: ${actor} → ${verdict}`, async ({
         root,
         actors,
         request,
@@ -105,6 +126,12 @@ for (const { method, path, body, rows } of MATRIX) {
             await root.post(`/staff/accounts/${id}/block`, {}, 200);
           }
         }
+        if (target === 'own file' || target === 'other file') {
+          const side = path.startsWith('/staff/') ? 'staff' : 'resident';
+          const owner = verdict === 'ok' ? visitor : await actors.stranger(side);
+          id = await sentFile(owner, side);
+          read = () => ownRow(id);
+        }
         const before = await read();
         const url = path.replace(/\{\w+\}/, id);
         const response = await visitor.call(
@@ -118,11 +145,20 @@ for (const { method, path, body, rows } of MATRIX) {
           if (operation === 'POST /auth/diia') expect(response.status()).toBe(501);
           else expect(response.status()).toBeLessThan(500);
           // Public operations get an empty body here: a 400 shows that access was not refused.
-          if (target !== 'any') expect(response.status()).toBe(200);
+          if (target !== 'any') {
+            expect(response.status()).toBe(
+              path.includes('/media/') && method === 'DELETE' ? 204 : 200,
+            );
+          }
           return;
         }
         const status = verdict === 'TOKEN_INVALID' ? 400 : verdict;
-        const code = { 400: 'TOKEN_INVALID', 401: 'UNAUTHENTICATED', 403: 'FORBIDDEN' }[status];
+        const code = {
+          400: 'TOKEN_INVALID',
+          401: 'UNAUTHENTICATED',
+          403: 'FORBIDDEN',
+          404: 'NOT_FOUND',
+        }[status];
         expect(response.status()).toBe(status);
         expect(await response.json()).toMatchObject({ code });
         expect(await read()).toEqual(before);

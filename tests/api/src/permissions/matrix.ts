@@ -1,14 +1,20 @@
 import { CITY_A } from '../fixtures/people.ts';
 import type { Method } from '../fixtures/visitor.ts';
 
-/** Transcribed from section 5.10 of the sign-in specification, not from the code. */
+/** Transcribed from section 5.10 of the sign-in and 4.1 of the media specification, not from the code. */
 export type Actor =
   'guest' | 'resident' | 'executor' | 'controller' | 'portalAdmin' | 'platformAdmin';
 export type Target =
-  'lower, own city' | 'lower, other city' | 'admin, own city' | 'platform admin' | 'self';
+  | 'lower, own city'
+  | 'lower, other city'
+  | 'admin, own city'
+  | 'platform admin'
+  | 'self'
+  | 'own file'
+  | 'other file';
 
 /** `ok`: not refused for lack of permission. `TOKEN_INVALID`: only a challenge cookie opens it. */
-export type Verdict = 'ok' | 401 | 403 | 'TOKEN_INVALID';
+export type Verdict = 'ok' | 401 | 403 | 404 | 'TOKEN_INVALID';
 type Row = Record<Actor, Verdict>;
 
 const everyone = (verdict: Verdict): Row => ({
@@ -33,6 +39,13 @@ const ON_REQUEST = {
   'platform admin': PLATFORM_ONLY,
 };
 const ON_ACCOUNT = { ...ON_REQUEST, self: refused };
+
+const EXECUTOR: Row = { ...refused, executor: 'ok' };
+const OF_RESIDENT = {
+  'own file': RESIDENT.any,
+  'other file': { ...RESIDENT.any, resident: 404 as const },
+};
+const OF_STAFF = { 'own file': EXECUTOR, 'other file': { ...EXECUTOR, executor: 404 as const } };
 
 export interface Operation {
   readonly method: Method;
@@ -91,4 +104,12 @@ export const MATRIX: readonly Operation[] = [
     cityId: CITY_A,
   }),
   op('POST /staff/accounts/{id}/2fa-reset', ON_ACCOUNT),
+  op('POST /media/uploads', RESIDENT, { kind: 'PHOTO', size: 1000, cityId: CITY_A }),
+  op('POST /media/{id}/complete', OF_RESIDENT),
+  op('GET /media/{id}', OF_RESIDENT),
+  op('DELETE /media/{id}', OF_RESIDENT),
+  op('POST /staff/media/uploads', { any: EXECUTOR }, { kind: 'PHOTO', size: 1000 }),
+  op('POST /staff/media/{id}/complete', OF_STAFF),
+  op('GET /staff/media/{id}', OF_STAFF),
+  op('DELETE /staff/media/{id}', OF_STAFF),
 ];

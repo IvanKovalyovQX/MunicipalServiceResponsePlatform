@@ -12,16 +12,18 @@ import {
   IdentityController,
   type IdentityOptions,
 } from './identity.controller.ts';
+import { MEDIA_OPTIONS, MediaController, type MediaOptions } from './media.controller.ts';
 import type { ReadUpstream } from './upstream.ts';
 
 @Module({})
 class GatewayModule {}
 
-/** Without `identity` and `catalog` the gateway serves public map data only. */
+/** Without the other services the gateway serves public map data only. */
 export async function createGatewayApp(
   geo: ReadUpstream,
   identity?: IdentityOptions,
   catalog?: CatalogOptions,
+  media?: MediaOptions,
 ): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(
     {
@@ -31,11 +33,13 @@ export async function createGatewayApp(
         HealthController,
         ...(identity ? [IdentityController] : []),
         ...(catalog ? [CatalogController] : []),
+        ...(identity && media ? [MediaController] : []),
       ],
       providers: [
         { provide: GEO_UPSTREAM, useValue: geo },
         ...(identity ? [{ provide: IDENTITY_OPTIONS, useValue: identity }] : []),
         ...(catalog ? [{ provide: CATALOG_OPTIONS, useValue: catalog }] : []),
+        ...(media ? [{ provide: MEDIA_OPTIONS, useValue: media }] : []),
       ],
     },
     { logger: ['error', 'warn'], bodyParser: false },

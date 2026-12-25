@@ -63,7 +63,7 @@ Every requirement has an ID that tests, tasks and pull requests refer to. A mark
 
 - **CMP-01.** The modal window has two tabs, "Object history" and "My complaints", and a "Submit a complaint" button.
 - **CMP-02.** Required fields: category, description (10–2000 characters) and at least one photo or video.
-- **CMP-03.** Limits: up to 5 photos of 10 MB each and 1 video of up to 100 MB (1 MB = 1,048,576 bytes). Counts and sizes are settings; the formats are fixed. Photos: JPEG, PNG, WebP, HEIC. Video: MP4, MOV, WebM.
+- **CMP-03.** Limits: up to 5 photos of 10 MB each and 1 video of up to 100 MB (1 MB = 1,048,576 bytes). Counts and sizes are settings; the formats are fixed. Photos: JPEG, PNG, WebP, HEIC. Video: MP4, MOV, WebM. A video lasts at most 5 minutes and is at most 4K; a photo has at most 100 megapixels. These are fixed rules.
 - **CMP-04.** An error in one file does not erase the text or the other files.
 - **CMP-05.** If the object has active complaints in the same category, the form shows them and offers an "I have the same problem" button.
 - **CMP-06.** "I have the same problem" subscribes the resident to emails about that complaint. No new complaint is created, and pressing it again changes nothing.
@@ -85,10 +85,10 @@ Every requirement has an ID that tests, tasks and pull requests refer to. A mark
 ### 3.5. Privacy and moderation
 
 - **PRV-01.** The author of a complaint is never shown publicly. The public API does not return their data.
-- **PRV-02.** Before moderation, only the category, status and date are public. The text and media are hidden (A7).
+- **PRV-02.** Before moderation, only the category, status and date are public. The text and the resident's files are hidden (A7). Evidence follows PRV-06.
 - **PRV-03.** The author and the unit's staff see the full complaint immediately. Moderation does not delay the work.
 - **PRV-04.** The moderator can approve the complaint, hide its text or hide individual files.
-- **PRV-05.** Metadata, including geolocation, is removed from all files.
+- **PRV-05.** Metadata, including geolocation, is removed from all files. The original is deleted after processing. Videos are stored without sound.
 - **PRV-06.** The executor's evidence is published immediately. The portal admin can hide a file from the public; the complaint's author can still see it.
 - **PRV-07.** A resident can delete their account. Their complaints remain but are no longer linked to them.
 

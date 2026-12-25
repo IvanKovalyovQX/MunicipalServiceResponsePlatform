@@ -79,3 +79,19 @@ test('stage1-catalog AC-30: an older installation gets everything catalog-servic
   for (const name of tokens) assert.ok(SECRETS.includes(name), name);
   assert.notEqual(...tokens.map((name) => values.get(name)));
 });
+
+test('stage1-media AC-63 DF-16: an older installation gets everything media-service needs', () => {
+  const values = parseEnv(completeEnv(example, `${old}\nS3_ENDPOINT=http://localhost:9100`).text);
+  assert.equal(
+    values.get('MEDIA_DATABASE_URL'),
+    'postgres://msrp:p%40ss%2Fword@localhost:6543/media',
+  );
+  assert.equal(values.get('MEDIA_SERVICE_PORT'), '3006');
+  assert.equal(values.get('MEDIA_SERVICE_URL'), 'http://localhost:3006');
+  assert.equal(values.get('S3_PUBLIC_ENDPOINT'), 'http://localhost:9100');
+  const buckets = ['MEDIA_UPLOAD_BUCKET', 'MEDIA_BUCKET', 'TILES_BUCKET'];
+  assert.equal(new Set(buckets.map((name) => values.get(name))).size, 3);
+  const tokens = ['CATALOG_MEDIA_TOKEN', 'MEDIA_GATEWAY_TOKEN', 'MEDIA_COMPLAINT_TOKEN'];
+  for (const name of tokens) assert.ok(SECRETS.includes(name), name);
+  assert.equal(new Set(tokens.map((name) => values.get(name))).size, 3);
+});

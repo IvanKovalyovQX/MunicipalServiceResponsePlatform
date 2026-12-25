@@ -1,11 +1,15 @@
 import { request as httpRequest } from 'node:http';
 import { expect, test } from '@playwright/test';
 import { PORTS, stackEnv } from '../stack/env.ts';
-import { CITY_A } from './fixtures/people.ts';
+import { ownRow, sentFile } from './fixtures/media.ts';
+import { CITY_A, signedInResident } from './fixtures/people.ts';
 import { MATRIX } from './permissions/matrix.ts';
 
 /** Moved from identity-service to catalog-service. Exact paths, so no other check is lost. */
+const TOKEN = 'x-msrp-service-token';
 const CATALOG_PATHS = ['/cities/{cityId}/units', '/cities/{cityId}/categories'];
+
+const MEDIA_PATHS = MATRIX.filter(({ path }) => /^(\/staff)?\/media\//.test(path));
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const now = Math.floor(Date.now() / 1000);
@@ -56,7 +60,10 @@ test('AC-NFR-08 ROLE-02: invented identities open nothing at the gateway', async
 
 test('AC-NFR-08 ROLE-02: identity-service answers nobody but the gateway', async () => {
   const operations = MATRIX.filter(
-    ({ path }) => !/districts|^\/cities$|^\/objects/.test(path) && !CATALOG_PATHS.includes(path),
+    (operation) =>
+      !/districts|^\/cities$|^\/objects/.test(operation.path) &&
+      !CATALOG_PATHS.includes(operation.path) &&
+      !MEDIA_PATHS.includes(operation),
   );
   expect(operations.length).toBeGreaterThan(25);
   for (const { method, path } of operations) {
@@ -94,12 +101,64 @@ test('stage1-catalog AC-NFR-02: identity-service has no unit list left', async (
   }
 });
 
+test('stage1-media AC-48 ROLE-02: media-service answers nobody but its two callers', async () => {
+  const { MEDIA_GATEWAY_TOKEN, MEDIA_COMPLAINT_TOKEN } = stackEnv();
+  const as = (token: string) => ({ 'content-type': 'application/json', [TOKEN]: token });
+  expect(MEDIA_PATHS).toHaveLength(8);
+  for (const { method, path } of MEDIA_PATHS) {
+    const target = `/api/v1${path.replace('{id}', CITY_A)}`;
+    for (const headers of [{}, INVENTED, as(MEDIA_COMPLAINT_TOKEN), as(MEDIA_GATEWAY_TOKEN)]) {
+      // The last one is the right credential without the identity of a person.
+      expect(await send(PORTS.media, method, target, headers), `${method} ${path}`).toBe(401);
+    }
+  }
+  const { visitor } = await signedInResident();
+  const id = await sentFile(visitor, 'resident');
+  const before = await ownRow(id);
+  const session = {
+    cookie: `__Host-msrp_resident=${await visitor.cookie('__Host-msrp_resident')}`,
+  };
+  const inside = ['attachments', 'releases', 'query', 'links'].map(
+    (name) => `/internal/media/${name}`,
+  );
+  for (const path of inside) {
+    for (const headers of [{}, INVENTED, as(MEDIA_GATEWAY_TOKEN), { ...INVENTED, ...session }]) {
+      expect(await send(PORTS.media, 'POST', path, headers), path).toBe(401);
+    }
+    // The right credential gets as far as the check of the body.
+    expect(await send(PORTS.media, 'POST', path, as(MEDIA_COMPLAINT_TOKEN)), path).toBe(400);
+  }
+  expect(await ownRow(id)).toEqual(before);
+});
+
+test('stage1-media AC-48: the file limits are open to media-service only, and nothing else is', async () => {
+  const { CATALOG_MEDIA_TOKEN, CATALOG_GATEWAY_TOKEN, CATALOG_IDENTITY_TOKEN } = stackEnv();
+  const limits = `/internal/cities/${CITY_A}/file-limits`;
+  const get = (path: string, token?: string) =>
+    send(PORTS.catalog, 'GET', path, token ? { [TOKEN]: token } : {});
+  for (const token of [undefined, CATALOG_GATEWAY_TOKEN, CATALOG_IDENTITY_TOKEN]) {
+    expect(await get(limits, token)).toBe(401);
+  }
+  expect(await get(limits, CATALOG_MEDIA_TOKEN)).toBe(200);
+  for (const path of [
+    `/internal/cities/${CITY_A}/units`,
+    ...CATALOG_PATHS.map((path) => `/api/v1${path.replace('{cityId}', CITY_A)}`),
+  ]) {
+    expect(await get(path, CATALOG_MEDIA_TOKEN), path).toBe(401);
+  }
+});
+
 test('AC-NFR-08 ROLE-02: internal addresses are closed', async () => {
   const internal = [
     ['POST', '/internal/sessions/introspect'],
     ['GET', `/internal/email-requests/${CITY_A}`],
     ['GET', `/internal/access-requests/${CITY_A}/notice`],
     ['GET', `/internal/cities/${CITY_A}/units`, PORTS.catalog],
+    ['GET', `/internal/cities/${CITY_A}/file-limits`, PORTS.catalog],
+    ['POST', '/internal/media/attachments', PORTS.media],
+    ['POST', '/internal/media/releases', PORTS.media],
+    ['POST', '/internal/media/query', PORTS.media],
+    ['POST', '/internal/media/links', PORTS.media],
   ] as const;
   for (const [method, path, port = PORTS.identity] of internal) {
     for (const headers of [{}, INVENTED]) {

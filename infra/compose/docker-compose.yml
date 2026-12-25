@@ -36,8 +36,8 @@ services:
       interval: 2s
       retries: 30
   minio:
-    # MinIO no longer publishes images to Docker Hub or Quay.
-    image: cgr.dev/chainguard/minio:latest
+    # MinIO no longer publishes images to Docker Hub or Quay. Pinned: this one has only `latest`.
+    image: cgr.dev/chainguard/minio@sha256:c993248207127cc1e7d551822093bfc1c23b11b23fa27dea9b97544de95571b7
     user: '0'
     command: server /data --console-address :9001
     environment:
@@ -45,6 +45,25 @@ services:
       MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
     ports: ['127.0.0.1:9000:9000', '127.0.0.1:9001:9001']
     volumes: ['minio:/data']
+    healthcheck:
+      # The image has no HTTP client.
+      test: ['CMD', 'bash', '-c', '</dev/tcp/127.0.0.1/9000']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  clamav:
+    build: ../clamav
+    image: msrp-clamav
+    environment:
+      # `true` keeps the signatures of the image, so that a test run does not change them.
+      CLAMAV_NO_FRESHCLAMD: ${CLAMAV_NO_FRESHCLAMD:-false}
+    ports: ['127.0.0.1:${CLAMAV_PORT}:3310']
+    volumes: ['clamav:/var/lib/clamav']
+    healthcheck:
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 5s
+      timeout: 10s
+      retries: 60
   mail:
     image: axllent/mailpit:latest
     ports: ['127.0.0.1:1025:1025', '127.0.0.1:8025:8025']
@@ -52,3 +71,4 @@ volumes:
   postgres:
   rabbitmq:
   minio:
+  clamav:

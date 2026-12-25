@@ -46,7 +46,12 @@ export async function closedAddress(): Promise<string> {
 
 const emptyPages = () => answer(() => ({ status: 200, body: { items: [], nextCursor: null } }));
 
-export async function startGateway(identityUrl: string, trustedProxyHops = 0, catalogUrl?: string) {
+export async function startGateway(
+  identityUrl: string,
+  trustedProxyHops = 0,
+  catalogUrl?: string,
+  mediaUrl?: string,
+) {
   const app = await createGatewayApp(
     new HttpUpstream(await emptyPages()),
     {
@@ -59,6 +64,10 @@ export async function startGateway(identityUrl: string, trustedProxyHops = 0, ca
       upstream: new HttpUpstream(catalogUrl ?? (await emptyPages())),
       serviceToken: 'catalog-credential',
     },
+    {
+      upstream: new HttpUpstream(mediaUrl ?? (await emptyPages())),
+      serviceToken: 'media-credential',
+    },
   );
   await app.listen(0, '127.0.0.1');
   onTestFinished(() => app.close());
@@ -67,6 +76,14 @@ export async function startGateway(identityUrl: string, trustedProxyHops = 0, ca
     fetch(base + path, { headers });
   return {
     get,
+    post: (path: string, headers: Record<string, string>, body: string) =>
+      fetch(base + path, {
+        ...{ method: 'POST', body },
+        headers: {
+          ...{ origin: ORIGIN, 'x-msrp-csrf': '1', 'content-type': 'application/json' },
+          ...headers,
+        },
+      }),
     mapStatuses: () => Promise.all(MAP_PATHS.map(async (path) => (await get(path)).status)),
     signIn: (headers: Record<string, string> = {}) =>
       fetch(`${base}/api/v1/auth/login`, {

@@ -123,12 +123,35 @@ test('identity-service honours the notification contract', { timeout: 60_000 }, 
   }).verifyProvider();
 });
 
+const newest = async () => {
+  const [row] = await h.context.db.select().from(outbox).orderBy(desc(outbox.id)).limit(1);
+  if (!row) throw new Error('No event was stored');
+  return toEvent(row);
+};
+
+test(
+  'stage1-media D-05: a deleted account is announced as agreed',
+  { timeout: 60_000 },
+  async () => {
+    await new MessageProviderPact({
+      provider: 'identity-service-events',
+      pactUrls: [pact('media-service-identity-service-events')],
+      messageProviders: {
+        'a deleted account': async () => {
+          const email = await h.resident();
+          const browser = h.browser();
+          await browser.post('/auth/login', { email, password: PASSWORD }, 200);
+          await browser.call('DELETE', '/me', undefined, 204);
+          return newest();
+        },
+      },
+      stateHandlers: { 'a resident has deleted the account': nothing },
+      logLevel: 'warn',
+    }).verify();
+  },
+);
+
 test('identity-service publishes the agreed events', { timeout: 60_000 }, async () => {
-  const newest = async () => {
-    const [row] = await h.context.db.select().from(outbox).orderBy(desc(outbox.id)).limit(1);
-    if (!row) throw new Error('No event was stored');
-    return toEvent(row);
-  };
   await new MessageProviderPact({
     provider: 'identity-service-events',
     pactUrls: [pact('notification-service-identity-service-events')],
