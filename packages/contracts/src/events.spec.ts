@@ -91,6 +91,10 @@ test.each([
     event('complaint.closed.v1', { ...closed, evidenceMediaIds: [ID] }),
   ],
   ['the reason of a reopening', event('complaint.reopened.v1', { ...closed, reason: 'text' })],
+  [
+    'a number too large to store',
+    event('complaint.closed.v1', { ...closed, resolutionNo: 2 ** 31 }),
+  ],
   ['who reopened', event('complaint.reopened.v1', { ...closed, citizenId: ID })],
   ['text', 'a@example.test'],
   ['null', null],

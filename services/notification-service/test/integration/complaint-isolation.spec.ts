@@ -67,3 +67,16 @@ test('AC-09 D-16: account emails leave while the emails of one closing for 200 f
   expect(await suite.deliveries(eventId)).toHaveLength(COUNT);
   answer.resolve();
 });
+
+test('NOT-07: an event with a number too large to store does not hold up later complaint emails', async () => {
+  app = await suite.start();
+  const recipient = suite.complaints.person('after-poison', 'SUBSCRIBER');
+  const next = suite.complaints.result('closed', [recipient]);
+  const { event } = suite.complaints.result('closed', []);
+  const data = { ...event.data, resolutionNo: 2 ** 31 };
+  await suite.publish({ ...event, data } as typeof event);
+  await suite.publish(next.event);
+  await suite.waitForEmails(next.eventId, { SENT: 1 });
+  expect(await emailsTo(recipient.contact.email)).toHaveLength(1);
+  await expect.poll(() => suite.deadLetters(NOTIFICATION_COMPLAINTS_QUEUE)).toBe(1);
+});

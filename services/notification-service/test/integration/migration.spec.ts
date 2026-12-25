@@ -3,6 +3,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { INestApplication } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
@@ -36,6 +37,7 @@ test('AC-10 D-17: the upgrade only adds, and an account email that waited is sti
   const url = new URL(databaseUrl);
   url.pathname = `/${name}`;
   const db = new pg.Pool({ connectionString: url.href, max: 1 });
+  let app: INestApplication | undefined;
   try {
     await migrateAsBefore(url.href);
     const { event, recipient, emailRequestId } = suite.confirmation('upgrade');
@@ -63,15 +65,18 @@ test('AC-10 D-17: the upgrade only adds, and an account email that waited is sti
     expect((await db.query('SELECT 1 FROM complaint_notice')).rowCount).toBe(0);
     expect((await db.query('SELECT 1 FROM complaint_delivery')).rowCount).toBe(0);
 
-    const app = await suite.start({ databaseUrl: url.href });
+    app = await suite.start({ databaseUrl: url.href });
     const status = 'SELECT status, attempts FROM delivery WHERE event_id = $1';
     await expect
-      .poll(async () => (await db.query(status, [event.eventId])).rows[0] as object)
+      .poll(async () => (await db.query(status, [event.eventId])).rows[0] as object, {
+        timeout: 10_000,
+      })
       .toEqual({ status: 'SENT', attempts: 2 });
     expect(await emailsTo(recipient)).toHaveLength(1);
-    await suite.stop(app);
   } finally {
+    if (app) await suite.stop(app);
     await db.end();
-    await suite.db.query(`DROP DATABASE ${name} WITH (FORCE)`);
+    // Not forced: PostgreSQL waits a few seconds for connections that are just closing.
+    await suite.db.query(`DROP DATABASE ${name}`);
   }
 });

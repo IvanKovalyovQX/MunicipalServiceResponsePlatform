@@ -17,3 +17,8 @@ Minor remarks. None delays the slice. Candidates for a later slice.
 | PERF-2 | performance | the same script | It looks at one database only and drops the service log, so it cannot show by itself that no connection was refused | Keep and search the log |
 | PERF-3 | performance | the same script | One closing without followers is a weak comparison | Take the median of several |
 | PERF-4 | performance | `notification-service` pools (see CR-M5) | Up to 20 connections per instance; the shared local server came to 87-91 of 100 with all test copies running | Count the second pool when sizing (slice 9) |
+
+## Fixed after the slice, at the human's request (2026-12-26)
+
+- **SEC-M1:** whole numbers in events have a maximum, so such an event goes to the dead letters and later emails follow. Tests: `events.spec.ts`, `complaint-isolation.spec.ts`. The check of an existing event version became stricter; no service can store or send a larger number, so no new version was needed.
+- **RG-1:** `Retry-After` is rounded up from milliseconds. Test: `rate-limit.spec.ts`, "Retry-After never ends before the window does".

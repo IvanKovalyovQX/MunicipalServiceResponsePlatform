@@ -288,7 +288,7 @@ None.
 Accepted by the human on 2026-12-26 after one review round and one acceptance round. Built as specified; no criterion was changed.
 
 - `notification-service` runs 2 workers for events and 4 for complaint emails beside the 4 for account emails, on a database pool of their own, so it can hold up to 20 connections.
-- The number of an event's resolution has no upper limit in the event contract (SEC-M1 in the backlog).
+- After acceptance the event contract got a maximum for whole numbers (SEC-M1 in the backlog).
 - When an email is given up after the service was down for the whole 24 hours, the log line lacks the attempts and the last code that 4.3 asks for (CR-M2).
 - Measured on one laptop with 200 followers: a password reset arrived in about 1 second, the last complaint email within 3 seconds, or 55 seconds with `complaint-service` 1 second slower per call.
 - Open remarks: `reviews/backlog.stage1-emails.md`. Tests per criterion: `traceability.md`.

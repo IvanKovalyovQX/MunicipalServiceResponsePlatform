@@ -79,7 +79,8 @@ const id = {
   pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$',
 } as const;
 const idOrNull = { ...id, type: ['string', 'null'] } as const;
-const count = { type: 'integer', minimum: 1 } as const;
+/** Up to the largest value of a PostgreSQL integer, so every accepted event can be stored. */
+const count = { type: 'integer', minimum: 1, maximum: 2_147_483_647 } as const;
 const time = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z$' } as const;
 const object = (properties: Record<string, object>) => ({
   type: 'object',

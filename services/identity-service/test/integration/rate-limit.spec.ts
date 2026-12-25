@@ -186,6 +186,22 @@ test('AC-82 DF-24: requests from the client address are accepted again after Ret
   expect((await register(browser, email)).status).toBe(202);
 });
 
+test('AC-82 DF-24: Retry-After never ends before the window does', async () => {
+  const browser = short.browser('203.0.113.82');
+  const before = new Set(await short.redis.keys(`${short.redisPrefix}:public-ip:*`));
+  const forgot = () => browser.post('/auth/password/forgot', { email: newAddress() });
+  await Promise.all(Array.from({ length: 30 }, forgot));
+  const keys = await short.redis.keys(`${short.redisPrefix}:public-ip:*`);
+  const key = keys.find((it) => !before.has(it)) ?? '';
+  const left = () => short.redis.pTTL(key);
+  expect(await left()).toBeGreaterThan(0);
+  // Rounded to the nearest second, 1.0 to 1.5 s would become 1 s.
+  while ((await left()) > 1_400) await wait(20);
+  const refused = await forgot();
+  expect(refused.status).toBe(429);
+  expect(Number(refused.headers.get('retry-after')) * 1000).toBeGreaterThanOrEqual(await left());
+});
+
 test('AC-86 DF-32: wrong passwords at confirmation are limited and keep the link', async () => {
   const email = newAddress();
   const body = { email, password: PASSWORD, locale: 'uk' };

@@ -43,6 +43,7 @@ exports[`event schemas are unchanged 1`] = `
         "type": "string",
       },
       "resolutionNo": {
+        "maximum": 2147483647,
         "minimum": 1,
         "type": "integer",
       },
@@ -58,6 +59,7 @@ exports[`event schemas are unchanged 1`] = `
         ],
       },
       "version": {
+        "maximum": 2147483647,
         "minimum": 1,
         "type": "integer",
       },
@@ -143,6 +145,7 @@ exports[`event schemas are unchanged 1`] = `
         ],
       },
       "version": {
+        "maximum": 2147483647,
         "minimum": 1,
         "type": "integer",
       },
@@ -185,6 +188,7 @@ exports[`event schemas are unchanged 1`] = `
         ],
       },
       "version": {
+        "maximum": 2147483647,
         "minimum": 1,
         "type": "integer",
       },
@@ -227,6 +231,7 @@ exports[`event schemas are unchanged 1`] = `
         "type": "string",
       },
       "resolutionNo": {
+        "maximum": 2147483647,
         "minimum": 1,
         "type": "integer",
       },
@@ -242,6 +247,7 @@ exports[`event schemas are unchanged 1`] = `
         ],
       },
       "version": {
+        "maximum": 2147483647,
         "minimum": 1,
         "type": "integer",
       },
@@ -287,6 +293,7 @@ exports[`event schemas are unchanged 1`] = `
         ],
       },
       "version": {
+        "maximum": 2147483647,
         "minimum": 1,
         "type": "integer",
       },
@@ -328,6 +335,7 @@ exports[`event schemas are unchanged 1`] = `
         ],
       },
       "version": {
+        "maximum": 2147483647,
         "minimum": 1,
         "type": "integer",
       },
@@ -417,6 +425,7 @@ exports[`event schemas are unchanged 1`] = `
         ],
       },
       "revision": {
+        "maximum": 2147483647,
         "minimum": 1,
         "type": "integer",
       },

@@ -24,7 +24,7 @@ const TIMEOUT_MS = 1_000;
 const HIT = `
   local count = redis.call('INCR', KEYS[1])
   if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
-  return { count, redis.call('TTL', KEYS[1]) }`;
+  return { count, redis.call('PTTL', KEYS[1]) }`;
 /** Takes back one hit, unless the window ended meanwhile. */
 const RELEASE = `
   if tonumber(redis.call('GET', KEYS[1]) or '0') > 0 then redis.call('DECR', KEYS[1]) end
@@ -113,9 +113,9 @@ export class RateLimiter {
     const reply = await this.run(() =>
       this.redis.eval(HIT, { keys: [key], arguments: [String(windowSeconds)] }),
     );
-    const [count, ttl] = reply as [number, number];
+    const [count, ttlMs] = reply as [number, number];
     if (count > max) {
-      const retryAfter = Math.max(1, ttl);
+      const retryAfter = Math.max(1, Math.ceil(ttlMs / 1000));
       throw new ProblemError(429, 'RATE_LIMITED', 'Too many attempts', undefined, retryAfter);
     }
   }
