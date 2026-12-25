@@ -413,4 +413,22 @@ Not settled by the decisions or accepted defaults. The criteria are written to t
 
 ## 8. As built
 
-Filled in at Stage 9 (spec sync).
+Accepted on 2026-12-25, commit `89b97a1`. Built as specified, with these differences:
+
+- AC-66: the form covers the header, so no header link can be used while it is open. Back to the sign-in page skips the question only when the session has ended.
+- 4.2: a file that has expired but is not cleaned up yet is only noticed when it is attached. The answer then names the first such file, not all of them.
+- 4.8: evidence before moderation is "Public unless hidden". The table is corrected.
+- Added after review: an attempt loses its key before its files are released, so a late release cannot meet a new attempt (`late-release.spec.ts`).
+- Added after the security pass: before an early refusal the service looks the key up again, so a repeat that overlaps the first request gets the saved complaint (`concurrency.spec.ts`).
+- `pnpm dev` needs `--concurrency`, because Turborepo allows ten lasting processes (`scripts/dev-start.spec.mjs`).
+
+For later developers: the integration tests of `complaint-service` run on their own (`test:integration:complaint`), and the files in `faults/` one after the other.
+
+Open:
+
+- Waiting up to 2 s for a database connection is not part of the 5 s limit.
+- When the first request is itself refused, a simultaneous repeat of it can get 404 instead of the real reason.
+- No test of their own: naming a file after a repeat in another order, and the interval at which links are renewed.
+- Two one-line fixes made after the last review were not reviewed again.
+
+Known limits and decisions: `reviews/human-review.stage1-complaints.md`.

@@ -24,3 +24,4 @@
 - **S6 round 3 (2026-12-25): PASS** for the fixes after acceptance, 0 blockers, 0 major, 3 minor. R3-1 and R3-2 fixed with one line each and not reviewed again; R3-3 (message "too many" after a lowered limit) left open.
 - **S7 (2026-12-25): ACCEPTED after 2 rounds.** Round 1: 3 blockers (1 security, 2 accessibility), 2 smaller defects, 2 SPEC-ISSUEs (AC-30, AC-66). See `acceptance.stage1-complaints.md`.
 - **S8 (2026-12-25):** the human agreed to Q-1 and Q-2, signed off and approved the local commit.
+- **S9 (2026-12-25):** product specification, section 8 of the feature specification and `traceability.md` written. The guard allows the agent only the product specification, so the orchestrator wrote the other two with the human's approval.
