@@ -20,7 +20,14 @@ import type { Settings } from '../../src/settings.ts';
 import { buildComplaintService, startComplaintService } from '../../src/start.ts';
 import { ComplaintFixture } from '../fixture/complaint-fixture.ts';
 import { ChildService } from './child.ts';
-import { Client, content, GATEWAY_TOKEN, REASON, type StaffActorInTest } from './client.ts';
+import {
+  Client,
+  content,
+  GATEWAY_TOKEN,
+  NOTIFICATION_TOKEN,
+  REASON,
+  type StaffActorInTest,
+} from './client.ts';
 import type { StaffAction } from '../../src/domain/staff-access.ts';
 import { CatalogStandIn, CITY_A, GeoStandIn, IdentityStandIn } from './stand-ins.ts';
 
@@ -142,6 +149,7 @@ export class Harness {
       mediaUrl: mediaService.url,
       mediaToken: TOKENS.complaint,
       gatewayToken: GATEWAY_TOKEN,
+      notificationToken: NOTIFICATION_TOKEN,
       assertionPublicKey: media.settings.assertionPublicKey,
       ...{ recoverySeconds: 1, recoveryAfterSeconds: 10, citySyncSeconds: 1 },
     };

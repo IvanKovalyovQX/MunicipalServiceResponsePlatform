@@ -9,6 +9,8 @@ export const unauthenticated = () =>
   new ProblemError(401, 'UNAUTHENTICATED', 'Sign in to continue');
 export const notFound = (errors?: readonly FieldError[]) =>
   new ProblemError(404, 'NOT_FOUND', 'Not found', undefined, undefined, errors);
+/** Always 410: a 404 could also come from a wrong address, and then the email is retried. */
+export const nothingToSend = () => new ProblemError(410, 'NOT_FOUND', 'Nothing to send');
 export const forbidden = () => new ProblemError(403, 'FORBIDDEN', 'Not allowed');
 export const invalid = (field: string, reason: FieldError['reason'] = 'INVALID') =>
   new ProblemError(400, 'VALIDATION_FAILED', 'Invalid request', undefined, undefined, [

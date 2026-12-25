@@ -82,6 +82,8 @@ test('AC-47 PRV-07: a deletion waits for a complaint-service that never ran', as
   // Nothing but deletions: no email request ever comes here.
   expect(await take('complaint.accounts')).toMatchObject([deletion]);
   expect(await take('media.events')).toMatchObject([deletion]);
+  // AC-10 of stage1-emails: nor has the notification-service that reads this queue.
+  expect(await take('notification.accounts')).toMatchObject([deletion]);
 });
 
 test('AC-53 PRV-07 invariant 6: with RabbitMQ stopped the deletion succeeds and arrives once', async () => {

@@ -1,3 +1,4 @@
+import { NOTIFICATION_COMPLAINTS_QUEUE } from '@msrp/contracts/events';
 import { brokerTarget, TcpProxy } from '@msrp/test-kit';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { content, Harness, resident, type Instance } from '../harness.ts';
@@ -37,4 +38,10 @@ test('AC-13 NFR-06, invariant 6: without the broker a complaint is saved, its ev
   const message = await channel.get('observer', { noAck: true });
   const event = JSON.parse(message ? message.content.toString() : '{}') as object;
   expect(event).toMatchObject({ type: 'complaint.created.v1', data: { complaintId: body.id } });
+  // AC-07 AC-10 of stage1-emails: a notification-service that never ran finds its event waiting.
+  const { name, deadLetterName } = NOTIFICATION_COMPLAINTS_QUEUE;
+  const email = await channel.get(name, { noAck: true });
+  expect(JSON.parse(email ? email.content.toString() : '{}')).toEqual(event);
+  expect(await h.waiting(name)).toBe(0);
+  expect(await h.waiting(deadLetterName)).toBe(0);
 });

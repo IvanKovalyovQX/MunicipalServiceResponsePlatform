@@ -30,3 +30,29 @@ test('stage1-queue AC-63 DOC-02: the articles about complaints are there', () =>
     assert.ok(files.includes(`${name}.md`), name);
   }
 });
+
+/** The section of an article with this heading, up to the next one. */
+const sectionOf = (text, heading) => text.split(/^## /m).find((part) => part.startsWith(heading));
+
+test('stage1-emails D-08 DOC-02: staff read who gets an email, and what is not in it', () => {
+  for (const [locale, file, heading, sentence] of [
+    [
+      ...['en', 'complaints-executor.md', 'What you can do'],
+      'When you mark a complaint as resolved or reject it, its author and the residents who follow it get an email. Your comment is not in the email; the author reads it on the complaint page.',
+    ],
+    [
+      ...['uk', 'complaints-executor.md', 'Що можна зробити'],
+      'Коли ви позначаєте звернення вирішеним або відхиляєте його, автор і мешканці, які за ним стежать, отримують лист. Вашого коментаря в листі немає: автор читає його на сторінці звернення.',
+    ],
+    [
+      ...['en', 'complaints-portal-admin.md', 'Other actions'],
+      'When you reject a complaint, its author and the residents who follow it get an email with the reason from the list. Your comment is not in the email. While your city is switched off, followers get no emails.',
+    ],
+    [
+      ...['uk', 'complaints-portal-admin.md', 'Інші дії'],
+      'Коли ви відхиляєте звернення, автор і мешканці, які за ним стежать, отримують лист із причиною зі списку. Вашого коментаря в листі немає. Поки місто вимкнено, ті, хто стежить, листів не отримують.',
+    ],
+  ]) {
+    assert.ok(sectionOf(read(locale, file), heading)?.includes(sentence), `${locale}/${file}`);
+  }
+});

@@ -6,12 +6,22 @@ import {
   type OnApplicationShutdown,
   type Type,
 } from '@nestjs/common';
+import { EventConsumer as QueueConsumer } from '@msrp/service-kit/events';
+import { NOTIFICATION_ACCOUNTS_QUEUE, NOTIFICATION_COMPLAINTS_QUEUE } from '@msrp/contracts/events';
 import { NestFactory } from '@nestjs/core';
 import { DELIVERY_STORE, HealthController } from './api/health.controller.ts';
 import { consoleLog, type Log } from './application/log.ts';
+import { ComplaintSender } from './application/complaint-sender.ts';
+import {
+  receiveAccountEvent,
+  receiveComplaintEvent,
+} from './application/receive-complaint-event.ts';
 import { receiveEvent } from './application/receive-event.ts';
 import { Sender } from './application/sender.ts';
 import { EventConsumer } from './infrastructure/event-consumer.ts';
+import { ComplaintClient, ContactClient } from './infrastructure/complaint-clients.ts';
+import type { InternalApi } from './infrastructure/internal-get.ts';
+import { PostgresComplaintDeliveryStore } from './infrastructure/postgres-complaint-delivery-store.ts';
 import { IdentityClient, type IdentityOptions } from './infrastructure/identity-client.ts';
 import { createPool, PostgresDeliveryStore } from './infrastructure/postgres-delivery-store.ts';
 import { SmtpMailer, type SmtpOptions } from './infrastructure/smtp-mailer.ts';
@@ -24,6 +34,9 @@ export interface NotificationAppOptions {
   readonly rabbitmqUrl: string;
   readonly smtp: SmtpOptions;
   readonly identity: IdentityOptions;
+  readonly complaints: InternalApi;
+  /** The origin that links in emails about complaints lead to. */
+  readonly citizenWebUrl: string;
   readonly clock: Clock;
   readonly log?: Log;
   readonly pollMs?: number;
@@ -40,9 +53,9 @@ export async function createNotificationApp(
   options: NotificationAppOptions,
 ): Promise<INestApplication> {
   const { clock, log = consoleLog } = options;
-  const pool = createPool(options.databaseUrl, (error) =>
-    log('error', 'database connection lost', { error: describeError(error) }),
-  );
+  const reportLoss = (error: Error) =>
+    log('error', 'database connection lost', { error: describeError(error) });
+  const pool = createPool(options.databaseUrl, reportLoss);
   const store = new PostgresDeliveryStore(pool);
   const sender = new Sender({
     store,
@@ -58,14 +71,50 @@ export async function createNotificationApp(
     log,
     reconnectSeconds: options.reconnectSeconds,
   });
+  // Emails about complaints have their own queues, workers and connections, so that no number of
+  // them, and no slow answer about one, holds up a link that lives for an hour (spec 4.4).
+  const complaintPool = createPool(options.databaseUrl, reportLoss);
+  const complaintStore = new PostgresComplaintDeliveryStore(complaintPool);
+  const complaintSender = new ComplaintSender({
+    store: complaintStore,
+    complaints: new ComplaintClient(options.complaints),
+    contacts: new ContactClient(options.identity),
+    mailer: new SmtpMailer(options.smtp),
+    citizenWebUrl: options.citizenWebUrl,
+    clock,
+    log,
+    pollMs: options.pollMs,
+  });
+  const queue = {
+    service: 'notification-service',
+    url: options.rabbitmqUrl,
+    reconnectSeconds: options.reconnectSeconds,
+  };
+  const complaintConsumers = [
+    new QueueConsumer({
+      ...queue,
+      queue: NOTIFICATION_COMPLAINTS_QUEUE,
+      receive: (event) => receiveComplaintEvent(event, complaintStore, clock),
+    }),
+    new QueueConsumer({
+      ...queue,
+      queue: NOTIFICATION_ACCOUNTS_QUEUE,
+      receive: (event) => receiveAccountEvent(event, complaintStore),
+    }),
+  ];
   const lifecycle: OnApplicationBootstrap & OnApplicationShutdown = {
     onApplicationBootstrap() {
       sender.start();
       consumer.start();
+      complaintSender.start();
+      for (const each of complaintConsumers) each.start();
     },
     async onApplicationShutdown() {
-      await Promise.all([consumer.stop(), sender.stop()]);
-      await pool.end();
+      await Promise.all([
+        ...[consumer.stop(), sender.stop(), complaintSender.stop()],
+        ...complaintConsumers.map((each) => each.stop()),
+      ]);
+      await Promise.all([pool.end(), complaintPool.end()]);
     },
   };
 

@@ -26,6 +26,8 @@ Open a complaint to see its description, files, place on the map and history of 
 | **Reject** | It is waiting or yours | Choose a reason and write a comment. The resident sees both. This cannot be undone |
 | **Mark as resolved** | It is yours | You need at least one photo or video of the result |
 
+When you mark a complaint as resolved or reject it, its author and the residents who follow it get an email. Your comment is not in the email; the author reads it on the complaint page.
+
 If a colleague was faster, you see a message and the present state of the complaint. Your text stays in the form.
 
 After a transfer to another unit you may no longer see the complaint.

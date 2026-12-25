@@ -55,6 +55,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/residents/{id}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Address and language of a resident, as they are now. Called by notification-service */
+        get: operations["getResidentContact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/complaints/{id}/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who gets an email about this result of a complaint. Called by notification-service */
+        get: operations["listComplaintRecipients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/complaints/{id}/recipients/{residentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What this resident may read in the email, if they still get it. Called by notification-service */
+        get: operations["getComplaintEmail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/staff/names": {
         parameters: {
             query?: never;
@@ -195,6 +246,50 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        ComplaintResult: "received" | "closed" | "rejected";
+        /** @enum {string} */
+        RecipientRole: "AUTHOR" | "SUBSCRIBER";
+        ResidentContact: {
+            email: string;
+            /** @enum {string} */
+            locale: "uk" | "en";
+        };
+        ComplaintRecipients: {
+            recipients: components["schemas"]["ComplaintRecipient"][];
+        };
+        ComplaintRecipient: {
+            /** Format: uuid */
+            residentId: string;
+            role: components["schemas"]["RecipientRole"];
+        };
+        ComplaintEmail: {
+            role: components["schemas"]["RecipientRole"];
+            category: components["schemas"]["LocalizedText"];
+            /** Format: date-time */
+            submittedAt: string;
+            /** @description Of the city */
+            timeZone: string;
+            /** @description Only for the author */
+            number?: number;
+            /** @description Absent for a subscriber of a rejected complaint */
+            object?: {
+                title: components["schemas"]["LocalizedText"];
+                detail: components["schemas"]["LocalizedText"] | null;
+            };
+            /**
+             * Format: date-time
+             * @description Only for `closed`
+             */
+            closedAt?: string;
+            /**
+             * Format: date-time
+             * @description Only for `rejected`
+             */
+            rejectedAt?: string;
+            /** @description Only for `rejected`. The name from the list, never the comment */
+            reason?: components["schemas"]["LocalizedText"];
+        };
         FileLimits: {
             published: boolean;
             maxPhotos: number;
@@ -380,6 +475,9 @@ export interface components {
     };
     parameters: {
         Id: string;
+        ComplaintResult: components["schemas"]["ComplaintResult"];
+        /** @description The number of the closing. Needed for `closed` and refused otherwise */
+        ResolutionNo: number;
     };
     requestBodies: never;
     headers: never;
@@ -467,6 +565,165 @@ export interface operations {
             };
             /** @description Unknown, undecided, cancelled, used or expired: do not send */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getResidentContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Never log this response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResidentContact"];
+                };
+            };
+            /** @description The request is not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown or deleted: do not send */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The database is not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listComplaintRecipients: {
+        parameters: {
+            query: {
+                event: components["parameters"]["ComplaintResult"];
+                /** @description The number of the closing. Needed for `closed` and refused otherwise */
+                resolutionNo?: components["parameters"]["ResolutionNo"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not paged. Without the subscribers while the city is switched off. Never log this response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintRecipients"];
+                };
+            };
+            /** @description The request is not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown, or the result no longer stands: do not send */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The database is not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getComplaintEmail: {
+        parameters: {
+            query: {
+                event: components["parameters"]["ComplaintResult"];
+                /** @description The number of the closing. Needed for `closed` and refused otherwise */
+                resolutionNo?: components["parameters"]["ResolutionNo"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                residentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Never the description, a comment or a file. Never log this response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintEmail"];
+                };
+            };
+            /** @description The request is not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No longer a recipient, or the result no longer stands: do not send */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The database is not available */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

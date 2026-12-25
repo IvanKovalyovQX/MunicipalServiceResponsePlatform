@@ -1,6 +1,8 @@
 import { requireEnv } from '@msrp/service-kit';
 import type { NotificationAppOptions } from './app.ts';
 
+const originOf = (name: string) => new URL(requireEnv(name)).origin;
+
 export function readConfig(): Omit<NotificationAppOptions, 'clock'> {
   return {
     databaseUrl: requireEnv('NOTIFICATION_DATABASE_URL'),
@@ -9,9 +11,12 @@ export function readConfig(): Omit<NotificationAppOptions, 'clock'> {
     identity: {
       baseUrl: requireEnv('IDENTITY_SERVICE_URL'),
       token: requireEnv('IDENTITY_NOTIFICATION_TOKEN'),
-      linkOrigins: [requireEnv('CITIZEN_WEB_URL'), requireEnv('SERVICE_PORTAL_URL')].map(
-        (url) => new URL(url).origin,
-      ),
+      linkOrigins: [originOf('CITIZEN_WEB_URL'), originOf('SERVICE_PORTAL_URL')],
     },
+    complaints: {
+      baseUrl: requireEnv('COMPLAINT_SERVICE_URL'),
+      token: requireEnv('COMPLAINT_NOTIFICATION_TOKEN'),
+    },
+    citizenWebUrl: originOf('CITIZEN_WEB_URL'),
   };
 }

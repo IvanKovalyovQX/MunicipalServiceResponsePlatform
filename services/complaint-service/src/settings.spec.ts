@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { readTimes } from './settings.ts';
+import { readTimes, readTokens } from './settings.ts';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -22,4 +22,14 @@ test('CMP-09: recovery cannot be set to take an attempt that may still be runnin
 test.each(['0', '-1', '1.5', 'soon', '86401'])('a time of "%s" is refused', (value) => {
   vi.stubEnv('COMPLAINT_CITY_SYNC_SECONDS', value);
   expect(() => readTimes()).toThrow('COMPLAINT_CITY_SYNC_SECONDS must be a whole number');
+});
+
+test('AC-NFR-02 D-01: the gateway and notification-service cannot share a credential', () => {
+  vi.stubEnv('COMPLAINT_GATEWAY_TOKEN', 'first');
+  vi.stubEnv('COMPLAINT_NOTIFICATION_TOKEN', 'second');
+  expect(readTokens()).toEqual({ gatewayToken: 'first', notificationToken: 'second' });
+  vi.stubEnv('COMPLAINT_NOTIFICATION_TOKEN', 'first');
+  expect(() => readTokens()).toThrow('must differ');
+  vi.stubEnv('COMPLAINT_NOTIFICATION_TOKEN', '');
+  expect(() => readTokens()).toThrow('COMPLAINT_NOTIFICATION_TOKEN');
 });

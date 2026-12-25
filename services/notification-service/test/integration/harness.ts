@@ -1,6 +1,14 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { EVENT_EXCHANGE, NOTIFICATION_QUEUE, type DomainEvent } from '@msrp/contracts/events';
+import {
+  EVENT_EXCHANGE,
+  NOTIFICATION_ACCOUNTS_QUEUE,
+  NOTIFICATION_COMPLAINTS_QUEUE,
+  NOTIFICATION_QUEUE,
+  type DomainEvent,
+  type EventQueue,
+} from '@msrp/contracts/events';
+import { declareQueues } from '@msrp/service-kit/events';
 import type { Notice } from '@msrp/contracts/internal';
 import { createVirtualHost, type VirtualHost } from '@msrp/test-kit';
 import type { INestApplication } from '@nestjs/common';
@@ -10,6 +18,7 @@ import { afterAll, beforeAll, expect, vi } from 'vitest';
 import { createNotificationApp, type NotificationAppOptions } from '../../src/app.ts';
 import { assertTopology } from '../../src/infrastructure/event-consumer.ts';
 import { migrateNotificationDatabase } from '../../src/infrastructure/migrate.ts';
+import { ComplaintStub, COMPLAINT_TOKEN } from './complaint-stub.ts';
 import { databaseUrl, smtpTarget, startDatabase, uniqueAddress } from './environment.ts';
 import { CITIZEN, IdentityStub, PORTAL, TOKEN } from './identity-stub.ts';
 
@@ -33,9 +42,19 @@ export interface Row {
   readonly last_error_code: string | null;
 }
 
+export interface NoticeRow extends Row {
+  readonly created_at: Date;
+}
+export interface DeliveryRow extends Row {
+  readonly id: string;
+  readonly resident_id: string | null;
+  readonly sent_at: Date | null;
+}
+
 /** Everything a spec file needs. Call once per file; it cleans up after the file. */
 export function useNotificationSuite() {
   const identity = new IdentityStub();
+  const complaints = new ComplaintStub(identity);
   const apps = new Set<INestApplication>();
   /** Every line the service prints. */
   const output: string[] = [];
@@ -55,16 +74,19 @@ export function useNotificationSuite() {
     await migrateNotificationDatabase(databaseUrl);
     db = new pg.Pool({ connectionString: databaseUrl, max: 2 });
     db.on('error', () => undefined);
-    await db.query('TRUNCATE delivery');
+    await db.query('TRUNCATE delivery, complaint_notice, complaint_delivery');
     vhost = await createVirtualHost('notification');
     connection = await connect(vhost.url());
     channel = await connection.createConfirmChannel();
     await assertTopology(channel);
+    await declareQueues(channel, [NOTIFICATION_COMPLAINTS_QUEUE, NOTIFICATION_ACCOUNTS_QUEUE]);
     await identity.start();
+    await complaints.start();
   });
   afterAll(async () => {
     await Promise.all([...apps].map((app) => app.close()));
     await identity.stop();
+    await complaints.stop();
     await connection.close();
     await vhost.remove();
     await db.end();
@@ -79,6 +101,7 @@ export function useNotificationSuite() {
 
   return {
     identity,
+    complaints,
     output,
     get channel() {
       return channel;
@@ -113,6 +136,8 @@ export function useNotificationSuite() {
           linkOrigins: [CITIZEN, PORTAL],
           timeoutMs: 2_000,
         },
+        complaints: { baseUrl: complaints.url, token: COMPLAINT_TOKEN, timeoutMs: 2_000 },
+        citizenWebUrl: CITIZEN,
         clock: new FakeClock(),
         pollMs: 25,
         reconnectSeconds: 0.2,
@@ -186,8 +211,36 @@ export function useNotificationSuite() {
         .poll(() => this.row(event).catch(() => undefined), { timeout, interval: 25 })
         .toMatchObject(expected);
     },
-    async deadLetters(): Promise<number> {
-      return (await channel.checkQueue(NOTIFICATION_QUEUE.deadLetterName)).messageCount;
+    async deadLetters(queue: EventQueue = NOTIFICATION_QUEUE): Promise<number> {
+      return (await channel.checkQueue(queue.deadLetterName)).messageCount;
+    },
+
+    /** The state of a complaint event. */
+    async notice(eventId: string): Promise<NoticeRow | undefined> {
+      const query = 'SELECT * FROM complaint_notice WHERE event_id = $1';
+      return (await db.query<NoticeRow>(query, [eventId])).rows[0];
+    },
+    async deliveries(eventId: string): Promise<DeliveryRow[]> {
+      const query = 'SELECT * FROM complaint_delivery WHERE event_id = $1';
+      return (await db.query<DeliveryRow>(query, [eventId])).rows;
+    },
+    /** Waits until as many emails about the event have each of these states, and no other. */
+    async waitForEmails(eventId: string, expected: Record<string, number>, timeout = 10_000) {
+      const count = async () => {
+        const found: Record<string, number> = {};
+        for (const { status } of await this.deliveries(eventId)) {
+          found[status] = (found[status] ?? 0) + 1;
+        }
+        return found;
+      };
+      await expect
+        .poll(() => count().catch(() => undefined), { timeout, interval: 25 })
+        .toEqual(expected);
+    },
+    async waitForNotice(eventId: string, expected: Partial<Row>, timeout = 10_000) {
+      await expect
+        .poll(() => this.notice(eventId).catch(() => undefined), { timeout, interval: 25 })
+        .toMatchObject(expected);
     },
   };
 }

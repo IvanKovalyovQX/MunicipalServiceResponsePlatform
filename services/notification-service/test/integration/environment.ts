@@ -41,6 +41,8 @@ export const startDatabase = () =>
   administer('ALTER DATABASE notification_test ALLOW_CONNECTIONS true');
 
 export interface Email {
+  readonly MessageID: string;
+  readonly To: { readonly Address: string }[];
   readonly Subject: string;
   readonly Text: string;
   readonly HTML: string;

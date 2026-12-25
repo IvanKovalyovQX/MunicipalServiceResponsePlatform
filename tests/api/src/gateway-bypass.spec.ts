@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import { expect, test } from '@playwright/test';
 import { PORTS, stackEnv } from '../stack/env.ts';
-import { ownRow, sentFile } from './fixtures/media.ts';
+import { MARKER, submitted } from './fixtures/complaints.ts';
+import { accountId, ownRow, sentFile } from './fixtures/media.ts';
+import { resolved } from './fixtures/moderation.ts';
+import { remember } from './fixtures/secrets.ts';
+import { member, note, placeOf, UNKNOWN, unitNamed } from './fixtures/staff-work.ts';
 import { CITY_A, rootVisitor, signedInResident } from './fixtures/people.ts';
 import { MATRIX } from './permissions/matrix.ts';
 
@@ -297,6 +301,9 @@ test('AC-NFR-08 ROLE-02: internal addresses are closed', async () => {
     ['POST', '/internal/media/releases', PORTS.media],
     ['POST', '/internal/media/query', PORTS.media],
     ['POST', '/internal/media/links', PORTS.media],
+    ['GET', `/internal/residents/${CITY_A}/contact`],
+    ['GET', `/internal/complaints/${CITY_A}/recipients`, PORTS.complaint],
+    ['GET', `/internal/complaints/${CITY_A}/recipients/${CITY_A}`, PORTS.complaint],
   ] as const;
   for (const [method, path, port = PORTS.identity] of internal) {
     for (const headers of [{}, INVENTED]) {
@@ -318,4 +325,58 @@ test('AC-NFR-08 ROLE-02: internal addresses are closed', async () => {
     }
   }
   expect(await send(PORTS.notification, 'GET', '/internal/deliveries', INVENTED)).toBe(404);
+});
+
+test('stage1-emails AC-NFR-02 D-01: only notification-service reads who gets an email', async () => {
+  test.setTimeout(120_000);
+  const env = stackEnv();
+  const { IDENTITY_GATEWAY_TOKEN = '', IDENTITY_NOTIFICATION_TOKEN = '' } = process.env;
+  const road = await unitNamed('Road');
+  const [executor, { visitor: r1 }, { visitor: r2 }] = await Promise.all([
+    member(await rootVisitor(), 'EXECUTOR', { units: [road] }),
+    signedInResident(),
+    signedInResident(),
+  ]);
+  const { id } = await submitted(r1, await placeOf(road));
+  const comment = note('Repaired');
+  const evidence = await resolved(executor, id, comment);
+  const [author, stranger] = [await accountId(r1, 'resident'), await accountId(r2, 'resident')];
+  remember('resident ID', author, stranger);
+
+  const query = '?event=closed&resolutionNo=1';
+  const one = (complaint: string, resident: string) =>
+    `/internal/complaints/${complaint}/recipients/${resident}${query}`;
+  const list = (complaint: string) => `/internal/complaints/${complaint}/recipients${query}`;
+  const contact = (resident: string) => `/internal/residents/${resident}/contact`;
+  const calls = { [TOKEN]: env.COMPLAINT_NOTIFICATION_TOKEN };
+  const asks = { [TOKEN]: IDENTITY_NOTIFICATION_TOKEN };
+  const others = [
+    ...[env.IDENTITY_COMPLAINT_TOKEN, env.CATALOG_COMPLAINT_TOKEN, env.CATALOG_MEDIA_TOKEN],
+    ...[env.MEDIA_COMPLAINT_TOKEN, 'guess'],
+  ];
+  for (const [port, path, headers, gatewayToken] of [
+    [PORTS.complaint, list(id), calls, env.COMPLAINT_GATEWAY_TOKEN],
+    [PORTS.complaint, one(id, author), calls, env.COMPLAINT_GATEWAY_TOKEN],
+    [PORTS.identity, contact(author), asks, IDENTITY_GATEWAY_TOKEN],
+  ] as const) {
+    const answer = await fetch(`http://localhost:${port}${path}`, { headers });
+    const text = await answer.text();
+    expect(answer.status).toBe(200);
+    for (const hidden of [MARKER, comment, evidence]) expect(text).not.toContain(hidden);
+    expect(await send(port, 'GET', path)).toBe(401);
+    for (const token of [gatewayToken, ...others]) {
+      expect(await send(port, 'GET', path, { [TOKEN]: token })).toBe(401);
+    }
+    for (const outside of [path, `/api/v1${path}`]) {
+      expect(await send(PORTS.gateway, 'GET', outside, headers)).toBe(404);
+    }
+  }
+
+  const complaintStatus = (path: string) => send(PORTS.complaint, 'GET', path, calls);
+  expect(await complaintStatus(one(id, stranger))).toBe(410);
+  expect(await complaintStatus(list(UNKNOWN))).toBe(410);
+  expect(await complaintStatus(one(UNKNOWN, author))).toBe(410);
+  await r1.call('DELETE', '/me', undefined, 204);
+  expect(await send(PORTS.identity, 'GET', contact(author), asks)).toBe(410);
+  await expect.poll(() => complaintStatus(one(id, author)), { timeout: 15_000 }).toBe(410);
 });

@@ -2,6 +2,7 @@ import {
   COMPLAINT_ACCOUNTS_QUEUE,
   COMPLAINT_STAFF_QUEUE,
   MEDIA_QUEUE,
+  NOTIFICATION_ACCOUNTS_QUEUE,
   NOTIFICATION_QUEUE,
   type DomainEvent,
 } from '@msrp/contracts/events';
@@ -50,7 +51,7 @@ export class OutboxRelay extends Relay {
       store: outboxStore(db, clock),
       rabbitUrl,
       queues: [
-        ...[NOTIFICATION_QUEUE, MEDIA_QUEUE],
+        ...[NOTIFICATION_QUEUE, NOTIFICATION_ACCOUNTS_QUEUE, MEDIA_QUEUE],
         ...[COMPLAINT_ACCOUNTS_QUEUE, COMPLAINT_STAFF_QUEUE],
       ],
     });

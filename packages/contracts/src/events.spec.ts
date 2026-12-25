@@ -7,6 +7,8 @@ import {
   eventDataSchemas,
   InvalidEventError,
   MEDIA_QUEUE,
+  NOTIFICATION_ACCOUNTS_QUEUE,
+  NOTIFICATION_COMPLAINTS_QUEUE,
   NOTIFICATION_QUEUE,
   parseEvent,
 } from './events.ts';
@@ -133,16 +135,31 @@ test('event schemas are unchanged', () => {
   expect(eventDataSchemas).toMatchSnapshot();
 });
 
-test('AC-48: complaint events are bound to no queue, and each queue has its own dead letters', () => {
+// Replaces AC-48 of stage1-complaints (stage1-emails D-02).
+test('stage1-emails D-16: only one queue takes complaint events, and each has its own dead letters', () => {
   const queues = [
     NOTIFICATION_QUEUE,
     MEDIA_QUEUE,
     COMPLAINT_ACCOUNTS_QUEUE,
     COMPLAINT_MEDIA_QUEUE,
     COMPLAINT_STAFF_QUEUE,
+    NOTIFICATION_COMPLAINTS_QUEUE,
+    NOTIFICATION_ACCOUNTS_QUEUE,
   ] as const;
-  const bindings: readonly string[] = queues.flatMap((queue) => [...queue.bindings]);
-  expect(bindings.filter((type) => type.startsWith('complaint.'))).toEqual([]);
+  const takers = queues.filter(({ bindings }) =>
+    bindings.some((type: string) => type.startsWith('complaint.')),
+  );
+  expect(takers).toEqual([NOTIFICATION_COMPLAINTS_QUEUE]);
+  expect(NOTIFICATION_COMPLAINTS_QUEUE.bindings).toEqual([
+    'complaint.created.v1',
+    'complaint.closed.v1',
+    'complaint.rejected.v1',
+  ]);
+  expect(NOTIFICATION_ACCOUNTS_QUEUE.bindings).toEqual(['citizen.deleted.v1']);
+  expect(NOTIFICATION_QUEUE.bindings).toEqual([
+    'identity.email-requested.v1',
+    'staff.access-decided.v1',
+  ]);
   expect(COMPLAINT_ACCOUNTS_QUEUE.bindings).toEqual(['citizen.deleted.v1']);
   expect(COMPLAINT_MEDIA_QUEUE.bindings).toEqual(['media.ready.v1', 'media.failed.v1']);
   expect(COMPLAINT_STAFF_QUEUE.bindings).toEqual(['staff.access-changed.v1']);

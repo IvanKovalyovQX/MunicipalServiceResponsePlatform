@@ -118,6 +118,8 @@ test('stage1-complaints AC-56: an older installation gets everything complaint-s
   // Only for tests: a service that could change its own time must not be configured by default.
   assert.equal(values.has('COMPLAINT_TEST_CLOCK_PORT'), false);
   const tokens = ['CATALOG_COMPLAINT_TOKEN', 'COMPLAINT_GATEWAY_TOKEN', 'MEDIA_COMPLAINT_TOKEN'];
+  // stage1-emails 5.5: equal ones would stop complaint-service at its start.
+  tokens.push('COMPLAINT_NOTIFICATION_TOKEN');
   for (const name of tokens) assert.ok(SECRETS.includes(name), name);
-  assert.equal(new Set(tokens.map((name) => values.get(name))).size, 3);
+  assert.equal(new Set(tokens.map((name) => values.get(name))).size, 4);
 });

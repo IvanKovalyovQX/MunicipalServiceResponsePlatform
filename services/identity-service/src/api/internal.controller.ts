@@ -1,9 +1,18 @@
 import type { KeyObject } from 'node:crypto';
-import type { IntrospectResult, Notice, StaffNames } from '@msrp/contracts/internal';
+import type {
+  IntrospectResult,
+  Notice,
+  ResidentContact,
+  StaffNames,
+} from '@msrp/contracts/internal';
 import { parseUuid, signAssertion } from '@msrp/service-kit';
-import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import type { Context } from '../application/context.ts';
-import { accessRequestNotice, emailRequestNotice } from '../application/notices.ts';
+import {
+  accessRequestNotice,
+  emailRequestNotice,
+  residentContact,
+} from '../application/notices.ts';
 import { invalidFields, unauthenticated } from '../application/problems.ts';
 import { introspect } from '../application/sessions.ts';
 import { staffNames } from '../application/staff-records.ts';
@@ -52,6 +61,13 @@ export class InternalController {
   @Access('notification')
   emailRequest(@Param('id') id: string): Promise<Notice> {
     return emailRequestNotice(this.context, parseUuid('id', id));
+  }
+
+  @Get('residents/:id/contact')
+  @Header('Cache-Control', 'no-store')
+  @Access('notification')
+  contact(@Param('id') id: string): Promise<ResidentContact> {
+    return residentContact(this.context, parseUuid('id', id));
   }
 
   @Get('access-requests/:id/notice')

@@ -129,3 +129,14 @@ test('a stopped proxy refuses calls and comes back on the same port', async () =
   expect(proxy.port).toBe(port);
   expect((await post()).status).toBe(201);
 });
+
+test('answers a path itself until it is cleared, and leaves the others alone', async () => {
+  proxy.answer('/attach', 503);
+  expect((await post()).status).toBe(503);
+  expect(received).toEqual([]);
+  expect((await post('/other')).status).toBe(201);
+  expect(proxy.callsTo('/attach')).toMatchObject([{ status: 503 }]);
+  proxy.clear();
+  expect((await post()).status).toBe(201);
+  expect(received).toHaveLength(2);
+});

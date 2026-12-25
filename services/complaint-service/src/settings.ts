@@ -26,6 +26,16 @@ export function readTimes() {
   };
 }
 
+/** Each caller has its own routes, which equal credentials would open to both. */
+export function readTokens() {
+  const gatewayToken = requireEnv('COMPLAINT_GATEWAY_TOKEN');
+  const notificationToken = requireEnv('COMPLAINT_NOTIFICATION_TOKEN');
+  if (gatewayToken === notificationToken) {
+    throw new Error('COMPLAINT_GATEWAY_TOKEN and COMPLAINT_NOTIFICATION_TOKEN must differ');
+  }
+  return { gatewayToken, notificationToken };
+}
+
 export const readSettings = () => ({
   port: requirePort('COMPLAINT_SERVICE_PORT'),
   databaseUrl: requireEnv('COMPLAINT_DATABASE_URL'),
@@ -37,7 +47,7 @@ export const readSettings = () => ({
   mediaToken: requireEnv('MEDIA_COMPLAINT_TOKEN'),
   identityUrl: requireEnv('IDENTITY_SERVICE_URL'),
   identityToken: requireEnv('IDENTITY_COMPLAINT_TOKEN'),
-  gatewayToken: requireEnv('COMPLAINT_GATEWAY_TOKEN'),
+  ...readTokens(),
   assertionPublicKey: requireEnv('ASSERTION_PUBLIC_KEY'),
   ...readTimes(),
 });

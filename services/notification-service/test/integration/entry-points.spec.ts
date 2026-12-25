@@ -36,6 +36,8 @@ async function run(entry: string, extra: NodeJS.ProcessEnv = {}) {
       MAIL_FROM: 'MSRP <no-reply@msrp.example>',
       IDENTITY_SERVICE_URL: `http://127.0.0.1:${closed}`,
       IDENTITY_NOTIFICATION_TOKEN: 'canary-token',
+      COMPLAINT_SERVICE_URL: `http://127.0.0.1:${closed}`,
+      COMPLAINT_NOTIFICATION_TOKEN: 'canary-complaint-token',
       CITIZEN_WEB_URL: 'http://localhost:5173',
       SERVICE_PORTAL_URL: 'http://localhost:5174',
       ...extra,

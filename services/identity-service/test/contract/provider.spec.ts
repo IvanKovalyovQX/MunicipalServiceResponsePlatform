@@ -119,6 +119,14 @@ test('identity-service honours the notification contract', { timeout: 60_000 }, 
           createdAt: h.now,
         });
       },
+      'a resident with this ID exists': async (params) => {
+        await db.insert(citizen).values({
+          ...{ id: idOf(params), email: newAddress(), locale: 'en', createdAt: h.now },
+        });
+      },
+      'the resident does not exist': async (params) => {
+        await db.delete(citizen).where(eq(citizen.id, idOf(params)));
+      },
     },
     logLevel: 'warn',
   }).verifyProvider();
@@ -157,6 +165,14 @@ const newest = async () => {
   return toEvent(row);
 };
 
+async function deletedAccount() {
+  const email = await h.resident();
+  const browser = h.browser();
+  await browser.post('/auth/login', { email, password: PASSWORD }, 200);
+  await browser.call('DELETE', '/me', undefined, 204);
+  return newest();
+}
+
 test.each(['media-service', 'complaint-service'])(
   'stage1-media D-05, stage1-complaints PRV-07: %s learns about a deleted account',
   { timeout: 60_000 },
@@ -165,13 +181,7 @@ test.each(['media-service', 'complaint-service'])(
       provider: 'identity-service-events',
       pactUrls: [pact(`${consumer}-identity-service-events`)],
       messageProviders: {
-        'a deleted account': async () => {
-          const email = await h.resident();
-          const browser = h.browser();
-          await browser.post('/auth/login', { email, password: PASSWORD }, 200);
-          await browser.call('DELETE', '/me', undefined, 204);
-          return newest();
-        },
+        'a deleted account': deletedAccount,
         'a changed access': async () => {
           const person = await h.staff('EXECUTOR');
           const admin = await h.signedIn(await h.staff('PORTAL_ADMIN'));
@@ -196,6 +206,7 @@ test('identity-service publishes the agreed events', { timeout: 60_000 }, async 
     provider: 'identity-service-events',
     pactUrls: [pact('notification-service-identity-service-events')],
     messageProviders: {
+      'a deleted account': deletedAccount,
       'an email request': async () => {
         const body = { email: newAddress(), password: PASSWORD, locale: 'uk' };
         await h.browser().post('/auth/register', body, 202);
@@ -215,6 +226,7 @@ test('identity-service publishes the agreed events', { timeout: 60_000 }, async 
     },
     stateHandlers: {
       'a resident has registered': nothing,
+      'a resident has deleted the account': nothing,
       'an access request has been decided': nothing,
     },
     logLevel: 'warn',

@@ -6,9 +6,14 @@ import type { Delivery } from '../domain/delivery.ts';
 import { delivery } from './schema.ts';
 
 /** `onError` receives the loss of a connection that is not running a query. */
-export function createPool(connectionString: string, onError: (error: Error) => void): pg.Pool {
+export function createPool(
+  connectionString: string,
+  onError: (error: Error) => void,
+  max = 10,
+): pg.Pool {
   const pool = new pg.Pool({
     connectionString,
+    max,
     connectionTimeoutMillis: 5_000,
     query_timeout: 10_000,
     keepAlive: true,
@@ -20,6 +25,25 @@ export function createPool(connectionString: string, onError: (error: Error) => 
   // runs on it, so without this listener losing the database at that moment would end the process.
   pool.on('connect', (client) => client.on('error', () => undefined));
   return pool;
+}
+
+/**
+ * `transaction` of drizzle 0.45 on a pool never releases the connection when `BEGIN` fails, so
+ * each outage would use up part of the pool. After an error the connection is not used again.
+ */
+export async function inTransaction<T>(
+  pool: pg.Pool,
+  run: (tx: Pick<NodePgDatabase, 'select' | 'update' | 'insert'>) => Promise<T>,
+): Promise<T> {
+  const client = await pool.connect();
+  let failed = true;
+  try {
+    const result = await drizzle(client).transaction(run);
+    failed = false;
+    return result;
+  } finally {
+    client.release(failed);
+  }
 }
 
 export class PostgresDeliveryStore implements DeliveryStore {
@@ -47,7 +71,7 @@ export class PostgresDeliveryStore implements DeliveryStore {
     skip: readonly string[],
     handle: (delivery: Delivery) => Promise<Outcome>,
   ): Promise<boolean> {
-    return this.#transaction(async (tx) => {
+    return inTransaction(this.#pool, async (tx) => {
       const [due] = await tx
         .select()
         .from(delivery)
@@ -76,22 +100,6 @@ export class PostgresDeliveryStore implements DeliveryStore {
         .where(eq(delivery.eventId, due.eventId));
       return true;
     });
-  }
-
-  /**
-   * `transaction` of drizzle 0.45 on a pool never releases the connection when `BEGIN` fails, so
-   * each outage would use up part of the pool. After an error the connection is not used again.
-   */
-  async #transaction<T>(run: (tx: Pick<NodePgDatabase, 'select' | 'update'>) => Promise<T>) {
-    const client = await this.#pool.connect();
-    let failed = true;
-    try {
-      const result = await drizzle(client).transaction(run);
-      failed = false;
-      return result;
-    } finally {
-      client.release(failed);
-    }
   }
 
   async ping(): Promise<void> {

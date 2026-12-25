@@ -54,6 +54,8 @@ If you see that no active unit handles the category in the district, nothing was
 | **Transfer** | It is waiting or in progress | Choose another category or district and write a comment. It goes to the unit that handles them, and waits there |
 | **Reject** | It is waiting or in progress | Choose a reason and write a comment. The resident sees both. This cannot be undone |
 
+When you reject a complaint, its author and the residents who follow it get an email with the reason from the list. Your comment is not in the email. While your city is switched off, followers get no emails.
+
 Use **Return to the queue** when an executor is ill or away. When you block a person, their complaints return to the queue by themselves. When you take a unit from them, the complaints of that unit do.
 
 While your city is switched off, complaints cannot be transferred.

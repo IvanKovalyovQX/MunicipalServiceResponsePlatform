@@ -237,7 +237,7 @@ export const MEDIA_QUEUE = {
   deadLetterArguments: { 'x-queue-type': 'quorum', 'x-delivery-limit': -1 },
 } as const;
 
-const complaintQueue = (name: string, bindings: readonly EventType[]): EventQueue => ({
+const eventQueue = (name: string, bindings: readonly EventType[]): EventQueue => ({
   name,
   deadLetterName: `${name}.dlq`,
   bindings,
@@ -255,11 +255,22 @@ const complaintQueue = (name: string, bindings: readonly EventType[]): EventQueu
  * failing never holds up the deletion of an account or the blocking of a staff member. The relays
  * of the senders declare them as well.
  */
-export const COMPLAINT_ACCOUNTS_QUEUE = complaintQueue('complaint.accounts', [
-  'citizen.deleted.v1',
-]);
-export const COMPLAINT_MEDIA_QUEUE = complaintQueue('complaint.media', [
+export const COMPLAINT_ACCOUNTS_QUEUE = eventQueue('complaint.accounts', ['citizen.deleted.v1']);
+export const COMPLAINT_MEDIA_QUEUE = eventQueue('complaint.media', [
   'media.ready.v1',
   'media.failed.v1',
 ]);
-export const COMPLAINT_STAFF_QUEUE = complaintQueue('complaint.staff', ['staff.access-changed.v1']);
+export const COMPLAINT_STAFF_QUEUE = eventQueue('complaint.staff', ['staff.access-changed.v1']);
+
+/**
+ * Emails about complaints. Not `notification.events`: a consumer of an earlier release sends every
+ * type that it does not know to the dead-letter queue.
+ */
+export const NOTIFICATION_COMPLAINTS_QUEUE = eventQueue('notification.complaints', [
+  'complaint.created.v1',
+  'complaint.closed.v1',
+  'complaint.rejected.v1',
+]);
+export const NOTIFICATION_ACCOUNTS_QUEUE = eventQueue('notification.accounts', [
+  'citizen.deleted.v1',
+]);

@@ -70,6 +70,8 @@ export class HttpFaultProxy {
   #server?: Server;
   #port = 0;
   #faults: Fault[] = [];
+  /** Statuses that the proxy answers itself, by path. */
+  readonly #answers = new Map<string, number>();
   readonly #gates = new Set<Gate>();
 
   constructor(private readonly target: string) {}
@@ -127,9 +129,15 @@ export class HttpFaultProxy {
     });
   }
 
+  /** Answers every call to this path with a status and no body. The target never sees them. */
+  answer(path: string, status: number): void {
+    this.#answers.set(path, status);
+  }
+
   /** Later calls pass untouched. Calls that are held already keep waiting for their gate. */
   clear(): void {
     this.#faults = [];
+    this.#answers.clear();
   }
 
   callsTo(path: string): ProxiedCall[] {
@@ -162,6 +170,12 @@ export class HttpFaultProxy {
     const method = req.method ?? 'GET';
     const call: ProxiedCall = { method, path, body: body.toString() };
     this.calls.push(call);
+
+    const own = this.#answers.get(path);
+    if (own !== undefined) {
+      call.status = own;
+      return void res.writeHead(own).end();
+    }
 
     if (!(await this.#goesOn('request', path))) return void res.destroy();
     const answer = await fetch(`${this.target}${url}`, {

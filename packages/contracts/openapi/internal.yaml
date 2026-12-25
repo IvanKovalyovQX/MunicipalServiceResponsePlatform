@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP internal API
-  version: 0.5.0
+  version: 0.6.0
   description: Calls between services. api-gateway never routes these paths.
 security: [{ serviceToken: [] }]
 paths:
@@ -39,6 +39,54 @@ paths:
         '200': { $ref: '#/components/responses/Notice' }
         '401': { description: No valid service credential }
         '410': { description: 'Unknown, undecided, cancelled, used or expired: do not send' }
+  /internal/residents/{id}/contact:
+    get:
+      operationId: getResidentContact
+      summary: Address and language of a resident, as they are now. Called by notification-service
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200':
+          description: Never log this response
+          content:
+            { application/json: { schema: { $ref: '#/components/schemas/ResidentContact' } } }
+        '400': { description: The request is not valid }
+        '401': { description: No valid service credential }
+        '410': { description: 'Unknown or deleted: do not send' }
+        '503': { description: The database is not available }
+  /internal/complaints/{id}/recipients:
+    get:
+      operationId: listComplaintRecipients
+      summary: Who gets an email about this result of a complaint. Called by notification-service
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { $ref: '#/components/parameters/ComplaintResult' }
+        - { $ref: '#/components/parameters/ResolutionNo' }
+      responses:
+        '200':
+          description: Not paged. Without the subscribers while the city is switched off. Never log this response
+          content:
+            { application/json: { schema: { $ref: '#/components/schemas/ComplaintRecipients' } } }
+        '400': { description: The request is not valid }
+        '401': { description: No valid service credential }
+        '410': { description: 'Unknown, or the result no longer stands: do not send' }
+        '503': { description: The database is not available }
+  /internal/complaints/{id}/recipients/{residentId}:
+    get:
+      operationId: getComplaintEmail
+      summary: What this resident may read in the email, if they still get it. Called by notification-service
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: residentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/ComplaintResult' }
+        - { $ref: '#/components/parameters/ResolutionNo' }
+      responses:
+        '200':
+          description: Never the description, a comment or a file. Never log this response
+          content: { application/json: { schema: { $ref: '#/components/schemas/ComplaintEmail' } } }
+        '400': { description: The request is not valid }
+        '401': { description: No valid service credential }
+        '410': { description: 'No longer a recipient, or the result no longer stands: do not send' }
+        '503': { description: The database is not available }
   /internal/staff/names:
     post:
       operationId: listStaffNames
@@ -166,6 +214,16 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ComplaintResult:
+      name: event
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/ComplaintResult' }
+    ResolutionNo:
+      name: resolutionNo
+      in: query
+      description: The number of the closing. Needed for `closed` and refused otherwise
+      schema: { type: integer, minimum: 1 }
   responses:
     Notice:
       description: Recipient and content values. Never log this response
@@ -173,6 +231,58 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Notice' }
   schemas:
+    ComplaintResult:
+      type: string
+      enum: [received, closed, rejected]
+    RecipientRole:
+      type: string
+      enum: [AUTHOR, SUBSCRIBER]
+    ResidentContact:
+      type: object
+      additionalProperties: false
+      required: [email, locale]
+      properties:
+        email: { type: string }
+        locale: { type: string, enum: [uk, en] }
+    ComplaintRecipients:
+      type: object
+      additionalProperties: false
+      required: [recipients]
+      properties:
+        recipients:
+          type: array
+          items: { $ref: '#/components/schemas/ComplaintRecipient' }
+    ComplaintRecipient:
+      type: object
+      additionalProperties: false
+      required: [residentId, role]
+      properties:
+        residentId: { type: string, format: uuid }
+        role: { $ref: '#/components/schemas/RecipientRole' }
+    ComplaintEmail:
+      type: object
+      additionalProperties: false
+      required: [role, category, submittedAt, timeZone]
+      properties:
+        role: { $ref: '#/components/schemas/RecipientRole' }
+        category: { $ref: '#/components/schemas/LocalizedText' }
+        submittedAt: { type: string, format: date-time }
+        timeZone: { description: Of the city, type: string }
+        number: { description: Only for the author, type: integer }
+        object:
+          description: Absent for a subscriber of a rejected complaint
+          type: object
+          additionalProperties: false
+          required: [title, detail]
+          properties:
+            title: { $ref: '#/components/schemas/LocalizedText' }
+            detail:
+              oneOf: [{ $ref: '#/components/schemas/LocalizedText' }, { type: 'null' }]
+        closedAt: { description: Only for `closed`, type: string, format: date-time }
+        rejectedAt: { description: Only for `rejected`, type: string, format: date-time }
+        reason:
+          description: Only for `rejected`. The name from the list, never the comment
+          $ref: '#/components/schemas/LocalizedText'
     FileLimits:
       type: object
       additionalProperties: false

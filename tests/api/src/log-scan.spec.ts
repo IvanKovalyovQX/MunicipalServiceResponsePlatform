@@ -16,6 +16,7 @@ function serviceSecrets() {
     env.IDENTITY_DATABASE_URL,
     env.MEDIA_DATABASE_URL,
     env.COMPLAINT_DATABASE_URL,
+    env.NOTIFICATION_DATABASE_URL,
   ];
   return [
     { kind: 'service token', value: env.CATALOG_GATEWAY_TOKEN },
@@ -23,6 +24,8 @@ function serviceSecrets() {
     { kind: 'service token', value: env.CATALOG_MEDIA_TOKEN },
     { kind: 'service token', value: env.CATALOG_COMPLAINT_TOKEN },
     { kind: 'service token', value: env.COMPLAINT_GATEWAY_TOKEN },
+    { kind: 'service token', value: env.COMPLAINT_NOTIFICATION_TOKEN },
+    { kind: 'service token', value: process.env.IDENTITY_NOTIFICATION_TOKEN ?? '' },
     { kind: 'service token', value: env.IDENTITY_COMPLAINT_TOKEN },
     { kind: 'service token', value: env.MEDIA_GATEWAY_TOKEN },
     { kind: 'service token', value: env.MEDIA_COMPLAINT_TOKEN },
@@ -31,6 +34,9 @@ function serviceSecrets() {
     ...databases.map((value) => ({ kind: 'database password', value: passwordOf(value) })),
   ];
 }
+
+/** Logs that may not even hold the ID of a resident. */
+const NAMELESS = ['complaint-service.log', 'notification-service.log'];
 
 /** Of the container that this stack uses. */
 function scannerLog(): string {
@@ -107,8 +113,9 @@ test('AC-NFR-09 AUTH-03 STF-05: no service printed personal data or a secret', (
       .map(({ kind }) => kind)
       // Logs may hold the ID of a member of staff (stage1-queue 5.5).
       .filter((kind) => kind !== 'staff ID')
-      // Other services may name an account. This one may not (stage1-complaints AC-NFR-01).
-      .filter((kind) => kind !== 'resident ID' || file === 'complaint-service.log');
+      // Other services may name an account. These may not (stage1-complaints and stage1-emails
+      // AC-NFR-01).
+      .filter((kind) => kind !== 'resident ID' || NAMELESS.includes(file));
     found.push(...new Set(kinds.map((kind) => `${kind} in ${file}`)));
     if (/\$argon2|@example\.test/.test(text)) found.push(`hash or address in ${file}`);
     if (/X-Amz-/i.test(text)) found.push(`signed link in ${file}`);
@@ -139,5 +146,20 @@ test('stage1-complaints AC-NFR-01 PRV-07: events and the log of complaints name 
   expect(ofStaff.length).toBeGreaterThan(20);
   for (const text of [stored?.outbox ?? '', JSON.stringify(events)]) {
     expect(ofStaff.filter(({ value }) => text.includes(value)).map(({ kind }) => kind)).toEqual([]);
+  }
+});
+
+test('stage1-emails AC-NFR-01: the reads for emails are logged without the resident', () => {
+  const residents = remembered().filter(({ kind }) => kind === 'resident ID');
+  for (const [file, route] of [
+    ['identity-service.log', '/internal/residents/:id/contact'],
+    ['complaint-service.log', '/internal/complaints/:id/recipients/:residentId'],
+  ] as const) {
+    const lines = readFileSync(new URL(file, LOGS), 'utf8')
+      .split('\n')
+      .filter((line) => /internal\/(residents|complaints)/.test(line));
+    expect(lines.filter((line) => line.includes(route)).length, file).toBeGreaterThan(0);
+    const named = lines.filter((line) => residents.some(({ value }) => line.includes(value)));
+    expect(named.length, file).toBe(0);
   }
 });

@@ -1,5 +1,5 @@
-import type { EmailTemplate, Notice } from '@msrp/contracts/internal';
-import { ProblemError } from '@msrp/service-kit';
+import type { EmailTemplate, Notice, ResidentContact } from '@msrp/contracts/internal';
+import { describeError, ProblemError } from '@msrp/service-kit';
 import { eq } from 'drizzle-orm';
 import { isLinkUsable } from '../domain/one-time-link.ts';
 import { accessRequest, citizen, emailRequest, staff } from '../infrastructure/schema.ts';
@@ -79,4 +79,22 @@ export async function accessRequestNotice(context: Context, id: string): Promise
     links: { primary: `${servicePortalUrl}/request-access` },
     ...(request.reason ? { reason: request.reason } : {}),
   };
+}
+
+const unavailable = () =>
+  new ProblemError(503, 'SERVICE_UNAVAILABLE', 'Service is temporarily unavailable');
+
+/** For emails about complaints: the address and language at the moment of sending. */
+export async function residentContact({ db }: Context, id: string): Promise<ResidentContact> {
+  const [row] = await db
+    .select({ email: citizen.email, locale: citizen.locale, deletedAt: citizen.deletedAt })
+    .from(citizen)
+    .where(eq(citizen.id, id))
+    .catch((cause: unknown) => {
+      const entry = { service: 'identity-service', level: 'error', message: 'contact not read' };
+      console.error(JSON.stringify({ ...entry, error: describeError(cause) }));
+      throw unavailable();
+    });
+  if (!row?.email || row.deletedAt) throw gone();
+  return { email: row.email, locale: row.locale ?? 'uk' };
 }

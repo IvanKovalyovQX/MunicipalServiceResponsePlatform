@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import type { EmailTemplate } from '@msrp/contracts/internal';
 import { MatchersV3, PactV3 } from '@pact-foundation/pact';
 import { expect, test } from 'vitest';
+import { ContactClient } from '../../src/infrastructure/complaint-clients.ts';
 import { IdentityClient } from '../../src/infrastructure/identity-client.ts';
 
 const { integer, regex, string } = MatchersV3;
@@ -109,5 +110,42 @@ test('AC-36 NOT-05: a rejected access request', async () => {
       locale: 'en',
       reason: 'Unknown person',
     });
+  });
+});
+
+const fetchContact = (baseUrl: string) =>
+  new ContactClient({ baseUrl, token: 'contract-example' }).contact({
+    ...{ id: REFERENCE, eventId: CORRELATION, correlationId: CORRELATION, attempts: 0 },
+    ...{ kind: 'received', complaintId: REFERENCE, resolutionNo: null },
+    ...{ residentId: REFERENCE, createdAt: new Date('2026-12-24T12:00:00Z') },
+  });
+const contactPath = `/internal/residents/${REFERENCE}/contact`;
+
+test('stage1-emails NOT-08 D-10: the address and language of a resident', async () => {
+  pact
+    .given('a resident with this ID exists', { id: REFERENCE })
+    .uponReceiving('a request for the contact of a resident')
+    .withRequest({ method: 'GET', path: contactPath, headers })
+    .willRespondWith({
+      status: 200,
+      headers: json,
+      body: {
+        email: regex('[^@\\s]+@[^@\\s]+', 'resident@example.test'),
+        locale: regex('uk|en', 'en'),
+      },
+    });
+  await pact.executeTest(async ({ url }) => {
+    expect(await fetchContact(url)).toEqual({ email: 'resident@example.test', locale: 'en' });
+  });
+});
+
+test('stage1-emails PRV-07: a deleted resident has no contact', async () => {
+  pact
+    .given('the resident does not exist', { id: REFERENCE })
+    .uponReceiving('a request for the contact of a deleted resident')
+    .withRequest({ method: 'GET', path: contactPath, headers })
+    .willRespondWith({ status: 410 });
+  await pact.executeTest(async ({ url }) => {
+    expect(await fetchContact(url)).toBeNull();
   });
 });

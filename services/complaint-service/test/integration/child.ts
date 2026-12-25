@@ -16,6 +16,7 @@ const toEnvironment = (settings: Settings) => ({
   IDENTITY_SERVICE_URL: settings.identityUrl,
   IDENTITY_COMPLAINT_TOKEN: settings.identityToken,
   COMPLAINT_GATEWAY_TOKEN: settings.gatewayToken,
+  COMPLAINT_NOTIFICATION_TOKEN: settings.notificationToken,
   ASSERTION_PUBLIC_KEY: settings.assertionPublicKey,
   COMPLAINT_RECOVERY_SECONDS: String(settings.recoverySeconds),
   COMPLAINT_RECOVERY_AFTER_SECONDS: String(settings.recoveryAfterSeconds),

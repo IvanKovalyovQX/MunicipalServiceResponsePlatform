@@ -3,7 +3,7 @@ import { DeliveryError } from './delivery-error.ts';
 import { isEmailTemplate } from './templates.ts';
 
 // One plain address: no spaces or line breaks, and none of the characters that separate a list.
-const ADDRESS = /^[^\s\p{Cc}@,;:<>()[\]"\\]+@[^\s\p{Cc}@,;:<>()[\]"\\]+$/u;
+export const ADDRESS = /^[^\s\p{Cc}@,;:<>()[\]"\\]+@[^\s\p{Cc}@,;:<>()[\]"\\]+$/u;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

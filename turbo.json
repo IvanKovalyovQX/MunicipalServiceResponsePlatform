@@ -61,7 +61,7 @@
     },
     "complaint-service#test:contract": {
       "cache": false,
-      "dependsOn": ["api-gateway#test:contract"]
+      "dependsOn": ["api-gateway#test:contract", "notification-service#test:contract"]
     }
   },
   "globalPassThroughEnv": ["PACT_DO_NOT_TRACK"]

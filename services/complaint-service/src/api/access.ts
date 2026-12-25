@@ -16,8 +16,11 @@ import { forbidden, unauthenticated } from '../application/problems.ts';
 import type { StaffRole } from '../domain/complaint.ts';
 import type { StaffMember } from '../domain/staff-access.ts';
 
-/** `open` is for health checks, `public` for what the gateway shows to everybody. */
-export type AccessKind = 'open' | 'public' | 'resident' | 'staff';
+/**
+ * `open` is for health checks, `public` for what the gateway shows to everybody, `notification` for
+ * the internal reads of notification-service, which open nothing else.
+ */
+export type AccessKind = 'open' | 'public' | 'resident' | 'staff' | 'notification';
 
 interface Rule {
   readonly kind: AccessKind;
@@ -36,6 +39,7 @@ interface ComplaintRequest {
 
 export interface AccessOptions {
   readonly gatewayToken: string;
+  readonly notificationToken: string;
   readonly assertionKey: KeyObject;
   readonly clock: Clock;
 }
@@ -45,14 +49,15 @@ export class AccessGuard implements CanActivate {
   constructor(private readonly options: AccessOptions) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const { gatewayToken, assertionKey, clock } = this.options;
+    const { gatewayToken, notificationToken, assertionKey, clock } = this.options;
     const rule = Reflect.getMetadata(ACCESS, context.getHandler()) as Rule | undefined;
     if (!rule) throw forbidden();
     const { kind, roles } = rule;
     if (kind === 'open') return true;
     const req = context.switchToHttp().getRequest<ComplaintRequest>();
-    if (!isServiceToken(req.header(SERVICE_TOKEN_HEADER), gatewayToken)) throw unauthenticated();
-    if (kind === 'public') return true;
+    const expected = kind === 'notification' ? notificationToken : gatewayToken;
+    if (!isServiceToken(req.header(SERVICE_TOKEN_HEADER), expected)) throw unauthenticated();
+    if (kind === 'public' || kind === 'notification') return true;
     const assertion = req.header(ASSERTION_HEADER);
     const actor = verifyAssertion(assertion, 'complaint-service', assertionKey, clock);
     if (kind === 'staff') {

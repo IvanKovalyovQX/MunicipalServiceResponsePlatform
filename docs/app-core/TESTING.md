@@ -56,7 +56,7 @@ A parameterised test checks every combination, including the forbidden ones.
 | `identity-service` | `geo-service`, `catalog-service` |
 | `catalog-service` | `geo-service` |
 | `media-service` | `catalog-service` |
-| `notification-service` | `identity-service` |
+| `notification-service` | `identity-service`, `complaint-service` |
 
 ### Events
 

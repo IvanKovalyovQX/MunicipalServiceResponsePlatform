@@ -24,6 +24,7 @@ flowchart TB
     ID --> REDIS[(Redis)]
     ID -. OIDC .-> GOOGLE[Google]
     NOT -. HTTP .-> ID
+    NOT -. HTTP .-> CMP
     CMP -. HTTP .-> GEO
     CMP -. HTTP .-> CAT
     CMP -. HTTP .-> MED
@@ -149,7 +150,10 @@ Unit IDs in `staff_role` and `access_request` refer to units of `catalog-service
 ### notification-service
 - `delivery`: event_id, kind, reference_id, status, attempts, next_attempt_at, last_error_code, sent_at?, correlation_id, created_at
 
-It stores no address, link or text of an email.
+- `complaint_notice`: event_id, correlation_id, kind (`received`, `closed`, `rejected`), complaint_id, resolution_no?, status, attempts, next_attempt_at, last_error_code, created_at. One row per complaint event
+- `complaint_delivery`: id (also the Message-ID), event_id, resident_id?, status, attempts, next_attempt_at, last_error_code, sent_at?. One row per recipient; `resident_id` exists only while the email waits
+
+It stores no address, link or text of an email. Account emails (`delivery`) and complaint emails have their own queues, workers and database connections, so neither holds up the other.
 
 ### geo-service
 - `city`: id, name (uk, en), timezone, boundary, status
@@ -375,7 +379,7 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | `media.ready.v1`, `media.failed.v1` | complaint |
 | `staff.blocked.v1` | none |
 | `staff.access-changed.v1` | complaint |
-| `citizen.deleted.v1` | complaint, media |
+| `citizen.deleted.v1` | complaint, media, notification |
 | `staff.access-decided.v1`, `identity.email-requested.v1` | notification |
 | `catalog.changed.v1`, `geo.changed.v1` (none is published yet) | analytics |
 | `threshold.exceeded.v1` | notification |
@@ -387,6 +391,8 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 `staff.access-changed.v1` holds `staffId`, `revision`, `active`, `role`, `cityId` (or null) and `unitIds`. `complaint-service` reads it from its own queue `complaint.staff`. `complaint.taken.v1` and `complaint.released.v1` hold `complaintId`, `cityId`, `districtId`, `categoryId`, `unitId` (or null) and `version`; `complaint.transferred.v1` the same; `complaint.rejected.v1` also `reasonCode`; `complaint.closed.v1` also `resolutionNo`, `slaStartedAt`, `dueAt` and `closedAt`.
 
 `complaint.reopened.v1` holds `complaintId`, `cityId`, `districtId`, `categoryId`, `unitId`, `version`, `resolutionNo`, `closedAt` (of the closing that was undone), `slaStartedAt` and `dueAt`. Moderation publishes no event.
+
+`notification-service` has three queues: `notification.events` for account emails, `notification.complaints` for `complaint.created.v1`, `complaint.closed.v1` and `complaint.rejected.v1`, and `notification.accounts` for `citizen.deleted.v1`. An event about a complaint names no resident. `notification-service` asks `complaint-service` who is to be told, and before every attempt asks again what this person may read; 410 means that the email must not be sent. It then asks `identity-service` for the address and language. A deletion cancels what still waits for the resident.
 
 Events contain no email addresses or complaint text. `notification-service` gets the address from `identity-service` by ID at the time of sending. An incompatible change to an event requires a new version.
 

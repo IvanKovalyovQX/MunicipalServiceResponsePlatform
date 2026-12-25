@@ -1,6 +1,6 @@
 import type { EmailTemplate, Notice } from '@msrp/contracts/internal';
 import { DeliveryError } from './delivery-error.ts';
-import { texts } from './template-texts.ts';
+import { texts, type Locale } from './template-texts.ts';
 
 export interface RenderedEmail {
   readonly subject: string;
@@ -8,7 +8,7 @@ export interface RenderedEmail {
   readonly html: string;
 }
 
-interface Link {
+export interface Link {
   readonly label: string;
   readonly url: string;
 }
@@ -32,6 +32,40 @@ function requireLink(label: string | undefined, url: string | undefined): Link[]
   return [{ label, url }];
 }
 
+/** The parts of an email in their order, each a paragraph, as plain text and HTML. */
+export function layOut(
+  locale: Locale,
+  subject: string,
+  {
+    before,
+    links,
+    after,
+  }: {
+    readonly before: readonly string[];
+    readonly links: readonly Link[];
+    readonly after: readonly string[];
+  },
+): RenderedEmail {
+  const text = [...before, ...links.map(({ label, url }) => `${label}:\n${url}`), ...after];
+  const html = [
+    ...before.map(paragraph),
+    ...links.map(({ label, url }) => `<p><a href="${escape(url)}">${escape(label)}</a></p>`),
+    ...after.map(paragraph),
+  ];
+  return {
+    subject,
+    text: `${text.join('\n\n')}\n`,
+    html: `<!doctype html>
+<html lang="${locale}">
+<head><meta charset="utf-8"><title>${escape(subject)}</title></head>
+<body>
+${html.join('\n')}
+</body>
+</html>
+`,
+  };
+}
+
 /** The email in the recipient's language, as plain text and HTML. */
 export function renderEmail(notice: Notice): RenderedEmail {
   const { appName, reason: reasonLabel, validity, templates } = texts[notice.locale];
@@ -53,22 +87,5 @@ export function renderEmail(notice: Notice): RenderedEmail {
     appName,
   ];
 
-  const text = [...before, ...links.map(({ label, url }) => `${label}:\n${url}`), ...after];
-  const html = [
-    ...before.map(paragraph),
-    ...links.map(({ label, url }) => `<p><a href="${escape(url)}">${escape(label)}</a></p>`),
-    ...after.map(paragraph),
-  ];
-  return {
-    subject,
-    text: `${text.join('\n\n')}\n`,
-    html: `<!doctype html>
-<html lang="${notice.locale}">
-<head><meta charset="utf-8"><title>${escape(subject)}</title></head>
-<body>
-${html.join('\n')}
-</body>
-</html>
-`,
-  };
+  return layOut(notice.locale, subject, { before, links, after });
 }

@@ -32,8 +32,11 @@ export function emailFor(event: DomainEvent): Pick<Delivery, 'kind' | 'reference
   }
 }
 
+/** What the retry rules look at. */
+type Retried = Pick<Delivery, 'attempts' | 'createdAt'>;
+
 /** Retrying has ended (DF-26). A first attempt is always made, however late the row is read. */
-export function isPastRetryLimit(delivery: Delivery, now: Date): boolean {
+export function isPastRetryLimit(delivery: Retried, now: Date): boolean {
   return delivery.attempts > 0 && now.getTime() - delivery.createdAt.getTime() > RETRY_LIMIT;
 }
 
@@ -41,7 +44,7 @@ export function isPastRetryLimit(delivery: Delivery, now: Date): boolean {
  * When to try again after a failure at `now`, or null to give up (spec 5.8). Delays double from
  * 30 s to 5 minutes during the first hour, then are hourly. The last attempt is at 24 hours.
  */
-export function nextAttemptAt(delivery: Delivery, now: Date): Date | null {
+export function nextAttemptAt(delivery: Retried, now: Date): Date | null {
   const limit = delivery.createdAt.getTime() + RETRY_LIMIT;
   if (now.getTime() >= limit) return null;
   const inFirstHour = now.getTime() - delivery.createdAt.getTime() < HOUR;

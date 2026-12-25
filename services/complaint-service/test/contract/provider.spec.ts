@@ -6,7 +6,8 @@ import {
   signAssertion,
   systemClock,
 } from '@msrp/service-kit';
-import { Verifier } from '@pact-foundation/pact';
+import { MessageProviderPact, Verifier } from '@pact-foundation/pact';
+import type { EventType } from '@msrp/contracts/events';
 import { keys } from 'media-service/test-harness';
 import { afterAll, beforeAll, test } from 'vitest';
 import {
@@ -14,6 +15,7 @@ import {
   content,
   GATEWAY_TOKEN,
   Harness,
+  NOTIFICATION_TOKEN,
   O1,
   portalAdmin,
   resident,
@@ -23,12 +25,18 @@ import {
   type Actor,
   type Instance,
 } from '../integration/harness.ts';
+import { outboxStore } from '../../src/infrastructure/outbox.ts';
 
 let h: Harness;
 let service: Instance;
 beforeAll(async () => {
   h = await Harness.create();
   service = await h.instance();
+  // The log is append-only and refers to complaints, whose IDs are changed here.
+  await h.rows('ALTER TABLE complaint_log DROP CONSTRAINT complaint_log_complaint_id_fkey');
+  await h.rows(
+    'ALTER TABLE complaint_media DROP CONSTRAINT IF EXISTS complaint_media_complaint_id_fkey',
+  );
 });
 afterAll(() => h.end());
 
@@ -105,11 +113,6 @@ const workerOf = (path: string) => (path.endsWith('/moderation') ? admin : worke
 
 test('complaint-service honours the api-gateway contract', { timeout: 60_000 }, async () => {
   const file = '../../../../pacts/api-gateway-complaint-service.json';
-  // The log is append-only and refers to complaints, whose IDs are changed here.
-  await h.rows('ALTER TABLE complaint_log DROP CONSTRAINT complaint_log_complaint_id_fkey');
-  await h.rows(
-    'ALTER TABLE complaint_media DROP CONSTRAINT IF EXISTS complaint_media_complaint_id_fkey',
-  );
   await new Verifier({
     provider: 'complaint-service',
     providerBaseUrl: service.url,
@@ -179,3 +182,87 @@ test('complaint-service honours the api-gateway contract', { timeout: 60_000 }, 
     logLevel: 'warn',
   }).verifyProvider();
 });
+
+/** The IDs of `notification-service/test/contract/complaint.consumer.spec.ts`. */
+interface People {
+  readonly complaint: string;
+  readonly author: string;
+  readonly follower: string;
+}
+/** A complaint with these people, on which the executor has not begun. */
+async function followed(parameters: unknown): Promise<string> {
+  const { complaint, author, follower } = parameters as People;
+  const made = { object: randomUUID(), category: randomUUID(), file: randomUUID() };
+  const ids: Ids = { complaint, ...made, target: randomUUID(), district: randomUUID() };
+  const detail = { uk: 'під’їзд 2', en: 'entrance 2' };
+  const known = h.geo.objects.get(O1);
+  if (known) h.geo.objects.set(O1, { ...known, detail });
+  await waiting(ids, { ...resident(), accountId: author });
+  await service.subscribe({ ...resident(), accountId: follower }, complaint);
+  return complaint;
+}
+
+test('stage1-emails D-01: complaint-service honours the notification contract', async () => {
+  const file = '../../../../pacts/notification-service-complaint-service.json';
+  await new Verifier({
+    provider: 'complaint-service',
+    providerBaseUrl: service.url,
+    pactUrls: [fileURLToPath(new URL(file, import.meta.url))],
+    requestFilter: (req, _res, next) => {
+      req.headers[SERVICE_TOKEN_HEADER] = NOTIFICATION_TOKEN;
+      next();
+    },
+    stateHandlers: {
+      'a closed complaint has a follower': async (parameters) => {
+        await h.closed(service, executor, await followed(parameters));
+      },
+      'the closing of the complaint was undone': async (parameters) => {
+        const id = await followed(parameters);
+        await h.closed(service, executor, id);
+        await h.reopened(service, caller, id, { reason: `Again ${randomUUID()}` });
+      },
+      'a rejected complaint has a follower': async (parameters) => {
+        const reject = { reason: 'DUPLICATE', comment: 'x' };
+        await h.done(service, executor, await followed(parameters), 'reject', reject);
+      },
+      'nobody follows the closed complaint': async (parameters) => {
+        await h.closed(service, executor, await followed(parameters));
+        await h.rows('TRUNCATE complaint_subscriber');
+      },
+    },
+    logLevel: 'warn',
+  }).verifyProvider();
+}, 60_000);
+
+/** The event of an action that has really been done, as the relay sends it. */
+async function eventOf(type: EventType, action: (id: string) => Promise<unknown>) {
+  executor = staff();
+  await action(await h.complaint(service, resident()));
+  const events: { readonly type: string }[] = [];
+  await outboxStore(service.service.pool, h.clock).publishBatch(1_000, (event) => {
+    events.push(event);
+    return Promise.resolve();
+  });
+  const found = events.findLast((event) => event.type === type);
+  if (!found) throw new Error('No event was stored');
+  return found;
+}
+
+test('stage1-emails NOT-01 NOT-02 NOT-03: complaint-service publishes the agreed events', async () => {
+  const file = '../../../../pacts/notification-service-complaint-service-events.json';
+  await new MessageProviderPact({
+    provider: 'complaint-service-events',
+    pactUrls: [fileURLToPath(new URL(file, import.meta.url))],
+    messageProviders: {
+      'a submitted complaint': () => eventOf('complaint.created.v1', () => Promise.resolve()),
+      'a closed complaint': () =>
+        eventOf('complaint.closed.v1', (id) => h.closed(service, executor, id)),
+      'a rejected complaint': () =>
+        eventOf('complaint.rejected.v1', (id) =>
+          h.done(service, executor, id, 'reject', { reason: 'DUPLICATE', comment: 'x' }),
+        ),
+    },
+    stateHandlers: { 'complaints are handled': () => Promise.resolve() },
+    logLevel: 'warn',
+  }).verify();
+}, 60_000);

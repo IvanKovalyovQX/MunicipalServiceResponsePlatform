@@ -2,6 +2,7 @@ import {
   COMPLAINT_ACCOUNTS_QUEUE,
   COMPLAINT_MEDIA_QUEUE,
   COMPLAINT_STAFF_QUEUE,
+  NOTIFICATION_COMPLAINTS_QUEUE,
   type DomainEvent,
 } from '@msrp/contracts/events';
 import { readPublicKey, systemClock, type Clock } from '@msrp/service-kit';
@@ -9,6 +10,7 @@ import { EventConsumer, OutboxRelay } from '@msrp/service-kit/events';
 import { createComplaintApp } from './app.ts';
 import { syncCities } from './application/city-sync.ts';
 import { ComplaintReads } from './application/complaint-reads.ts';
+import { EmailReads } from './application/email-reads.ts';
 import { Moderation } from './application/moderation.ts';
 import {
   receiveAccountEvent,
@@ -29,6 +31,7 @@ import { HttpIdentity } from './infrastructure/http-identity.ts';
 import { HttpMedia } from './infrastructure/http-media.ts';
 import { outboxStore } from './infrastructure/outbox.ts';
 import { PostgresComplaintStore } from './infrastructure/postgres-complaint-store.ts';
+import { PostgresEmailStore } from './infrastructure/postgres-email-store.ts';
 import { PostgresModerationStore } from './infrastructure/postgres-moderation.ts';
 import { PostgresReopeningStore } from './infrastructure/postgres-reopening.ts';
 import { PostgresStaffActionStore } from './infrastructure/postgres-staff-actions.ts';
@@ -57,17 +60,20 @@ export async function buildComplaintService(settings: Settings, clock: Clock) {
     moderation: new Moderation(new PostgresModerationStore(pool), clock),
     staffReads: new StaffReads({ store: staffReadStore, media, catalog, identity }),
     staffActions: new StaffActions({ store: staffActionStore, catalog, media, clock }),
+    emailReads: new EmailReads(new PostgresEmailStore(pool)),
     store,
     access: {
       gatewayToken: settings.gatewayToken,
+      notificationToken: settings.notificationToken,
       assertionKey: readPublicKey(settings.assertionPublicKey),
       // Always real time: identity-service signs with it, whatever a test does to the other clock.
       clock: systemClock,
     },
   });
-  // Nobody listens to complaint events yet, so no queue is declared for them (spec 5.5).
   const relay = new OutboxRelay({
-    ...{ service: SERVICE, store: outboxStore(pool, clock), rabbitUrl, queues: [] },
+    ...{ service: SERVICE, store: outboxStore(pool, clock), rabbitUrl },
+    // Declared here too: events wait there for a notification-service that has not started yet.
+    queues: [NOTIFICATION_COMPLAINTS_QUEUE],
   });
   const receiveStaff = (event: DomainEvent) => receiveStaffEvent(event, staffActionStore, clock);
   // One each: a file event that keeps failing must not hold up a deleted or a blocked account.

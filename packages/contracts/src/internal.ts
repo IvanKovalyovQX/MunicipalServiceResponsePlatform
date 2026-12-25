@@ -22,6 +22,18 @@ export type MediaLinksList = Schemas['MediaLinksList'];
 export type SubmissionRules = Schemas['SubmissionRules'];
 export type StaffNamesRequest = Schemas['StaffNamesRequest'];
 export type StaffNames = Schemas['StaffNames'];
+export type ResidentContact = Schemas['ResidentContact'];
+export type ComplaintResult = Schemas['ComplaintResult'];
+export type ComplaintRecipients = Schemas['ComplaintRecipients'];
+export type ComplaintEmail = Schemas['ComplaintEmail'];
+
+/** Known to notification-service only, unlike `EmailTemplate`, which identity-service names. */
+export type ComplaintTemplate =
+  | 'complaint-received'
+  | 'complaint-closed-author'
+  | 'complaint-closed-subscriber'
+  | 'complaint-rejected-author'
+  | 'complaint-rejected-subscriber';
 
 /** The scanner of media-service reads no more than this, so no city can allow larger files. */
 export const FILE_CEILING_BYTES = 256 * 1024 * 1024;

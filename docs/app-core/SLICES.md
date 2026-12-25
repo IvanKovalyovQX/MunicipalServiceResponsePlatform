@@ -1,0 +1,63 @@
+# MSRP Slice Plan
+
+Stage 1 is built in steps. This file shows what is accepted and what is left. One slice = one `<slug>` = one pipeline run.
+
+## Rules
+
+1. Work on **one slice at a time**, from top to bottom. Start the next one only when the current one is accepted and committed.
+2. **Accepted steps are closed.** Do not re-analyse, re-review or refactor them. A defect found there later is a separate Fast-tier fix.
+3. A slice covers only its listed requirements. Anything else goes to `reviews/backlog.<slug>.md`.
+4. At most 12 acceptance criteria. If there are more, split the slice.
+5. Every slice needs: working behavior, tests at the planned layers, `uk` and `en` texts, permission checks for its endpoints.
+6. Help articles, visual snapshots, load tests and the manual screen reader check belong to the closing slices (8c and 9).
+
+Status: `todo` · `in progress` · `done`
+
+## Accepted (status reported on 2026-12-25)
+
+| Step | Covers | Status |
+|---|---|---|
+| 1 | Sign-in for residents and staff | done |
+| 2 | Map objects and search | done |
+| 3 | Categories, units and routing | done |
+| 4 | Photos and videos | done |
+| 5 | Complaints and resident screens | done |
+| 6a | Staff queue and everyday work | done |
+
+Requirements expected in these steps: AUTH-01, AUTH-02, AUTH-03, AUTH-04, AUTH-05, AUTH-06, ROLE-01, ROLE-02, ROLE-03, ROLE-04, STF-01, STF-02, STF-03, STF-04, STF-05, STF-08, MAP-01, MAP-02, MAP-03, MAP-04, MAP-05, MAP-06, MAP-07, MAP-08, MAP-09, LIF-01, LIF-02, LIF-03, LIF-04, LIF-05, LIF-06, LIF-07, LIF-08, LIF-10, CMP-01, CMP-02, CMP-03, CMP-04, CMP-07, CMP-08, CMP-09, HIS-01, HIS-02, HIS-03, HIS-04, HIS-05, HIS-06, HIS-07, PRV-01, PRV-02, PRV-05, PRT-01, PRT-02, PRT-03, PRT-04.
+
+This list is an expectation, not a check. Compare it **once** with the traceability files of steps 1–6a (documents only, no new test runs). Put anything missing into the "Gaps" table below.
+
+## Left in stage 1
+
+| Slice | Result the user can see | Requirements | Status |
+|---|---|---|---|
+| 6b | Moderation, reopening, small resident items | PRV-03, PRV-04, PRV-06, PRV-07, LIF-09, CMP-05, CMP-06, CMP-10 | done |
+| 7a | Emails: received, closed with a link to the evidence, rejected, access decision | NOT-01, NOT-02, NOT-03, NOT-05, NOT-06, NOT-07, NOT-08 | done |
+| 7b | 14-day deadline: overdue complaints become a priority; reopening restarts it | SLA-01, SLA-02, SLA-03, SLA-04 | todo |
+| 8a | Admin manages categories, departments and routes | ADM-06, ADM-07 | todo |
+| 8b | Admin changes the deadline and limits; blocks a staff member | ADM-08 (all except email templates), SLA-05, STF-06 | todo |
+| 8c | Help section for the portal and admin panel | DOC-01, DOC-02, DOC-03, DOC-04, DOC-05 | todo |
+| 9 | Stage check: speed, screens, accessibility, recovery | NFR-01, NFR-02, NFR-03, NFR-04, NFR-05, NFR-06, NFR-07 | todo |
+
+If the approved acceptance criteria of 6b differ from this table, the approved criteria win.
+
+6b was accepted on 2026-12-25 (commit `475f306`) with the open checks listed in `reviews/human-review.stage1-moderation.md`. Its approved criteria do not cite CMP-05, CMP-10 or PRV-03: the first two were accepted in step 5 (AC-26 to AC-28, AC-39, AC-69), PRV-03 in step 6a (AC-11).
+
+7a was accepted on 2026-12-26. Open remarks: `reviews/backlog.stage1-emails.md`.
+
+## Gaps found in accepted steps
+
+| Requirement | What is missing | Goes to slice |
+|---|---|---|
+| PRT-04 | Not cited by any criterion, so no traceability file maps it to a test. The specification of 6a lists it, and related behaviour is tested under HIS-02, HIS-04, HIS-06 and HIS-07 (6a: AC-25, AC-28) | 9 (proposed) |
+| CMP-03 | Traced, partly verified: HEIC photos, HDR video and turned shots of a real phone were not looked at by a person (step 4, AC-15) | 9 (proposed) |
+| AUTH-01 | Traced, partly verified: never tried with the real Google sign-in | 9 (proposed) |
+| STF-04, STF-05 | Traced, partly verified: never tried with a real authenticator app | 9 (proposed) |
+
+Compared on 2026-12-25 with the traceability files and the "Not verified" lists of steps 1 to 6a, documents only, no test runs. The other expected requirements are each cited by at least one criterion. Real screen reader, Safari, Firefox and phone checks are already part of slice 9.
+
+## Later stages (cut into slices when stage 1 is accepted)
+
+- **Stage 2:** ANL-01, ANL-02, ANL-03, ANL-04, ANL-05, ANL-06, ANL-07, ANL-08, NOT-04, LIF-11.
+- **Stage 3:** ADM-01, ADM-02, ADM-03, ADM-04, ADM-05, ADM-08 (email templates), ADM-09, ADM-10, ADM-11, STF-07.

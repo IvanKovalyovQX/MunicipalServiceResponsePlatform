@@ -9,6 +9,7 @@ import {
   SUBMISSIONS,
 } from './api/complaints.controller.ts';
 import { COMPLAINT_STORE, HealthController } from './api/health.controller.ts';
+import { EMAIL_READS, InternalController } from './api/internal.controller.ts';
 import { MODERATION, ModerationController } from './api/moderation.controller.ts';
 import {
   STAFF_ACTIONS,
@@ -17,6 +18,7 @@ import {
 } from './api/staff-complaints.controller.ts';
 import type { ComplaintReads } from './application/complaint-reads.ts';
 import type { ComplaintStore } from './application/complaint-store.ts';
+import type { EmailReads } from './application/email-reads.ts';
 import type { Moderation } from './application/moderation.ts';
 import type { Reopening } from './application/reopening.ts';
 import type { StaffActions } from './application/staff-actions.ts';
@@ -33,6 +35,7 @@ export interface ComplaintAppOptions {
   readonly moderation: Moderation;
   readonly staffReads: StaffReads;
   readonly staffActions: StaffActions;
+  readonly emailReads: EmailReads;
   readonly store: ComplaintStore;
   readonly access: AccessOptions;
 }
@@ -45,6 +48,7 @@ export async function createComplaintApp(options: ComplaintAppOptions): Promise<
         ComplaintsController,
         StaffComplaintsController,
         ModerationController,
+        InternalController,
         HealthController,
       ],
       providers: [
@@ -54,6 +58,7 @@ export async function createComplaintApp(options: ComplaintAppOptions): Promise<
         { provide: MODERATION, useValue: options.moderation },
         { provide: STAFF_READS, useValue: options.staffReads },
         { provide: STAFF_ACTIONS, useValue: options.staffActions },
+        { provide: EMAIL_READS, useValue: options.emailReads },
         { provide: COMPLAINT_STORE, useValue: options.store },
       ],
     },

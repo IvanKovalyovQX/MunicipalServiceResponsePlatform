@@ -1,6 +1,7 @@
 import type { ReopenComplaint, SubmitComplaint } from '@msrp/contracts';
 import { isUuid } from '@msrp/service-kit';
 import type { ListRequest } from '../application/complaint-reads.ts';
+import type { ReportedResult } from '../application/email-reads.ts';
 import { badRequest, invalid } from '../application/problems.ts';
 import { commentProblem } from '../domain/comment.ts';
 import { descriptionProblem } from '../domain/submit.ts';
@@ -113,4 +114,19 @@ export function readList<const Name extends string>(
     ids[name] = value.toLowerCase();
   }
   return { page, ids: ids };
+}
+
+/** Which result of a complaint an email is about. */
+export function readResult(query: RawQuery): ReportedResult {
+  const { event, resolutionNo, ...rest } = query;
+  if (Object.keys(rest).length > 0) throw badRequest('Unknown query parameter');
+  if (event === 'closed') {
+    if (typeof resolutionNo !== 'string' || !/^[1-9]\d{0,8}$/.test(resolutionNo)) {
+      throw invalid('resolutionNo');
+    }
+    return { event, resolutionNo: Number(resolutionNo) };
+  }
+  if (resolutionNo !== undefined) throw invalid('resolutionNo');
+  if (event !== 'received' && event !== 'rejected') throw invalid('event');
+  return { event };
 }
