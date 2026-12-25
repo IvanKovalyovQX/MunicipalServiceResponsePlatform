@@ -1,0 +1,67 @@
+import type {
+  Category,
+  City,
+  CityLimits,
+  District,
+  GeoObject,
+  RejectionReason,
+  StaffActionResult,
+  StaffComplaint,
+  StaffComplaintPage,
+  StaffFilterUnit,
+  UnattachedMedia,
+} from '@msrp/contracts';
+import type { FilesPort } from '@msrp/ui/complaints';
+import { ApiError } from '@msrp/ui/http';
+import type { ActionBodies } from '../api.ts';
+
+/** What the pages about complaints need from the server. */
+export interface ComplaintsPort extends FilesPort {
+  listCities: (signal?: AbortSignal) => Promise<City[]>;
+  listDistricts: (cityId: string, signal?: AbortSignal) => Promise<District[]>;
+  listCategories: (cityId: string, signal?: AbortSignal) => Promise<Category[]>;
+  listRejectionReasons: (cityId: string, signal?: AbortSignal) => Promise<RejectionReason[]>;
+  getLimits: (cityId: string, signal?: AbortSignal) => Promise<CityLimits>;
+  getObject: (id: string, signal?: AbortSignal) => Promise<GeoObject>;
+  listComplaints: (
+    filters: string,
+    cursor: string | null,
+    signal?: AbortSignal,
+  ) => Promise<StaffComplaintPage>;
+  listComplaintUnits: (cityId: string | null, signal?: AbortSignal) => Promise<StaffFilterUnit[]>;
+  getComplaint: (id: string, signal?: AbortSignal) => Promise<StaffComplaint>;
+  act: <A extends keyof ActionBodies>(
+    id: string,
+    action: A,
+    body: ActionBodies[A],
+  ) => Promise<StaffActionResult>;
+  listMedia: (signal?: AbortSignal) => Promise<UnattachedMedia[]>;
+  /** How long to ask about a file that is being processed. */
+  readonly giveUpMs?: number;
+}
+
+/** Every key has the person in it, because each sees something else. */
+export const keys = {
+  list: (staffId: string, query: string) => ['staff', 'complaints', staffId, 'list', query],
+  lists: (staffId: string) => ['staff', 'complaints', staffId, 'list'],
+  units: (staffId: string, cityId: string | null) => [
+    ...['staff', 'complaints', staffId, 'units'],
+    cityId,
+  ],
+  card: (staffId: string, id: string) => ['staff', 'complaints', staffId, 'card', id],
+  media: (staffId: string) => ['staff', 'complaints', staffId, 'media'],
+  cities: ['cities'],
+  districts: (cityId: string) => ['districts', cityId],
+  categories: (cityId: string) => ['categories', cityId],
+  reasons: (cityId: string) => ['rejection-reasons', cityId],
+  limits: (cityId: string) => ['limits', cityId],
+  object: (id: string) => ['object', id],
+};
+
+const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404;
+/** Districts and categories of a city that is switched off are not public: then there are none. */
+export const noneIfOff = <T>(answer: Promise<T[]>): Promise<T[]> =>
+  answer.catch((error: unknown) => {
+    if (isMissing(error)) return [];
+    throw error;
+  });

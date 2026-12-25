@@ -8,6 +8,16 @@ export interface AlertProps {
   readonly takeFocus?: boolean;
 }
 
+/**
+ * News for screen readers only. It is always on the page, because a region that appears together
+ * with its text may not be read out.
+ */
+export const Announcement = ({ children }: { children: ReactNode }) => (
+  <div role="status" className={styles.announcement}>
+    {children}
+  </div>
+);
+
 export function Alert({ kind, children, takeFocus = false }: AlertProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {

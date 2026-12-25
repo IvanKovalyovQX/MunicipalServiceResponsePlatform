@@ -1,7 +1,7 @@
 import { CITY_A } from '../fixtures/people.ts';
 import type { Method } from '../fixtures/visitor.ts';
 
-/** Transcribed from section 5.10 of the sign-in and 4.1 of the media and complaints specifications, not from the code. */
+/** Transcribed from section 5.10 of the sign-in and 4.1 of the media, complaints and queue specifications, not from the code. */
 export type Actor =
   'guest' | 'resident' | 'executor' | 'controller' | 'portalAdmin' | 'platformAdmin';
 export type Target =
@@ -14,7 +14,16 @@ export type Target =
   | 'other file'
   | 'new complaint'
   | 'own complaint'
-  | 'other complaint';
+  | 'other complaint'
+  | WorkTarget;
+/** Complaints as the executor of the matrix sees them (stage1-queue 4.1). */
+export type WorkTarget =
+  | 'waiting work'
+  | 'own work'
+  | 'work of a colleague'
+  | 'work of another unit'
+  | 'work of another city'
+  | 'unknown work';
 
 /** `ok`: not refused for lack of permission. `TOKEN_INVALID`: only a challenge cookie opens it. */
 export type Verdict = 'ok' | 401 | 403 | 404 | 'TOKEN_INVALID';
@@ -54,6 +63,34 @@ const OF_AUTHOR = {
   'own complaint': RESIDENT.any,
   'other complaint': { ...RESIDENT.any, resident: 404 as const },
 };
+const READERS: Row = { ...STAFF.any };
+const NOBODY: Row = { ...READERS, executor: 404, controller: 404, portalAdmin: 404 };
+const NOT_FOUND: Row = { ...NOBODY, platformAdmin: 404 };
+const OF_CARD = {
+  ...{ 'waiting work': READERS, 'own work': READERS, 'work of a colleague': READERS },
+  'work of another unit': { ...READERS, executor: 404 as const },
+  ...{ 'work of another city': NOBODY, 'unknown work': NOT_FOUND },
+};
+const HIDDEN_FROM_EXECUTOR: Row = { ...refused, executor: 404 };
+/** Take and resolve: executors only. */
+const HIDDEN_WORK = {
+  'work of another unit': HIDDEN_FROM_EXECUTOR,
+  'work of another city': HIDDEN_FROM_EXECUTOR,
+  'unknown work': HIDDEN_FROM_EXECUTOR,
+};
+/** Release, transfer and reject: also portal admins, in their whole city. */
+const ADMIN: Row = { ...refused, portalAdmin: 'ok' };
+const WITH_ADMIN: Row = { ...ADMIN, executor: 'ok' };
+const HIDDEN_FROM_BOTH: Row = { ...HIDDEN_FROM_EXECUTOR, portalAdmin: 404 };
+const HIDDEN_WORK_OF_CITY = {
+  'work of another city': HIDDEN_FROM_BOTH,
+  'unknown work': HIDDEN_FROM_BOTH,
+};
+const HIDDEN_FROM_EXECUTOR_ONLY: Row = { ...ADMIN, executor: 404 };
+const OF_BOTH = {
+  ...{ 'waiting work': WITH_ADMIN, 'own work': WITH_ADMIN, 'work of a colleague': ADMIN },
+  ...{ 'work of another unit': HIDDEN_FROM_EXECUTOR_ONLY, ...HIDDEN_WORK_OF_CITY },
+};
 const OF_ANYBODY = { 'other complaint': RESIDENT.any };
 
 export interface Operation {
@@ -76,6 +113,7 @@ export const MATRIX: readonly Operation[] = [
   op('GET /cities/{cityId}/units', PUBLIC),
   op('GET /cities/{cityId}/categories', PUBLIC),
   op('GET /cities/{cityId}/limits', PUBLIC, undefined, 200),
+  op('GET /cities/{cityId}/rejection-reasons', PUBLIC, undefined, 200),
   op('GET /objects/search', PUBLIC),
   op('GET /objects/{id}', PUBLIC),
   op('GET /objects/{id}/segments', PUBLIC),
@@ -125,6 +163,32 @@ export const MATRIX: readonly Operation[] = [
   op('GET /me/complaints', RESIDENT, undefined, 200),
   op('GET /me/complaints/{id}', OF_AUTHOR, undefined, 200),
   op('GET /me/similar-complaints', RESIDENT, undefined, 200),
+  op('GET /staff/complaints', STAFF, undefined, 200),
+  op('GET /staff/complaints/units', STAFF, undefined, 200),
+  op('GET /staff/complaints/{id}', OF_CARD, undefined, 200),
+  op('POST /staff/complaints/{id}/take', { 'waiting work': EXECUTOR, ...HIDDEN_WORK }, {}, 200),
+  op(
+    'POST /staff/complaints/{id}/release',
+    {
+      ...{ 'own work': WITH_ADMIN, 'work of a colleague': ADMIN, ...HIDDEN_WORK_OF_CITY },
+      'work of another unit': HIDDEN_FROM_EXECUTOR_ONLY,
+    },
+    { comment: 'Back to the queue' },
+    200,
+  ),
+  op('POST /staff/complaints/{id}/transfer', OF_BOTH, { comment: 'For others' }, 200),
+  op(
+    'POST /staff/complaints/{id}/reject',
+    OF_BOTH,
+    { reason: 'DUPLICATE', comment: 'Known already' },
+    200,
+  ),
+  op(
+    'POST /staff/complaints/{id}/close',
+    { 'own work': EXECUTOR, 'work of a colleague': refused, ...HIDDEN_WORK },
+    {},
+    200,
+  ),
   op('GET /media', RESIDENT, undefined, 200),
   op('GET /staff/media', { any: EXECUTOR }, undefined, 200),
   op('POST /media/uploads', RESIDENT, { kind: 'PHOTO', size: 1000, cityId: CITY_A }),

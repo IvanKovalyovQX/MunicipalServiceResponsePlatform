@@ -9,12 +9,13 @@ import type {
   UnattachedMedia,
 } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Actions, Alert, Button, Dialog } from '@msrp/ui';
+import { Actions, Alert, Button, Dialog, useFocusAfterWindow } from '@msrp/ui';
 import { Loaded, toLoadable, type Loadable } from '@msrp/ui/app';
 import {
   ComplaintForm,
   DiscardDialog,
   SimilarComplaints,
+  storeFile,
   type FilesPort,
 } from '@msrp/ui/complaints';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -33,9 +34,7 @@ import { correctedPath, mapPath, type MapLocation, type WindowOrigin } from './m
 import { drafts, type ReportDraft } from './report-draft.ts';
 import { isSignInPath, returnPathFrom, withReturnPath } from './return-path.ts';
 import { api, useSession, useSessionWatch } from './session.tsx';
-import { useFocusAfterWindow } from './window-focus.ts';
 import { submitPatiently } from './submit-patiently.ts';
-import { storeFile } from './upload.ts';
 
 /** What the form needs from the server. */
 export interface ReportPort extends FilesPort {

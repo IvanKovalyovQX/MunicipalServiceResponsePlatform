@@ -6,6 +6,7 @@ export type DomainErrorCode =
   | 'FORBIDDEN'
   | 'INVALID_TRANSITION'
   | 'MEDIA_LIMIT_EXCEEDED'
+  | 'NO_DEPARTMENT'
   | 'REOPEN_WINDOW_EXPIRED'
   | 'VALIDATION_FAILED'
   | 'VERSION_CONFLICT';
@@ -15,6 +16,8 @@ export class DomainError extends Error {
   constructor(
     readonly code: DomainErrorCode,
     readonly detail: string,
+    /** The part of the command that is wrong, when there is one. */
+    readonly field?: string,
   ) {
     super(`${code}: ${detail}`);
   }

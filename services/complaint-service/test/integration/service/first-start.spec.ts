@@ -1,8 +1,8 @@
-import { COMPLAINT_ACCOUNTS_QUEUE } from '@msrp/contracts/events';
+import { COMPLAINT_ACCOUNTS_QUEUE, COMPLAINT_STAFF_QUEUE } from '@msrp/contracts/events';
 import { declareQueues } from '@msrp/service-kit/events';
 import { photo } from 'media-service/test-files';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
-import { content, event, Harness, resident } from '../harness.ts';
+import { content, event, Harness, resident, staff } from '../harness.ts';
 
 let h: Harness;
 beforeAll(async () => {
@@ -30,4 +30,26 @@ test('AC-47 PRV-07, STF-06: messages from before the first start are applied aft
   await vi.waitUntil(async () => (await h.placesOf(r2)).length === 0, { timeout: 20_000 });
   expect((await instance.page(lost)).status).toBe(200);
   expect(await h.waiting('complaint.media')).toBe(0);
+});
+
+test('AC-47 STF-06 T-6: a block from before the first start waits, and is applied after it', async () => {
+  // The queue is made by the relay of identity-service, while this service is still an old one.
+  const h2 = await Harness.create();
+  try {
+    await declareQueues(await h2.channel(), [COMPLAINT_STAFF_QUEUE]);
+    const old = await h2.instance();
+    const ex1 = staff();
+    const id = await h2.taken(old, ex1);
+    const block = h2.access(ex1, { revision: 2, active: false });
+    await h2.publish(block);
+    const { name } = COMPLAINT_STAFF_QUEUE;
+    await vi.waitUntil(async () => (await h2.waiting(name)) === 1, { timeout: 10_000 });
+    expect((await h2.trace(id)).complaint.status).toBe('IN_PROGRESS');
+    await h2.running();
+    await vi.waitUntil(() => h2.isProcessed(block.eventId), { timeout: 20_000 });
+    expect((await h2.trace(id)).complaint.status).toBe('OPEN');
+    expect([await h2.waiting(name), await h2.waiting(`${name}.dlq`)]).toEqual([0, 0]);
+  } finally {
+    await h2.end();
+  }
 });

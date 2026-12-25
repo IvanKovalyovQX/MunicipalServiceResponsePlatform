@@ -15,6 +15,9 @@ import {
   Harness,
   O1,
   resident,
+  staff,
+  UNIT,
+  UNIT_E,
   type Actor,
   type Instance,
 } from '../integration/harness.ts';
@@ -34,8 +37,13 @@ interface Ids {
   readonly category: string;
   readonly file: string;
 }
-/** A new one for each interaction, so that no state is left over from the one before. */
+interface StaffIds extends Ids {
+  readonly target: string;
+  readonly district: string;
+}
+/** New ones for each interaction, so that no state is left over from the one before. */
 let caller = resident();
+let executor = staff();
 
 function prepare(parameters: unknown): Ids {
   const ids = parameters as Ids;
@@ -59,6 +67,22 @@ async function complaintOf(author: Actor, { complaint, object, category }: Ids) 
   ]);
 }
 
+/** A complaint in the unit of the executor, and a category of another unit. */
+async function waiting(parameters: unknown): Promise<StaffIds> {
+  const ids = parameters as StaffIds;
+  prepare(ids);
+  executor = staff();
+  const known = h.geo.objects.get(ids.object);
+  if (known) h.geo.objects.set(ids.object, { ...known, districtId: ids.district });
+  const name = { uk: 'Електрика', en: 'Electrical' };
+  h.catalog.categories.set(ids.target, { cityId: CITY_A, name, enabled: true });
+  h.catalog.districts.set(ids.district, { cityId: CITY_A, name });
+  h.catalog.route(ids.category, ids.district, UNIT);
+  h.catalog.route(ids.target, ids.district, UNIT_E);
+  await complaintOf(resident(), ids);
+  return ids;
+}
+
 test('complaint-service honours the api-gateway contract', { timeout: 60_000 }, async () => {
   const file = '../../../../pacts/api-gateway-complaint-service.json';
   // The log is append-only and refers to complaints, whose IDs are changed here.
@@ -75,7 +99,12 @@ test('complaint-service honours the api-gateway contract', { timeout: 60_000 }, 
       req.headers[SERVICE_TOKEN_HEADER] = GATEWAY_TOKEN;
       if (req.headers[ASSERTION_HEADER]) {
         req.headers[ASSERTION_HEADER] = signAssertion(
-          ...([caller, 'complaint-service', keys.privateKey, systemClock] as const),
+          ...([
+            req.path.includes('/staff/') ? executor : caller,
+            'complaint-service',
+            keys.privateKey,
+            systemClock,
+          ] as const),
         );
       }
       next();
@@ -90,6 +119,16 @@ test('complaint-service honours the api-gateway contract', { timeout: 60_000 }, 
       'a complaint of the resident exists': async (parameters) => {
         const ids = prepare(parameters);
         await complaintOf(caller, ids);
+      },
+      'a complaint waits in the unit of the executor': async (parameters) => {
+        await waiting(parameters);
+      },
+      'the executor works on a complaint and has a ready file': async (parameters) => {
+        const { complaint, file: wanted } = await waiting(parameters);
+        await h.done(service, executor, complaint, 'take');
+        await h.media.rows('DELETE FROM media WHERE id = $1', [wanted]);
+        const id = await h.photo(executor);
+        await h.media.rows('UPDATE media SET id = $2 WHERE id = $1', [id, wanted]);
       },
       'a complaint of somebody else exists': async (parameters) => {
         await complaintOf(resident(), prepare(parameters));

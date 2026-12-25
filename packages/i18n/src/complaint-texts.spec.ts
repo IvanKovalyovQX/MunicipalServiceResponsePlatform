@@ -1,34 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { resources } from './index.ts';
+import { resources, type Locale } from './index.ts';
 
-const spec = readFileSync(
-  new URL('../../../docs/specs/stage1-complaints/spec.md', import.meta.url),
-  'utf8',
-);
-const table = spec.slice(spec.indexOf('### 4.11'), spec.indexOf('Existing texts for close'));
-const approved = table
-  .split('\n')
-  .filter((line) => line.startsWith('| ') && !line.startsWith('| Use '))
-  .map((line) => line.slice(2, -2).split(' | '));
+/** The table of approved texts between two marks of a specification: use, English, Ukrainian. */
+function approvedTexts(slug: string, start: string, end: string): string[][] {
+  const url = new URL(`../../../docs/specs/${slug}/spec.md`, import.meta.url);
+  const spec = readFileSync(url, 'utf8');
+  return spec
+    .slice(spec.indexOf(start), spec.indexOf(end, spec.indexOf(start)))
+    .split('\n')
+    .filter((line) => line.startsWith('| ') && !line.startsWith('| Use '))
+    .map((line) => line.slice(2, -2).split(' | '));
+}
 
 function texts(value: object): string[] {
   return Object.values(value).flatMap((child: unknown) =>
     typeof child === 'string' ? [child] : texts(child as object),
   );
 }
-const used = {
-  en: [
-    ...texts(resources.en.translation.complaint),
-    ...texts(resources.en.translation.report),
-    resources.en.translation.account.deleteText,
-  ],
-  uk: [
-    ...texts(resources.uk.translation.complaint),
-    ...texts(resources.uk.translation.report),
-    resources.uk.translation.account.deleteText,
-  ],
-};
 
 /** A cell holds one text, or several with "; " between them. */
 const withoutTexts = (cell: string, known: readonly string[]) =>
@@ -37,13 +26,34 @@ const withoutTexts = (cell: string, known: readonly string[]) =>
     .reduce((rest, text) => rest.replaceAll(text, ''), cell)
     .replaceAll(/[;\s]/g, '');
 
-test('stage1-complaints AC-73 AC-72 NFR-01: the interface has exactly the approved texts', () => {
-  expect(approved.length).toBeGreaterThanOrEqual(50);
-  for (const [use, en = '', uk = ''] of approved) {
-    expect(withoutTexts(en, used.en), `${use} in English`).toBe('');
-    expect(withoutTexts(uk, used.uk), `${use} in Ukrainian`).toBe('');
+type Translation = (typeof resources)[Locale]['translation'];
+
+test.each([
+  {
+    name: 'stage1-complaints AC-73 AC-72 NFR-01',
+    rows: approvedTexts('stage1-complaints', '### 4.11', 'Existing texts for close'),
+    atLeast: 50,
+    used: ({ complaint, report, account }: Translation) => [
+      ...texts(complaint),
+      ...texts(report),
+      account.deleteText,
+    ],
+  },
+  {
+    name: 'stage1-queue AC-NFR-06 NFR-01',
+    rows: approvedTexts('stage1-queue', '### 4.10', '## 5.'),
+    atLeast: 25,
+    used: ({ queue }: Translation) => texts(queue),
+  },
+])('$name: the interface has exactly the approved texts', ({ rows, atLeast, used }) => {
+  const en = used(resources.en.translation);
+  const uk = used(resources.uk.translation);
+  expect(rows.length).toBeGreaterThanOrEqual(atLeast);
+  for (const [use, english = '', ukrainian = ''] of rows) {
+    expect(withoutTexts(english, en), `${use} in English`).toBe('');
+    expect(withoutTexts(ukrainian, uk), `${use} in Ukrainian`).toBe('');
   }
-  const cells = (column: 1 | 2) => approved.map((row) => row[column]).join('\n');
-  expect(used.en.filter((text) => !cells(1).includes(text))).toEqual([]);
-  expect(used.uk.filter((text) => !cells(2).includes(text))).toEqual([]);
+  const cells = (column: 1 | 2) => rows.map((row) => row[column]).join('\n');
+  expect(en.filter((text) => !cells(1).includes(text))).toEqual([]);
+  expect(uk.filter((text) => !cells(2).includes(text))).toEqual([]);
 });

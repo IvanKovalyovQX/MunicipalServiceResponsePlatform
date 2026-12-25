@@ -7,7 +7,7 @@ export interface SessionWarningDialogProps {
   /** `idle`: the session can be extended. `final`: it cannot. */
   readonly kind: 'idle' | 'final';
   readonly minutes: number;
-  /** An unfinished decision stays in this tab after the session ends. */
+  /** Unfinished work stays in this tab after the session ends. */
   readonly hasWork: boolean;
   /** Rejects if the session was not extended. */
   readonly onStay: () => Promise<void>;

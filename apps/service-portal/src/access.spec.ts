@@ -1,17 +1,22 @@
 import { expect, test } from 'vitest';
-import { canOpen, grantableRoles, menuFor, toPortalPath } from './access.ts';
+import { canOpen, grantableRoles, menuFor, PORTAL_PATHS, toPortalPath } from './access.ts';
 
+const CARD = '00000000-0000-4000-8000-00000000000a';
+const LISTS = ['/complaints', '/complaints/unrouted'] as const;
 test.each([
-  ['EXECUTOR', ['/']],
-  ['CONTROLLER', ['/']],
-  ['PORTAL_ADMIN', ['/', '/requests', '/staff']],
-  ['PLATFORM_ADMIN', ['/', '/requests', '/staff']],
-] as const)('AC-63 ROLE-01: %s sees and opens only its sections', (role, paths) => {
-  expect(menuFor(role)).toEqual(paths);
-  for (const path of ['/', '/requests', '/staff'] as const) {
-    expect(canOpen(role, path)).toBe((paths as readonly string[]).includes(path));
-  }
-});
+  ['EXECUTOR', ['/', '/complaints']],
+  ['CONTROLLER', ['/', ...LISTS]],
+  ['PORTAL_ADMIN', ['/', ...LISTS, '/requests', '/staff']],
+  ['PLATFORM_ADMIN', ['/', ...LISTS, '/requests', '/staff']],
+] as const)(
+  'stage1-sign-in AC-63, stage1-queue AC-48 ROLE-01: %s sees and opens only its sections',
+  (role, paths) => {
+    expect(menuFor(role)).toEqual(paths);
+    for (const path of PORTAL_PATHS) {
+      expect(canOpen(role, path)).toBe((paths as readonly string[]).includes(path));
+    }
+  },
+);
 
 test.each([
   ['EXECUTOR', []],
@@ -25,6 +30,15 @@ test.each([
 test.each([
   ['/requests', '/requests'],
   ['/staff', '/staff'],
+  ['/staff?x=1', '/staff'],
+  ['/complaints?status=OPEN&mine=true', '/complaints?status=OPEN&mine=true'],
+  ['/complaints/unrouted?from=2026-12-01', '/complaints/unrouted?from=2026-12-01'],
+  [`/complaints/${CARD}`, `/complaints/${CARD}`],
+  [`/complaints/${CARD}?x=1`, `/complaints/${CARD}`],
+  ['/complaints/other', '/'],
+  [`/complaints/${CARD}/take`, '/'],
+  ['/complaints/../2fa', '/'],
+  ['https://evil.example/complaints', '/'],
   [null, '/'],
   ['/2fa', '/'],
   ['//evil.example', '/'],

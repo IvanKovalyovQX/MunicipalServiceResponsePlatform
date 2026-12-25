@@ -1,17 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import type { DomainEvent, EventData } from '@msrp/contracts/events';
+import type { DomainEvent } from '@msrp/contracts/events';
 import type { Clock } from '@msrp/service-kit';
 import type { OutboxStore } from '@msrp/service-kit/events';
 import type pg from 'pg';
 import { inTransaction } from './database.ts';
 
-type ComplaintEvent = 'complaint.created.v1';
-
 /** In the transaction of the change that the event is about. */
-export async function addEvent<Type extends ComplaintEvent>(
+export async function addEvent(
   client: pg.PoolClient,
-  type: Type,
-  data: EventData[Type],
+  { type, data }: Pick<DomainEvent, 'type' | 'data'>,
   correlationId: string,
   now: Date,
 ): Promise<void> {

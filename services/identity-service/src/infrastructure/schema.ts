@@ -35,6 +35,8 @@ export const staff = pgTable('staff', {
   totpEnrolledAt: time('totp_enrolled_at'),
   totpLastStep: bigint('totp_last_step', { mode: 'number' }),
   createdAt: time('created_at').notNull(),
+  /** Grows with every change of the access: blocking, unblocking, role, city or units. */
+  revision: integer('revision').notNull().default(1),
 });
 
 export const staffRole = pgTable('staff_role', {

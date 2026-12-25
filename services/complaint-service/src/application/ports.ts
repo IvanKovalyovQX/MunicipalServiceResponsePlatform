@@ -1,13 +1,15 @@
 import type { GeoObject } from '@msrp/contracts';
-import type { MediaFacts, MediaLinks, SubmissionRules } from '@msrp/contracts/internal';
+import type { CityUnit, MediaFacts, MediaLinks, SubmissionRules } from '@msrp/contracts/internal';
 
-export type Dependency = 'geo' | 'catalog' | 'media';
+export type Dependency = 'geo' | 'catalog' | 'media' | 'identity';
 
 /** Another service did not answer in time, or not with an answer that it may give. */
 export class OutageError extends Error {
   constructor(
     readonly dependency: Dependency,
     override readonly cause?: unknown,
+    /** It did answer, but with this status. */
+    readonly status?: number,
   ) {
     super(`${dependency} is unavailable`);
   }
@@ -30,10 +32,23 @@ export interface Catalog {
     route: { readonly cityId: string; readonly categoryId: string; readonly districtId: string },
     limitMs: number,
   ): Promise<SubmissionRules>;
+  /** Every unit, also inactive ones. Null for a city that the catalog does not know. */
+  units(cityId: string, limitMs: number): Promise<CityUnit[] | null>;
 }
 
+export interface Identity {
+  /** Names by ID, without those that are not known. */
+  staffNames(ids: readonly string[], limitMs: number): Promise<ReadonlyMap<string, string>>;
+}
+
+/** What files are attached to: a complaint, or one closing of it. */
+export type Attachment =
+  | { readonly complaintId: string; readonly purpose: 'REPORT' }
+  | { readonly complaintId: string; readonly purpose: 'EVIDENCE'; readonly resolutionNo: number };
+
 export interface AttachWish {
-  readonly complaintId: string;
+  /** Reports are files of residents, evidence is of staff. */
+  readonly attachment: Attachment;
   readonly ownerId: string;
   readonly cityId: string;
   readonly mediaIds: readonly string[];
@@ -45,10 +60,10 @@ export interface AttachRefusal {
 
 export interface Media {
   facts(ids: readonly string[], limitMs: number): Promise<MediaFacts[]>;
-  /** All files or none. Repeating it for the same complaint changes nothing. */
+  /** All files or none. Repeating it for the same attachment changes nothing. */
   attach(wish: AttachWish, limitMs: number): Promise<MediaFacts[] | AttachRefusal>;
-  /** Files that are not attached to this complaint are left alone. */
-  release(complaintId: string, ids: readonly string[], limitMs: number): Promise<void>;
+  /** Files that are not attached exactly like this are left alone. */
+  release(attachment: Attachment, ids: readonly string[], limitMs: number): Promise<void>;
   links(complaintId: string, ids: readonly string[], limitMs: number): Promise<MediaLinks[]>;
 }
 

@@ -1,25 +1,49 @@
 import { describe, expect, test } from 'vitest';
 import type { Actor, Complaint, ComplaintStatus, MediaFile } from './complaint.ts';
-import { at, AUTHOR, complaint, EXECUTOR, file, NOW, seconds, SETTINGS } from './fixtures.ts';
+import {
+  at,
+  AUTHOR,
+  complaint,
+  EXECUTOR,
+  file,
+  NOW,
+  PORTAL_ADMIN,
+  ROAD,
+  seconds,
+  SETTINGS,
+  SNAPSHOT,
+} from './fixtures.ts';
 import { addHours } from './settings.ts';
 import { markOverdue, transition, type Action, type Command } from './transitions.ts';
 
+type Transfer = Extract<Command, { action: 'transfer' }>;
+const LIGHT = { uk: 'Освітлення', en: 'Lighting' };
+const EAST = { uk: 'Східний район', en: 'East District' };
+const TRANSFER: Transfer = {
+  action: 'transfer',
+  category: { id: 'category-2', name: LIGHT, isEnabled: true },
+  district: { id: 'district', name: SNAPSHOT.districtName },
+  fromDistrictName: SNAPSHOT.districtName,
+  unitId: 'unit-2',
+  comment: ' Wrong department ',
+};
+const SAME_CATEGORY = { id: 'category', name: ROAD, isEnabled: true };
 const COMMANDS: Record<Action, Command> = {
   take: { action: 'take' },
   release: { action: 'release' },
-  transfer: {
-    action: 'transfer',
-    categoryId: 'category-2',
-    districtId: 'district',
-    unitId: 'unit-2',
-    comment: 'Wrong department',
-  },
+  return: { action: 'return', comment: 'On holiday' },
+  transfer: TRANSFER,
   reject: { action: 'reject', reason: 'SPAM', comment: 'Advertising' },
   close: { action: 'close', evidence: [file()] },
   reopen: { action: 'reopen', reason: 'Broken again' },
 };
-const STAFF_B: Actor = { type: 'STAFF', id: 'other' };
+const STAFF_B: Actor = { ...EXECUTOR, id: 'other' };
+const CONTROLLER: Actor = { ...EXECUTOR, role: 'CONTROLLER' };
+const PLATFORM_ADMIN: Actor = { ...EXECUTOR, role: 'PLATFORM_ADMIN' };
 const SYSTEM: Actor = { type: 'SYSTEM' };
+
+/** Everything else is done by an executor. */
+const DOERS: Partial<Record<Action, Actor>> = { reopen: AUTHOR, return: PORTAL_ADMIN };
 
 interface Options {
   actor?: Actor;
@@ -27,7 +51,7 @@ interface Options {
   expectedVersion?: number;
 }
 function run(from: Complaint, command: Command, options: Options = {}) {
-  const actor = options.actor ?? (command.action === 'reopen' ? AUTHOR : EXECUTOR);
+  const actor = options.actor ?? DOERS[command.action] ?? EXECUTOR;
   return transition(from, command, {
     actor,
     expectedVersion: options.expectedVersion ?? from.version,
@@ -36,11 +60,22 @@ function run(from: Complaint, command: Command, options: Options = {}) {
   });
 }
 
+const NOTHING: Record<Action, '-'> = {
+  take: '-',
+  release: '-',
+  return: '-',
+  transfer: '-',
+  reject: '-',
+  close: '-',
+  reopen: '-',
+};
+
 /** The table from TESTING.md. A dash is a forbidden transition. */
 const TABLE: Record<ComplaintStatus, Record<Action, ComplaintStatus | '-'>> = {
   OPEN: {
     take: 'IN_PROGRESS',
     release: '-',
+    return: '-',
     transfer: 'OPEN',
     reject: 'REJECTED',
     close: '-',
@@ -49,13 +84,14 @@ const TABLE: Record<ComplaintStatus, Record<Action, ComplaintStatus | '-'>> = {
   IN_PROGRESS: {
     take: '-',
     release: 'OPEN',
+    return: 'OPEN',
     transfer: 'OPEN',
     reject: 'REJECTED',
     close: 'CLOSED',
     reopen: '-',
   },
-  CLOSED: { take: '-', release: '-', transfer: '-', reject: '-', close: '-', reopen: 'OPEN' },
-  REJECTED: { take: '-', release: '-', transfer: '-', reject: '-', close: '-', reopen: '-' },
+  CLOSED: { ...NOTHING, reopen: 'OPEN' },
+  REJECTED: NOTHING,
 };
 const cases = Object.entries(TABLE).flatMap(([from, actions]) =>
   Object.entries(actions).map(([action, to]) => ({
@@ -76,15 +112,26 @@ describe('LIF: status transitions', () => {
     expect(after).toMatchObject({ status: to, version: before.version + 1 });
     // LIF-10: who, when and what changed.
     expect(log).toMatchObject({ action, fromStatus: from, toStatus: to, createdAt: NOW });
-    // PRV-07: a resident is never named.
-    expect(log.actor).toEqual(action === 'reopen' ? { type: 'RESIDENT' } : EXECUTOR);
+    // PRV-07: a resident is never named. Of staff only the ID is kept.
+    const { id } = action === 'return' ? PORTAL_ADMIN : EXECUTOR;
+    expect(log.actor).toEqual(action === 'reopen' ? { type: 'RESIDENT' } : { type: 'STAFF', id });
+    expect(log.payload.version).toBe(after.version);
   });
 });
 
 describe('taking and releasing', () => {
-  test('LIF-03: the executor becomes the assignee', () => {
-    expect(run(complaint('OPEN'), COMMANDS.take).complaint.assigneeId).toBe('executor');
+  test('LIF-03, STF-06: the executor becomes the assignee, with the access of that moment', () => {
+    const actor = { ...EXECUTOR, revision: 7 };
+    const { complaint: taken } = run(complaint('OPEN'), COMMANDS.take, { actor });
+    expect(taken).toMatchObject({ assigneeId: 'executor', assigneeRevision: 7 });
   });
+
+  test.each([PORTAL_ADMIN, CONTROLLER, PLATFORM_ADMIN, SYSTEM])(
+    'ROLE-01: only an executor can take: %o',
+    (actor) => {
+      expect(() => run(complaint('OPEN'), COMMANDS.take, { actor })).toThrow('FORBIDDEN');
+    },
+  );
 
   test('LIF-04: the second executor with the same version gets a conflict', () => {
     const open = complaint('OPEN');
@@ -99,17 +146,44 @@ describe('taking and releasing', () => {
 
   test('STF-06: the system can release a complaint, but another executor cannot', () => {
     const taken = complaint('IN_PROGRESS');
-    expect(run(taken, COMMANDS.release, { actor: SYSTEM }).complaint.assigneeId).toBeNull();
+    const command: Command = { action: 'release', cause: 'BLOCKED' };
+    const { complaint: released, log } = run(taken, command, { actor: SYSTEM });
+    expect(released).toMatchObject({ assigneeId: null, assigneeRevision: null });
+    expect(log).toMatchObject({ actor: SYSTEM, payload: { cause: 'BLOCKED' } });
     expect(() => run(taken, COMMANDS.release, { actor: STAFF_B })).toThrow('FORBIDDEN');
   });
+
+  test.each([
+    [' Not mine ', 'Not mine'],
+    ['  ', null],
+    [undefined, null],
+  ])('LIF-10: a release with the comment %j is logged with %j', (comment, kept) => {
+    const command: Command = { action: 'release', ...(comment !== undefined && { comment }) };
+    expect(run(complaint('IN_PROGRESS'), command).log.payload).toMatchObject({ comment: kept });
+  });
+
+  test('AC-18, STF-06: a portal admin returns a complaint, and has to say why', () => {
+    const taken = complaint('IN_PROGRESS');
+    const { complaint: returned, log } = run(taken, COMMANDS.return);
+    expect(returned).toMatchObject({ assigneeId: null, assigneeRevision: null });
+    expect(log.payload).toMatchObject({ assigneeId: 'executor', comment: 'On holiday' });
+    expect(() => run(taken, { action: 'return', comment: ' ' })).toThrow('VALIDATION_FAILED');
+    for (const actor of [EXECUTOR, CONTROLLER, PLATFORM_ADMIN, SYSTEM, AUTHOR]) {
+      expect(() => run(taken, COMMANDS.return, { actor })).toThrow('FORBIDDEN');
+    }
+  });
 });
+
+const UPLOADING = file({ id: 'b', status: 'UPLOADING' });
+const PROCESSING = file({ id: 'b', status: 'PROCESSING' });
+const FAILED = file({ id: 'b', status: 'FAILED' });
 
 describe('closing', () => {
   const close = (evidence: MediaFile[], actor: Actor = EXECUTOR) =>
     run(complaint('IN_PROGRESS'), { action: 'close', evidence }, { actor });
 
   test('LIF-05: closes with processed evidence', () => {
-    const { complaint: closed, log } = close([file({ id: 'a' }), file({ status: 'PROCESSING' })]);
+    const { complaint: closed, log } = close([file({ id: 'a' }), file()]);
     expect(closed).toMatchObject({ closedAt: NOW, resolutionNo: 1 });
     expect(log.payload).toMatchObject({ resolutionNo: 1, evidenceMediaIds: ['a', 'media'] });
   });
@@ -128,6 +202,10 @@ describe('closing', () => {
     { name: 'an uploading file', evidence: [file({ status: 'UPLOADING' })] },
     { name: 'an unprocessed file', evidence: [file({ status: 'PROCESSING' })] },
     { name: 'a corrupted file', evidence: [file({ status: 'FAILED' })] },
+    // T-2: an unfinished file can still fail, and would then prove nothing.
+    { name: 'an uploading file beside a ready one', evidence: [file(), UPLOADING] },
+    { name: 'an unprocessed file beside a ready one', evidence: [file(), PROCESSING] },
+    { name: 'a corrupted file beside a ready one', evidence: [file(), FAILED] },
   ])('LIF-06: refuses to close with $name', ({ evidence }) => {
     expect(() => close(evidence)).toThrow('EVIDENCE_REQUIRED');
   });
@@ -136,9 +214,12 @@ describe('closing', () => {
     expect(() => close([file(), file({ ownerId: 'other' })])).toThrow('FORBIDDEN');
   });
 
-  test.each([STAFF_B, AUTHOR, SYSTEM])('LIF-05: only the assignee can close: %o', (actor) => {
-    expect(() => close([file()], actor)).toThrow('FORBIDDEN');
-  });
+  test.each([STAFF_B, PORTAL_ADMIN, AUTHOR, SYSTEM])(
+    'LIF-05: only the assignee can close: %o',
+    (actor) => {
+      expect(() => close([file()], actor)).toThrow('FORBIDDEN');
+    },
+  );
 
   test('LIF-05: evidence has the same file limits as a complaint', () => {
     expect(() => close(Array<MediaFile>(6).fill(file()))).toThrow('MEDIA_LIMIT_EXCEEDED');
@@ -155,7 +236,7 @@ describe('transferring and rejecting', () => {
       name: { uk: 'Дублікат', en: 'Duplicate' },
       comment: 'Same as another',
     });
-    expect(log.payload).toEqual({ reason: 'DUPLICATE', comment: 'Same as another' });
+    expect(log.payload).toEqual({ reason: 'DUPLICATE', comment: 'Same as another', version: 4 });
   });
 
   test('LIF-08: a transfer changes the unit and keeps the deadline and priority', () => {
@@ -163,51 +244,81 @@ describe('transferring and rejecting', () => {
     const { complaint: after, log } = run(before, COMMANDS.transfer, { now: addHours(NOW, 48) });
     expect(after).toMatchObject({
       categoryId: 'category-2',
+      categoryName: LIGHT,
       unitId: 'unit-2',
       assigneeId: null,
+      assigneeRevision: null,
       isPriority: true,
       dueAt: before.dueAt,
       slaStartedAt: before.slaStartedAt,
     });
-    expect(log.payload).toMatchObject({ from: { unitId: 'unit' }, to: { unitId: 'unit-2' } });
-  });
-
-  test('LIF-08: a new district alone is enough', () => {
-    const command: Command = {
-      ...COMMANDS.transfer,
-      action: 'transfer',
-      categoryId: 'category',
-      districtId: 'district-2',
-      unitId: null,
-      comment: 'Other district',
-    };
-    expect(run(complaint('OPEN'), command).complaint).toMatchObject({
-      districtId: 'district-2',
-      unitId: null,
+    const districtName = SNAPSHOT.districtName;
+    expect(log.payload).toEqual({
+      from: {
+        ...{ categoryId: 'category', categoryName: ROAD, unitId: 'unit' },
+        ...{ districtId: 'district', districtName },
+      },
+      to: {
+        ...{ categoryId: 'category-2', categoryName: LIGHT, unitId: 'unit-2' },
+        ...{ districtId: 'district', districtName },
+      },
+      comment: 'Wrong department',
+      version: 4,
     });
   });
+
+  test('LIF-08: a new district alone is enough, also in a category that was disabled since', () => {
+    const command: Transfer = {
+      ...TRANSFER,
+      category: { ...SAME_CATEGORY, isEnabled: false },
+      district: { id: 'district-2', name: EAST },
+    };
+    expect(run(complaint('OPEN'), command).complaint).toMatchObject({
+      ...{ categoryId: 'category', districtId: 'district-2', unitId: 'unit-2' },
+      // The object did not move.
+      objectSnapshot: SNAPSHOT,
+    });
+  });
+
+  test('AC-24, LIF-02, LIF-08: an unrouted complaint is sent on as it is once it has a unit', () => {
+    const unrouted = complaint('OPEN', { unitId: null });
+    const command: Transfer = { ...TRANSFER, category: SAME_CATEGORY };
+    const { complaint: sent } = run(unrouted, command, { actor: PORTAL_ADMIN });
+    expect(sent).toMatchObject({ categoryId: 'category', unitId: 'unit-2', status: 'OPEN' });
+    const nowhere = { ...command, unitId: null };
+    expect(() => run(unrouted, nowhere, { actor: PORTAL_ADMIN })).toThrow('NO_DEPARTMENT');
+  });
+
+  test('LIF-08: never into a disabled category or to a place without a unit', () => {
+    const disabled = { ...TRANSFER, category: { ...TRANSFER.category, isEnabled: false } };
+    expect(() => run(complaint('OPEN'), disabled)).toThrow('CATEGORY_DISABLED');
+    const nowhere = { ...TRANSFER, unitId: null };
+    expect(() => run(complaint('OPEN'), nowhere)).toThrow('NO_DEPARTMENT');
+  });
+
+  test.each([COMMANDS.transfer, COMMANDS.reject])(
+    'ROLE-05: who can $action a waiting complaint and one in progress',
+    (command) => {
+      for (const actor of [EXECUTOR, STAFF_B, PORTAL_ADMIN]) {
+        expect(run(complaint('OPEN'), command, { actor }).complaint.version).toBe(4);
+      }
+      for (const actor of [EXECUTOR, PORTAL_ADMIN]) {
+        expect(run(complaint('IN_PROGRESS'), command, { actor }).complaint.version).toBe(4);
+      }
+      const colleague = { actor: STAFF_B };
+      expect(() => run(complaint('IN_PROGRESS'), command, colleague)).toThrow('FORBIDDEN');
+      for (const actor of [CONTROLLER, PLATFORM_ADMIN, SYSTEM]) {
+        expect(() => run(complaint('OPEN'), command, { actor })).toThrow('FORBIDDEN');
+      }
+    },
+  );
 
   test.each<{ name: string; command: Command }>([
     {
       name: 'a transfer that changes nothing',
-      command: {
-        action: 'transfer',
-        categoryId: 'category',
-        districtId: 'district',
-        unitId: 'unit',
-        comment: 'Comment',
-      },
+      command: { ...TRANSFER, category: SAME_CATEGORY },
     },
-    {
-      name: 'a transfer without a comment',
-      command: {
-        action: 'transfer',
-        categoryId: 'category-2',
-        districtId: 'district',
-        unitId: 'unit-2',
-        comment: ' ',
-      },
-    },
+    { name: 'a transfer without a comment', command: { ...TRANSFER, comment: ' ' } },
     {
       name: 'a rejection without a comment',
       command: { action: 'reject', reason: 'SPAM', comment: '' },
@@ -216,6 +327,7 @@ describe('transferring and rejecting', () => {
       name: 'an unknown reason',
       command: { action: 'reject', reason: 'LAZY', comment: 'Comment' },
     },
+    { name: 'a comment that is too long', command: { ...TRANSFER, comment: 'a'.repeat(1001) } },
   ])('LIF-07, LIF-08: refuses $name', ({ command }) => {
     expect(() => run(complaint('OPEN'), command)).toThrow('VALIDATION_FAILED');
   });

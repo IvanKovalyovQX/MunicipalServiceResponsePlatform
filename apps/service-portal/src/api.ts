@@ -1,21 +1,50 @@
 import type {
   AccessDecisionRequest,
   AccessRequest,
+  Category,
   City,
+  CityLimits,
+  CloseComplaint,
   CreateAccessRequest,
+  CreateStaffUpload,
+  District,
+  GeoObject,
   Locale,
+  MediaItem,
   RecoveryCodes,
+  RejectComplaint,
+  RejectionReason,
+  RejectionReasons,
+  ReleaseComplaint,
   SecondFactorRequest,
   StaffAccount,
+  StaffActionResult,
+  StaffComplaint,
+  StaffComplaintPage,
+  StaffComplaintUnits,
+  StaffFilterUnit,
   StaffLoginResult,
   StaffMe,
   StaffRoleRequest,
+  TakeComplaint,
+  TransferComplaint,
   TwoFactorSetup,
+  UnattachedMedia,
   Unit,
+  UploadTicket,
 } from '@msrp/contracts';
 import { HttpClient, type Method } from '@msrp/ui/http';
 
 export type AccountAction = 'block' | 'unblock' | '2fa-reset';
+
+/** What each action on a complaint sends. */
+export interface ActionBodies {
+  take: TakeComplaint;
+  release: ReleaseComplaint;
+  transfer: TransferComplaint;
+  reject: RejectComplaint;
+  close: CloseComplaint;
+}
 
 const segment = encodeURIComponent;
 
@@ -97,5 +126,82 @@ export class PortalApi extends HttpClient {
 
   changeRole(id: string, role: StaffRoleRequest): Promise<StaffAccount> {
     return this.json('PUT', `/staff/accounts/${segment(id)}/role`, { body: role });
+  }
+
+  listDistricts(cityId: string, signal?: AbortSignal): Promise<District[]> {
+    return this.all(`/cities/${segment(cityId)}/districts`, signal);
+  }
+
+  listCategories(cityId: string, signal?: AbortSignal): Promise<Category[]> {
+    return this.all(`/cities/${segment(cityId)}/categories`, signal);
+  }
+
+  async listRejectionReasons(cityId: string, signal?: AbortSignal): Promise<RejectionReason[]> {
+    const path = `/cities/${segment(cityId)}/rejection-reasons`;
+    return (await this.json<RejectionReasons>('GET', path, { signal })).items;
+  }
+
+  getLimits(cityId: string, signal?: AbortSignal): Promise<CityLimits> {
+    return this.json('GET', `/cities/${segment(cityId)}/limits`, { signal });
+  }
+
+  getObject(id: string, signal?: AbortSignal): Promise<GeoObject> {
+    return this.json('GET', `/objects/${segment(id)}`, { signal });
+  }
+
+  /** `filters` is a query without the cursor. */
+  listComplaints(
+    filters: string,
+    cursor: string | null,
+    signal?: AbortSignal,
+  ): Promise<StaffComplaintPage> {
+    const query = new URLSearchParams(filters);
+    if (cursor) query.set('cursor', cursor);
+    const path = query.size > 0 ? `/staff/complaints?${query}` : '/staff/complaints';
+    return this.json('GET', path, { signal });
+  }
+
+  /** Units to filter by. The city is only for a platform admin, who has none. */
+  async listComplaintUnits(
+    cityId: string | null,
+    signal?: AbortSignal,
+  ): Promise<StaffFilterUnit[]> {
+    const query = cityId ? `?cityId=${segment(cityId)}` : '';
+    const path = `/staff/complaints/units${query}`;
+    return (await this.json<StaffComplaintUnits>('GET', path, { signal })).items;
+  }
+
+  getComplaint(id: string, signal?: AbortSignal): Promise<StaffComplaint> {
+    return this.json('GET', `/staff/complaints/${segment(id)}`, { signal });
+  }
+
+  /** Repeating a request that was saved is safe: it is answered as the first time. */
+  act<A extends keyof ActionBodies>(
+    id: string,
+    action: A,
+    body: ActionBodies[A],
+  ): Promise<StaffActionResult> {
+    return this.json('POST', `/staff/complaints/${segment(id)}/${action}`, { body });
+  }
+
+  listMedia(signal?: AbortSignal): Promise<UnattachedMedia[]> {
+    return this.all('/staff/media', signal);
+  }
+
+  createUpload({ kind, size }: CreateStaffUpload, signal?: AbortSignal): Promise<UploadTicket> {
+    // The city of staff is known, and the server accepts no other field.
+    return this.json('POST', '/staff/media/uploads', { body: { kind, size }, signal });
+  }
+
+  completeUpload(id: string, signal?: AbortSignal): Promise<MediaItem> {
+    return this.json('POST', `/staff/media/${segment(id)}/complete`, { signal });
+  }
+
+  getMedia(id: string, signal?: AbortSignal): Promise<MediaItem> {
+    return this.json('GET', `/staff/media/${segment(id)}`, { signal });
+  }
+
+  deleteMedia(id: string): Promise<void> {
+    return this.send('DELETE', `/staff/media/${segment(id)}`);
   }
 }

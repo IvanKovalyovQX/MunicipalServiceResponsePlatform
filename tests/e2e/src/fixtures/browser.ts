@@ -1,8 +1,8 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 
 /** A separate browser of a separate person, in English. */
-export async function newBrowser(browser: Browser): Promise<Page> {
-  const context = await browser.newContext();
+export async function newBrowser(browser: Browser, options?: BrowserContextOptions): Promise<Page> {
+  const context = await browser.newContext(options);
   await context.addInitScript(() => localStorage.setItem('msrp.locale', 'en'));
   return context.newPage();
 }

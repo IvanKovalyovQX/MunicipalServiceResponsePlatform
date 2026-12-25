@@ -35,7 +35,7 @@ Enter your email and password, then the code from the app. Each code works once:
 
 The portal signs you out after 30 minutes without activity, and always 12 hours after you signed in.
 
-Five minutes before that, a message appears. After a pause, choose **Stay signed in** to continue. The 12-hour limit cannot be extended: finish what you are doing and sign in again. An unfinished decision is kept while the tab stays open.
+Five minutes before that, a message appears. After a pause, choose **Stay signed in** to continue. The 12-hour limit cannot be extended: finish what you are doing and sign in again. Unfinished work is kept while the tab stays open.
 
 After 5 wrong attempts, sign-in is paused. The page shows how long to wait.
 

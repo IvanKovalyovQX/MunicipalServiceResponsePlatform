@@ -1,6 +1,6 @@
 import type { GeoObject } from '@msrp/contracts';
 import { useTranslation } from '@msrp/i18n';
-import { buttonClass } from '@msrp/ui';
+import { buttonClass, useFocusAfterWindow } from '@msrp/ui';
 import type { Loadable } from '@msrp/ui/app';
 import { ObjectWindow } from '@msrp/ui/objects';
 import { useEffect, useRef, type RefObject } from 'react';
@@ -17,7 +17,6 @@ import { ComplaintsOfObject } from './object-complaints.tsx';
 import { SubmittedDialog } from './report-dialog.tsx';
 import { returnPathFrom, withReturnPath } from './return-path.ts';
 import { useSession } from './session.tsx';
-import { useFocusAfterWindow } from './window-focus.ts';
 
 export interface ObjectDialogProps {
   readonly place: MapLocation;

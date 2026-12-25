@@ -33,7 +33,7 @@ export async function call(url: string, options: CallOptions): Promise<Reply> {
     throw new OutageError(dependency, error);
   }
   if (!accept.includes(reply.status)) {
-    throw new OutageError(dependency, new Error(`status ${reply.status}`));
+    throw new OutageError(dependency, new Error(`status ${reply.status}`), reply.status);
   }
   return reply;
 }

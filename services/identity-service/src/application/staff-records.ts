@@ -10,29 +10,30 @@ export type StaffRecord = typeof staff.$inferSelect & {
   readonly unitIds: string[];
 };
 
-/** Reads staff with their roles in two queries, whatever their number. Keeps the given order. */
+/**
+ * Reads staff with their roles in the given order. One statement, so that the revision, the role
+ * and the units always belong together. It runs after the lock, so it sees what the lock waited for.
+ */
 export async function loadStaffList(
   conn: Connection,
   ids: readonly string[],
   lock = false,
 ): Promise<StaffRecord[]> {
   if (ids.length === 0) return [];
-  const query = conn
-    .select()
+  const wanted = inArray(staff.id, [...ids]);
+  if (lock) await conn.select({ id: staff.id }).from(staff).where(wanted).for('update');
+  const rows = await conn
+    .select({ person: staff, scope: staffRole })
     .from(staff)
-    .where(inArray(staff.id, [...ids]));
-  const people = await (lock ? query.for('update') : query);
-  const roles = await conn
-    .select()
-    .from(staffRole)
-    .where(inArray(staffRole.staffId, [...ids]));
+    .innerJoin(staffRole, eq(staffRole.staffId, staff.id))
+    .where(wanted);
   return ids.flatMap((id) => {
-    const person = people.find((row) => row.id === id);
-    const own = roles.filter(({ staffId }) => staffId === id);
+    const own = rows.filter(({ person }) => person.id === id);
     const [first] = own;
-    if (!person || !first) return [];
-    const unitIds = own.flatMap(({ unitId }) => (unitId ? [unitId] : []));
-    return [{ ...person, role: first.role, cityId: first.cityId, unitIds }];
+    if (!first) return [];
+    const unitIds = own.flatMap(({ scope }) => (scope.unitId ? [scope.unitId] : []));
+    const { role, cityId } = first.scope;
+    return [{ ...first.person, role, cityId, unitIds }];
   });
 }
 
@@ -48,4 +49,12 @@ export async function saveRole(
   await tx.delete(staffRole).where(eq(staffRole.staffId, staffId));
   const units: readonly (string | null)[] = role === 'EXECUTOR' ? unitIds : [null];
   await tx.insert(staffRole).values(units.map((unitId) => ({ staffId, role, cityId, unitId })));
+}
+
+/** Names only, also of blocked people. Unknown IDs are left out. */
+export async function staffNames(conn: Connection, ids: readonly string[]) {
+  return conn
+    .select({ id: staff.id, name: staff.name })
+    .from(staff)
+    .where(inArray(staff.id, [...ids]));
 }

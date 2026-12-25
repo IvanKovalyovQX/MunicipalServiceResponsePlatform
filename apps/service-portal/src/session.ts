@@ -3,7 +3,7 @@ import { ApiError } from '@msrp/ui/http';
 import { QueryClient, useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { PortalApi, usesSession } from './api.ts';
-import { toPortalPath, type PortalPath } from './access.ts';
+import { toPortalPath } from './access.ts';
 import { phaseAt, SessionClock } from './session-clock.ts';
 
 const ME = ['staff', 'me'];
@@ -110,8 +110,8 @@ const NOTICES: readonly SignInNotice[] = ['expired', 'step-expired', 'codes-lost
 
 export const toNotice = (value: string | null) => NOTICES.find((notice) => notice === value);
 
-/** Adds the section to return to, and the reason for asking to sign in. */
-export function stepPath(step: string, returnTo: PortalPath, notice?: SignInNotice): string {
+/** Adds the page to return to, and the reason for asking to sign in. */
+export function stepPath(step: string, returnTo: string, notice?: SignInNotice): string {
   const query = new URLSearchParams();
   if (returnTo !== '/') query.set('returnTo', returnTo);
   if (notice) query.set('notice', notice);
@@ -128,7 +128,7 @@ export const markSignedIn = () => sessionStorage.setItem(SIGNED_IN_KEY, '1');
 export const wasSignedIn = () => sessionStorage.getItem(SIGNED_IN_KEY) !== null;
 
 /** Opens the portal after the second factor. */
-export function useEnterPortal(returnTo: PortalPath) {
+export function useEnterPortal(returnTo: string) {
   const navigate = useNavigate();
   return async (me: StaffMe) => {
     // Lists of a person who was signed in here before must not appear.

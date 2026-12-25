@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import { expect, test } from '@playwright/test';
 import { PORTS, stackEnv } from '../stack/env.ts';
 import { ownRow, sentFile } from './fixtures/media.ts';
-import { CITY_A, signedInResident } from './fixtures/people.ts';
+import { CITY_A, rootVisitor, signedInResident } from './fixtures/people.ts';
 import { MATRIX } from './permissions/matrix.ts';
 
 /** Moved from identity-service to catalog-service. Exact paths, so no other check is lost. */
@@ -11,6 +12,7 @@ const CATALOG_PATHS = [
   '/cities/{cityId}/units',
   '/cities/{cityId}/categories',
   '/cities/{cityId}/limits',
+  '/cities/{cityId}/rejection-reasons',
 ];
 const COMPLAINT_PATHS = [
   '/complaints',
@@ -20,6 +22,8 @@ const COMPLAINT_PATHS = [
   '/me/complaints/{id}',
   '/me/similar-complaints',
   '/objects/{id}/complaints',
+  ...['', '/units', '/{id}'].map((rest) => `/staff/complaints${rest}`),
+  ...['take', 'release', 'transfer', 'reject', 'close'].map((it) => `/staff/complaints/{id}/${it}`),
 ];
 
 const MEDIA_LISTS = ['/media', '/staff/media'];
@@ -189,7 +193,7 @@ test('stage1-complaints AC-55 ROLE-02: complaint-service answers nobody but the 
   const right = { 'x-msrp-assertion': await introspected('complaint-service') };
   const wrong = { 'x-msrp-assertion': await introspected('media-service') };
   const operations = MATRIX.filter(({ path }) => COMPLAINT_PATHS.includes(path));
-  expect(operations).toHaveLength(9);
+  expect(operations).toHaveLength(17);
   for (const { method, path } of operations) {
     const target = `/api/v1${path.replace('{id}', CITY_A)}`;
     const isPublic = /^\/(complaints|objects)\/\{id\}(\/complaints)?$/.test(path);
@@ -204,7 +208,9 @@ test('stage1-complaints AC-55 ROLE-02: complaint-service answers nobody but the 
       expect(await send(PORTS.complaint, method, target, headers), `${method} ${path}`).toBe(401);
     }
     const open = await send(PORTS.complaint, method, target, { ...own, ...right });
-    expect([200, 204, 400, 404], `${method} ${path}`).toContain(open);
+    // The right credential with a resident opens no staff route (stage1-queue AC-01).
+    const answers = path.startsWith('/staff/') ? [401] : [200, 204, 400, 404];
+    expect(answers, `${method} ${path}`).toContain(open);
   }
 });
 
@@ -222,10 +228,55 @@ test('stage1-complaints AC-55: the submission rules are open to complaint-servic
   }
   expect(await get(rules, env.CATALOG_COMPLAINT_TOKEN)).toBe(200);
   for (const path of [
-    ...[`/internal/cities/${CITY_A}/units`, `/internal/cities/${CITY_A}/file-limits`],
+    `/internal/cities/${CITY_A}/file-limits`,
     ...CATALOG_PATHS.map((path) => `/api/v1${path.replace('{cityId}', CITY_A)}`),
   ]) {
     expect(await get(path, env.CATALOG_COMPLAINT_TOKEN), path).toBe(401);
+  }
+});
+
+test('stage1-queue AC-65 D-08: names of staff are open to complaint-service only', async () => {
+  const env = stackEnv();
+  const { IDENTITY_GATEWAY_TOKEN = '', IDENTITY_NOTIFICATION_TOKEN = '' } = process.env;
+  expect([IDENTITY_GATEWAY_TOKEN, IDENTITY_NOTIFICATION_TOKEN]).not.toContain('');
+  const root = await rootVisitor();
+  const admin = await root.json<{ id: string }>(root.get('/staff/me', 200));
+  const names = (token: string | undefined, ids: string[]) =>
+    fetch(`http://localhost:${PORTS.identity}/internal/staff/names`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(token && { [TOKEN]: token }) },
+      body: JSON.stringify({ ids }),
+    });
+  const others = [IDENTITY_GATEWAY_TOKEN, IDENTITY_NOTIFICATION_TOKEN, env.CATALOG_COMPLAINT_TOKEN];
+  for (const token of [undefined, 'guess', ...others, env.MEDIA_COMPLAINT_TOKEN]) {
+    expect((await names(token, [admin.id])).status).toBe(401);
+  }
+  const own = env.IDENTITY_COMPLAINT_TOKEN;
+  const answer = await names(own, [admin.id]);
+  expect(answer.status).toBe(200);
+  expect(await answer.json()).toEqual({ items: [{ id: admin.id, name: expect.any(String) }] });
+  const many = Array.from({ length: 101 }, () => randomUUID());
+  expect((await names(own, many)).status).toBe(400);
+  const as = { 'content-type': 'application/json', [TOKEN]: own };
+  for (const [method, path] of [
+    ['POST', '/internal/sessions/introspect'],
+    ['GET', `/internal/email-requests/${CITY_A}`],
+    ['GET', `/internal/access-requests/${CITY_A}/notice`],
+    ['GET', '/api/v1/auth/providers'],
+  ] as const) {
+    expect(await send(PORTS.identity, method, path, as), path).toBe(401);
+  }
+});
+
+test('stage1-queue D-08: the units of a city are open to two services', async () => {
+  const env = stackEnv();
+  const units = (token?: string) =>
+    send(PORTS.catalog, 'GET', `/internal/cities/${CITY_A}/units`, token ? { [TOKEN]: token } : {});
+  for (const token of [undefined, 'guess', env.CATALOG_GATEWAY_TOKEN, env.CATALOG_MEDIA_TOKEN]) {
+    expect(await units(token)).toBe(401);
+  }
+  for (const token of [env.CATALOG_IDENTITY_TOKEN, env.CATALOG_COMPLAINT_TOKEN]) {
+    expect(await units(token)).toBe(200);
   }
 });
 
@@ -234,6 +285,7 @@ test('AC-NFR-08 ROLE-02: internal addresses are closed', async () => {
     ['POST', '/internal/sessions/introspect'],
     ['GET', `/internal/email-requests/${CITY_A}`],
     ['GET', `/internal/access-requests/${CITY_A}/notice`],
+    ['POST', '/internal/staff/names'],
     ['GET', `/internal/cities/${CITY_A}/units`, PORTS.catalog],
     ['GET', `/internal/cities/${CITY_A}/file-limits`, PORTS.catalog],
     ['GET', `/internal/cities/${CITY_A}/submission-rules`, PORTS.catalog],

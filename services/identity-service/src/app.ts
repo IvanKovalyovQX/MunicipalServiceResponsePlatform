@@ -20,6 +20,7 @@ export interface IdentityAppOptions {
   readonly context: Context;
   readonly gatewayToken: string;
   readonly notificationToken: string;
+  readonly complaintToken: string;
   readonly assertionPrivateKey: KeyObject;
   readonly assertionPublicKey: KeyObject;
 }
@@ -27,7 +28,7 @@ export interface IdentityAppOptions {
 export async function createIdentityApp(
   options: IdentityAppOptions,
 ): Promise<NestExpressApplication> {
-  const { context, gatewayToken, notificationToken } = options;
+  const { context, gatewayToken, notificationToken, complaintToken } = options;
   const app = await NestFactory.create<NestExpressApplication>(
     {
       module: IdentityModule,
@@ -51,7 +52,8 @@ export async function createIdentityApp(
   app.useBodyParser('json', { limit: '16kb' });
   const assertionKey = options.assertionPublicKey;
   const { clock } = context;
-  app.useGlobalGuards(new AccessGuard({ gatewayToken, notificationToken, assertionKey, clock }));
+  const tokens = { gatewayToken, notificationToken, complaintToken };
+  app.useGlobalGuards(new AccessGuard({ ...tokens, assertionKey, clock }));
   app.useGlobalFilters(new ProblemFilter());
   return app;
 }

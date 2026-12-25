@@ -23,6 +23,7 @@ function serviceSecrets() {
     { kind: 'service token', value: env.CATALOG_MEDIA_TOKEN },
     { kind: 'service token', value: env.CATALOG_COMPLAINT_TOKEN },
     { kind: 'service token', value: env.COMPLAINT_GATEWAY_TOKEN },
+    { kind: 'service token', value: env.IDENTITY_COMPLAINT_TOKEN },
     { kind: 'service token', value: env.MEDIA_GATEWAY_TOKEN },
     { kind: 'service token', value: env.MEDIA_COMPLAINT_TOKEN },
     { kind: 'storage password', value: process.env.S3_SECRET_KEY ?? '' },
@@ -76,6 +77,8 @@ test('AC-NFR-09 AUTH-03 STF-05: no service printed personal data or a secret', (
     'complaint text',
     'idempotency key',
     'resident ID',
+    'staff name',
+    'staff comment',
   ]) {
     expect(values.filter((entry) => entry.kind === kind).length, kind).toBeGreaterThan(0);
   }
@@ -100,6 +103,8 @@ test('AC-NFR-09 AUTH-03 STF-05: no service printed personal data or a secret', (
     const kinds = values
       .filter(({ value }) => text.includes(value))
       .map(({ kind }) => kind)
+      // Logs may hold the ID of a member of staff (stage1-queue 5.5).
+      .filter((kind) => kind !== 'staff ID')
       // Other services may name an account. This one may not (stage1-complaints AC-NFR-01).
       .filter((kind) => kind !== 'resident ID' || file === 'complaint-service.log');
     found.push(...new Set(kinds.map((kind) => `${kind} in ${file}`)));
@@ -125,5 +130,11 @@ test('stage1-complaints AC-NFR-01 PRV-07: events and the log of complaints name 
     expect(text.length, place).toBeGreaterThan(1_000);
     const kinds = values.filter(({ value }) => text.includes(value)).map(({ kind }) => kind);
     expect(kinds, place).toEqual([]);
+  }
+  // The history of a complaint does hold the work of staff. What leaves the service may not.
+  const ofStaff = known.filter(({ kind }) => kind.startsWith('staff '));
+  expect(ofStaff.length).toBeGreaterThan(20);
+  for (const text of [stored?.outbox ?? '', JSON.stringify(events)]) {
+    expect(ofStaff.filter(({ value }) => text.includes(value)).map(({ kind }) => kind)).toEqual([]);
   }
 });

@@ -99,6 +99,9 @@ importers:
       '@msrp/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@msrp/map':
+        specifier: workspace:*
+        version: link:../../packages/map
       '@msrp/ui':
         specifier: workspace:*
         version: link:../../packages/ui

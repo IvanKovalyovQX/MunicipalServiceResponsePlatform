@@ -34,6 +34,7 @@ test('AC-10 LIF-02, ADM-08: the category, the unit of the district and the setti
   expect(status).toBe(200);
   expect(body).toEqual({
     category: { id: road, name: { uk: 'Дорожнє покриття', en: 'Road surfacing' }, enabled: true },
+    district: { id: WEST, name: { uk: 'Західний район', en: 'West District' } },
     unitId: await routeTo(WEST),
     resolutionHours: 336,
     reopenWindowHours: 168,
@@ -84,6 +85,30 @@ test('AC-10 LIF-02 OI-06: no route, an unknown district and an inactive unit giv
   });
 });
 
+test('stage1-queue AC-22 T-9: a district that is unknown, foreign or gone differs from a missing route', async () => {
+  await h.rows('DELETE FROM routing_rule WHERE category_id = $1', [road]);
+  expect((await service.rules(road, WEST)).body).toMatchObject({
+    district: { id: WEST },
+    unitId: null,
+  });
+  const foreign = cities()[1]?.districts[0]?.id ?? '';
+  for (const id of [UNKNOWN, foreign]) {
+    expect((await service.rules(road, id)).body.district).toBeNull();
+  }
+  h.geo.cities = [{ id: A, districts: [west()] }, ...cities().slice(1)];
+  await h.sync(service);
+  expect((await service.rules(road, EAST)).body.district).toBeNull();
+});
+
+test('stage1-queue AC-45 AC-22: a switched-off city keeps its district and rules, but no unit', async () => {
+  h.geo.cities = cities().slice(1);
+  await h.sync(service);
+  const { status, body } = await service.rules(road, WEST);
+  expect([status, body.unitId]).toEqual([200, null]);
+  expect(body).toMatchObject({ category: { enabled: true }, district: { id: WEST } });
+  expect(body.rejectionReasons).toHaveLength(4);
+});
+
 test('ADM-08: only enabled rejection reasons are offered', async () => {
   await h.rows(`UPDATE rejection_reason SET status = 'DISABLED' WHERE code <> 'SPAM'`);
   const { rejectionReasons } = (await service.rules(road, WEST)).body;
@@ -117,14 +142,23 @@ test('AC-12: an unknown city, one not read yet, a closed database and bad input'
   expect((await nowhere.rules(road, WEST)).status).toBe(503);
 });
 
-test('AC-55 ROLE-02: the credential of complaint-service opens this route and no other', async () => {
+test('AC-55 ROLE-02: the credential of complaint-service opens this route, the units and no other', async () => {
   const path = `/internal/cities/${A}/submission-rules?categoryId=${road}&districtId=${WEST}`;
   for (const token of [null, 'guess', TOKENS.gateway, TOKENS.identity, TOKENS.media]) {
     expect((await service.get(path, token)).status).toBe(401);
   }
+  const units = `/internal/cities/${A}/units`;
+  for (const token of [TOKENS.complaint, TOKENS.identity]) {
+    expect((await service.get(units, token)).status).toBe(200);
+  }
+  for (const token of [null, 'guess', TOKENS.gateway, TOKENS.media]) {
+    expect((await service.get(units, token)).status).toBe(401);
+  }
   for (const other of [
-    ...[`/internal/cities/${A}/units`, `/internal/cities/${A}/file-limits`],
-    ...['units', 'categories', 'limits'].map((list) => `/api/v1/cities/${A}/${list}`),
+    `/internal/cities/${A}/file-limits`,
+    ...['units', 'categories', 'limits', 'rejection-reasons'].map(
+      (list) => `/api/v1/cities/${A}/${list}`,
+    ),
   ]) {
     expect((await service.get(other, TOKENS.complaint)).status, other).toBe(401);
   }

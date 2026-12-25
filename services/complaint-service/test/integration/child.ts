@@ -13,6 +13,8 @@ const toEnvironment = (settings: Settings) => ({
   CATALOG_COMPLAINT_TOKEN: settings.catalogToken,
   MEDIA_SERVICE_URL: settings.mediaUrl,
   MEDIA_COMPLAINT_TOKEN: settings.mediaToken,
+  IDENTITY_SERVICE_URL: settings.identityUrl,
+  IDENTITY_COMPLAINT_TOKEN: settings.identityToken,
   COMPLAINT_GATEWAY_TOKEN: settings.gatewayToken,
   ASSERTION_PUBLIC_KEY: settings.assertionPublicKey,
   COMPLAINT_RECOVERY_SECONDS: String(settings.recoverySeconds),

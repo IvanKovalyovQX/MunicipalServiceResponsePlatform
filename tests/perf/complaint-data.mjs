@@ -1,4 +1,4 @@
-// Shared by the two complaint checks: a disposable database, generated complaints, measuring.
+// Shared by the complaint checks: a disposable database, generated complaints, measuring.
 // Run with tsx, because the complaints are built by the domain model of complaint-service.
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -34,7 +34,9 @@ const STAFF = randomUUID();
 const clockAt = (/** @type {number} */ time) => ({ now: () => new Date(time) });
 
 /** One complaint with its history, exactly as the domain decides it. */
-export function build({ number, authorId, place, category, status, createdAt }) {
+export function build(wish) {
+  const { number, authorId, place, category, status, createdAt } = wish;
+  const { staffId = STAFF, unitId = randomUUID() } = wish;
   const id = randomUUID();
   const report = { id: randomUUID(), ownerId: authorId, type: 'PHOTO', status: 'READY' };
   const files = [{ ...report, kind: 'REPORT', resolutionNo: null }];
@@ -44,7 +46,7 @@ export function build({ number, authorId, place, category, status, createdAt }) 
         ...{ id, number, authorId, city: place.city, districtId: place.districtId },
         object: { id: place.objectId, snapshot: place.snapshot },
         category: { ...category, isEnabled: true },
-        ...{ unitId: randomUUID(), submittedToday: 0, media: [report] },
+        ...{ unitId, submittedToday: 0, media: [report] },
         description: `Generated complaint ${number}. `.repeat(8),
       },
       SETTINGS,
@@ -53,7 +55,7 @@ export function build({ number, authorId, place, category, status, createdAt }) 
   ];
   const act = (command, days) => {
     const { complaint } = steps.at(-1);
-    const actor = { type: 'STAFF', id: STAFF };
+    const actor = { type: 'STAFF', id: staffId, role: 'EXECUTOR', revision: 1 };
     const clock = clockAt(createdAt + days * DAY);
     steps.push(
       transition(complaint, command, {
@@ -64,7 +66,7 @@ export function build({ number, authorId, place, category, status, createdAt }) 
   if (status === 'REJECTED') act({ action: 'reject', reason: 'SPAM', comment: 'Generated' }, 1);
   if (status === 'IN_PROGRESS' || status === 'CLOSED') act({ action: 'take' }, 1);
   if (status === 'CLOSED') {
-    const evidence = { id: randomUUID(), ownerId: STAFF, type: 'PHOTO', status: 'READY' };
+    const evidence = { id: randomUUID(), ownerId: staffId, type: 'PHOTO', status: 'READY' };
     act({ action: 'close', evidence: [evidence] }, 2);
     files.push({ ...evidence, kind: 'EVIDENCE', resolutionNo: 1 });
   }

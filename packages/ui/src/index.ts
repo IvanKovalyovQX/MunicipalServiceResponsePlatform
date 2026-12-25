@@ -1,4 +1,4 @@
-export { Alert, type AlertProps } from './alert.tsx';
+export { Alert, Announcement, type AlertProps } from './alert.tsx';
 export { AppHeader, HeaderLinks, type AppHeaderProps } from './app-header.tsx';
 export { Button, buttonClass, type ButtonProps, type ButtonVariant } from './button.tsx';
 export { CopyButton, type CopyTextProps } from './copy-text.tsx';
@@ -21,7 +21,8 @@ export { LanguageSwitch, type LanguageCode, type LanguageSwitchProps } from './l
 export { Actions, Details, Stack, type DetailsProps } from './layout.tsx';
 export { LinkList, type LinkListProps } from './link-list.tsx';
 export { MapLegend, type MapLegendProps } from './map-legend.tsx';
-export { revealFocus } from './reveal-focus.ts';
+export { focusHeading, revealFocus } from './reveal-focus.ts';
 export { PageLayout, useDocumentTitle, useHeadingFocus, type PageLayoutProps } from './page.tsx';
 export { Tabs, type Tab, type TabsProps } from './tabs.tsx';
+export { useFocusAfterWindow } from './use-focus-after-window.ts';
 export { StateMessage, type StateMessageProps } from './state-message.tsx';

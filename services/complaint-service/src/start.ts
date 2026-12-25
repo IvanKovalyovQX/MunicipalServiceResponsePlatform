@@ -1,19 +1,34 @@
-import { COMPLAINT_ACCOUNTS_QUEUE, COMPLAINT_MEDIA_QUEUE } from '@msrp/contracts/events';
+import {
+  COMPLAINT_ACCOUNTS_QUEUE,
+  COMPLAINT_MEDIA_QUEUE,
+  COMPLAINT_STAFF_QUEUE,
+  type DomainEvent,
+} from '@msrp/contracts/events';
 import { readPublicKey, systemClock, type Clock } from '@msrp/service-kit';
 import { EventConsumer, OutboxRelay } from '@msrp/service-kit/events';
 import { createComplaintApp } from './app.ts';
 import { syncCities } from './application/city-sync.ts';
 import { ComplaintReads } from './application/complaint-reads.ts';
-import { receiveAccountEvent, receiveFileEvent } from './application/receive-event.ts';
+import {
+  receiveAccountEvent,
+  receiveFileEvent,
+  receiveStaffEvent,
+} from './application/receive-event.ts';
 import { runRecovery } from './application/recovery.ts';
+import { releaseSpentEvidence } from './application/release-evidence.ts';
+import { StaffActions } from './application/staff-actions.ts';
+import { StaffReads } from './application/staff-reads.ts';
 import { Submissions } from './application/submissions.ts';
 import { Background } from './infrastructure/background.ts';
 import { openPool } from './infrastructure/database.ts';
 import { HttpCatalog } from './infrastructure/http-catalog.ts';
 import { HttpGeo } from './infrastructure/http-geo.ts';
+import { HttpIdentity } from './infrastructure/http-identity.ts';
 import { HttpMedia } from './infrastructure/http-media.ts';
 import { outboxStore } from './infrastructure/outbox.ts';
 import { PostgresComplaintStore } from './infrastructure/postgres-complaint-store.ts';
+import { PostgresStaffActionStore } from './infrastructure/postgres-staff-actions.ts';
+import { PostgresStaffReadStore } from './infrastructure/postgres-staff-reads.ts';
 import { PostgresSubmissionStore } from './infrastructure/postgres-submission-store.ts';
 import type { Settings } from './settings.ts';
 
@@ -28,9 +43,14 @@ export async function buildComplaintService(settings: Settings, clock: Clock) {
   const geo = new HttpGeo(settings.geoUrl);
   const catalog = new HttpCatalog(settings.catalogUrl, settings.catalogToken);
   const media = new HttpMedia(settings.mediaUrl, settings.mediaToken);
+  const identity = new HttpIdentity(settings.identityUrl, settings.identityToken);
+  const staffReadStore = new PostgresStaffReadStore(pool);
+  const staffActionStore = new PostgresStaffActionStore(pool, clock);
   const app = await createComplaintApp({
     submissions: new Submissions({ store: submissionStore, geo, catalog, media, clock }),
     reads: new ComplaintReads(store, media),
+    staffReads: new StaffReads({ store: staffReadStore, media, catalog, identity }),
+    staffActions: new StaffActions({ store: staffActionStore, catalog, media, clock }),
     store,
     access: {
       gatewayToken: settings.gatewayToken,
@@ -43,7 +63,8 @@ export async function buildComplaintService(settings: Settings, clock: Clock) {
   const relay = new OutboxRelay({
     ...{ service: SERVICE, store: outboxStore(pool, clock), rabbitUrl, queues: [] },
   });
-  // Two consumers: a file event that keeps failing must not hold up the deletion of an account.
+  const receiveStaff = (event: DomainEvent) => receiveStaffEvent(event, staffActionStore, clock);
+  // One each: a file event that keeps failing must not hold up a deleted or a blocked account.
   const consumers = [
     new EventConsumer({
       ...{ service: SERVICE, url: rabbitUrl, queue: COMPLAINT_ACCOUNTS_QUEUE },
@@ -53,9 +74,15 @@ export async function buildComplaintService(settings: Settings, clock: Clock) {
       ...{ service: SERVICE, url: rabbitUrl, queue: COMPLAINT_MEDIA_QUEUE },
       receive: (event) => receiveFileEvent(event, store),
     }),
+    new EventConsumer({
+      ...{ service: SERVICE, url: rabbitUrl, queue: COMPLAINT_STAFF_QUEUE },
+      receive: receiveStaff,
+    }),
   ];
   return {
-    ...{ app, pool, relay, consumers },
+    ...{ app, pool, relay, consumers, receiveStaff },
+    releaseEvidence: () =>
+      releaseSpentEvidence(staffActionStore, media, settings.recoveryAfterSeconds),
     recover: () => runRecovery(submissionStore, media, settings.recoveryAfterSeconds),
     syncCities: () => syncCities(geo, store),
   };
@@ -63,7 +90,7 @@ export async function buildComplaintService(settings: Settings, clock: Clock) {
 
 export async function startComplaintService(settings: Settings, clock: Clock) {
   const service = await buildComplaintService(settings, clock);
-  const { app, pool, relay, consumers, recover, syncCities } = service;
+  const { app, pool, relay, consumers, recover, releaseEvidence, syncCities } = service;
   try {
     await app.listen(settings.port);
   } catch (error) {
@@ -73,6 +100,7 @@ export async function startComplaintService(settings: Settings, clock: Clock) {
   const background = new Background();
   background.every(settings.citySyncSeconds, 'reading cities', syncCities);
   background.every(settings.recoverySeconds, 'recovery', recover);
+  background.every(settings.recoverySeconds, 'releasing evidence', releaseEvidence);
   relay.start();
   for (const consumer of consumers) consumer.start();
 

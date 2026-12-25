@@ -41,6 +41,7 @@ export const FileStates: Story = {
       goodPhoto,
       draftFile('0'.repeat(180) + '.jpg', { status: 'UPLOADING', percent: 45 }),
       draftFile('clip.mov', { status: 'PROCESSING' }, 'VIDEO'),
+      draftFile('slow.mov', { status: 'PROCESSING', isStalled: true }, 'VIDEO'),
       draftFile('broken.jpg', { status: 'UPLOAD_FAILED', isFull: false }),
       draftFile('full.jpg', { status: 'UPLOAD_FAILED', isFull: true }),
       ...REASONS.map((reason) => ({
@@ -54,6 +55,7 @@ export const FileStates: Story = {
       t('report.state.ready'),
       t('report.state.uploading', { percent: 45 }),
       t('report.state.processing'),
+      t('queue.stillProcessing'),
       t('report.state.uploadFailed'),
       t('report.noPlaces'),
       ...REASONS.map((reason) => t(`report.failure.${reason}`)),

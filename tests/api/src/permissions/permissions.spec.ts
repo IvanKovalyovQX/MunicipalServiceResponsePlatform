@@ -13,10 +13,13 @@ import {
   signedInResident,
   signInAgain,
   type StaffPerson,
+  unitsOf,
 } from '../fixtures/people.ts';
+import { stored } from '../fixtures/staff-work.ts';
 import { expect, test as base } from '../fixtures/test.ts';
 import { Visitor } from '../fixtures/visitor.ts';
-import { MATRIX, type Actor, type Target } from './matrix.ts';
+import { MATRIX, type Actor, type Target, type WorkTarget } from './matrix.ts';
+import { WorkPlace } from './work.ts';
 
 type StaffActorName = Exclude<Actor, 'guest' | 'resident'>;
 const ROLES: Record<StaffActorName, StaffRole> = {
@@ -34,6 +37,7 @@ interface Actors {
   stranger(side: 'resident' | 'staff'): Promise<Visitor>;
   /** One complaint of that resident, because a day has a limit. */
   strangersComplaint(): Promise<string>;
+  readonly work: WorkPlace;
 }
 const test = base.extend<object, { actors: Actors }>({
   actors: [
@@ -58,7 +62,12 @@ const test = base.extend<object, { actors: Actors }>({
         const made =
           side === 'resident'
             ? signedInResident()
-            : activeStaff(root, { role: 'EXECUTOR', cityId: CITY_A });
+            : unitsOf(CITY_A).then((units) =>
+                activeStaff(root, {
+                  ...{ role: 'EXECUTOR', cityId: CITY_A },
+                  unitIds: units.slice(0, 2).map(({ id }) => id),
+                }),
+              );
         const opened = made.then((person) => person.visitor);
         strangers.set(side, opened);
         return opened;
@@ -68,14 +77,18 @@ const test = base.extend<object, { actors: Actors }>({
         (complaint ??= stranger('resident')
           .then((person) => submitted(person))
           .then(({ id }) => id));
-      await use({ staff, visitor, stranger, strangersComplaint });
+      const work = new WorkPlace({
+        executor: () => visitor('executor'),
+        colleague: () => stranger('staff'),
+      });
+      await use({ staff, visitor, stranger, strangersComplaint, work });
     },
     { scope: 'worker' },
   ],
 });
 
 const TARGETS: Record<
-  Exclude<Target, 'self' | `${string} file` | `${string} complaint`>,
+  Exclude<Target, 'self' | `${string} file` | `${string} complaint` | WorkTarget>,
   { role: StaffRole; cityId: string }
 > = {
   'lower, own city': { role: 'EXECUTOR', cityId: CITY_A },
@@ -85,6 +98,7 @@ const TARGETS: Record<
 };
 /** The acceptance criterion that a refused cell proves. */
 function criterion(path: string, target: string, actor: Actor, verdict: unknown): string {
+  if (path.startsWith('/staff/complaints')) return 'stage1-queue AC-02 AC-03 ';
   if (path.includes('complaint')) return 'stage1-complaints AC-36 ';
   if (/\/media$/.test(path)) return 'stage1-complaints AC-43 ';
   if (path.includes('/media/')) {
@@ -94,6 +108,7 @@ function criterion(path: string, target: string, actor: Actor, verdict: unknown)
   if (target === 'self') return 'AC-60 ';
   return actor === 'portalAdmin' ? 'AC-59 ' : 'AC-62 ';
 }
+const isWork = (target: string): target is WorkTarget => / ?work( |$)/.test(target);
 /** These end the session that calls them. */
 const ENDS_SESSION = ['POST /auth/logout', 'DELETE /me', 'POST /staff/auth/logout'];
 
@@ -160,10 +175,19 @@ for (const { method, path, body, rows, success } of MATRIX) {
               [id, (data as { mediaIds?: string[] } | undefined)?.mediaIds ?? []],
             );
         }
+        if (isWork(target)) {
+          // Refused calls change nothing, so they can share a complaint.
+          const isUsed = verdict === 'ok' && method === 'POST';
+          id = await actors.work.complaint(target, isUsed);
+          data = method === 'GET' ? undefined : await actors.work.bodyOf(path, id, body, isUsed);
+          read = () => stored(id);
+        }
         const before = await read();
         const query = path.endsWith('/similar-complaints')
           ? `?objectId=${CITY_A}&categoryId=${CITY_A}`
-          : '';
+          : actor === 'platformAdmin' && path.endsWith('/complaints/units')
+            ? `?cityId=${CITY_A}`
+            : '';
         const url = path.replace(/\{\w+\}/, id) + query;
         const response =
           target === 'new complaint'

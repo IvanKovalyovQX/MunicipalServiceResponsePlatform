@@ -73,8 +73,8 @@ export async function introspect(
   if (accountType === 'STAFF') {
     const staff = await loadStaff(db, found.accountId);
     if (staff?.status !== 'ACTIVE') return null;
-    const { role, cityId, unitIds } = staff;
-    actor = { ...base, type: 'STAFF', role, cityId, unitIds };
+    const { role, cityId, unitIds, revision } = staff;
+    actor = { ...base, type: 'STAFF', role, cityId, unitIds, revision };
   } else {
     const [resident] = await db
       .select({ verifiedAt: citizen.emailVerifiedAt })

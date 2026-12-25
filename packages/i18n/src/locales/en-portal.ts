@@ -39,7 +39,7 @@ export const enPortal: typeof ukPortal = {
   },
   signIn: {
     expired: 'Your session has ended, so you need to sign in again.',
-    workKept: 'Your unfinished decision is kept while this tab stays open.',
+    workKept: 'Your unfinished work is kept while this tab stays open.',
     stepExpired: 'The time to complete sign-in has run out. Enter your password again.',
     codesLost: 'Setup was not finished. Sign in again to get a new key and new codes.',
     again: 'Start sign-in again',

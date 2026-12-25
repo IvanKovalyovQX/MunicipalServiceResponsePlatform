@@ -7,6 +7,8 @@ import { menuFor, type PortalPath } from './access.ts';
 
 const TITLES = {
   '/': 'portal.home.title',
+  '/complaints': 'queue.title',
+  '/complaints/unrouted': 'queue.unrouted',
   '/requests': 'portal.requests.title',
   '/staff': 'portal.staff.title',
 } as const satisfies Record<PortalPath, string>;

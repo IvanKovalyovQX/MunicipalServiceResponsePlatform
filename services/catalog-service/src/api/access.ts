@@ -9,7 +9,7 @@ interface Headers {
 }
 
 const CALLER = Symbol('CALLER');
-export const AllowCaller = (caller: Caller) => SetMetadata(CALLER, caller);
+export const AllowCaller = (...callers: Caller[]) => SetMetadata(CALLER, callers);
 
 export interface CallerTokens {
   readonly gateway: string;
@@ -23,10 +23,11 @@ export class CallerGuard implements CanActivate {
   constructor(private readonly tokens: CallerTokens) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const caller = Reflect.getMetadata(CALLER, context.getHandler()) as Caller | undefined;
-    if (caller === 'open') return true;
+    const callers = (Reflect.getMetadata(CALLER, context.getHandler()) ?? []) as Caller[];
+    if (callers.includes('open')) return true;
     const token = context.switchToHttp().getRequest<Headers>().header(SERVICE_TOKEN_HEADER);
-    if (caller && isServiceToken(token, this.tokens[caller])) return true;
+    if (callers.some((one) => one !== 'open' && isServiceToken(token, this.tokens[one])))
+      return true;
     throw new ProblemError(401, 'UNAUTHENTICATED', 'Sign in to continue');
   }
 }

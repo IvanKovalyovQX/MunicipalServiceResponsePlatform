@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { formatDay, formatMoment } from './dates.ts';
+import { formatDay, formatMoment, formatTime } from './dates.ts';
 
 const KYIV = 'Europe/Kyiv';
 
@@ -14,6 +14,8 @@ test('stage1-complaints AC-73 NFR-01: dates are those of the city, not of the re
       expect(formatDay('2026-12-25T22:30:00Z', KYIV, 'uk')).toBe('26 грудня 2026 р.');
       expect(formatMoment('2026-12-25T22:00:00Z', KYIV, 'en')).toBe('26 December at 00:00');
       expect(formatMoment('2026-12-25T22:00:00Z', KYIV, 'uk')).toBe('26 грудня о 00:00');
+      expect(formatTime('2026-12-31T22:05:00Z', KYIV, 'en')).toBe('1 January 2027 at 00:05');
+      expect(formatTime('2026-12-31T22:05:00Z', KYIV, 'uk')).toMatch(/^1 січня 2027 р\. о 00:05$/);
     }
   } finally {
     if (readerZone === undefined) delete process.env.TZ;

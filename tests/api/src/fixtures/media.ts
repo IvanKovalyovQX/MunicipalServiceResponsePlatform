@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { MediaItem, MediaKind, UploadTicket } from '@msrp/contracts';
 import type { MediaFacts, MediaLinks } from '@msrp/contracts/internal';
 import { expect } from '@playwright/test';
-import { MARKERS, photo } from 'media-service/test-files';
+import { MARKERS, photo, video } from 'media-service/test-files';
 import pg from 'pg';
 import { stackEnv, url } from '../../stack/env.ts';
 import { CITY_A } from './people.ts';
@@ -34,6 +34,7 @@ export async function sendForm({ upload }: UploadTicket, bytes: Buffer): Promise
 
 /** A small photo that the service accepts. */
 export const photoBytes = (): Promise<Buffer> => photo('jpg', 320, 240);
+export const videoBytes = (): Promise<Buffer> => video({ name: 'work.mp4' });
 
 /** Requested and sent, but not completed. */
 export async function sentFile(

@@ -104,8 +104,12 @@ export class StaffAdminController {
   @Post('staff/accounts/:id/unblock')
   @HttpCode(200)
   @Access('staff')
-  unblock(@CurrentStaff() actor: StaffActor, @Param('id') id: string): Promise<StaffAccount> {
-    return this.administration.unblock(actor, parseUuid('id', id));
+  unblock(
+    @CurrentStaff() actor: StaffActor,
+    @Param('id') id: string,
+    @Info() info: RequestInfo,
+  ): Promise<StaffAccount> {
+    return this.administration.unblock(actor, parseUuid('id', id), info);
   }
 
   @Put('staff/accounts/:id/role')
@@ -114,10 +118,11 @@ export class StaffAdminController {
     @CurrentStaff() actor: StaffActor,
     @Param('id') id: string,
     @Body() body: unknown,
+    @Info() info: RequestInfo,
   ): Promise<StaffAccount> {
     const reader = new BodyReader(body);
     const role = { role: reader.oneOf('role', STAFF_ROLES), ...readOptionalScope(reader) };
-    return this.administration.changeRole(actor, parseUuid('id', id), reader.done(role));
+    return this.administration.changeRole(actor, parseUuid('id', id), reader.done(role), info);
   }
 
   @Post('staff/accounts/:id/2fa-reset')

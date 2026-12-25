@@ -13,7 +13,7 @@ import { SessionGate } from './session.ts';
 import type { Upstream } from './upstream.ts';
 
 /** Every complaint route, listed explicitly. The public ones get nothing about the visitor. */
-export const COMPLAINT_ROUTES: Readonly<Record<string, 'resident' | 'public'>> = {
+export const COMPLAINT_ROUTES: Readonly<Record<string, 'resident' | 'staff' | 'public'>> = {
   'GET /objects/:id/complaints': 'public',
   'GET /complaints/:id': 'public',
   'POST /complaints': 'resident',
@@ -23,6 +23,15 @@ export const COMPLAINT_ROUTES: Readonly<Record<string, 'resident' | 'public'>> =
   'GET /me/complaints': 'resident',
   'GET /me/complaints/:id': 'resident',
   'GET /me/similar-complaints': 'resident',
+  'GET /staff/complaints': 'staff',
+  // Before the route with an ID, which would take the word for one.
+  'GET /staff/complaints/units': 'staff',
+  'GET /staff/complaints/:id': 'staff',
+  'POST /staff/complaints/:id/take': 'staff',
+  'POST /staff/complaints/:id/release': 'staff',
+  'POST /staff/complaints/:id/transfer': 'staff',
+  'POST /staff/complaints/:id/reject': 'staff',
+  'POST /staff/complaints/:id/close': 'staff',
 };
 const PATHS = [...new Set(Object.keys(COMPLAINT_ROUTES).map((route) => route.split(' ')[1] ?? ''))];
 const PREFIX = '/api/v1';
@@ -54,7 +63,7 @@ export class ComplaintController {
     // An ID only, so nothing like `..%2f` ever becomes part of an upstream path.
     for (const id of Object.values(req.params)) parseUuid('id', String(id));
     const headers: Record<string, string> = { [SERVICE_TOKEN_HEADER]: this.options.serviceToken };
-    if (access === 'resident') {
+    if (access !== 'public') {
       headers[ASSERTION_HEADER] = await this.sessions.assertionFor(
         access,
         req.header('cookie'),

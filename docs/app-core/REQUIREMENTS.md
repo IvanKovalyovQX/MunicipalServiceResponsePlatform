@@ -25,6 +25,7 @@ Every requirement has an ID that tests, tasks and pull requests refer to. A mark
 | View complaints in the portal | | | Own unit | City | City | All cities |
 | Take and close | | | Own unit | | | |
 | Transfer and reject | | | Own unit | | City | |
+| Return a complaint in progress to the queue | | | Own complaint | | City | |
 | Moderate | | | | | City | |
 | View and export statistics | | | | City | City | All cities |
 | Approve executors and controllers | | | | | City | All cities |
@@ -35,6 +36,7 @@ Every requirement has an ID that tests, tasks and pull requests refer to. A mark
 - **ROLE-02.** The server checks permissions. Hiding a button in the interface is not enough.
 - **ROLE-03.** An executor can be assigned to several units.
 - **ROLE-04.** Resident and staff accounts are separate. To submit a complaint, a staff member signs in as a resident.
+- **ROLE-05.** A complaint in progress is transferred or rejected only by its assignee or a portal admin of its city. A waiting one can be transferred or rejected by any executor of its unit.
 
 ## 3. Resident application
 
@@ -87,7 +89,7 @@ Every requirement has an ID that tests, tasks and pull requests refer to. A mark
 
 - **PRV-01.** The author of a complaint is never shown publicly. The public API does not return their data.
 - **PRV-02.** Before moderation, only the category, status and date are public. The text and the resident's files are hidden (A7). Evidence follows PRV-06.
-- **PRV-03.** The author and the unit's staff see the full complaint immediately. Moderation does not delay the work.
+- **PRV-03.** The author and the unit's staff see the full complaint immediately. Controllers and portal admins of its city, and platform admins, can read it in full too. Moderation does not delay the work.
 - **PRV-04.** The moderator can approve the complaint, hide its text or hide individual files.
 - **PRV-05.** Metadata, including geolocation, is removed from all files. The original is deleted after processing. Videos are stored without sound.
 - **PRV-06.** The executor's evidence is published immediately. The portal admin can hide a file from the public; the complaint's author can still see it.
@@ -119,7 +121,7 @@ Any transition not shown in the diagram is forbidden.
 - **LIF-05.** A complaint can be closed only from `IN_PROGRESS`, only by the assignee and only with at least one processed evidence file. A comment is optional. File limits are the same as in CMP-03.
 - **LIF-06.** No role and no API can close a complaint without evidence.
 - **LIF-07.** Rejection requires a reason from the list and a comment. Reasons: spam, not a municipal problem, duplicate, insufficient information.
-- **LIF-08.** A transfer requires a new category or district and a comment. The resolution deadline is not reset.
+- **LIF-08.** A transfer requires a new category or district and a comment. A portal admin can also send an unrouted complaint on without changing either; the department is looked up again. A complaint cannot be moved into a disabled category, or to a place that has no active department. The resolution deadline is not reset.
 - **LIF-09.** The author can reopen a closed complaint within 7 days by giving a reason (A6). Earlier evidence stays in the history.
 - **LIF-10.** Every action is recorded in the complaint log: who, when and what changed. Entries cannot be changed or deleted.
 - **LIF-11.** The controller sees the share of rejected complaints, so that rejection does not become a way around the evidence requirement.
@@ -155,7 +157,7 @@ Any transition not shown in the diagram is forbidden.
 - **STF-03.** The approver assigns the role, city and units, and can change what was requested.
 - **STF-04.** Sign-in uses email and password with mandatory 2FA through an authenticator app.
 - **STF-05.** At first sign-in, the staff member sets up 2FA and receives one-time recovery codes.
-- **STF-06.** When a staff member is blocked, all their sessions end and their complaints in progress return to the queue.
+- **STF-06.** When a staff member is blocked, all their sessions end. Their complaints in progress return to the queue when they are blocked, or lose the executor role, the city or the unit of the complaint. A portal admin of the city can also return any complaint in progress, with a comment.
 - **STF-07.** SSO is added in stage 3. Roles are still assigned in MSRP.
 - **STF-08.** The first platform admin is created by an installation command, not through the form.
 

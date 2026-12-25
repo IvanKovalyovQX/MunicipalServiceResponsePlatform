@@ -3,6 +3,8 @@ import { url } from './stack/env.ts';
 import { services } from './stack/services.ts';
 
 process.loadEnvFile(new URL('../../.env', import.meta.url));
+/** They add a city or take a route away, so they run when nothing else reads the catalog. */
+const CHANGE_CATALOG = ['catalog-sync.spec.ts', 'staff-unrouted.spec.ts'];
 const isCi = Boolean(process.env.CI);
 
 export default defineConfig({
@@ -18,10 +20,9 @@ export default defineConfig({
     {
       name: 'api',
       dependencies: ['setup'],
-      testIgnore: ['catalog-sync.spec.ts', 'log-scan.spec.ts', 'root.setup.ts'],
+      testIgnore: [...CHANGE_CATALOG, 'log-scan.spec.ts', 'root.setup.ts'],
     },
-    // Adds a city, so it runs when nothing else counts or lists them.
-    { name: 'catalog-sync', dependencies: ['api'], testMatch: 'catalog-sync.spec.ts' },
+    { name: 'catalog-sync', dependencies: ['api'], testMatch: CHANGE_CATALOG },
     { name: 'log-scan', dependencies: ['catalog-sync'], testMatch: 'log-scan.spec.ts' },
   ],
   webServer: services(),

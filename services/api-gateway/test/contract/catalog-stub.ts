@@ -1,4 +1,4 @@
-import type { CategoryPage, UnitPage } from '@msrp/contracts';
+import type { CategoryPage, RejectionReasons, UnitPage } from '@msrp/contracts';
 import type { CatalogOptions } from '../../src/catalog.controller.ts';
 import { limits } from './complaint-stub.ts';
 
@@ -24,7 +24,12 @@ const categories: CategoryPage = {
   nextCursor: null,
 };
 
+const reasons: RejectionReasons = {
+  items: [{ code: 'DUPLICATE', name: { uk: 'Повтор', en: 'Duplicate' } }],
+};
+
 const answerTo = (path: string) => {
+  if (path.endsWith('/rejection-reasons')) return reasons;
   if (path.endsWith('/limits')) return limits;
   return path.endsWith('/units') ? units : categories;
 };

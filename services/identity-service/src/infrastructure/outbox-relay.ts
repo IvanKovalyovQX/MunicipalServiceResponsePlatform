@@ -1,5 +1,6 @@
 import {
   COMPLAINT_ACCOUNTS_QUEUE,
+  COMPLAINT_STAFF_QUEUE,
   MEDIA_QUEUE,
   NOTIFICATION_QUEUE,
   type DomainEvent,
@@ -48,7 +49,10 @@ export class OutboxRelay extends Relay {
       service: 'identity-service',
       store: outboxStore(db, clock),
       rabbitUrl,
-      queues: [NOTIFICATION_QUEUE, MEDIA_QUEUE, COMPLAINT_ACCOUNTS_QUEUE],
+      queues: [
+        ...[NOTIFICATION_QUEUE, MEDIA_QUEUE],
+        ...[COMPLAINT_ACCOUNTS_QUEUE, COMPLAINT_STAFF_QUEUE],
+      ],
     });
   }
 }

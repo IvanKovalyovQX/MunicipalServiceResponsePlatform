@@ -1,4 +1,4 @@
-import type { Category, CityLimits, LocalizedText, Unit } from '@msrp/contracts';
+import type { Category, CityLimits, LocalizedText, RejectionReason, Unit } from '@msrp/contracts';
 import {
   FILE_CEILING_BYTES,
   type CityUnit,
@@ -40,6 +40,7 @@ const toUnit = ({ id, district_id, department, district }: UnitRow): Unit => ({
 
 interface RulesRow {
   readonly category: SubmissionRules['category'];
+  readonly district: SubmissionRules['district'];
   readonly unit_id: string | null;
   readonly reasons: SubmissionRules['rejectionReasons'];
 }
@@ -49,6 +50,8 @@ const RULES = `
   SELECT
     (SELECT jsonb_build_object('id', id, 'name', name, 'enabled', status = 'ENABLED')
      FROM category WHERE id = $2 AND city_id = c.id) AS category,
+    (SELECT jsonb_build_object('id', id, 'name', name)
+     FROM district WHERE id = $3 AND city_id = c.id AND active) AS district,
     (SELECT u.id
      FROM routing_rule r
      JOIN category k ON k.id = r.category_id AND k.city_id = c.id
@@ -60,6 +63,10 @@ const RULES = `
                                ORDER BY position, code), '[]')
      FROM rejection_reason WHERE city_id = c.id AND status = 'ENABLED') AS reasons
   FROM city c WHERE c.id = $1`;
+
+const REASONS = `
+  SELECT code, name FROM rejection_reason
+  WHERE city_id = $1 AND status = 'ENABLED' ORDER BY position, code`;
 
 class MissingSetting extends Error {}
 
@@ -149,6 +156,12 @@ export class PostgresCatalogReader implements CatalogReader {
     }));
   }
 
+  async rejectionReasons(cityId: string): Promise<RejectionReason[] | Refusal> {
+    const refusal = await this.refusal(cityId, false);
+    if (refusal) return refusal;
+    return (await this.pool.query<RejectionReason>(REASONS, [cityId])).rows;
+  }
+
   async submissionRules(
     cityId: string,
     categoryId: string,
@@ -157,10 +170,11 @@ export class PostgresCatalogReader implements CatalogReader {
     const settings = await this.settings(cityId, false);
     if (typeof settings === 'string') return settings;
     const { rows } = await this.pool.query<RulesRow>(RULES, [cityId, categoryId, districtId]);
-    const { category = null, unit_id = null, reasons = [] } = rows[0] ?? {};
+    const { category = null, district = null, unit_id = null, reasons = [] } = rows[0] ?? {};
     const { value } = settings;
     return orNotReady(() => ({
       category,
+      district,
       unitId: unit_id,
       resolutionHours: value('resolution_hours'),
       reopenWindowHours: value('reopen_window_hours'),

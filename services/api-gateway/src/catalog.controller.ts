@@ -8,6 +8,7 @@ export const CATALOG_ROUTES = [
   'cities/:cityId/categories',
   'cities/:cityId/units',
   'cities/:cityId/limits',
+  'cities/:cityId/rejection-reasons',
 ] as const;
 
 export interface CatalogOptions {

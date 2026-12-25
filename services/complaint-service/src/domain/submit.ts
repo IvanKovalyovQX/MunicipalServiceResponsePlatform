@@ -77,6 +77,7 @@ export function submitComplaint(
     categoryName: category.name,
     unitId,
     assigneeId: null,
+    assigneeRevision: null,
     description: submission.description.trim(),
     status: 'OPEN',
     moderationStatus: 'PENDING',

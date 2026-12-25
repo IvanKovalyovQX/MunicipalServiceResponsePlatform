@@ -20,6 +20,8 @@ export type MediaFactsList = Schemas['MediaFactsList'];
 export type MediaLinks = Schemas['MediaLinks'];
 export type MediaLinksList = Schemas['MediaLinksList'];
 export type SubmissionRules = Schemas['SubmissionRules'];
+export type StaffNamesRequest = Schemas['StaffNamesRequest'];
+export type StaffNames = Schemas['StaffNames'];
 
 /** The scanner of media-service reads no more than this, so no city can allow larger files. */
 export const FILE_CEILING_BYTES = 256 * 1024 * 1024;

@@ -1,7 +1,16 @@
 import type { StaffAccount } from '@msrp/contracts';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { AccountAction } from './api.ts';
 import type { Assignment } from './assignment.ts';
+import { formsOf, isUnsent, type ComplaintDraft } from './complaints/action-form.ts';
 
 /** An approver's unfinished decision. */
 export interface RequestDraft {
@@ -18,16 +27,53 @@ export type StaffDialog = { readonly id: StaffAccount['id'] } & (
 export interface Work {
   readonly drafts: Readonly<Record<string, RequestDraft>>;
   readonly dialog?: StaffDialog;
+  /** Unfinished actions, by complaint. */
+  readonly complaints: Readonly<Record<string, ComplaintDraft>>;
 }
 
-const NOTHING: Work = { drafts: {} };
+const NOTHING: Work = { drafts: {}, complaints: {} };
 
-export const isUnfinished = ({ drafts, dialog }: Work) =>
-  dialog !== undefined || Object.keys(drafts).length > 0;
+interface OwnedWork {
+  readonly owner: string;
+  readonly work: Work;
+}
+const NOBODYS: OwnedWork = { owner: '', work: NOTHING };
+
+/** The work belongs to one staff member. Another person who signs in here starts with nothing. */
+export const workOf = ({ owner, work }: OwnedWork, staffId: string): Work =>
+  owner === staffId ? work : NOTHING;
+export const updated = (
+  state: OwnedWork,
+  staffId: string,
+  change: (work: Work) => Work,
+): OwnedWork => ({ owner: staffId, work: change(workOf(state, staffId)) });
+export const settled = (
+  state: OwnedWork,
+  staffId: string,
+  change: (work: Work) => Work,
+): OwnedWork => (state.owner === staffId ? { owner: staffId, work: change(state.work) } : state);
+export const claimed = (state: OwnedWork, staffId: string): OwnedWork =>
+  state.owner === staffId || state.owner === '' ? state : NOBODYS;
+
+const filesOf = ({ complaints }: Work) =>
+  Object.values(complaints).flatMap((draft) =>
+    formsOf(draft).flatMap(([, { files }]) => files ?? []),
+  );
+/** IDs of the files in all unfinished closings. */
+export const filesIn = (work: Work): ReadonlySet<string | null> =>
+  new Set(filesOf(work).flatMap((files) => files.current().map(({ id }) => id)));
+const hasUnsent = ({ complaints }: Work) => Object.values(complaints).some(isUnsent);
+
+export const isUnfinished = (work: Work) =>
+  work.dialog !== undefined || Object.keys(work.drafts).length > 0 || hasUnsent(work);
 
 interface WorkStore {
   readonly work: (staffId: string) => Work;
   readonly update: (staffId: string, change: (work: Work) => Work) => void;
+  /** For a late answer: changes nothing once the work belongs to somebody else. */
+  readonly settle: (staffId: string, change: (work: Work) => Work) => void;
+  /** Called when a person has signed in: work of anybody else ends here. */
+  readonly claim: (staffId: string) => void;
   readonly clear: () => void;
   /** Something unfinished waits for its owner to sign in again. */
   readonly hasWork: boolean;
@@ -43,17 +89,34 @@ const WorkContext = createContext<WorkStore | null>(null);
  * staff member: another person who signs in here starts with nothing.
  */
 export function WorkProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<{ owner: string; work: Work }>({ owner: '', work: NOTHING });
+  const [state, setState] = useState<OwnedWork>(NOBODYS);
   const [codes, setCodes] = useState<readonly string[]>();
+  const present = useRef(state.work);
+  useEffect(() => {
+    const kept = new Set(filesOf(state.work));
+    // Sent, cancelled or of another person: nothing asks about these files any more.
+    for (const files of filesOf(present.current)) if (!kept.has(files)) files.dispose();
+    present.current = state.work;
+  }, [state.work]);
+  useEffect(() => {
+    // Nothing is stored in the browser, so leaving the page would lose it.
+    const warn = (event: BeforeUnloadEvent) => {
+      if (hasUnsent(present.current)) event.preventDefault();
+    };
+    addEventListener('beforeunload', warn);
+    return () => removeEventListener('beforeunload', warn);
+  }, []);
+  const claim = useCallback(
+    (staffId: string) => setState((current) => claimed(current, staffId)),
+    [],
+  );
   const store: WorkStore = {
-    work: (staffId) => (state.owner === staffId ? state.work : NOTHING),
-    update: (staffId, change) =>
-      setState(({ owner, work }) => ({
-        owner: staffId,
-        work: change(owner === staffId ? work : NOTHING),
-      })),
+    work: (staffId) => workOf(state, staffId),
+    update: (staffId, change) => setState((current) => updated(current, staffId, change)),
+    settle: (staffId, change) => setState((current) => settled(current, staffId, change)),
+    claim,
     hasWork: isUnfinished(state.work),
-    clear: () => setState({ owner: '', work: NOTHING }),
+    clear: () => setState(NOBODYS),
     codes,
     setCodes,
   };

@@ -1,4 +1,4 @@
-import type { Category, CityLimits, LocalizedText, Unit } from '@msrp/contracts';
+import type { Category, CityLimits, LocalizedText, RejectionReason, Unit } from '@msrp/contracts';
 import type { CityUnit, FileLimits, SubmissionRules } from '@msrp/contracts/internal';
 import type { PublishedDistrict } from '../domain/published.ts';
 
@@ -25,6 +25,8 @@ export interface CatalogReader {
   fileLimits(cityId: string): Promise<FileLimits | Refusal>;
   /** What residents are told about a published city, with the sizes that really apply. */
   cityLimits(cityId: string): Promise<CityLimits | Refusal>;
+  /** What staff can choose, also in a disabled city, where they go on working. */
+  rejectionReasons(cityId: string): Promise<RejectionReason[] | Refusal>;
   /** Everything that a new complaint of this category in this district depends on. */
   submissionRules(
     cityId: string,

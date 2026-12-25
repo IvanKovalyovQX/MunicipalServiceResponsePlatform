@@ -58,6 +58,8 @@ test('media-service honours the api-gateway contract', { timeout: 60_000 }, asyn
 });
 
 interface OfComplaint {
+  /** Residents own reports, and staff own evidence. */
+  readonly ownerType?: 'STAFF';
   readonly id: string;
   readonly ownerId: string;
   readonly cityId: string;
@@ -66,10 +68,24 @@ interface OfComplaint {
 async function freeFile(parameters: unknown): Promise<OfComplaint> {
   const wanted = parameters as OfComplaint;
   await h.rows('DELETE FROM media');
-  const owner = { ...people.resident, accountId: wanted.ownerId };
+  const person = wanted.ownerType === 'STAFF' ? people.staff : people.resident;
+  const owner = { ...person, accountId: wanted.ownerId };
   const id = await h.seed(owner, { cityId: wanted.cityId });
   await h.rows('UPDATE media SET id = $2 WHERE id = $1', [id, wanted.id]);
   return wanted;
+}
+
+async function attached(parameters: unknown): Promise<void> {
+  const { id, ownerId, complaintId, cityId, ownerType } = await freeFile(parameters);
+  const purpose = ownerType
+    ? { ownerType, purpose: 'EVIDENCE', resolutionNo: 1 }
+    : { ownerType: 'RESIDENT', purpose: 'REPORT' };
+  const response = await fetch(`${service.url}/internal/media/attachments`, {
+    method: 'POST',
+    headers: { [SERVICE_TOKEN_HEADER]: TOKENS.complaint, 'content-type': 'application/json' },
+    body: JSON.stringify({ complaintId, ownerId, cityId, ...purpose, mediaIds: [id] }),
+  });
+  if (response.status !== 200) throw new Error(`Not attached: ${response.status}`);
 }
 
 test('media-service honours the complaint-service contract', { timeout: 60_000 }, async () => {
@@ -86,21 +102,11 @@ test('media-service honours the complaint-service contract', { timeout: 60_000 }
       'a ready file of a resident is not attached': async (parameters) => {
         await freeFile(parameters);
       },
-      'the file is attached to the complaint': async (parameters) => {
-        const { id, ownerId, complaintId, cityId } = await freeFile(parameters);
-        const response = await fetch(`${service.url}/internal/media/attachments`, {
-          method: 'POST',
-          headers: {
-            [SERVICE_TOKEN_HEADER]: TOKENS.complaint,
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({
-            ...{ complaintId, ownerType: 'RESIDENT', ownerId, cityId },
-            ...{ purpose: 'REPORT', mediaIds: [id] },
-          }),
-        });
-        if (response.status !== 200) throw new Error(`Not attached: ${response.status}`);
+      'the file is attached to the complaint': attached,
+      'a ready file of an executor is not attached': async (parameters) => {
+        await freeFile(parameters);
       },
+      'the file is attached to a closing': attached,
     },
     logLevel: 'warn',
   }).verifyProvider();

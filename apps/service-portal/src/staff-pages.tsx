@@ -4,8 +4,8 @@ import { Loaded, toLoadable } from '@msrp/ui/app';
 import { ApiError } from '@msrp/ui/http';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Navigate, useNavigate } from 'react-router';
-import { canOpen, type PortalPath } from './access.ts';
+import { Navigate, useLocation, useNavigate } from 'react-router';
+import { canOpen, toPortalPath, type PortalPath } from './access.ts';
 import { toRoleRequest } from './assignment.ts';
 import { PortalPage } from './portal-page.tsx';
 import { useCities, useUnits, withFreshUnits } from './queries.ts';
@@ -30,20 +30,25 @@ const hasCode = (error: unknown, ...codes: string[]) =>
   error instanceof ApiError && error.code !== undefined && codes.includes(error.code);
 
 interface ProtectedProps {
+  /** The section that decides who may open the page. */
   readonly path: PortalPath;
   readonly children: (me: StaffMe) => ReactNode;
 }
 
-function Protected({ path, children }: ProtectedProps) {
+export function Protected({ path, children }: ProtectedProps) {
   const { t } = useTranslation();
+  const { pathname, search } = useLocation();
   const me = useStaffMe();
   const signedInId = me.data?.id;
+  const { claim } = useWork();
   useEffect(() => {
-    if (signedInId) markSignedIn();
-  }, [signedInId]);
+    if (!signedInId) return;
+    markSignedIn();
+    claim(signedInId);
+  }, [signedInId, claim]);
   if (me.data === null) {
     const notice = wasSignedIn() ? 'expired' : undefined;
-    return <Navigate replace to={stepPath('/sign-in', path, notice)} />;
+    return <Navigate replace to={stepPath('/sign-in', toPortalPath(pathname + search), notice)} />;
   }
   if (!me.data) {
     return (

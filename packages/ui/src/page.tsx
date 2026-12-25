@@ -53,10 +53,20 @@ export interface PageLayoutProps {
   readonly wide?: boolean;
   /** For a result that replaces a form on the same address: its heading takes the focus. */
   readonly focusTitle?: boolean;
+  /** The heading comes together with the content, and only then takes the focus. */
+  readonly isLoading?: boolean;
 }
 
 export function PageLayout(props: PageLayoutProps) {
-  const { header, title, appName, children, wide = false, focusTitle = false } = props;
+  const {
+    header,
+    title,
+    appName,
+    children,
+    wide = false,
+    focusTitle = false,
+    isLoading = false,
+  } = props;
   const heading = useRef<HTMLHeadingElement>(null);
   useDocumentTitle(`${title} – ${appName}`);
   useEffect(() => {
@@ -66,9 +76,11 @@ export function PageLayout(props: PageLayoutProps) {
     <>
       {header}
       <main className={`${styles.page} ${wide ? styles.wide : ''}`}>
-        <h1 ref={heading} tabIndex={-1}>
-          {title}
-        </h1>
+        {!isLoading && (
+          <h1 ref={heading} tabIndex={-1}>
+            {title}
+          </h1>
+        )}
         {children}
       </main>
     </>

@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cities/{cityId}/rejection-reasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reasons for which staff can reject a complaint, in their order. Also for a disabled city. Served by catalog-service */
+        get: operations["listRejectionReasons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/objects/search": {
         parameters: {
             query?: never;
@@ -896,6 +913,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Complaints that the caller may see, priority first, then the oldest. Served by complaint-service */
+        get: operations["listStaffComplaints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/complaints/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Units by which the caller can filter, also inactive ones */
+        get: operations["listStaffComplaintUnits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/complaints/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A complaint with its files and the history of actions */
+        get: operations["getStaffComplaint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/complaints/{id}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a waiting complaint */
+        post: operations["takeComplaint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/complaints/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return a complaint to the queue. A portal admin needs a comment */
+        post: operations["releaseComplaint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/complaints/{id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give a complaint another category or district, or send an unrouted one on */
+        post: operations["transferComplaint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/complaints/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a complaint. This is final */
+        post: operations["rejectComplaint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/complaints/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a complaint with processed evidence */
+        post: operations["closeComplaint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1486,14 +1639,226 @@ export interface components {
             /** @description There are files to show, but their links cannot be made right now */
             filesUnavailable: boolean;
         };
+        RejectionReasons: {
+            items: components["schemas"]["RejectionReason"][];
+        };
+        RejectionReason: {
+            code: string;
+            name: components["schemas"]["LocalizedText"];
+        };
+        StaffComplaintUnit: {
+            /** Format: uuid */
+            id: string;
+            /** @description Absent when the catalog does not answer */
+            name?: components["schemas"]["LocalizedText"];
+            active?: boolean;
+        };
+        StaffFilterUnit: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            districtId: string;
+            name: components["schemas"]["LocalizedText"];
+            active: boolean;
+        };
+        StaffComplaintUnits: {
+            items: components["schemas"]["StaffFilterUnit"][];
+        };
+        StaffComplaintItem: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+            version: number;
+            status: components["schemas"]["ComplaintStatus"];
+            isPriority: boolean;
+            category: components["schemas"]["ComplaintCategory"];
+            object: components["schemas"]["ComplaintObject"];
+            /**
+             * Format: uuid
+             * @description The present one. After a transfer the object can be in another
+             */
+            districtId: string;
+            /** @description Null for an unrouted complaint */
+            unit: components["schemas"]["StaffComplaintUnit"] | null;
+            /** @enum {string} */
+            assigned: "NONE" | "ME" | "OTHER";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            dueAt: string;
+            /**
+             * Format: date-time
+             * @description Only when closed
+             */
+            closedAt?: string;
+            /**
+             * @description Time zone of the city
+             * @example Europe/Kyiv
+             */
+            timeZone: string;
+            /** Format: uuid */
+            cityId: string;
+        };
+        StaffComplaintPage: {
+            items: components["schemas"]["StaffComplaintItem"][];
+            nextCursor: string | null;
+            /** @description Names of units cannot be read right now */
+            unitsUnavailable: boolean;
+        };
+        /**
+         * @description What the caller may do with the complaint now
+         * @enum {string}
+         */
+        StaffComplaintAction: "take" | "release" | "transfer" | "reject" | "close";
+        StaffComplaintAssignee: {
+            /** @description Absent when it cannot be read */
+            name?: string;
+            isMe: boolean;
+        };
+        StaffComplaintLogEntry: {
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            action: "submit" | "take" | "release" | "return" | "transfer" | "reject" | "close" | "reopen" | "overdue";
+            /**
+             * @description A resident is never named
+             * @enum {string}
+             */
+            actor: "RESIDENT" | "STAFF" | "SYSTEM";
+            /** @description Only for staff. Absent when it cannot be read */
+            name?: string;
+            /** @description Absent for the submission */
+            fromStatus?: components["schemas"]["ComplaintStatus"];
+            toStatus: components["schemas"]["ComplaintStatus"];
+            comment?: string;
+            reason?: components["schemas"]["RejectionReason"];
+            /** @description Only when a transfer changed it */
+            category?: {
+                from: components["schemas"]["LocalizedText"];
+                to: components["schemas"]["LocalizedText"];
+            };
+            /** @description Only when a transfer changed it */
+            district?: {
+                from: components["schemas"]["LocalizedText"];
+                to: components["schemas"]["LocalizedText"];
+            };
+            /** @description Only when a transfer changed it */
+            unit?: {
+                from: components["schemas"]["StaffComplaintUnit"] | null;
+                to: components["schemas"]["StaffComplaintUnit"] | null;
+            };
+            evidenceCount?: number;
+            /**
+             * @description Why the system returned the complaint to the queue
+             * @enum {string}
+             */
+            cause?: "BLOCKED" | "ACCESS_CHANGED";
+        };
+        StaffComplaint: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+            version: number;
+            status: components["schemas"]["ComplaintStatus"];
+            isPriority: boolean;
+            category: components["schemas"]["ComplaintCategory"];
+            object: components["schemas"]["ComplaintObject"];
+            /**
+             * Format: uuid
+             * @description The present one. After a transfer the object can be in another
+             */
+            districtId: string;
+            /** @description Null for an unrouted complaint */
+            unit: components["schemas"]["StaffComplaintUnit"] | null;
+            /** @enum {string} */
+            assigned: "NONE" | "ME" | "OTHER";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            dueAt: string;
+            /**
+             * Format: date-time
+             * @description Only when closed
+             */
+            closedAt?: string;
+            /**
+             * @description Time zone of the city
+             * @example Europe/Kyiv
+             */
+            timeZone: string;
+            /** Format: uuid */
+            cityId: string;
+            /** Format: uuid */
+            objectId: string;
+            /** @enum {string} */
+            moderationStatus: "PENDING" | "APPROVED" | "TEXT_HIDDEN";
+            description: string;
+            subscriberCount: number;
+            files: components["schemas"]["OwnComplaintFile"][];
+            evidence: components["schemas"]["ComplaintFile"][];
+            closingComment?: string;
+            rejection?: components["schemas"]["ComplaintRejection"];
+            /** @description Absent when nobody has the complaint */
+            assignee?: components["schemas"]["StaffComplaintAssignee"];
+            /** @description Oldest first */
+            log: components["schemas"]["StaffComplaintLogEntry"][];
+            actions: components["schemas"]["StaffComplaintAction"][];
+            /** @description There are files to show, but their links cannot be made right now */
+            filesUnavailable: boolean;
+            /** @description Names of staff cannot be read right now */
+            namesUnavailable: boolean;
+            /** @description Names of units cannot be read right now */
+            unitsUnavailable: boolean;
+        };
+        StaffActionResult: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["ComplaintStatus"];
+            version: number;
+        };
+        TakeComplaint: {
+            /** @description The version that the person saw */
+            version: number;
+        };
+        ReleaseComplaint: {
+            /** @description The version that the person saw */
+            version: number;
+            /** @description At most 1000 characters */
+            comment?: string;
+        };
+        TransferComplaint: {
+            /** @description The version that the person saw */
+            version: number;
+            /** Format: uuid */
+            categoryId: string;
+            /** Format: uuid */
+            districtId: string;
+            /** @description At most 1000 characters */
+            comment: string;
+        };
+        RejectComplaint: {
+            /** @description The version that the person saw */
+            version: number;
+            /** @description Code of an enabled reason */
+            reason: string;
+            /** @description At most 1000 characters */
+            comment: string;
+        };
+        CloseComplaint: {
+            /** @description The version that the person saw */
+            version: number;
+            evidenceMediaIds: string[];
+            /** @description At most 1000 characters */
+            comment?: string;
+        };
         /** @enum {string} */
-        FieldReason: "REQUIRED" | "INVALID" | "TOO_SHORT" | "TOO_LONG" | "COMMON_PASSWORD" | "FILE_UNAVAILABLE" | "FILE_UPLOADING" | "FILE_FAILED" | "REUSED";
+        FieldReason: "REQUIRED" | "INVALID" | "TOO_SHORT" | "TOO_LONG" | "COMMON_PASSWORD" | "FILE_UNAVAILABLE" | "FILE_UPLOADING" | "FILE_PROCESSING" | "FILE_FAILED" | "NO_DEPARTMENT" | "REUSED";
         FieldError: {
             field: string;
             reason: components["schemas"]["FieldReason"];
         };
         /** @enum {string} */
-        ProblemCode: "VALIDATION_FAILED" | "PASSWORD_REJECTED" | "TOKEN_INVALID" | "INVALID_CREDENTIALS" | "UNAUTHENTICATED" | "FORBIDDEN" | "REAUTH_REQUIRED" | "CSRF_REJECTED" | "NOT_FOUND" | "CONFLICT" | "RATE_LIMITED" | "MEDIA_LIMIT_EXCEEDED" | "CATEGORY_DISABLED" | "DAILY_LIMIT_REACHED" | "NOT_IMPLEMENTED" | "UPSTREAM_UNAVAILABLE" | "SERVICE_UNAVAILABLE" | "INTERNAL_ERROR";
+        ProblemCode: "VALIDATION_FAILED" | "PASSWORD_REJECTED" | "TOKEN_INVALID" | "INVALID_CREDENTIALS" | "UNAUTHENTICATED" | "FORBIDDEN" | "REAUTH_REQUIRED" | "CSRF_REJECTED" | "NOT_FOUND" | "CONFLICT" | "RATE_LIMITED" | "MEDIA_LIMIT_EXCEEDED" | "CATEGORY_DISABLED" | "EVIDENCE_REQUIRED" | "INVALID_TRANSITION" | "VERSION_CONFLICT" | "DAILY_LIMIT_REACHED" | "NOT_IMPLEMENTED" | "UPSTREAM_UNAVAILABLE" | "SERVICE_UNAVAILABLE" | "INTERNAL_ERROR";
         Problem: {
             type: string;
             title: string;
@@ -1675,6 +2040,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CityLimits"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listRejectionReasons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enabled reasons, not paged */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RejectionReasons"];
                 };
             };
             400: components["responses"]["Problem"];
@@ -3304,6 +3695,288 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listStaffComplaints: {
+        parameters: {
+            query?: {
+                status?: "active" | "OPEN" | "IN_PROGRESS" | "CLOSED" | "REJECTED";
+                categoryId?: string;
+                districtId?: string;
+                /** @description First day of submission in the time zone of the city */
+                from?: string;
+                /** @description Last day of submission, included */
+                to?: string;
+                priority?: boolean;
+                /** @description Assigned to the caller. Only for executors */
+                mine?: boolean;
+                unitId?: string;
+                /** @description Complaints without a unit. Not for executors, and not together with `unitId` */
+                unrouted?: boolean;
+                /** @description Only for platform admins, who need it for the filters by date, district, category and unit */
+                cityId?: string;
+                /** @description Opaque value from `nextCursor` of the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of complaints */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffComplaintPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listStaffComplaintUnits: {
+        parameters: {
+            query?: {
+                /** @description Required for platform admins, not accepted from others */
+                cityId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All of them, not paged */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffComplaintUnits"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getStaffComplaint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The complaint. When another service is down a part is missing, and the answer says so */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffComplaint"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    takeComplaint: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeComplaint"];
+            };
+        };
+        responses: {
+            /** @description Done, also when the same person repeats a request that was saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffActionResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    releaseComplaint: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseComplaint"];
+            };
+        };
+        responses: {
+            /** @description Done, also when the same person repeats a request that was saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffActionResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    transferComplaint: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferComplaint"];
+            };
+        };
+        responses: {
+            /** @description Done, also when the same person repeats a request that was saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffActionResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    rejectComplaint: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectComplaint"];
+            };
+        };
+        responses: {
+            /** @description Done, also when the same person repeats a request that was saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffActionResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    closeComplaint: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseComplaint"];
+            };
+        };
+        responses: {
+            /** @description Done, also when the same person repeats a request that was saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffActionResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

@@ -35,6 +35,8 @@ export const readSettings = () => ({
   catalogToken: requireEnv('CATALOG_COMPLAINT_TOKEN'),
   mediaUrl: requireEnv('MEDIA_SERVICE_URL'),
   mediaToken: requireEnv('MEDIA_COMPLAINT_TOKEN'),
+  identityUrl: requireEnv('IDENTITY_SERVICE_URL'),
+  identityToken: requireEnv('IDENTITY_COMPLAINT_TOKEN'),
   gatewayToken: requireEnv('COMPLAINT_GATEWAY_TOKEN'),
   assertionPublicKey: requireEnv('ASSERTION_PUBLIC_KEY'),
   ...readTimes(),

@@ -1,5 +1,5 @@
 import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js';
-import type { MediaFailure } from './index.ts';
+import type { MediaFailure, StaffRole } from './index.ts';
 
 export type EmailRequestKind =
   | 'email-confirmation'
@@ -9,10 +9,30 @@ export type EmailRequestKind =
   | 'staff-request-pending'
   | 'staff-password-reset';
 
+/** Where a complaint is after a change. */
+interface ComplaintPlace {
+  complaintId: string;
+  cityId: string;
+  districtId: string;
+  categoryId: string;
+  /** Null when no department is configured for the category and district. */
+  unitId: string | null;
+  version: number;
+}
+
 export interface EventData {
   'identity.email-requested.v1': { emailRequestId: string; kind: EmailRequestKind };
   'staff.access-decided.v1': { accessRequestId: string; decision: 'APPROVED' | 'REJECTED' };
   'staff.blocked.v1': { staffId: string };
+  /** The whole access after the change. `revision` grows with every change of one person. */
+  'staff.access-changed.v1': {
+    staffId: string;
+    revision: number;
+    active: boolean;
+    role: StaffRole;
+    cityId: string | null;
+    unitIds: string[];
+  };
   'citizen.deleted.v1': { citizenId: string };
   'media.ready.v1': { mediaId: string };
   'media.failed.v1': { mediaId: string; reason: MediaFailure };
@@ -23,6 +43,16 @@ export interface EventData {
     categoryId: string;
     /** Null when no department is configured for the category and district. */
     unitId: string | null;
+  };
+  'complaint.taken.v1': ComplaintPlace;
+  'complaint.released.v1': ComplaintPlace;
+  'complaint.transferred.v1': ComplaintPlace;
+  'complaint.rejected.v1': ComplaintPlace & { reasonCode: string };
+  'complaint.closed.v1': ComplaintPlace & {
+    resolutionNo: number;
+    slaStartedAt: string;
+    dueAt: string;
+    closedAt: string;
   };
 }
 export type EventType = keyof EventData;
@@ -42,12 +72,19 @@ const id = {
   pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$',
 } as const;
 const idOrNull = { ...id, type: ['string', 'null'] } as const;
+const count = { type: 'integer', minimum: 1 } as const;
+const time = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z$' } as const;
 const object = (properties: Record<string, object>) => ({
   type: 'object',
   additionalProperties: false,
   required: Object.keys(properties),
   properties,
 });
+
+const place = {
+  ...{ complaintId: id, cityId: id, districtId: id, categoryId: id, unitId: idOrNull },
+  version: count,
+};
 
 /** JSON Schemas of event data. An incompatible change needs a new version (ARCHITECTURE 9). */
 export const eventDataSchemas: Record<EventType, object> = {
@@ -69,6 +106,16 @@ export const eventDataSchemas: Record<EventType, object> = {
     decision: { enum: ['APPROVED', 'REJECTED'] },
   }),
   'staff.blocked.v1': object({ staffId: id }),
+  'staff.access-changed.v1': object({
+    staffId: id,
+    revision: count,
+    active: { type: 'boolean' },
+    role: {
+      enum: ['EXECUTOR', 'CONTROLLER', 'PORTAL_ADMIN', 'PLATFORM_ADMIN'] satisfies StaffRole[],
+    },
+    cityId: idOrNull,
+    unitIds: { type: 'array', items: id },
+  }),
   'citizen.deleted.v1': object({ citizenId: id }),
   'media.ready.v1': object({ mediaId: id }),
   'media.failed.v1': object({
@@ -91,6 +138,17 @@ export const eventDataSchemas: Record<EventType, object> = {
     categoryId: id,
     unitId: idOrNull,
   }),
+  'complaint.taken.v1': object(place),
+  'complaint.released.v1': object(place),
+  'complaint.transferred.v1': object(place),
+  // The code of a reason in the catalog, never its text.
+  'complaint.rejected.v1': object({
+    ...place,
+    reasonCode: { type: 'string', pattern: '^[A-Z0-9_]{1,64}$' },
+  }),
+  'complaint.closed.v1': object({
+    ...{ ...place, resolutionNo: count, slaStartedAt: time, dueAt: time, closedAt: time },
+  }),
 };
 export const EVENT_TYPES = Object.keys(eventDataSchemas) as EventType[];
 
@@ -102,7 +160,7 @@ const validators = new Map<string, ValidateFunction>(
       object({
         eventId: id,
         type: { const: type },
-        occurredAt: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z$' },
+        occurredAt: time,
         correlationId: id,
         data: eventDataSchemas[type],
       }),
@@ -183,8 +241,9 @@ const complaintQueue = (name: string, bindings: readonly EventType[]): EventQueu
 });
 
 /**
- * What complaint-service listens to. Two queues, so that a file event that keeps failing never
- * holds up the deletion of an account. The relays of the senders declare them as well.
+ * What complaint-service listens to. A queue for each kind, so that a file event that keeps
+ * failing never holds up the deletion of an account or the blocking of a staff member. The relays
+ * of the senders declare them as well.
  */
 export const COMPLAINT_ACCOUNTS_QUEUE = complaintQueue('complaint.accounts', [
   'citizen.deleted.v1',
@@ -193,3 +252,4 @@ export const COMPLAINT_MEDIA_QUEUE = complaintQueue('complaint.media', [
   'media.ready.v1',
   'media.failed.v1',
 ]);
+export const COMPLAINT_STAFF_QUEUE = complaintQueue('complaint.staff', ['staff.access-changed.v1']);

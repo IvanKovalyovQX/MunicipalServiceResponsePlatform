@@ -50,6 +50,7 @@ export function stackEnv() {
     GEO_SERVICE_URL: url('geo'),
     IDENTITY_SERVICE_PORT: String(PORTS.identity),
     IDENTITY_SERVICE_URL: url('identity'),
+    IDENTITY_COMPLAINT_TOKEN: 'api-tests-identity-complaint',
     IDENTITY_TEST_CLOCK_PORT: String(PORTS.identityClock),
     CATALOG_SERVICE_PORT: String(PORTS.catalog),
     CATALOG_SERVICE_URL: url('catalog'),

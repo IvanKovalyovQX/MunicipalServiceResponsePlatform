@@ -23,7 +23,8 @@ interface Who {
 }
 
 /**
- * What the staff actions of the next step will do, for tests of what residents see. The domain
+ * Staff work for tests of what residents see, also at another time. Tests of staff actions use the
+ * actions themselves. The domain
  * decides every status, and evidence is attached by media-service. It publishes no event.
  */
 export class ComplaintFixture {
@@ -75,7 +76,7 @@ export class ComplaintFixture {
       if (!rows[0]) throw new Error('No such complaint');
       const complaint = toComplaint(rows[0]);
       const change = transition(complaint, command, {
-        actor: { type: 'STAFF', id: staffId },
+        actor: { type: 'STAFF', id: staffId, role: 'EXECUTOR', revision: 1 },
         expectedVersion: complaint.version,
         settings: SETTINGS,
         clock: { now: () => at ?? new Date() },

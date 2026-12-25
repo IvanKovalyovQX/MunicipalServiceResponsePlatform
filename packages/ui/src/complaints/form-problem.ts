@@ -36,7 +36,7 @@ export function findProblems(value: ReportValue, files: readonly DraftFile[]): P
   return problem ? { reasons: { ...reasons, mediaIds: 'INVALID' }, files: problem } : { reasons };
 }
 
-function problemOfFiles(files: readonly DraftFile[]): FilesProblem | undefined {
+export function problemOfFiles(files: readonly DraftFile[]): FilesProblem | undefined {
   if (files.length === 0) return { kind: 'none' };
   const failed = files.find(({ state }) => /FAILED$/.test(state.status));
   if (failed) return { kind: 'failed', file: failed };

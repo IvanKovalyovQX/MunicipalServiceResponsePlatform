@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/staff/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Names of staff, also of blocked ones. Unknown IDs are left out. Called by complaint-service */
+        post: operations["listStaffNames"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/cities/{cityId}/units": {
         parameters: {
             query?: never;
@@ -62,7 +79,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every unit of a city, also inactive ones. Called by identity-service */
+        /** Every unit of a city, also inactive ones. Called by identity-service and complaint-service */
         get: operations["listCityUnits"];
         put?: never;
         post?: never;
@@ -192,6 +209,8 @@ export interface components {
         SubmissionRules: {
             /** @description Null when it is unknown or of another city */
             category: components["schemas"]["RoutedCategory"] | null;
+            /** @description Null when it is unknown, of another city or no longer shown. A disabled city alone does not count */
+            district: components["schemas"]["RoutedDistrict"] | null;
             /**
              * Format: uuid
              * @description Null when there is no route or its unit is not active
@@ -213,6 +232,22 @@ export interface components {
             name: components["schemas"]["LocalizedText"];
             /** @description New complaints can use it */
             enabled: boolean;
+        };
+        RoutedDistrict: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
+        };
+        StaffNamesRequest: {
+            ids: string[];
+        };
+        StaffNames: {
+            items: components["schemas"]["StaffName"][];
+        };
+        StaffName: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         /** @enum {string} */
         MediaPurpose: "REPORT" | "EVIDENCE";
@@ -432,6 +467,44 @@ export interface operations {
             };
             /** @description Unknown, undecided, cancelled, used or expired: do not send */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listStaffNames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffNamesRequest"];
+            };
+        };
+        responses: {
+            /** @description Names only. Never log this response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffNames"];
+                };
+            };
+            /** @description The request is not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid service credential */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

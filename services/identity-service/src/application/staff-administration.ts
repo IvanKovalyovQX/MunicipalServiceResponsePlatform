@@ -1,6 +1,6 @@
 import type { StaffAccount, StaffAccountPage, StaffRoleRequest } from '@msrp/contracts';
 import { toApiPage, type PageRequest, type StaffActor } from '@msrp/service-kit';
-import { and, asc, eq, gt, inArray, ne } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { heldUnits, PORTAL_ADMIN_MANAGES, type Assignment } from '../domain/roles.ts';
 import { lockName, type Transaction } from '../infrastructure/database.ts';
 import { recoveryCode, staff, staffRole, type AuditAction } from '../infrastructure/schema.ts';
@@ -33,6 +33,27 @@ export async function clearTwoFactor(tx: Transaction, staffId: string, now: Date
   await tx.delete(recoveryCode).where(eq(recoveryCode.staffId, staffId));
   await endChallenges(tx, staffId, now);
   await revokeSessions(tx, staffId, now);
+}
+
+/**
+ * STF-06: tells the other services the whole access after a change, in the same transaction.
+ * The caller holds the lock of the staff row, so revisions grow in the order of the changes.
+ */
+async function announceAccess(
+  tx: Transaction,
+  staffId: string,
+  info: RequestInfo,
+  now: Date,
+): Promise<void> {
+  await tx
+    .update(staff)
+    .set({ revision: sql`${staff.revision} + 1` })
+    .where(eq(staff.id, staffId));
+  const person = await loadStaff(tx, staffId);
+  if (!person) throw notFound();
+  const { revision, status, role, cityId, unitIds } = person;
+  const data = { staffId, revision, active: status === 'ACTIVE', role, cityId, unitIds };
+  await publish(tx, { type: 'staff.access-changed.v1', data }, info, now);
 }
 
 interface Change {
@@ -78,14 +99,16 @@ export class StaffAdministration {
       await endChallenges(tx, staffId, now);
       await cancelLinks(tx, staffId, 'all', now);
       await publish(tx, { type: 'staff.blocked.v1', data: { staffId } }, info, now);
+      await announceAccess(tx, staffId, info, now);
       return { action: 'BLOCK', old: { status: 'ACTIVE' }, new: { status: 'BLOCKED' } };
     });
   }
 
-  unblock(actor: StaffActor, staffId: string): Promise<StaffAccount> {
-    return this.change(actor, staffId, async (tx, target) => {
+  unblock(actor: StaffActor, staffId: string, info: RequestInfo): Promise<StaffAccount> {
+    return this.change(actor, staffId, async (tx, target, now) => {
       if (target.status === 'ACTIVE') throw conflict('Not blocked');
       await tx.update(staff).set({ status: 'ACTIVE' }).where(eq(staff.id, staffId));
+      await announceAccess(tx, staffId, info, now);
       return { action: 'UNBLOCK', old: { status: 'BLOCKED' }, new: { status: 'ACTIVE' } };
     });
   }
@@ -102,6 +125,7 @@ export class StaffAdministration {
     actor: StaffActor,
     staffId: string,
     body: StaffRoleRequest,
+    info: RequestInfo,
   ): Promise<StaffAccount> {
     const { db } = this.context;
     // Permission comes first, so that a refused caller learns nothing about cities or units.
@@ -119,7 +143,7 @@ export class StaffAdministration {
     const apply = async (
       tx: Transaction,
       target: StaffRecord,
-      _now: Date,
+      now: Date,
       approver: StaffRecord,
     ): Promise<Change> => {
       // Again with the locked row: a unit that was removed meanwhile is no longer held (DF-12).
@@ -127,6 +151,7 @@ export class StaffAdministration {
       requireScope(approver, assignment);
       if (assignment.role !== 'PLATFORM_ADMIN') await this.keepOnePlatformAdmin(tx, target);
       await saveRole(tx, staffId, assignment);
+      await announceAccess(tx, staffId, info, now);
       return { action: 'CHANGE_ROLE', old: scopeOf(target), new: scopeOf(assignment) };
     };
     return this.change(actor, staffId, apply, cityUnits);

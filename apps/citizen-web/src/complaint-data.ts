@@ -1,5 +1,5 @@
 import type { SimilarComplaint, SimilarComplaintPage } from '@msrp/contracts';
-import { withoutRepeats, type Paged } from '@msrp/ui/complaints';
+import { toPaged, type Paged } from '@msrp/ui/complaints';
 import type { Loadable } from '@msrp/ui/app';
 import type { PageOf } from '@msrp/ui/http';
 import {
@@ -27,21 +27,7 @@ export function usePaged<T extends { readonly id: string }>(
     queryFn: ({ pageParam, signal }) => options.read(pageParam, signal),
     getNextPageParam: ({ nextCursor }: PageOf<T>) => nextCursor,
   });
-  const { data, error, hasNextPage, isFetchingNextPage, isFetchNextPageError } = query;
-  if (data) {
-    return {
-      status: 'ready',
-      data: {
-        items: withoutRepeats(data.pages.flatMap(({ items }) => items)),
-        hasMore: hasNextPage,
-        isLoadingMore: isFetchingNextPage,
-        moreFailed: isFetchNextPageError,
-        onMore: () => void query.fetchNextPage(),
-      },
-    };
-  }
-  if (error) return { status: 'error', error, retry: () => void query.refetch() };
-  return { status: 'loading' };
+  return toPaged(query);
 }
 
 /** Shows at once in the list of similar complaints what the server has just saved. */

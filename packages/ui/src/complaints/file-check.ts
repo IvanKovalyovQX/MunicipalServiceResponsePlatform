@@ -30,14 +30,18 @@ export interface CheckedFiles<F> {
 export function checkFiles<F extends LocalFile>(
   files: readonly F[],
   present: readonly MediaKind[],
-  limits: CityLimits,
+  /** Unknown when the city is switched off. Then only the server decides about them. */
+  limits: CityLimits | undefined,
 ): CheckedFiles<F> {
   const count = {
     PHOTO: present.filter((kind) => kind === 'PHOTO').length,
     VIDEO: present.filter((kind) => kind === 'VIDEO').length,
   };
-  const most = { PHOTO: limits.maxPhotos, VIDEO: limits.maxVideos };
-  const largest = { PHOTO: limits.maxPhotoBytes, VIDEO: limits.maxVideoBytes };
+  const most = { PHOTO: limits?.maxPhotos ?? Infinity, VIDEO: limits?.maxVideos ?? Infinity };
+  const largest = {
+    PHOTO: limits?.maxPhotoBytes ?? Infinity,
+    VIDEO: limits?.maxVideoBytes ?? Infinity,
+  };
   const result: CheckedFiles<F> = { accepted: [], refused: [] };
   for (const file of files) {
     const kind = kindOf(file);

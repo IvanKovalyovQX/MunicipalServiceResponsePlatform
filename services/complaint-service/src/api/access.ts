@@ -2,7 +2,6 @@ import type { KeyObject } from 'node:crypto';
 import {
   ASSERTION_HEADER,
   isServiceToken,
-  ProblemError,
   SERVICE_TOKEN_HEADER,
   verifyAssertion,
   type Clock,
@@ -13,20 +12,27 @@ import {
   type CanActivate,
   type ExecutionContext,
 } from '@nestjs/common';
-import { unauthenticated } from '../application/problems.ts';
+import { forbidden, unauthenticated } from '../application/problems.ts';
+import type { StaffRole } from '../domain/complaint.ts';
+import type { StaffMember } from '../domain/staff-access.ts';
 
 /** `open` is for health checks, `public` for what the gateway shows to everybody. */
-export type AccessKind = 'open' | 'public' | 'resident';
+export type AccessKind = 'open' | 'public' | 'resident' | 'staff';
 
+interface Rule {
+  readonly kind: AccessKind;
+  /** Of staff. Empty for every role. */
+  readonly roles: readonly StaffRole[];
+}
 const ACCESS = Symbol('ACCESS');
-export const Access = (kind: AccessKind) => SetMetadata(ACCESS, kind);
+export const Access = (kind: AccessKind, ...roles: StaffRole[]) =>
+  SetMetadata(ACCESS, { kind, roles } satisfies Rule);
 
 interface ComplaintRequest {
   header(name: string): string | undefined;
   citizenId?: string;
+  staff?: StaffMember;
 }
-
-const forbidden = () => new ProblemError(403, 'FORBIDDEN', 'Not allowed');
 
 export interface AccessOptions {
   readonly gatewayToken: string;
@@ -40,14 +46,23 @@ export class AccessGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const { gatewayToken, assertionKey, clock } = this.options;
-    const kind = Reflect.getMetadata(ACCESS, context.getHandler()) as AccessKind | undefined;
-    if (kind === undefined) throw forbidden();
+    const rule = Reflect.getMetadata(ACCESS, context.getHandler()) as Rule | undefined;
+    if (!rule) throw forbidden();
+    const { kind, roles } = rule;
     if (kind === 'open') return true;
     const req = context.switchToHttp().getRequest<ComplaintRequest>();
     if (!isServiceToken(req.header(SERVICE_TOKEN_HEADER), gatewayToken)) throw unauthenticated();
     if (kind === 'public') return true;
     const assertion = req.header(ASSERTION_HEADER);
     const actor = verifyAssertion(assertion, 'complaint-service', assertionKey, clock);
+    if (kind === 'staff') {
+      if (actor?.type !== 'STAFF') throw unauthenticated();
+      const { accountId: id, role, cityId, unitIds, revision = 0 } = actor;
+      // Before any complaint is looked up, so that it tells nothing about one (spec 4.1).
+      if (roles.length > 0 && !roles.includes(role)) throw forbidden();
+      req.staff = { type: 'STAFF', id, role, cityId, unitIds, revision };
+      return true;
+    }
     // ROLE-04: staff submit and read as residents only with a resident session.
     if (actor?.type !== 'RESIDENT') throw unauthenticated();
     if (!actor.emailConfirmed) throw forbidden();
@@ -60,4 +75,10 @@ export const CitizenId = createParamDecorator((_data: unknown, context: Executio
   const { citizenId } = context.switchToHttp().getRequest<ComplaintRequest>();
   if (!citizenId) throw unauthenticated();
   return citizenId;
+});
+
+export const Staff = createParamDecorator((_data: unknown, context: ExecutionContext) => {
+  const { staff } = context.switchToHttp().getRequest<ComplaintRequest>();
+  if (!staff) throw unauthenticated();
+  return staff;
 });

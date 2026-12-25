@@ -8,6 +8,11 @@ import type {
   ProblemCode,
   PublicComplaint,
   SimilarComplaintPage,
+  StaffActionResult,
+  StaffComplaint,
+  StaffComplaintItem,
+  StaffComplaintPage,
+  StaffComplaintUnits,
   SubmittedComplaint,
   UnattachedMediaPage,
   UploadTicket,
@@ -73,6 +78,34 @@ export const limits: CityLimits = {
   complaintsPerDay: 10,
 };
 
+const unit = {
+  id: '0d6f2f3e-52c5-5c0a-9d55-3f5a5b7a1c01',
+  name: { uk: 'Дорожня служба', en: 'Road service' },
+  active: true,
+};
+const staffItem: StaffComplaintItem = {
+  ...{ ...base, ...place, object, unit, number: 100_001, version: 1 },
+  ...{ isPriority: false, assigned: 'NONE', dueAt: time },
+};
+const staffPage: StaffComplaintPage = {
+  ...{ items: [staffItem], nextCursor: null, unitsUnavailable: false },
+};
+const staffUnits: StaffComplaintUnits = { items: [{ ...unit, districtId: place.districtId }] };
+const staffCard: StaffComplaint = {
+  ...{ ...staffItem, objectId: HOUSE, description: 'A pothole', subscriberCount: 2 },
+  ...{ moderationStatus: 'PENDING', files: [{ ...photo, status: 'READY' }], evidence: [] },
+  log: [{ at: time, action: 'submit', actor: 'RESIDENT', toStatus: 'OPEN' }],
+  actions: ['take', 'transfer', 'reject'],
+  ...{ filesUnavailable: false, namesUnavailable: false, unitsUnavailable: false },
+};
+/** Not a real one: it has the parts of both endings, which the contract allows. */
+const endedCard: StaffComplaint = {
+  ...{ ...staffCard, status: 'CLOSED', closedAt: time, evidence: [photo], actions: [] },
+  ...{ closingComment: 'Done', assignee: { isMe: false, name: 'Petro Koval' } },
+  rejection: { reason: { code: 'SPAM', name: { uk: 'Спам', en: 'Spam' } }, comment: 'No' },
+};
+const staffResult: StaffActionResult = { id: COMPLAINT, status: 'IN_PROGRESS', version: 2 };
+
 const reply = (status: number, body?: unknown): UpstreamResponse => ({
   ...{ status, contentType: 'application/json' },
   body: body === undefined ? '' : JSON.stringify(body),
@@ -87,12 +120,21 @@ const problem = (
   body: JSON.stringify({ code, ...(field && { errors: [field] }) }),
 });
 
+/** Whatever is asked for in one of these states gets this answer. */
 const REFUSALS: Record<string, UpstreamResponse> = {
+  'the complaint has ended': reply(200, endedCard),
   'the daily limit is reached': problem(429, 'DAILY_LIMIT_REACHED', undefined, {
     'retry-after': '3600',
   }),
   'a file of the complaint is gone': problem(404, 'NOT_FOUND', {
     ...{ field: 'mediaIds[0]', reason: 'FILE_UNAVAILABLE' },
+  }),
+  'the complaint has changed': problem(409, 'VERSION_CONFLICT'),
+  'no unit handles the category in the district': problem(409, 'CONFLICT', {
+    ...{ field: 'districtId', reason: 'NO_DEPARTMENT' },
+  }),
+  'a file of the evidence is gone': problem(404, 'NOT_FOUND', {
+    ...{ field: 'evidenceMediaIds[0]', reason: 'FILE_UNAVAILABLE' },
   }),
   'the key was used for other content': problem(409, 'CONFLICT', {
     ...{ field: 'Idempotency-Key', reason: 'REUSED' },
@@ -113,8 +155,25 @@ const ANSWERS: Record<string, UpstreamResponse> = {
   [`POST /media/${FILE}/complete`]: reply(200, item),
   [`GET /media/${FILE}`]: reply(200, item),
   [`DELETE /media/${FILE}`]: reply(204),
+  'GET /staff/complaints': reply(200, staffPage),
+  'GET /staff/complaints/units': reply(200, staffUnits),
+  [`GET /staff/complaints/${COMPLAINT}`]: reply(200, staffCard),
+  ...Object.fromEntries(
+    ['take', 'release', 'transfer', 'reject', 'close'].map((action) => [
+      `POST /staff/complaints/${COMPLAINT}/${action}`,
+      reply(200, staffResult),
+    ]),
+  ),
+  'GET /staff/media': reply(200, files),
+  'POST /staff/media/uploads': reply(201, ticket),
+  [`POST /staff/media/${FILE}/complete`]: reply(200, item),
+  [`GET /staff/media/${FILE}`]: reply(200, item),
+  [`DELETE /staff/media/${FILE}`]: reply(204),
 };
-export const COMPLAINT_STATES = ['complaints can be submitted', ...Object.keys(REFUSALS)];
+export const COMPLAINT_STATES = [
+  ...['complaints can be submitted', 'staff can work on a complaint'],
+  ...Object.keys(REFUSALS),
+];
 
 /** complaint-service and media-service as their own contracts describe them. */
 export function createComplaintStub() {

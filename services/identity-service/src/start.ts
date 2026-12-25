@@ -57,6 +57,19 @@ export function readSessionWarning(): number {
   return seconds;
 }
 
+/** Each caller has its own routes, which equal credentials would open to both. */
+export function readTokens() {
+  const gatewayToken = requireEnv('IDENTITY_GATEWAY_TOKEN');
+  const notificationToken = requireEnv('IDENTITY_NOTIFICATION_TOKEN');
+  const complaintToken = requireEnv('IDENTITY_COMPLAINT_TOKEN');
+  if (new Set([gatewayToken, notificationToken, complaintToken]).size < 3) {
+    throw new Error(
+      'IDENTITY_GATEWAY_TOKEN, IDENTITY_NOTIFICATION_TOKEN and IDENTITY_COMPLAINT_TOKEN must differ',
+    );
+  }
+  return { gatewayToken, notificationToken, complaintToken };
+}
+
 /** Null when Google is not configured (DF-30). A half-configured one is an error. */
 export function readGoogleConfig(allowLocalIssuer: boolean): GoogleConfig | null {
   if (!process.env.GOOGLE_CLIENT_ID) return null;
@@ -83,6 +96,7 @@ export interface StartOptions {
 export async function startIdentityService(options: StartOptions): Promise<NestExpressApplication> {
   const { clock } = options;
   const google = readGoogleConfig(options.allowLocalIssuer);
+  const tokens = readTokens();
   const { db } = openDatabase(requireEnv('IDENTITY_DATABASE_URL'));
   const redis = openRedis(requireEnv('REDIS_URL'));
   const context: Context = {
@@ -104,8 +118,7 @@ export async function startIdentityService(options: StartOptions): Promise<NestE
   };
   const app = await createIdentityApp({
     context,
-    gatewayToken: requireEnv('IDENTITY_GATEWAY_TOKEN'),
-    notificationToken: requireEnv('IDENTITY_NOTIFICATION_TOKEN'),
+    ...tokens,
     assertionPrivateKey: readPrivateKey(requireEnv('ASSERTION_PRIVATE_KEY')),
     assertionPublicKey: readPublicKey(requireEnv('ASSERTION_PUBLIC_KEY')),
   });

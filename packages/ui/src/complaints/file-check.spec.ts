@@ -35,6 +35,16 @@ test('stage1-complaints AC-62 CMP-04: refuses what is over a limit and keeps the
   ]);
 });
 
+test('stage1-queue AC-59: without limits only the format and an empty file are refused', () => {
+  const files = [photo('huge.jpg', 1e12), file('paper.pdf', 'application/pdf'), photo('e.jpg', 0)];
+  const { accepted, refused } = checkFiles(files, Array<'PHOTO'>(50).fill('PHOTO'), undefined);
+  expect(accepted.map((it) => it.file.name)).toEqual(['huge.jpg']);
+  expect(refused).toEqual([
+    { name: 'paper.pdf', reason: 'UNSUPPORTED_FORMAT' },
+    { name: 'e.jpg', reason: 'DAMAGED' },
+  ]);
+});
+
 test.each([
   ['a.JPG', '', 'PHOTO'],
   ['IMG_1.HEIC', '', 'PHOTO'],

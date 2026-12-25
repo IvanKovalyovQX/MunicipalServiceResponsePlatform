@@ -4,8 +4,15 @@ import { NestFactory } from '@nestjs/core';
 import { AccessGuard, type AccessOptions } from './api/access.ts';
 import { ComplaintsController, READS, SUBMISSIONS } from './api/complaints.controller.ts';
 import { COMPLAINT_STORE, HealthController } from './api/health.controller.ts';
+import {
+  STAFF_ACTIONS,
+  STAFF_READS,
+  StaffComplaintsController,
+} from './api/staff-complaints.controller.ts';
 import type { ComplaintReads } from './application/complaint-reads.ts';
 import type { ComplaintStore } from './application/complaint-store.ts';
+import type { StaffActions } from './application/staff-actions.ts';
+import type { StaffReads } from './application/staff-reads.ts';
 import type { Submissions } from './application/submissions.ts';
 
 @Module({})
@@ -14,6 +21,8 @@ class ComplaintModule {}
 export interface ComplaintAppOptions {
   readonly submissions: Submissions;
   readonly reads: ComplaintReads;
+  readonly staffReads: StaffReads;
+  readonly staffActions: StaffActions;
   readonly store: ComplaintStore;
   readonly access: AccessOptions;
 }
@@ -22,10 +31,12 @@ export async function createComplaintApp(options: ComplaintAppOptions): Promise<
   const app = await NestFactory.create(
     {
       module: ComplaintModule,
-      controllers: [ComplaintsController, HealthController],
+      controllers: [ComplaintsController, StaffComplaintsController, HealthController],
       providers: [
         { provide: SUBMISSIONS, useValue: options.submissions },
         { provide: READS, useValue: options.reads },
+        { provide: STAFF_READS, useValue: options.staffReads },
+        { provide: STAFF_ACTIONS, useValue: options.staffActions },
         { provide: COMPLAINT_STORE, useValue: options.store },
       ],
     },

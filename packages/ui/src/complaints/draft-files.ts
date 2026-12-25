@@ -12,7 +12,8 @@ export type FileState =
   | { readonly status: 'UPLOADING'; readonly percent: number }
   /** `isFull`: the resident has too many unused files. */
   | { readonly status: 'UPLOAD_FAILED'; readonly isFull: boolean }
-  | { readonly status: 'PROCESSING' }
+  /** `isStalled`: it took too long, and nobody asks any more. */
+  | { readonly status: 'PROCESSING'; readonly isStalled?: boolean }
   | { readonly status: 'READY'; readonly preview?: string }
   | { readonly status: 'FAILED'; readonly reason: MediaFailure };
 
@@ -50,6 +51,8 @@ interface Entry {
 
 const FIRST_LOOK_MS = 1_500;
 const LAST_LOOK_MS = 10_000;
+/** How long staff wait for one file before they are asked whether to go on. */
+export const GIVE_UP_MS = 10 * 60_000;
 
 function toState({ status, reason, preview }: MediaItem): FileState {
   if (status === 'READY') return { status, ...(preview && { preview: preview.url }) };
@@ -72,6 +75,8 @@ export class DraftFiles {
     private readonly port: FilesPort,
     private readonly cityId: string,
     private readonly wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms)),
+    /** Asking about a file stops after this time, until `checkAgain`. */
+    private readonly giveUpMs = Infinity,
   ) {}
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -115,6 +120,14 @@ export class DraftFiles {
     entry.work = new AbortController();
     this.#set(entry, { state: start });
     void this.#upload(entry);
+  }
+
+  /** Asks once more about a file that took too long. */
+  checkAgain(key: string): void {
+    const entry = this.#entries.find(({ view }) => view.key === key);
+    if (entry?.view.state.status !== 'PROCESSING' || !entry.view.state.isStalled) return;
+    this.#set(entry, { state: { status: 'PROCESSING' } });
+    void this.#watch(entry, 0);
   }
 
   /** The complaint is sent or discarded. What is uploaded stays on the server. */
@@ -177,18 +190,32 @@ export class DraftFiles {
   }
 
   /** Asks until the file is ready or refused. Sending the complaint does not wait for it (D-02). */
-  async #watch(entry: Entry): Promise<void> {
+  async #watch(entry: Entry, first = FIRST_LOOK_MS): Promise<void> {
     const { signal } = entry.work;
-    for (let pause = FIRST_LOOK_MS; ; pause = Math.min(pause * 1.3, LAST_LOOK_MS)) {
+    const endsAt = performance.now() + this.giveUpMs;
+    for (
+      let pause = first;
+      ;
+      pause = Math.min(Math.max(pause, FIRST_LOOK_MS) * 1.3, LAST_LOOK_MS)
+    ) {
       await this.wait(pause);
       if (signal.aborted || !entry.view.id) return;
+      if (performance.now() >= endsAt) {
+        return this.#set(entry, { state: { status: 'PROCESSING', isStalled: true } });
+      }
       try {
         const state = toState(await this.port.getMedia(entry.view.id, signal));
         if (signal.aborted) return;
         if (state.status !== 'PROCESSING') return this.#set(entry, { state });
       } catch (error) {
         // Removed in another window: sending will say so and name the file.
-        if (error instanceof ApiError && error.status === 404) return;
+        if (error instanceof ApiError && error.status === 404) {
+          // Closing waits for every file, so staff must be able to ask again.
+          if (this.giveUpMs !== Infinity) {
+            this.#set(entry, { state: { status: 'PROCESSING', isStalled: true } });
+          }
+          return;
+        }
       }
     }
   }

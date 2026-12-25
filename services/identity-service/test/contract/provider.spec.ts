@@ -10,6 +10,7 @@ import {
   emailRequest,
   outbox,
   session,
+  staff,
 } from '../../src/infrastructure/schema.ts';
 import { sha256 } from '../../src/infrastructure/secrets.ts';
 import { CITY_A, Harness, HOUR, newAddress, PASSWORD, unitOf } from '../integration/harness.ts';
@@ -123,6 +124,33 @@ test('identity-service honours the notification contract', { timeout: 60_000 }, 
   }).verifyProvider();
 });
 
+test(
+  'LIF-10 D-08: identity-service honours the complaint-service contract',
+  {
+    timeout: 60_000,
+  },
+  async () => {
+    await new Verifier({
+      provider: 'identity-service',
+      providerBaseUrl: h.url,
+      pactUrls: [pact('complaint-service-identity-service')],
+      requestFilter: (req, _res, next) => {
+        req.headers[SERVICE_TOKEN_HEADER] = h.tokens.complaint;
+        next();
+      },
+      stateHandlers: {
+        'a staff member exists': async (params) => {
+          await h.context.db.insert(staff).values({
+            ...{ id: (params as { id: string }).id, email: newAddress(), name: 'Olena' },
+            ...{ status: 'ACTIVE', locale: 'uk', createdAt: h.now },
+          });
+        },
+      },
+      logLevel: 'warn',
+    }).verifyProvider();
+  },
+);
+
 const newest = async () => {
   const [row] = await h.context.db.select().from(outbox).orderBy(desc(outbox.id)).limit(1);
   if (!row) throw new Error('No event was stored');
@@ -144,8 +172,20 @@ test.each(['media-service', 'complaint-service'])(
           await browser.call('DELETE', '/me', undefined, 204);
           return newest();
         },
+        'a changed access': async () => {
+          const person = await h.staff('EXECUTOR');
+          const admin = await h.signedIn(await h.staff('PORTAL_ADMIN'));
+          await admin.post(`/staff/accounts/${person.id}/block`, {}, 200);
+          const stored = await h.context.db.select().from(outbox).orderBy(desc(outbox.id)).limit(2);
+          const changed = stored.find(({ type }) => type === 'staff.access-changed.v1');
+          if (!changed) throw new Error('No event was stored');
+          return toEvent(changed);
+        },
       },
-      stateHandlers: { 'a resident has deleted the account': nothing },
+      stateHandlers: {
+        'a resident has deleted the account': nothing,
+        'a staff member has been blocked': nothing,
+      },
       logLevel: 'warn',
     }).verify();
   },

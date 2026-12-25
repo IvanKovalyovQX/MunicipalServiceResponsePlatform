@@ -29,11 +29,13 @@ export interface Complaint {
   readonly objectId: string;
   readonly objectSnapshot: ObjectSnapshot;
   readonly categoryId: string;
-  /** As it was at the time of submission. */
+  /** As it was at the time of submission or of the last transfer. */
   readonly categoryName: LocalizedName;
   /** Null when no route is configured: the complaint is in the "Unrouted" queue. */
   readonly unitId: string | null;
   readonly assigneeId: string | null;
+  /** The access of the assignee when they took the complaint (STF-06). */
+  readonly assigneeRevision: number | null;
   readonly description: string;
   readonly status: ComplaintStatus;
   readonly moderationStatus: ModerationStatus;
@@ -49,10 +51,17 @@ export interface Complaint {
   readonly version: number;
 }
 
+export type StaffRole = 'EXECUTOR' | 'CONTROLLER' | 'PORTAL_ADMIN' | 'PLATFORM_ADMIN';
+
+export interface StaffActor {
+  readonly type: 'STAFF';
+  readonly id: string;
+  readonly role: StaffRole;
+  /** Grows with every change of this person's access. */
+  readonly revision: number;
+}
 export type Actor =
-  | { readonly type: 'RESIDENT'; readonly id: string }
-  | { readonly type: 'STAFF'; readonly id: string }
-  | { readonly type: 'SYSTEM' };
+  { readonly type: 'RESIDENT'; readonly id: string } | StaffActor | { readonly type: 'SYSTEM' };
 
 /** Who is named in the log. A resident never is: the log outlives the account (PRV-07). */
 export type LogActor =

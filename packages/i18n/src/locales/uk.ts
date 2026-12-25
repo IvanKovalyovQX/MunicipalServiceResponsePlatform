@@ -1,6 +1,7 @@
 import { ukComplaint, ukReport } from './uk-complaint.ts';
 import { ukObject, ukSearch } from './uk-map.ts';
 import { ukPortal } from './uk-portal.ts';
+import { ukQueue } from './uk-queue.ts';
 
 export const uk = {
   app: { name: 'Міські звернення', language: 'Мова' },
@@ -137,4 +138,5 @@ export const uk = {
     toMap: 'До карти міста',
   },
   portal: ukPortal,
+  queue: ukQueue,
 };

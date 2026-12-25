@@ -7,6 +7,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Outlet, useLocation } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
+import { ComplaintPage, ComplaintsPage, UnroutedPage } from './complaints-pages.tsx';
 import { queryClient } from './session.ts';
 import {
   ForgotPasswordPage,
@@ -37,6 +38,9 @@ const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { path: '/', element: <HomePage /> },
+      { path: '/complaints', element: <ComplaintsPage /> },
+      { path: '/complaints/unrouted', element: <UnroutedPage /> },
+      { path: '/complaints/:id', element: <ComplaintPage /> },
       { path: '/requests', element: <RequestsPage /> },
       { path: '/staff', element: <StaffPage /> },
       { path: '/request-access', element: <RequestAccessPage /> },

@@ -324,6 +324,31 @@ test('AC-03 AC-14 CMP-09: a submission is passed on with its key and a signed id
   expect(calls.at(-1)?.headers).toEqual(sent);
 });
 
+test('AC-01 AC-05 ROLE-02: a staff action needs a staff session and a request of the portal', async () => {
+  const path = `/staff/complaints/${MEDIA_ID}/take`;
+  const headers = { ...SAFE, ...FORGED, 'content-type': 'application/json' };
+  expect((await call('POST', path, { ...headers, cookie: RESIDENT }, '{}')).status).toBe(401);
+  const { origin } = SAFE;
+  for (const unsafe of [{ origin }, { ...SAFE, origin: 'https://evil.example' }]) {
+    const res = await call('POST', path, { ...unsafe, cookie: STAFF }, '{}');
+    expect([res.status, await code(res)]).toEqual([403, 'CSRF_REJECTED']);
+  }
+  expect(calls).toEqual([]);
+  const cookie = `${RESIDENT}; ${STAFF}`;
+  expect((await call('POST', path, { ...headers, cookie }, '{"version":1}')).status).toBe(200);
+  expect(JSON.parse(calls[0]?.body ?? '')).toMatchObject({
+    ...{ accountType: 'STAFF', audience: 'complaint-service' },
+  });
+  expect(calls[1]).toMatchObject({
+    ...{ to: 'complaint', path: `/api/v1${path}`, body: '{"version":1}' },
+    headers: {
+      'x-msrp-service-token': 'complaint-credential',
+      'x-msrp-assertion': 'signed',
+      'content-type': 'application/json',
+    },
+  });
+});
+
 test('AC-55 ROLE-02: other complaint addresses do not exist', async () => {
   const both = { ...SAFE, cookie: `${RESIDENT}; ${STAFF}` };
   for (const [method, path] of [
@@ -332,6 +357,10 @@ test('AC-55 ROLE-02: other complaint addresses do not exist', async () => {
     ['POST', `/complaints/${MEDIA_ID}/subscription`],
     ['GET', `/complaints/${MEDIA_ID}/log`],
     ['DELETE', `/me/complaints/${MEDIA_ID}`],
+    ['GET', `/staff/complaints/${MEDIA_ID}/take`],
+    ['POST', `/staff/complaints/${MEDIA_ID}/reopen`],
+    ['POST', '/staff/complaints/units'],
+    ['POST', '/internal/staff/names'],
   ] as const) {
     expect((await call(method, path, both)).status, path).toBe(404);
   }

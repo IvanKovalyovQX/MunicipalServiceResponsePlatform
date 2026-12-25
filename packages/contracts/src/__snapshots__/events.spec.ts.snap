@@ -15,6 +15,67 @@ exports[`event schemas are unchanged 1`] = `
     ],
     "type": "object",
   },
+  "complaint.closed.v1": {
+    "additionalProperties": false,
+    "properties": {
+      "categoryId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "cityId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "closedAt": {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z$",
+        "type": "string",
+      },
+      "complaintId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "districtId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "dueAt": {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z$",
+        "type": "string",
+      },
+      "resolutionNo": {
+        "minimum": 1,
+        "type": "integer",
+      },
+      "slaStartedAt": {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z$",
+        "type": "string",
+      },
+      "unitId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": [
+          "string",
+          "null",
+        ],
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer",
+      },
+    },
+    "required": [
+      "complaintId",
+      "cityId",
+      "districtId",
+      "categoryId",
+      "unitId",
+      "version",
+      "resolutionNo",
+      "slaStartedAt",
+      "dueAt",
+      "closedAt",
+    ],
+    "type": "object",
+  },
   "complaint.created.v1": {
     "additionalProperties": false,
     "properties": {
@@ -48,6 +109,175 @@ exports[`event schemas are unchanged 1`] = `
       "districtId",
       "categoryId",
       "unitId",
+    ],
+    "type": "object",
+  },
+  "complaint.rejected.v1": {
+    "additionalProperties": false,
+    "properties": {
+      "categoryId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "cityId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "complaintId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "districtId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "reasonCode": {
+        "pattern": "^[A-Z0-9_]{1,64}$",
+        "type": "string",
+      },
+      "unitId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": [
+          "string",
+          "null",
+        ],
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer",
+      },
+    },
+    "required": [
+      "complaintId",
+      "cityId",
+      "districtId",
+      "categoryId",
+      "unitId",
+      "version",
+      "reasonCode",
+    ],
+    "type": "object",
+  },
+  "complaint.released.v1": {
+    "additionalProperties": false,
+    "properties": {
+      "categoryId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "cityId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "complaintId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "districtId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "unitId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": [
+          "string",
+          "null",
+        ],
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer",
+      },
+    },
+    "required": [
+      "complaintId",
+      "cityId",
+      "districtId",
+      "categoryId",
+      "unitId",
+      "version",
+    ],
+    "type": "object",
+  },
+  "complaint.taken.v1": {
+    "additionalProperties": false,
+    "properties": {
+      "categoryId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "cityId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "complaintId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "districtId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "unitId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": [
+          "string",
+          "null",
+        ],
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer",
+      },
+    },
+    "required": [
+      "complaintId",
+      "cityId",
+      "districtId",
+      "categoryId",
+      "unitId",
+      "version",
+    ],
+    "type": "object",
+  },
+  "complaint.transferred.v1": {
+    "additionalProperties": false,
+    "properties": {
+      "categoryId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "cityId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "complaintId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "districtId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "unitId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": [
+          "string",
+          "null",
+        ],
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer",
+      },
+    },
+    "required": [
+      "complaintId",
+      "cityId",
+      "districtId",
+      "categoryId",
+      "unitId",
+      "version",
     ],
     "type": "object",
   },
@@ -109,6 +339,53 @@ exports[`event schemas are unchanged 1`] = `
     },
     "required": [
       "mediaId",
+    ],
+    "type": "object",
+  },
+  "staff.access-changed.v1": {
+    "additionalProperties": false,
+    "properties": {
+      "active": {
+        "type": "boolean",
+      },
+      "cityId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": [
+          "string",
+          "null",
+        ],
+      },
+      "revision": {
+        "minimum": 1,
+        "type": "integer",
+      },
+      "role": {
+        "enum": [
+          "EXECUTOR",
+          "CONTROLLER",
+          "PORTAL_ADMIN",
+          "PLATFORM_ADMIN",
+        ],
+      },
+      "staffId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "unitIds": {
+        "items": {
+          "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+          "type": "string",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "staffId",
+      "revision",
+      "active",
+      "role",
+      "cityId",
+      "unitIds",
     ],
     "type": "object",
   },

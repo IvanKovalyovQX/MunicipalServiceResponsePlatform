@@ -29,6 +29,8 @@ export interface StaffActor extends ActorBase {
   readonly role: StaffRole;
   readonly cityId: string | null;
   readonly unitIds: readonly string[];
+  /** Grows with every change of the access. Missing from an older identity-service. */
+  readonly revision?: number;
 }
 export type Actor = ResidentActor | StaffActor;
 

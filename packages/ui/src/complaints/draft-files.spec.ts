@@ -1,7 +1,7 @@
 import type { MediaItem, UnattachedMedia } from '@msrp/contracts';
 import { expect, test, vi } from 'vitest';
 import { ApiError } from '../http.ts';
-import { DraftFiles, type FilesPort } from './draft-files.ts';
+import { DraftFiles, GIVE_UP_MS, type FilesPort } from './draft-files.ts';
 
 const item = (id: string, status: MediaItem['status'], more: Partial<MediaItem> = {}) => ({
   ...{ id, kind: 'PHOTO' as const, status, size: 3, attached: false },
@@ -179,5 +179,42 @@ test('AC-68 DF-11: an earlier file is added once and watched while it is process
   files.addEarlier(earlier);
   files.addEarlier(earlier);
   expect(files.current()).toMatchObject([{ id: 'earlier', name: null }]);
+  await settled(files, 'READY');
+});
+
+test('stage1-queue AC-62 T-13: after ten minutes nobody asks about a file until told to', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port } = setUp({ getMedia: (id) => Promise.resolve(item(id, 'PROCESSING')) });
+    const files = new DraftFiles(port, 'city', undefined, GIVE_UP_MS);
+    files.add([photo()]);
+    await vi.advanceTimersByTimeAsync(9 * 60_000);
+    expect(files.current()[0]?.state).toEqual({ status: 'PROCESSING' });
+    await vi.advanceTimersByTimeAsync(70_000);
+    expect(files.current()[0]?.state).toEqual({ status: 'PROCESSING', isStalled: true });
+    const { length } = port.getMedia.mock.calls;
+    expect(length).toBeGreaterThan(50);
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(port.getMedia).toHaveBeenCalledTimes(length);
+
+    port.getMedia.mockImplementation((id) => Promise.resolve(item(id, 'READY')));
+    files.checkAgain(files.current()[0]?.key ?? '');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(port.getMedia).toHaveBeenCalledTimes(length + 1);
+    expect(files.current()[0]?.state).toEqual({ status: 'READY' });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('stage1-queue AC-62: staff can ask again about a file that was not found', async () => {
+  const { port } = setUp({ getMedia: () => Promise.reject(new ApiError(404, 'NOT_FOUND')) });
+  const files = new DraftFiles(port, 'city', () => Promise.resolve(), GIVE_UP_MS);
+  files.add([photo()]);
+  await vi.waitFor(() =>
+    expect(files.current()[0]?.state).toEqual({ status: 'PROCESSING', isStalled: true }),
+  );
+  port.getMedia.mockImplementation((id) => Promise.resolve(item(id, 'READY')));
+  files.checkAgain(files.current()[0]?.key ?? '');
   await settled(files, 'READY');
 });

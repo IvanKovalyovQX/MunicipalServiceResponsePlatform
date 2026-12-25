@@ -71,15 +71,17 @@ export interface NewRequest {
   readonly cityId: string;
   readonly email?: string;
   readonly locale?: 'uk' | 'en';
+  readonly name?: string;
+  readonly unitIds?: readonly string[];
 }
 
-/** Submits the form and returns the address. Executors get the first unit of the city. */
+/** Submits the form and returns the address. Executors get the first unit of the city by default. */
 export async function requestAccess({ role, cityId, ...rest }: NewRequest): Promise<string> {
-  const { email = newAddress('staff'), locale = 'uk' } = rest;
+  const { email = newAddress('staff'), locale = 'uk', name = 'Petro Koval' } = rest;
   const [unit] = role === 'EXECUTOR' ? await unitsOf(cityId) : [];
   const visitor = await Visitor.open('servicePortal');
-  const unitIds = unit ? [unit.id] : undefined;
-  const body = { name: 'Petro Koval', email, cityId, role, unitIds, locale };
+  const unitIds = rest.unitIds ?? (unit ? [unit.id] : undefined);
+  const body = { name, email, cityId, role, unitIds, locale };
   await visitor.post('/staff/access-requests', body, 202);
   return email;
 }

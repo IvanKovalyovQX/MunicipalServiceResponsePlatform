@@ -11,6 +11,8 @@ const CATEGORY = '1e7f2f3e-52c5-4c0a-9d55-3f5a5b7a1c02';
 const FILE = '4b1f2a10-6d3f-4e0a-8a43-0f7c2e1d9b11';
 const KEY = '9a1f2a10-6d3f-4e0a-8a43-0f7c2e1d9b33';
 const UNKNOWN = '00000000-0000-4000-8000-000000000000';
+const TARGET = '1e7f2f3e-52c5-4c0a-9d55-3f5a5b7a1c03';
+const DISTRICT = 'b3b8f6a2-0c57-4c36-8a53-9f6a1f0e2d11';
 const TOKEN = 'contract-example';
 const pact = new PactV3({
   consumer: 'api-gateway',
@@ -27,9 +29,12 @@ const FREE = 'a resident has a ready file';
 const EXISTS = 'a complaint of the resident exists';
 const OTHERS = 'a complaint of somebody else exists';
 const parameters = { complaint: COMPLAINT, object: OBJECT, category: CATEGORY, file: FILE };
+const staffParameters = { ...parameters, target: TARGET, district: DISTRICT };
 const wish = { objectId: OBJECT, categoryId: CATEGORY, description: 'A pothole', mediaIds: [FILE] };
 const full = { ...wish, description: 'A pothole at the gate' };
 const query = { objectId: OBJECT, categoryId: CATEGORY };
+const WAITS = 'a complaint waits in the unit of the executor';
+const TAKEN = 'the executor works on a complaint and has a ready file';
 const id = (path: string) => path.replace(':id', COMPLAINT);
 
 interface Case {
@@ -43,6 +48,72 @@ interface Case {
   readonly answer?: object;
 }
 const page = (item: object) => ({ items: eachLike(item), nextCursor: null });
+const unit = { id: uuid(), name };
+const entry = {
+  ...{ ...base, object, unit, number: integer(100_001), version: integer(1) },
+  ...{ isPriority: boolean(false), districtId: uuid(DISTRICT), assigned: string('NONE') },
+  ...{ dueAt: time, timeZone: string('Europe/Kyiv'), cityId: uuid() },
+};
+const done = (status: string, version: number) => ({ id: COMPLAINT, status, version });
+const action = (title: string, state: string, name: string, body: object, answer: object) => ({
+  ...{ name: title, state, call: id(`POST /staff/complaints/:id/${name}`), body, answer },
+  status: 200,
+});
+const staffCases: Case[] = [
+  {
+    ...{ name: 'the queue of a unit', state: WAITS, call: 'GET /staff/complaints', status: 200 },
+    ...{ query: { status: 'OPEN', limit: '10' } },
+    answer: { ...page(entry), unitsUnavailable: boolean(false) },
+  },
+  {
+    ...{ name: 'the units of a person', state: WAITS, status: 200 },
+    call: 'GET /staff/complaints/units',
+    answer: { items: eachLike({ ...unit, districtId: uuid(DISTRICT), active: boolean(true) }) },
+  },
+  {
+    ...{ name: 'the card of a complaint', state: WAITS, status: 200 },
+    call: id('GET /staff/complaints/:id'),
+    answer: {
+      ...{ ...entry, objectId: uuid(OBJECT), moderationStatus: string('PENDING') },
+      ...{ description: string('A pothole'), subscriberCount: integer(0), evidence: [] },
+      files: eachLike({ kind: string('PHOTO'), status: string('READY') }),
+      log: eachLike({
+        ...{ at: time, action: string('submit'), actor: string('RESIDENT') },
+        toStatus: string('OPEN'),
+      }),
+      actions: ['take', 'transfer', 'reject'],
+      ...{ filesUnavailable: boolean(false), namesUnavailable: boolean(false) },
+      unitsUnavailable: boolean(false),
+    },
+  },
+  action('taking', WAITS, 'take', { version: 1 }, done('IN_PROGRESS', 2)),
+  {
+    ...{ name: 'taking an old version', state: WAITS, body: { version: 9 }, status: 409 },
+    ...{ call: id('POST /staff/complaints/:id/take'), answer: { code: 'VERSION_CONFLICT' } },
+  },
+  action('releasing', TAKEN, 'release', { version: 2, comment: 'Not mine' }, done('OPEN', 3)),
+  action(
+    ...(['transferring', TAKEN, 'transfer'] as const),
+    { version: 2, categoryId: TARGET, districtId: DISTRICT, comment: 'Electrical' },
+    done('OPEN', 3),
+  ),
+  action(
+    ...(['rejecting', TAKEN, 'reject'] as const),
+    { version: 2, reason: 'DUPLICATE', comment: 'Same as another' },
+    done('REJECTED', 3),
+  ),
+  action(
+    ...(['resolving', TAKEN, 'close'] as const),
+    { version: 2, evidenceMediaIds: [FILE], comment: 'Repaired' },
+    done('CLOSED', 3),
+  ),
+  {
+    ...{ name: 'resolving without evidence', state: TAKEN, status: 422 },
+    call: id('POST /staff/complaints/:id/close'),
+    body: { version: 2, evidenceMediaIds: [] },
+    answer: { code: 'EVIDENCE_REQUIRED' },
+  },
+];
 const cases: Case[] = [
   {
     ...{ name: 'the history of an object', state: EXISTS, isPublic: true, status: 200 },
@@ -99,13 +170,14 @@ const cases: Case[] = [
   },
 ];
 
-test.each(cases)('CMP-09 HIS-01: $name', async (it) => {
+test.each([...cases, ...staffCases])('CMP-09 HIS-01 PRT-01 LIF-03: $name', async (it) => {
   const [method = '', route = ''] = it.call.split(' ');
   const path = `/api/v1${route}`;
   const real = {
     [SERVICE_TOKEN_HEADER]: TOKEN,
     ...(!it.isPublic && { [ASSERTION_HEADER]: 'resident' }),
-    ...(it.body && { 'content-type': 'application/json', 'idempotency-key': KEY }),
+    ...(it.body && { 'content-type': 'application/json' }),
+    ...(it.call === 'POST /complaints' && { 'idempotency-key': KEY }),
   };
   // The provider test replaces the example credentials with real ones.
   const examples = Object.entries(real).map(([header, value]) => [
@@ -114,7 +186,7 @@ test.each(cases)('CMP-09 HIS-01: $name', async (it) => {
   ]);
   const type = it.status < 300 ? 'application/json' : 'application/problem+json';
   pact
-    .given(it.state, parameters)
+    .given(it.state, staffCases.includes(it) ? staffParameters : parameters)
     .uponReceiving(it.name)
     .withRequest({
       ...{ method, path, headers: Object.fromEntries(examples) as Record<string, string> },

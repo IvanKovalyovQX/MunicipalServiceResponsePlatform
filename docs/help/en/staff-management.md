@@ -38,6 +38,8 @@ Open **Staff** and find the person.
 
 Make sure you know who is asking before you reset two-step verification, for example by calling them on a known number. An email alone is not enough.
 
+When you block a person, or take a role, city or unit from them, the complaints they were working on return to the queue. The complaints of a unit that they keep stay with them.
+
 The last active platform administrator cannot be blocked or given another role.
 
 ## Inactive units

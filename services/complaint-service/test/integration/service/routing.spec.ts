@@ -23,9 +23,9 @@ const eventOf = async (id: string) =>
 
 test('AC-10 LIF-02 OI-06: with a route to its unit, without one unrouted', async () => {
   const routed = await h.complaint(service, resident());
-  h.catalog.unitId = null;
+  h.catalog.route(K, DISTRICT, null);
   const unrouted = await h.complaint(service, resident());
-  h.catalog.unitId = UNIT;
+  h.catalog.route(K, DISTRICT, UNIT);
   for (const [complaintId, unitId] of [
     [routed, UNIT],
     [unrouted, null],

@@ -8,6 +8,10 @@ import type {
   Problem,
   PublicComplaint,
   SimilarComplaintPage,
+  StaffActionResult,
+  StaffComplaint,
+  StaffComplaintPage,
+  StaffComplaintUnits,
   SubmitComplaint,
   SubmittedComplaint,
 } from '@msrp/contracts';
@@ -20,10 +24,27 @@ import {
 } from '@msrp/service-kit';
 import { keys } from 'media-service/test-harness';
 import { expectSchema } from './contract.ts';
-import { K, O1 } from './stand-ins.ts';
+import type { StaffAction } from '../../src/domain/staff-access.ts';
+import { CITY_A, K, O1, UNIT } from './stand-ins.ts';
 
 export const GATEWAY_TOKEN = 'complaint-gateway-token';
 export const TEXT = "Яма біля під'їзду, MARKER-4471";
+
+type StaffActorOf = Extract<Actor, { type: 'STAFF' }>;
+/** An executor of the road unit, unless something else is given. */
+export const staff = (over: Partial<StaffActorOf> = {}): StaffActorOf => ({
+  ...{ type: 'STAFF', role: 'EXECUTOR', accountId: randomUUID(), cityId: CITY_A },
+  ...{ unitIds: [UNIT], revision: 1 },
+  ...{ sessionId: randomUUID(), sessionStartedAt: '2026-12-25T00:00:00.000Z' },
+  ...over,
+});
+export const portalAdmin = (over: Partial<StaffActorOf> = {}) =>
+  staff({ role: 'PORTAL_ADMIN', unitIds: [], ...over });
+export const controller = (over: Partial<StaffActorOf> = {}) =>
+  staff({ role: 'CONTROLLER', unitIds: [], ...over });
+export const platformAdmin = (over: Partial<StaffActorOf> = {}) =>
+  staff({ role: 'PLATFORM_ADMIN', cityId: null, unitIds: [], ...over });
+export type StaffActorInTest = StaffActorOf;
 
 export interface Reply<T> {
   readonly status: number;
@@ -136,6 +157,23 @@ export class Client {
     );
   subscribe = (actor: Actor, id: string) =>
     this.as<null>(actor, 'PUT', `/complaints/${id}/subscription`);
+  staffList = (actor: Actor, query = '') =>
+    this.read(
+      'StaffComplaintPage',
+      this.as<StaffComplaintPage>(actor, 'GET', `/staff/complaints${query}`),
+    );
+  staffUnits = (actor: Actor, query = '') =>
+    this.read(
+      'StaffComplaintUnits',
+      this.as<StaffComplaintUnits>(actor, 'GET', `/staff/complaints/units${query}`),
+    );
+  card = (actor: Actor, id: string) =>
+    this.read('StaffComplaint', this.as<StaffComplaint>(actor, 'GET', `/staff/complaints/${id}`));
+  act = (actor: Actor, id: string, action: StaffAction, body: object) =>
+    this.read(
+      'StaffActionResult',
+      this.as<StaffActionResult>(actor, 'POST', `/staff/complaints/${id}/${action}`, { body }),
+    );
   unsubscribe = (actor: Actor, id: string) =>
     this.as<null>(actor, 'DELETE', `/complaints/${id}/subscription`);
 }

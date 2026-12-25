@@ -23,9 +23,9 @@ import { forbidden, unauthenticated } from '../application/problems.ts';
 
 /**
  * Who may call an endpoint. `open` is for health checks, `gateway` for public operations that
- * must come through api-gateway, the last one for internal calls of notification-service.
+ * must come through api-gateway, the last two for internal calls of these services.
  */
-export type AccessKind = 'open' | 'gateway' | 'resident' | 'staff' | 'notification';
+export type AccessKind = 'open' | 'gateway' | 'resident' | 'staff' | 'notification' | 'complaint';
 
 const ACCESS = Symbol('ACCESS');
 const SERVICE_NAME = 'identity-service';
@@ -38,6 +38,7 @@ const requestOf = (context: ExecutionContext) =>
 export interface AccessOptions {
   readonly gatewayToken: string;
   readonly notificationToken: string;
+  readonly complaintToken: string;
   readonly assertionKey: KeyObject;
   readonly clock: Clock;
 }
@@ -47,12 +48,16 @@ export class AccessGuard implements CanActivate {
   constructor(private readonly options: AccessOptions) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const { gatewayToken, notificationToken, assertionKey, clock } = this.options;
+    const { gatewayToken, assertionKey, clock } = this.options;
     const kind = Reflect.getMetadata(ACCESS, context.getHandler()) as AccessKind | undefined;
     if (kind === undefined) throw forbidden();
     if (kind === 'open') return true;
     const req = requestOf(context);
-    const expected = kind === 'notification' ? notificationToken : gatewayToken;
+    const own = {
+      notification: this.options.notificationToken,
+      complaint: this.options.complaintToken,
+    };
+    const expected = kind === 'notification' || kind === 'complaint' ? own[kind] : gatewayToken;
     if (!isServiceToken(req.header(SERVICE_TOKEN_HEADER), expected)) throw unauthenticated();
     if (kind !== 'resident' && kind !== 'staff') return true;
     const assertion = req.header(ASSERTION_HEADER);

@@ -102,7 +102,11 @@ export class Harness {
     readonly context: Context,
     readonly url: string,
     readonly databaseUrl: string,
-    readonly tokens: { readonly gateway: string; readonly notification: string },
+    readonly tokens: {
+      readonly gateway: string;
+      readonly notification: string;
+      readonly complaint: string;
+    },
     readonly redis: ReturnType<typeof openRedis>,
     readonly redisPrefix: string,
     readonly close: () => Promise<void>,
@@ -140,11 +144,16 @@ export class Harness {
       sessionWarningSeconds: readSessionWarning(),
     };
     const { privateKey, publicKey } = generateKeyPairSync('ed25519');
-    const tokens = { gateway: 'gateway-token', notification: 'notification-token' };
+    const tokens = {
+      gateway: 'gateway-token',
+      notification: 'notification-token',
+      complaint: 'complaint-token',
+    };
     const app = await createIdentityApp({
       context,
       gatewayToken: tokens.gateway,
       notificationToken: tokens.notification,
+      complaintToken: tokens.complaint,
       assertionPrivateKey: privateKey,
       assertionPublicKey: publicKey,
     });

@@ -34,7 +34,7 @@ function stateText(t: TFunction, state: FileState): string {
     case 'UPLOAD_FAILED':
       return t(state.isFull ? 'report.noPlaces' : 'report.state.uploadFailed');
     case 'PROCESSING':
-      return t('report.state.processing');
+      return t(state.isStalled ? 'queue.stillProcessing' : 'report.state.processing');
     case 'READY':
       return t('report.state.ready');
     case 'FAILED':
@@ -43,12 +43,19 @@ function stateText(t: TFunction, state: FileState): string {
 }
 
 export interface FilesFieldProps {
+  /** Instead of the name for the files of a complaint. */
+  readonly label?: string;
   readonly files: readonly DraftFile[];
-  readonly limits: CityLimits;
+  /** Unknown when the city is switched off. */
+  readonly limits: CityLimits | undefined;
   readonly error?: string;
   readonly onAdd: (files: { file: File; kind: MediaKind }[]) => void;
   readonly onRemove: (key: string) => void;
   readonly onRetry: (key: string) => void;
+  /** For a file whose processing takes too long. */
+  readonly onCheckAgain?: (key: string) => void;
+  /** After a removal the focus goes to the next file instead of the button for choosing. */
+  readonly staysInList?: boolean;
 }
 
 /** Choosing photos and videos, and what happens to each of them. */
@@ -57,6 +64,9 @@ export function FilesField(props: FilesFieldProps) {
   const { t } = useTranslation();
   const id = useId();
   const picker = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const label = props.label ?? t('report.files');
+  const described = [limits && `${id}-limits`, error && `${id}-error`].filter(Boolean).join(' ');
   const [refused, setRefused] = useState<readonly RefusedFile[]>([]);
   const megabytes = (bytes: number) => Math.floor(bytes / 1_048_576);
   const choose = (chosen: readonly File[]) => {
@@ -67,15 +77,17 @@ export function FilesField(props: FilesFieldProps) {
   };
   return (
     <fieldset className={form.group}>
-      <legend>{t('report.files')}</legend>
-      <p id={`${id}-limits`} className={form.hint}>
-        {t('report.limits', {
-          photos: limits.maxPhotos,
-          photoMb: megabytes(limits.maxPhotoBytes),
-          videos: limits.maxVideos,
-          videoMb: megabytes(limits.maxVideoBytes),
-        })}
-      </p>
+      <legend>{label}</legend>
+      {limits && (
+        <p id={`${id}-limits`} className={form.hint}>
+          {t('report.limits', {
+            photos: limits.maxPhotos,
+            photoMb: megabytes(limits.maxPhotoBytes),
+            videos: limits.maxVideos,
+            videoMb: megabytes(limits.maxVideoBytes),
+          })}
+        </p>
+      )}
       {error && (
         <p id={`${id}-error`} className={form.fieldError}>
           {error}
@@ -89,7 +101,8 @@ export function FilesField(props: FilesFieldProps) {
           name="files"
           multiple
           accept={ACCEPTED}
-          aria-describedby={error ? `${id}-limits ${id}-error` : `${id}-limits`}
+          aria-describedby={described || undefined}
+          aria-invalid={error ? true : undefined}
           data-invalid={error ? true : undefined}
           onChange={({ target }) => {
             choose([...(target.files ?? [])]);
@@ -111,18 +124,21 @@ export function FilesField(props: FilesFieldProps) {
       )}
       <Changes files={files} />
       {files.length > 0 && (
-        <ul className={styles.list} aria-label={t('report.files')}>
-          {files.map((file) => (
+        <ul ref={list} className={styles.list} aria-label={label}>
+          {files.map((file, index) => (
             <FileRow
               key={file.key}
               file={file}
               name={nameOf(t, files, file)}
               onRemove={() => {
+                // The button will be gone, and nothing below should get its click.
+                const rows = list.current?.querySelectorAll<HTMLElement>('[data-file]');
+                const next = props.staysInList && (rows?.[index + 1] ?? rows?.[index - 1]);
+                (next || picker.current)?.focus();
                 onRemove(file.key);
-                // The button is gone, and nothing below should get its click.
-                picker.current?.focus();
               }}
               onRetry={() => onRetry(file.key)}
+              onCheckAgain={props.onCheckAgain && (() => props.onCheckAgain?.(file.key))}
             />
           ))}
         </ul>
@@ -136,8 +152,9 @@ interface FileRowProps {
   readonly name: string;
   readonly onRemove: () => void;
   readonly onRetry: () => void;
+  readonly onCheckAgain?: () => void;
 }
-function FileRow({ file: { state }, name, onRemove, onRetry }: FileRowProps) {
+function FileRow({ file: { state }, name, onRemove, onRetry, onCheckAgain }: FileRowProps) {
   const { t } = useTranslation();
   const id = useId();
   const title = useRef<HTMLDivElement>(null);
@@ -146,7 +163,7 @@ function FileRow({ file: { state }, name, onRemove, onRetry }: FileRowProps) {
   return (
     <li className={preview ? styles.file : undefined}>
       <div>
-        <div id={id} ref={title} tabIndex={-1}>
+        <div id={id} ref={title} tabIndex={-1} data-file>
           {name}
         </div>
         <div className={isFailed ? styles.failed : styles.note}>{stateText(t, state)}</div>
@@ -166,6 +183,18 @@ function FileRow({ file: { state }, name, onRemove, onRetry }: FileRowProps) {
             {t('report.tryAgain')}
           </Button>
         )}
+        {state.status === 'PROCESSING' && state.isStalled && onCheckAgain && (
+          <Button
+            variant="secondary"
+            describedBy={id}
+            onClick={() => {
+              title.current?.focus();
+              onCheckAgain();
+            }}
+          >
+            {t('queue.checkAgain')}
+          </Button>
+        )}
         <Button variant="secondary" describedBy={id} onClick={onRemove}>
           {t('report.remove')}
         </Button>
@@ -180,8 +209,10 @@ function Changes({ files }: { files: readonly DraftFile[] }) {
   const [known, setKnown] = useState<readonly DraftFile[]>([]);
   const [news, setNews] = useState<readonly DraftFile[]>([]);
   if (known !== files) {
-    const statusBefore = new Map(known.map(({ key, state }) => [key, state.status]));
-    const changed = files.filter(({ key, state }) => statusBefore.get(key) !== state.status);
+    const kindOfState = (state: FileState) =>
+      state.status === 'PROCESSING' && state.isStalled ? 'STALLED' : state.status;
+    const before = new Map(known.map(({ key, state }) => [key, kindOfState(state)]));
+    const changed = files.filter(({ key, state }) => before.get(key) !== kindOfState(state));
     setKnown(files);
     if (changed.length > 0) setNews(changed);
   }

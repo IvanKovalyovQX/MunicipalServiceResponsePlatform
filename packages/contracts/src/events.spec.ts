@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import {
   COMPLAINT_ACCOUNTS_QUEUE,
   COMPLAINT_MEDIA_QUEUE,
+  COMPLAINT_STAFF_QUEUE,
   EVENT_TYPES,
   eventDataSchemas,
   InvalidEventError,
@@ -20,6 +21,12 @@ const event = (type: string, data: object, extra: object = {}) => ({
   ...extra,
 });
 const created = { complaintId: ID, cityId: ID, districtId: ID, categoryId: ID, unitId: ID };
+const place = { ...created, version: 2 };
+const TIME = '2026-12-24T11:00:00.000Z';
+const closed = { ...place, resolutionNo: 1, slaStartedAt: TIME, dueAt: TIME, closedAt: TIME };
+const access = {
+  ...{ staffId: ID, revision: 2, active: true, role: 'EXECUTOR', cityId: ID, unitIds: [ID] },
+};
 const valid = event('staff.blocked.v1', { staffId: ID });
 
 test.each([
@@ -31,6 +38,18 @@ test.each([
   event('identity.email-requested.v1', { emailRequestId: ID, kind: 'password-reset' }),
   event('complaint.created.v1', created),
   event('complaint.created.v1', { ...created, unitId: null }),
+  event('staff.access-changed.v1', access),
+  event('staff.access-changed.v1', {
+    ...access,
+    role: 'PLATFORM_ADMIN',
+    cityId: null,
+    unitIds: [],
+  }),
+  event('complaint.taken.v1', place),
+  event('complaint.released.v1', place),
+  event('complaint.transferred.v1', place),
+  event('complaint.rejected.v1', { ...place, reasonCode: 'SPAM' }),
+  event('complaint.closed.v1', closed),
 ])('accepts $type', (value) => {
   expect(parseEvent(value)).toEqual(value);
 });
@@ -48,6 +67,26 @@ test.each([
     'a complaint without its unit',
     event('complaint.created.v1', { ...created, unitId: undefined }),
   ],
+  ['a name in an access change', event('staff.access-changed.v1', { ...access, name: 'Name' })],
+  [
+    'an access change without its revision',
+    event('staff.access-changed.v1', { ...access, revision: undefined }),
+  ],
+  [
+    'a unit that is no ID',
+    event('staff.access-changed.v1', { ...access, unitIds: ['a@example.test'] }),
+  ],
+  ['who took a complaint', event('complaint.taken.v1', { ...place, assigneeId: ID })],
+  ['the comment of a transfer', event('complaint.transferred.v1', { ...place, comment: 'text' })],
+  ['a rejection in words', event('complaint.rejected.v1', { ...place, reasonCode: 'It is spam' })],
+  [
+    'the comment of a rejection',
+    event('complaint.rejected.v1', { ...place, reasonCode: 'SPAM', comment: 'text' }),
+  ],
+  [
+    'the evidence of a closing',
+    event('complaint.closed.v1', { ...closed, evidenceMediaIds: [ID] }),
+  ],
   ['text', 'a@example.test'],
   ['null', null],
 ])('AC-NFR-13: refuses %s without repeating the value', (_name, value) => {
@@ -61,11 +100,27 @@ test.each([
   expect((error as Error).message).not.toContain('example.test');
 });
 
+interface ValueSchema {
+  readonly enum?: readonly string[];
+  readonly pattern?: string;
+  readonly type?: string | readonly string[];
+  readonly items?: ValueSchema;
+}
+/** Free text is the only thing that a closed schema of these kinds cannot hold. */
+const isFixed = (schema: ValueSchema): boolean =>
+  schema.enum !== undefined ||
+  schema.pattern !== undefined ||
+  schema.type === 'integer' ||
+  schema.type === 'boolean' ||
+  (schema.type === 'array' && schema.items !== undefined && isFixed(schema.items));
+
 test('invariant 8: event data has only IDs and fixed values', () => {
+  expect(isFixed({ type: 'string' })).toBe(false);
+  expect(isFixed({ type: 'array', items: { type: 'string' } })).toBe(false);
   for (const type of EVENT_TYPES) {
-    const { properties } = eventDataSchemas[type] as { properties: Record<string, object> };
-    for (const property of Object.values(properties)) {
-      expect('enum' in property || 'pattern' in property).toBe(true);
+    const { properties } = eventDataSchemas[type] as { properties: Record<string, ValueSchema> };
+    for (const [name, property] of Object.entries(properties)) {
+      expect(isFixed(property), `${type} ${name}`).toBe(true);
     }
   }
 });
@@ -81,11 +136,13 @@ test('AC-48: complaint events are bound to no queue, and each queue has its own 
     MEDIA_QUEUE,
     COMPLAINT_ACCOUNTS_QUEUE,
     COMPLAINT_MEDIA_QUEUE,
+    COMPLAINT_STAFF_QUEUE,
   ] as const;
   const bindings: readonly string[] = queues.flatMap((queue) => [...queue.bindings]);
   expect(bindings.filter((type) => type.startsWith('complaint.'))).toEqual([]);
   expect(COMPLAINT_ACCOUNTS_QUEUE.bindings).toEqual(['citizen.deleted.v1']);
   expect(COMPLAINT_MEDIA_QUEUE.bindings).toEqual(['media.ready.v1', 'media.failed.v1']);
+  expect(COMPLAINT_STAFF_QUEUE.bindings).toEqual(['staff.access-changed.v1']);
   expect(queues.map(({ deadLetterName }) => deadLetterName)).toEqual(
     queues.map(({ name }) => `${name}.dlq`),
   );

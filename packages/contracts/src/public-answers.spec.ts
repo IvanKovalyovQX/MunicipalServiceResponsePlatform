@@ -37,7 +37,12 @@ function objectsOf(schema: Schema, place: string): [string, Schema][] {
   ];
 }
 
-const PUBLIC = ['/objects/{id}/complaints', '/complaints/{id}', '/cities/{cityId}/limits'];
+const PUBLIC = [
+  '/objects/{id}/complaints',
+  '/complaints/{id}',
+  '/cities/{cityId}/limits',
+  '/cities/{cityId}/rejection-reasons',
+];
 
 test.each(PUBLIC)('AC-NFR-02, PRV-01: the public answer of %s is closed', (path) => {
   const operation = api.paths[path]?.get;

@@ -20,8 +20,9 @@ import type { Settings } from '../../src/settings.ts';
 import { buildComplaintService, startComplaintService } from '../../src/start.ts';
 import { ComplaintFixture } from '../fixture/complaint-fixture.ts';
 import { ChildService } from './child.ts';
-import { Client, content, GATEWAY_TOKEN } from './client.ts';
-import { CatalogStandIn, CITY_A, GeoStandIn } from './stand-ins.ts';
+import { Client, content, GATEWAY_TOKEN, type StaffActorInTest } from './client.ts';
+import type { StaffAction } from '../../src/domain/staff-access.ts';
+import { CatalogStandIn, CITY_A, GeoStandIn, IdentityStandIn } from './stand-ins.ts';
 
 export * from './client.ts';
 export * from './stand-ins.ts';
@@ -60,6 +61,20 @@ export interface FileRow {
   readonly reason: string | null;
 }
 
+/** The state of a complaint with everything that an action would have left behind. */
+export interface Trace {
+  readonly complaint: Record<string, unknown>;
+  readonly log: readonly {
+    readonly action: string;
+    readonly actor_type: string;
+    readonly actor_id: string | null;
+    readonly from_status: string | null;
+    readonly to_status: string;
+    readonly payload: Record<string, unknown>;
+  }[];
+  readonly events: readonly { readonly type: string; readonly payload: Record<string, unknown> }[];
+}
+
 export const event = <Type extends EventType>(type: Type, data: EventData[Type]) => ({
   ...{ eventId: randomUUID(), type, occurredAt: new Date().toISOString() },
   ...{ correlationId: randomUUID(), data },
@@ -70,6 +85,7 @@ export class Harness {
   readonly clock = new TestClock();
   readonly geo = new GeoStandIn();
   readonly catalog = new CatalogStandIn();
+  readonly identity = new IdentityStandIn();
   readonly fixture: ComplaintFixture;
   private readonly cleanups: (() => Promise<unknown>)[] = [];
   private broker: ChannelModel | undefined;
@@ -120,6 +136,7 @@ export class Harness {
       databaseUrl: url.href,
       rabbitUrl: media.vhost.url(),
       ...{ geoUrl: '', catalogUrl: '', catalogToken: 'catalog-complaint-token' },
+      ...{ identityUrl: '', identityToken: 'identity-complaint-token' },
       mediaUrl: mediaService.url,
       mediaToken: TOKENS.complaint,
       gatewayToken: GATEWAY_TOKEN,
@@ -129,9 +146,11 @@ export class Harness {
     const h = new Harness(settings, pool, media, mediaService);
     await h.geo.start();
     await h.catalog.start();
+    await h.identity.start();
     h.cleanups.push(
       () => h.geo.stop(),
       () => h.catalog.stop(),
+      () => h.identity.stop(),
       async () => h.broker?.close(),
       () => mediaService.dispose(),
       () => pool.end(),
@@ -142,7 +161,9 @@ export class Harness {
   }
 
   settingsWith(over: Partial<Settings> = {}): Settings {
-    return { ...this.settings, geoUrl: this.geo.url, catalogUrl: this.catalog.url, ...over };
+    const { geo, catalog, identity } = this;
+    const urls = { geoUrl: geo.url, catalogUrl: catalog.url, identityUrl: identity.url };
+    return { ...this.settings, ...urls, ...over };
   }
 
   /** Knows the published cities, and does no regular work. */
@@ -175,6 +196,75 @@ export class Harness {
     this.cleanups.unshift(() => child.end());
     await child.start();
     return child;
+  }
+
+  /** What identity-service tells about this access. */
+  access = (person: StaffActorInTest, over: Partial<EventData['staff.access-changed.v1']> = {}) =>
+    event('staff.access-changed.v1', {
+      ...{ staffId: person.accountId, revision: person.revision ?? 1, active: true },
+      ...{ role: person.role, cityId: person.cityId, unitIds: [...person.unitIds] },
+      ...over,
+    });
+  /** Everything about one complaint. Equal before and after means that nothing has happened. */
+  async trace(id: string): Promise<Trace> {
+    const [[complaint], log, events] = await Promise.all([
+      this.rows('SELECT * FROM complaint WHERE id = $1', [id]),
+      this.rows<Trace['log'][number]>(
+        `SELECT action, actor_type, actor_id, from_status, to_status, payload FROM complaint_log
+         WHERE complaint_id = $1 ORDER BY id`,
+        [id],
+      ),
+      this.rows<Trace['events'][number]>(
+        `SELECT type, payload FROM outbox WHERE payload->>'complaintId' = $1
+         ORDER BY occurred_at`,
+        [id],
+      ),
+    ]);
+    if (!complaint) throw new Error('No such complaint');
+    return { complaint, log, events };
+  }
+  version = async (id: string) => (await this.trace(id)).complaint.version as number;
+  /** With the present version, unless the body has one. */
+  async act(client: Client, actor: Actor, id: string, action: StaffAction, body: object = {}) {
+    return client.act(actor, id, action, { version: await this.version(id), ...body });
+  }
+  /** A step of the preparation. */
+  async done(...args: Parameters<Harness['act']>): Promise<void> {
+    const { status, body } = await this.act(...args);
+    if (status !== 200) throw new Error(`${args[3]}: ${status} ${JSON.stringify(body)}`);
+  }
+  /** A new complaint that this person has taken. */
+  async taken(client: Client, person: Actor, over: Parameters<typeof content>[1] = {}) {
+    const id = await this.complaint(client, resident(), over);
+    await this.done(client, person, id, 'take');
+    return id;
+  }
+
+  /**
+   * Holds the row of a complaint, so that requests which need it wait. `waiting(n)` resolves when
+   * the database shows that n connections wait for a lock.
+   */
+  async hold(id: string) {
+    const client = await this.pool.connect();
+    await client.query('BEGIN');
+    await client.query('SELECT 1 FROM complaint WHERE id = $1 FOR UPDATE', [id]);
+    const waiting = async (wanted: number) => {
+      const endsAt = Date.now() + 3_500;
+      for (let count = -1; count !== wanted;) {
+        if (Date.now() > endsAt) throw new Error(`${count} of ${wanted} wait`);
+        const [row] = await this.rows<{ n: number }>(
+          `SELECT count(*)::int AS n FROM pg_stat_activity
+           WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        count = row?.n ?? 0;
+        if (count !== wanted) await pause(5);
+      }
+    };
+    const release = async () => {
+      await client.query('COMMIT');
+      client.release();
+    };
+    return { waiting, release };
   }
 
   photo = (owner: Actor, seed: Seed = {}) => this.media.seed(owner, seed);
@@ -226,6 +316,7 @@ export class Harness {
   /** What a refusal must leave as it was: rows of the service and the files. */
   async state(...mediaIds: string[]) {
     const tables = ['complaint', 'complaint_log', 'outbox', 'submission', 'complaint_media'];
+    tables.push('closing_attempt', 'staff_access');
     return {
       rows: await Promise.all(tables.map(this.count)),
       files: await Promise.all(mediaIds.map((id) => this.mediaRow(id))),
@@ -256,7 +347,14 @@ export class Harness {
   async placesOf({ accountId }: Actor): Promise<string[]> {
     const tables = ['complaint', 'complaint_log', 'complaint_subscriber', 'submission'];
     const places = [];
-    for (const table of [...tables, 'complaint_media', 'outbox', 'erased_citizen']) {
+    for (const table of [
+      ...tables,
+      'complaint_media',
+      'outbox',
+      'erased_citizen',
+      'closing_attempt',
+      'staff_access',
+    ]) {
       const query = `SELECT 1 FROM ${table} t WHERE position($1 in t::text) > 0`;
       if ((await this.rows(query, [accountId])).length > 0) places.push(table);
     }
@@ -273,6 +371,16 @@ export class Harness {
          lease_until = lease_until - make_interval(secs => $1) WHERE state <> 'SAVED'`,
       [seconds],
     );
+
+  attempts = () =>
+    this.rows<{ resolution_no: number; media_ids: string[]; released_at: Date | null }>(
+      'SELECT resolution_no, media_ids, released_at FROM closing_attempt ORDER BY created_at',
+    );
+  /** Makes the first release of evidence look `seconds` older, instead of waiting. */
+  ageReleases = (seconds: number) =>
+    this.rows('UPDATE closing_attempt SET released_at = released_at - make_interval(secs => $1)', [
+      seconds,
+    ]);
 
   async end(): Promise<void> {
     for (const clean of this.cleanups) await clean();

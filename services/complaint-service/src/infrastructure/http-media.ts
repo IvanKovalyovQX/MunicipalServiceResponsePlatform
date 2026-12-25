@@ -10,7 +10,7 @@ import type {
   ReleaseRequest,
 } from '@msrp/contracts/internal';
 import { SERVICE_TOKEN_HEADER } from '@msrp/service-kit';
-import type { AttachRefusal, AttachWish, Media } from '../application/ports.ts';
+import type { Attachment, AttachRefusal, AttachWish, Media } from '../application/ports.ts';
 import { call, type Reply } from './http-call.ts';
 
 export class HttpMedia implements Media {
@@ -26,9 +26,10 @@ export class HttpMedia implements Media {
   }
 
   async attach(wish: AttachWish, limitMs: number): Promise<MediaFacts[] | AttachRefusal> {
-    const { complaintId, ownerId, cityId, mediaIds } = wish;
+    const { attachment, ownerId, cityId, mediaIds } = wish;
     const request: AttachRequest = {
-      ...{ complaintId, ownerType: 'RESIDENT', ownerId, cityId, purpose: 'REPORT' },
+      ...attachment,
+      ...{ ownerType: attachment.purpose === 'EVIDENCE' ? 'STAFF' : 'RESIDENT', ownerId, cityId },
       mediaIds: [...mediaIds],
     };
     const reply = await this.post('attachments', request, limitMs, [200, 400, 404, 409]);
@@ -37,8 +38,8 @@ export class HttpMedia implements Media {
     return { position: position ? Number(position[1]) : null };
   }
 
-  async release(complaintId: string, ids: readonly string[], limitMs: number): Promise<void> {
-    const request: ReleaseRequest = { complaintId, purpose: 'REPORT', mediaIds: [...ids] };
+  async release(attachment: Attachment, ids: readonly string[], limitMs: number): Promise<void> {
+    const request: ReleaseRequest = { ...attachment, mediaIds: [...ids] };
     await this.post('releases', request, limitMs, [204]);
   }
 

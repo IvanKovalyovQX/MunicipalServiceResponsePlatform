@@ -34,8 +34,10 @@ const facts = {
   ...{ ownerType: string('RESIDENT'), ownerId: uuid(OWNER), cityId: uuid(CITY) },
   size: integer(1000),
 };
-const wish = { complaintId: COMPLAINT, ownerId: OWNER, cityId: CITY };
-const attachment = { ...wish, ownerType: 'RESIDENT', purpose: 'REPORT' };
+const REPORT = { complaintId: COMPLAINT, purpose: 'REPORT' } as const;
+const owner = { ownerId: OWNER, cityId: CITY };
+const wish = { attachment: REPORT, ...owner };
+const attachment = { ...REPORT, ...owner, ownerType: 'RESIDENT' };
 
 test('CMP-03: asks about files, and unknown ones are left out', async () => {
   pact
@@ -91,7 +93,7 @@ test('CMP-09: releases the files of a complaint that was not saved', async () =>
     .willRespondWith({ status: 204 });
   await pact.executeTest(async ({ url }) => {
     await expect(
-      new HttpMedia(url, TOKEN).release(COMPLAINT, [FILE], LIMIT_MS),
+      new HttpMedia(url, TOKEN).release(REPORT, [FILE], LIMIT_MS),
     ).resolves.toBeUndefined();
   });
 });
@@ -117,5 +119,58 @@ test('HIS-06 PRV-02: gets links to the files of a complaint', async () => {
   await pact.executeTest(async ({ url }) => {
     const links = await new HttpMedia(url, TOKEN).links(COMPLAINT, [FILE], LIMIT_MS);
     expect(links).toMatchObject([{ id: FILE, file: {}, preview: {} }]);
+  });
+});
+
+const EVIDENCE = { complaintId: COMPLAINT, purpose: 'EVIDENCE', resolutionNo: 1 } as const;
+const evidenceFacts = { ...facts, ownerType: string('STAFF') };
+const closing = { ...parameters, ownerType: 'STAFF' };
+
+test('LIF-05 LIF-06: attaches the evidence of one closing', async () => {
+  pact
+    .given('a ready file of an executor is not attached', closing)
+    .uponReceiving('evidence for a closing')
+    .withRequest(
+      post('attachments', { ...EVIDENCE, ownerType: 'STAFF', ...owner, mediaIds: [FILE] }),
+    )
+    .willRespondWith({ status: 200, headers: json, body: { items: eachLike(evidenceFacts) } });
+  await pact.executeTest(async ({ url }) => {
+    const wanted = { attachment: EVIDENCE, ...owner, mediaIds: [FILE] };
+    expect(await new HttpMedia(url, TOKEN).attach(wanted, LIMIT_MS)).toMatchObject([
+      { id: FILE, status: 'READY', ownerType: 'STAFF' },
+    ]);
+  });
+});
+
+test('LIF-06 invariant 1: asks which closing a file belongs to', async () => {
+  const attachment = { complaintId: string(COMPLAINT), purpose: string('EVIDENCE') };
+  pact
+    .given('the file is attached to a closing', closing)
+    .uponReceiving('a question about evidence')
+    .withRequest(post('query', { mediaIds: [FILE] }))
+    .willRespondWith({
+      ...{ status: 200, headers: json },
+      body: {
+        items: eachLike({
+          ...evidenceFacts,
+          attachment: { ...attachment, resolutionNo: integer(1) },
+        }),
+      },
+    });
+  await pact.executeTest(async ({ url }) => {
+    const found = await new HttpMedia(url, TOKEN).facts([FILE], LIMIT_MS);
+    expect(found).toMatchObject([{ id: FILE, attachment: EVIDENCE }]);
+  });
+});
+
+test('LIF-06 invariant 1: releases the files of a closing that was not saved', async () => {
+  pact
+    .given('the file is attached to a closing', closing)
+    .uponReceiving('a release of evidence')
+    .withRequest(post('releases', { ...EVIDENCE, mediaIds: [FILE] }))
+    .willRespondWith({ status: 204 });
+  await pact.executeTest(async ({ url }) => {
+    const media = new HttpMedia(url, TOKEN);
+    await expect(media.release(EVIDENCE, [FILE], LIMIT_MS)).resolves.toBeUndefined();
   });
 });

@@ -33,8 +33,11 @@ export const complaintRows = <T extends pg.QueryResultRow = Record<string, unkno
   values: unknown[] = [],
 ) => query<T>(stackEnv().COMPLAINT_DATABASE_URL, text, values);
 
+/** The first buildings of a city are for `objectNo` only. `placeOf` skips them. */
+export const RESERVED_OBJECTS = 7;
 /** An object for one test only: the place in the list is its number. */
 export async function objectNo(number: number, cityId = CITY_A) {
+  if (number >= RESERVED_OBJECTS) throw new Error('Reserve more objects first');
   const [found] = await query<{ id: string; districtId: string }>(
     stackEnv().GEO_DATABASE_URL,
     `SELECT id, district_id AS "districtId" FROM geo_object
@@ -92,7 +95,7 @@ export async function submitted(visitor: Visitor, wish: Wish = {}): Promise<Subm
   return (await response.json()) as SubmittedComplaint;
 }
 
-/** Staff actions, which do not exist yet. The domain decides, and evidence is a real file. */
+/** Only for tests of what residents see. Tests of staff actions use `staff-work.ts`. */
 export async function asStaff<T>(action: (fixture: ComplaintFixture) => Promise<T>): Promise<T> {
   const pool = new pg.Pool({ connectionString: stackEnv().COMPLAINT_DATABASE_URL, max: 1 });
   const { MEDIA_COMPLAINT_TOKEN: mediaToken } = stackEnv();

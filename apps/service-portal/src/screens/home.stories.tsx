@@ -14,6 +14,7 @@ import {
 } from '../story-kit.tsx';
 import { HomeScreen, NoAccessScreen } from './home-screen.tsx';
 
+const LISTS = ['/complaints', '/complaints/unrouted'];
 const nothing = () => undefined;
 
 const meta: Meta<typeof HomeScreen> = {
@@ -34,7 +35,7 @@ const menuOf = (canvasElement: HTMLElement) =>
 export const Executor: Story = {
   args: { me: executor },
   play: async ({ canvasElement }) => {
-    await expect(menuOf(canvasElement)).toEqual(['/']);
+    await expect(menuOf(canvasElement)).toEqual(['/', '/complaints']);
     await expect(within(canvasElement).getByText(/Електрослужба|Electrical service/)).toBeVisible();
   },
 };
@@ -80,20 +81,20 @@ export const ExecutorUnitsNotLoaded: Story = {
 export const Controller: Story = {
   args: { me: controller },
   play: async ({ canvasElement }) => {
-    await expect(menuOf(canvasElement)).toEqual(['/']);
+    await expect(menuOf(canvasElement)).toEqual(['/', ...LISTS]);
   },
 };
 export const PortalAdmin: Story = {
   args: { me: portalAdmin },
   play: async ({ canvasElement }) => {
-    await expect(menuOf(canvasElement)).toEqual(['/', '/requests', '/staff']);
+    await expect(menuOf(canvasElement)).toEqual(['/', ...LISTS, '/requests', '/staff']);
   },
 };
 /** AC-39: no city. */
 export const PlatformAdmin: Story = {
   args: { me: platformAdmin },
   play: async ({ canvasElement, globals }) => {
-    await expect(menuOf(canvasElement)).toEqual(['/', '/requests', '/staff']);
+    await expect(menuOf(canvasElement)).toEqual(['/', ...LISTS, '/requests', '/staff']);
     const city = texts(globals)('portal.field.city');
     await expect(within(canvasElement).queryByText(city)).not.toBeInTheDocument();
   },

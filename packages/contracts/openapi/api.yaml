@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.6.0
+  version: 0.7.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -94,6 +94,23 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CityLimits' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /cities/{cityId}/rejection-reasons:
+    get:
+      operationId: listRejectionReasons
+      summary: Reasons for which staff can reject a complaint, in their order. Also for a disabled city. Served by catalog-service
+      security: []
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Enabled reasons, not paged
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RejectionReasons' }
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -1180,6 +1197,227 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /staff/complaints:
+    get:
+      operationId: listStaffComplaints
+      summary: Complaints that the caller may see, priority first, then the oldest. Served by complaint-service
+      security: [{ staffSession: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, OPEN, IN_PROGRESS, CLOSED, REJECTED]
+            default: active
+        - { name: categoryId, in: query, schema: { type: string, format: uuid } }
+        - { name: districtId, in: query, schema: { type: string, format: uuid } }
+        - name: from
+          in: query
+          description: First day of submission in the time zone of the city
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Last day of submission, included
+          schema: { type: string, format: date }
+        - { name: priority, in: query, schema: { type: boolean } }
+        - name: mine
+          in: query
+          description: Assigned to the caller. Only for executors
+          schema: { type: boolean }
+        - { name: unitId, in: query, schema: { type: string, format: uuid } }
+        - name: unrouted
+          in: query
+          description: Complaints without a unit. Not for executors, and not together with `unitId`
+          schema: { type: boolean }
+        - name: cityId
+          in: query
+          description: Only for platform admins, who need it for the filters by date, district, category and unit
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of complaints
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffComplaintPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /staff/complaints/units:
+    get:
+      operationId: listStaffComplaintUnits
+      summary: Units by which the caller can filter, also inactive ones
+      security: [{ staffSession: [] }]
+      parameters:
+        - name: cityId
+          in: query
+          description: Required for platform admins, not accepted from others
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: All of them, not paged
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffComplaintUnits' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /staff/complaints/{id}:
+    get:
+      operationId: getStaffComplaint
+      summary: A complaint with its files and the history of actions
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The complaint. When another service is down a part is missing, and the answer says so
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffComplaint' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /staff/complaints/{id}/take:
+    post:
+      operationId: takeComplaint
+      summary: Take a waiting complaint
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TakeComplaint' }
+      responses:
+        '200':
+          description: Done, also when the same person repeats a request that was saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffActionResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /staff/complaints/{id}/release:
+    post:
+      operationId: releaseComplaint
+      summary: Return a complaint to the queue. A portal admin needs a comment
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReleaseComplaint' }
+      responses:
+        '200':
+          description: Done, also when the same person repeats a request that was saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffActionResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /staff/complaints/{id}/transfer:
+    post:
+      operationId: transferComplaint
+      summary: Give a complaint another category or district, or send an unrouted one on
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransferComplaint' }
+      responses:
+        '200':
+          description: Done, also when the same person repeats a request that was saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffActionResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /staff/complaints/{id}/reject:
+    post:
+      operationId: rejectComplaint
+      summary: Reject a complaint. This is final
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RejectComplaint' }
+      responses:
+        '200':
+          description: Done, also when the same person repeats a request that was saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffActionResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /staff/complaints/{id}/close:
+    post:
+      operationId: closeComplaint
+      summary: Close a complaint with processed evidence
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CloseComplaint' }
+      responses:
+        '200':
+          description: Done, also when the same person repeats a request that was saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffActionResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     residentSession: { type: apiKey, in: cookie, name: __Host-msrp_resident }
@@ -1963,6 +2201,276 @@ components:
         filesUnavailable:
           description: There are files to show, but their links cannot be made right now
           type: boolean
+    RejectionReasons:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/RejectionReason' } }
+    RejectionReason:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+    StaffComplaintUnit:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+        name:
+          description: Absent when the catalog does not answer
+          $ref: '#/components/schemas/LocalizedText'
+        active: { type: boolean }
+    StaffFilterUnit:
+      type: object
+      additionalProperties: false
+      required: [id, districtId, name, active]
+      properties:
+        id: { type: string, format: uuid }
+        districtId: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        active: { type: boolean }
+    StaffComplaintUnits:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/StaffFilterUnit' } }
+    StaffComplaintItem:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          number,
+          version,
+          status,
+          isPriority,
+          category,
+          object,
+          districtId,
+          unit,
+          assigned,
+          createdAt,
+          dueAt,
+          timeZone,
+          cityId,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, minimum: 100001 }
+        version: { type: integer, minimum: 1 }
+        status: { $ref: '#/components/schemas/ComplaintStatus' }
+        isPriority: { type: boolean }
+        category: { $ref: '#/components/schemas/ComplaintCategory' }
+        object: { $ref: '#/components/schemas/ComplaintObject' }
+        districtId:
+          description: The present one. After a transfer the object can be in another
+          type: string
+          format: uuid
+        unit:
+          description: Null for an unrouted complaint
+          oneOf: [{ $ref: '#/components/schemas/StaffComplaintUnit' }, { type: 'null' }]
+        assigned: { type: string, enum: [NONE, ME, OTHER] }
+        createdAt: { type: string, format: date-time }
+        dueAt: { type: string, format: date-time }
+        closedAt: { description: Only when closed, type: string, format: date-time }
+        timeZone: { description: Time zone of the city, type: string, examples: [Europe/Kyiv] }
+        cityId: { type: string, format: uuid }
+    StaffComplaintPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, unitsUnavailable]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/StaffComplaintItem' } }
+        nextCursor: { type: [string, 'null'] }
+        unitsUnavailable: { description: Names of units cannot be read right now, type: boolean }
+    StaffComplaintAction:
+      description: What the caller may do with the complaint now
+      type: string
+      enum: [take, release, transfer, reject, close]
+    StaffComplaintAssignee:
+      type: object
+      additionalProperties: false
+      required: [isMe]
+      properties:
+        name: { description: Absent when it cannot be read, type: string }
+        isMe: { type: boolean }
+    StaffComplaintLogEntry:
+      type: object
+      additionalProperties: false
+      required: [at, action, actor, toStatus]
+      properties:
+        at: { type: string, format: date-time }
+        action:
+          type: string
+          enum: [submit, take, release, return, transfer, reject, close, reopen, overdue]
+        actor:
+          description: A resident is never named
+          type: string
+          enum: [RESIDENT, STAFF, SYSTEM]
+        name: { description: Only for staff. Absent when it cannot be read, type: string }
+        fromStatus:
+          description: Absent for the submission
+          $ref: '#/components/schemas/ComplaintStatus'
+        toStatus: { $ref: '#/components/schemas/ComplaintStatus' }
+        comment: { type: string }
+        reason: { $ref: '#/components/schemas/RejectionReason' }
+        category:
+          description: Only when a transfer changed it
+          type: object
+          additionalProperties: false
+          required: [from, to]
+          properties:
+            from: { $ref: '#/components/schemas/LocalizedText' }
+            to: { $ref: '#/components/schemas/LocalizedText' }
+        district:
+          description: Only when a transfer changed it
+          type: object
+          additionalProperties: false
+          required: [from, to]
+          properties:
+            from: { $ref: '#/components/schemas/LocalizedText' }
+            to: { $ref: '#/components/schemas/LocalizedText' }
+        unit:
+          description: Only when a transfer changed it
+          type: object
+          additionalProperties: false
+          required: [from, to]
+          properties:
+            from: { oneOf: [{ $ref: '#/components/schemas/StaffComplaintUnit' }, { type: 'null' }] }
+            to: { oneOf: [{ $ref: '#/components/schemas/StaffComplaintUnit' }, { type: 'null' }] }
+        evidenceCount: { type: integer, minimum: 1 }
+        cause:
+          description: Why the system returned the complaint to the queue
+          type: string
+          enum: [BLOCKED, ACCESS_CHANGED]
+    StaffComplaint:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          number,
+          version,
+          status,
+          isPriority,
+          category,
+          object,
+          districtId,
+          unit,
+          assigned,
+          createdAt,
+          dueAt,
+          timeZone,
+          cityId,
+          objectId,
+          moderationStatus,
+          description,
+          subscriberCount,
+          files,
+          evidence,
+          log,
+          actions,
+          filesUnavailable,
+          namesUnavailable,
+          unitsUnavailable,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, minimum: 100001 }
+        version: { type: integer, minimum: 1 }
+        status: { $ref: '#/components/schemas/ComplaintStatus' }
+        isPriority: { type: boolean }
+        category: { $ref: '#/components/schemas/ComplaintCategory' }
+        object: { $ref: '#/components/schemas/ComplaintObject' }
+        districtId:
+          description: The present one. After a transfer the object can be in another
+          type: string
+          format: uuid
+        unit:
+          description: Null for an unrouted complaint
+          oneOf: [{ $ref: '#/components/schemas/StaffComplaintUnit' }, { type: 'null' }]
+        assigned: { type: string, enum: [NONE, ME, OTHER] }
+        createdAt: { type: string, format: date-time }
+        dueAt: { type: string, format: date-time }
+        closedAt: { description: Only when closed, type: string, format: date-time }
+        timeZone: { description: Time zone of the city, type: string, examples: [Europe/Kyiv] }
+        cityId: { type: string, format: uuid }
+        objectId: { type: string, format: uuid }
+        moderationStatus: { type: string, enum: [PENDING, APPROVED, TEXT_HIDDEN] }
+        description: { type: string }
+        subscriberCount: { type: integer, minimum: 0 }
+        files: { type: array, items: { $ref: '#/components/schemas/OwnComplaintFile' } }
+        evidence: { type: array, items: { $ref: '#/components/schemas/ComplaintFile' } }
+        closingComment: { type: string }
+        rejection: { $ref: '#/components/schemas/ComplaintRejection' }
+        assignee:
+          description: Absent when nobody has the complaint
+          $ref: '#/components/schemas/StaffComplaintAssignee'
+        log:
+          description: Oldest first
+          type: array
+          items: { $ref: '#/components/schemas/StaffComplaintLogEntry' }
+        actions: { type: array, items: { $ref: '#/components/schemas/StaffComplaintAction' } }
+        filesUnavailable:
+          description: There are files to show, but their links cannot be made right now
+          type: boolean
+        namesUnavailable: { description: Names of staff cannot be read right now, type: boolean }
+        unitsUnavailable: { description: Names of units cannot be read right now, type: boolean }
+    StaffActionResult:
+      type: object
+      additionalProperties: false
+      required: [id, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/ComplaintStatus' }
+        version: { type: integer, minimum: 1 }
+    TakeComplaint:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { description: The version that the person saw, type: integer, minimum: 1 }
+    ReleaseComplaint:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { description: The version that the person saw, type: integer, minimum: 1 }
+        comment: { description: At most 1000 characters, type: string }
+    TransferComplaint:
+      type: object
+      additionalProperties: false
+      required: [version, categoryId, districtId, comment]
+      properties:
+        version: { description: The version that the person saw, type: integer, minimum: 1 }
+        categoryId: { type: string, format: uuid }
+        districtId: { type: string, format: uuid }
+        comment: { description: At most 1000 characters, type: string }
+    RejectComplaint:
+      type: object
+      additionalProperties: false
+      required: [version, reason, comment]
+      properties:
+        version: { description: The version that the person saw, type: integer, minimum: 1 }
+        reason: { description: Code of an enabled reason, type: string }
+        comment: { description: At most 1000 characters, type: string }
+    CloseComplaint:
+      type: object
+      additionalProperties: false
+      required: [version, evidenceMediaIds]
+      properties:
+        version: { description: The version that the person saw, type: integer, minimum: 1 }
+        evidenceMediaIds:
+          type: array
+          maxItems: 30
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        comment: { description: At most 1000 characters, type: string }
     FieldReason:
       type: string
       enum:
@@ -1973,7 +2481,9 @@ components:
         - COMMON_PASSWORD
         - FILE_UNAVAILABLE
         - FILE_UPLOADING
+        - FILE_PROCESSING
         - FILE_FAILED
+        - NO_DEPARTMENT
         - REUSED
     FieldError:
       type: object
@@ -1998,6 +2508,9 @@ components:
         - RATE_LIMITED
         - MEDIA_LIMIT_EXCEEDED
         - CATEGORY_DISABLED
+        - EVIDENCE_REQUIRED
+        - INVALID_TRANSITION
+        - VERSION_CONFLICT
         - DAILY_LIMIT_REACHED
         - NOT_IMPLEMENTED
         - UPSTREAM_UNAVAILABLE

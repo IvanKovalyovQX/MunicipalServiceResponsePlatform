@@ -109,7 +109,7 @@ test('AC-07 D-01 ROLE-02: nobody can change the catalog or read its settings', a
         expect(res.status(), `${method} ${target}`).toBe(404);
       }
     }
-    for (const list of ['routing-rules', 'settings', 'rejection-reasons']) {
+    for (const list of ['routing-rules', 'settings']) {
       expect((await root.get(`${city}/${list}`)).status(), list).toBe(404);
     }
     expect(await rows()).toEqual(before);

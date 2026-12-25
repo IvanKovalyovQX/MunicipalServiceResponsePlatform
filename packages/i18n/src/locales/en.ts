@@ -1,6 +1,7 @@
 import { enComplaint, enReport } from './en-complaint.ts';
 import { enObject, enSearch } from './en-map.ts';
 import { enPortal } from './en-portal.ts';
+import { enQueue } from './en-queue.ts';
 import type { uk } from './uk.ts';
 
 export const en: typeof uk = {
@@ -135,4 +136,5 @@ export const en: typeof uk = {
     toMap: 'To the city map',
   },
   portal: enPortal,
+  queue: enQueue,
 };

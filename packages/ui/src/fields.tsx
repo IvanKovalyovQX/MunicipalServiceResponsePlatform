@@ -43,7 +43,7 @@ export interface TextFieldProps extends FieldProps {
   readonly name: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
-  readonly type?: 'text' | 'email' | 'password';
+  readonly type?: 'text' | 'email' | 'password' | 'date';
   readonly autoComplete?: string;
   readonly inputMode?: 'numeric' | 'text';
   readonly optional?: boolean;
@@ -79,6 +79,8 @@ export function TextField(props: TextFieldProps) {
           {...shared}
           ref={inputRef}
           type={type}
+          // Otherwise a year can get a fifth digit.
+          max={type === 'date' ? '9999-12-31' : undefined}
           inputMode={props.inputMode}
           autoCapitalize={type === 'text' ? undefined : 'none'}
           spellCheck={type === 'text' ? undefined : false}
@@ -99,8 +101,8 @@ export interface SelectFieldProps extends FieldProps {
   readonly name: string;
   readonly value: string;
   readonly options: readonly Option[];
-  /** Shown while nothing is chosen. */
-  readonly placeholder: string;
+  /** Shown while nothing is chosen. Without it the options contain one for that. */
+  readonly placeholder?: string;
   readonly onChange: (value: string) => void;
 }
 
@@ -115,12 +117,14 @@ export function SelectField(props: SelectFieldProps) {
         className={styles.input}
         name={name}
         value={value}
-        required
+        required={placeholder !== undefined}
         onChange={(event) => onChange(event.target.value)}
       >
-        <option value="" disabled>
-          {placeholder}
-        </option>
+        {placeholder !== undefined && (
+          <option value="" disabled>
+            {placeholder}
+          </option>
+        )}
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -135,6 +139,7 @@ export function SelectField(props: SelectFieldProps) {
 export interface CheckboxProps extends FieldProps {
   readonly name: string;
   readonly checked: boolean;
+  readonly optional?: boolean;
   readonly onChange: (checked: boolean) => void;
 }
 
@@ -149,7 +154,7 @@ export function Checkbox(props: CheckboxProps) {
           type="checkbox"
           name={name}
           checked={checked}
-          required
+          required={!props.optional}
           onChange={(event) => onChange(event.target.checked)}
         />
         <span>{label}</span>

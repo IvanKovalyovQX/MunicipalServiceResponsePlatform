@@ -1,13 +1,21 @@
 import type { StaffRole } from '@msrp/contracts';
 
 /** What the portal offers to each role. The server checks every request on its own (ROLE-02). */
-export const PORTAL_PATHS = ['/', '/requests', '/staff'] as const;
+export const PORTAL_PATHS = [
+  '/',
+  '/complaints',
+  '/complaints/unrouted',
+  '/requests',
+  '/staff',
+] as const;
 export type PortalPath = (typeof PORTAL_PATHS)[number];
 
 const isApprover = (role: StaffRole) => role === 'PORTAL_ADMIN' || role === 'PLATFORM_ADMIN';
 
-export const canOpen = (role: StaffRole, path: PortalPath): boolean =>
-  path === '/' || isApprover(role);
+export function canOpen(role: StaffRole, path: PortalPath): boolean {
+  if (path === '/' || path === '/complaints') return true;
+  return path === '/complaints/unrouted' ? role !== 'EXECUTOR' : isApprover(role);
+}
 
 export const menuFor = (role: StaffRole): PortalPath[] =>
   PORTAL_PATHS.filter((path) => canOpen(role, path));
@@ -18,6 +26,18 @@ export function grantableRoles(role: StaffRole): StaffRole[] {
   return role === 'PORTAL_ADMIN' ? ['EXECUTOR', 'CONTROLLER'] : [];
 }
 
-/** The section to open after sign-in. Anything but a section of the portal becomes the first page. */
-export const toPortalPath = (value: string | null): PortalPath =>
-  PORTAL_PATHS.find((path) => path === value) ?? '/';
+const HERE = 'http://portal.invalid';
+const CARD = /^\/complaints\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+
+/**
+ * The page to open after sign-in: a section, or a complaint, or a list with its filters. Anything
+ * else becomes the first page.
+ */
+export function toPortalPath(value: string | null): string {
+  if (!value?.startsWith('/') || !URL.canParse(value, HERE)) return '/';
+  const { origin, pathname, search } = new URL(value, HERE);
+  if (origin !== HERE) return '/';
+  if (CARD.test(pathname)) return pathname;
+  if (!PORTAL_PATHS.some((path) => path === pathname)) return '/';
+  return pathname.startsWith('/complaints') ? pathname + search : pathname;
+}

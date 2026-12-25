@@ -1,4 +1,11 @@
-import type { Actor, Complaint, ComplaintStatus, MediaFile, ObjectSnapshot } from './complaint.ts';
+import type {
+  Actor,
+  Complaint,
+  ComplaintStatus,
+  MediaFile,
+  ObjectSnapshot,
+  StaffActor,
+} from './complaint.ts';
 import { addHours, type Clock, type ComplaintSettings } from './settings.ts';
 
 /** Test data. Values follow the initial settings in REQUIREMENTS.md. */
@@ -18,7 +25,12 @@ export const SETTINGS: ComplaintSettings = {
   ],
 };
 export const AUTHOR: Actor = { type: 'RESIDENT', id: 'author' };
-export const EXECUTOR: Actor = { type: 'STAFF', id: 'executor' };
+export const EXECUTOR = {
+  ...{ type: 'STAFF', id: 'executor', role: 'EXECUTOR', revision: 1 },
+} as const satisfies StaffActor;
+export const PORTAL_ADMIN = {
+  ...{ type: 'STAFF', id: 'admin', role: 'PORTAL_ADMIN', revision: 1 },
+} as const satisfies StaffActor;
 
 export const SNAPSHOT: ObjectSnapshot = {
   type: 'BUILDING',
@@ -49,6 +61,7 @@ export const complaint = (status: ComplaintStatus, over: Partial<Complaint> = {}
   categoryName: ROAD,
   unitId: 'unit',
   assigneeId: status === 'IN_PROGRESS' || status === 'CLOSED' ? 'executor' : null,
+  assigneeRevision: status === 'IN_PROGRESS' || status === 'CLOSED' ? 1 : null,
   description: 'The street light is broken',
   status,
   moderationStatus: 'PENDING',

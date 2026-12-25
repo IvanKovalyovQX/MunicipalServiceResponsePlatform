@@ -9,16 +9,10 @@ import type {
 import { isActive, type Complaint } from '../domain/complaint.ts';
 import { decodePosition, encodePosition, type Position } from '../domain/history-cursor.ts';
 import { authorFiles, isPublic, publicFiles, type ComplaintFile } from '../domain/visibility.ts';
-import {
-  toFileView,
-  toOwnFileView,
-  toOwnItem,
-  toPublicFields,
-  type LinksById,
-} from './complaint-view.ts';
+import { toFileView, toOwnFileView, toOwnItem, toPublicFields } from './complaint-view.ts';
 import type { ComplaintStore, ListPage } from './complaint-store.ts';
-import { logError } from './log.ts';
-import { CALL_MS, type Media } from './ports.ts';
+import { readLinks } from './file-links.ts';
+import type { Media } from './ports.ts';
 import { badRequest, conflict, notFound, unauthenticated } from './problems.ts';
 
 export interface ListRequest {
@@ -59,7 +53,7 @@ export class ComplaintReads {
   async publicPage(id: string): Promise<PublicComplaint> {
     const complaint = await this.findPublic(id);
     const { files, evidence } = publicFiles(complaint, await this.filesOf(id));
-    const { links, filesUnavailable } = await this.linksOf(id, [...files, ...evidence]);
+    const { links, filesUnavailable } = await readLinks(this.media, id, [...files, ...evidence]);
     return {
       ...toPublicFields(complaint),
       files: files.map((file) => toFileView(file, links)),
@@ -85,7 +79,7 @@ export class ComplaintReads {
     if (!complaint) throw notFound();
     const all = await this.filesOf(id);
     const { files, evidence } = authorFiles(complaint, all);
-    const { links, filesUnavailable } = await this.linksOf(id, [...files, ...evidence]);
+    const { links, filesUnavailable } = await readLinks(this.media, id, [...files, ...evidence]);
     const { description, closingComment } = complaint;
     return {
       ...toOwnItem(complaint, all),
@@ -163,21 +157,5 @@ export class ComplaintReads {
     const items = found.slice(0, limit);
     const last = found.length > limit ? items.at(-1) : undefined;
     return { items, nextCursor: last ? encodePosition(scope, positionOf(last)) : null };
-  }
-
-  /** Only for files that the caller has found to be visible. */
-  private async linksOf(
-    complaintId: string,
-    files: readonly ComplaintFile[],
-  ): Promise<{ links: LinksById; filesUnavailable: boolean }> {
-    const ids = files.filter(({ status }) => status === 'READY').map(({ id }) => id);
-    if (ids.length === 0) return { links: new Map(), filesUnavailable: false };
-    try {
-      const links = await this.media.links(complaintId, ids, CALL_MS);
-      return { links: new Map(links.map((it) => [it.id, it])), filesUnavailable: false };
-    } catch (error) {
-      logError('no links', error, { complaintId });
-      return { links: new Map(), filesUnavailable: true };
-    }
   }
 }

@@ -12,3 +12,10 @@ export const formatMoment = (time: string | Date, timeZone: string, locale: Loca
     ...{ day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
     timeZone,
   }).format(new Date(time));
+
+/** A moment of any year. */
+export const formatTime = (time: string | Date, timeZone: string, locale: Locale): string =>
+  new Intl.DateTimeFormat(REGION[locale], {
+    ...{ dateStyle: 'long', timeStyle: 'short', hourCycle: 'h23' },
+    timeZone,
+  }).format(new Date(time));

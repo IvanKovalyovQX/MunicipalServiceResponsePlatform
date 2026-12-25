@@ -7,6 +7,7 @@ import type { Complaint } from '../domain/complaint.ts';
 import type { ComplaintFile } from '../domain/visibility.ts';
 import { toComplaint, toFile, type ComplaintRow, type FileRow } from './complaint-rows.ts';
 import { inTransaction } from './database.ts';
+import { once } from './processed-events.ts';
 import { isErased, lockResident, rememberErased } from './resident-lock.ts';
 
 const IN_PUBLISHED_CITY = 'EXISTS (SELECT 1 FROM city WHERE id = c.city_id AND published)';
@@ -127,6 +128,10 @@ export class PostgresComplaintStore implements ComplaintStore {
     return this.once(eventId, async (client) => {
       await lockResident(client, citizenId);
       await rememberErased(client, citizenId);
+      // In the order in which blocking a staff member holds several complaints.
+      await client.query('SELECT 1 FROM complaint WHERE author_id = $1 ORDER BY id FOR UPDATE', [
+        citizenId,
+      ]);
       await client.query('UPDATE complaint SET author_id = NULL WHERE author_id = $1', [citizenId]);
       await client.query('DELETE FROM complaint_subscriber WHERE citizen_id = $1', [citizenId]);
       await client.query(`DELETE FROM submission WHERE author_id = $1 AND state = 'SAVED'`, [
@@ -168,15 +173,7 @@ export class PostgresComplaintStore implements ComplaintStore {
     return (await this.pool.query<ComplaintRow>(query, values)).rows.map(toComplaint);
   }
 
-  /** An event that was applied before changes nothing. */
-  private once(eventId: string, work: (client: pg.PoolClient) => Promise<unknown>): Promise<void> {
-    return inTransaction(this.pool, async (client) => {
-      const { rowCount } = await client.query(
-        `INSERT INTO processed_event (event_id, processed_at) VALUES ($1, $2)
-         ON CONFLICT DO NOTHING`,
-        [eventId, this.clock.now()],
-      );
-      if (rowCount !== 0) await work(client);
-    });
+  private once(eventId: string, work: (client: pg.PoolClient) => Promise<unknown>) {
+    return once(this.pool, this.clock, eventId, work);
   }
 }

@@ -23,6 +23,7 @@ export const toColumns = (complaint: Complaint) => ({
   category_name: complaint.categoryName,
   unit_id: complaint.unitId,
   assignee_id: complaint.assigneeId,
+  assignee_revision: complaint.assigneeRevision,
   description: complaint.description,
   status: complaint.status,
   moderation_status: complaint.moderationStatus,
@@ -52,6 +53,7 @@ export interface ComplaintRow {
   readonly category_name: LocalizedName;
   readonly unit_id: string | null;
   readonly assignee_id: string | null;
+  readonly assignee_revision: number | null;
   readonly description: string;
   readonly status: ComplaintStatus;
   readonly moderation_status: ModerationStatus;
@@ -83,6 +85,7 @@ export function toComplaint(row: ComplaintRow): Complaint {
     categoryName: row.category_name,
     unitId: row.unit_id,
     assigneeId: row.assignee_id,
+    assigneeRevision: row.assignee_revision,
     description: row.description,
     status: row.status,
     moderationStatus: row.moderation_status,
@@ -106,6 +109,51 @@ export async function insertComplaint(client: pg.PoolClient, complaint: Complain
     columns.map(([, value]) => value),
   );
 }
+
+/** Never the author: the account may have been deleted since the complaint was read. */
+const CHANGEABLE = [
+  ...['category_id', 'category_name', 'district_id', 'unit_id', 'assignee_id'],
+  ...['assignee_revision', 'status', 'is_priority', 'sla_started_at', 'due_at', 'closed_at'],
+  ...['resolution_no', 'closing_comment', 'rejection_code', 'rejection_name'],
+  ...['rejection_comment', 'version'],
+];
+
+/** The caller holds the row. */
+export async function updateComplaint(client: pg.PoolClient, complaint: Complaint): Promise<void> {
+  const columns = Object.entries(toColumns(complaint)).filter(([name]) =>
+    CHANGEABLE.includes(name),
+  );
+  const { rowCount } = await client.query(
+    `UPDATE complaint SET ${columns.map(([name], index) => `${name} = $${index + 3}`).join(', ')}
+     WHERE id = $1 AND version = $2 - 1`,
+    [complaint.id, complaint.version, ...columns.map(([, value]) => value)],
+  );
+  if (rowCount !== 1) throw new Error('The complaint was changed without its lock');
+}
+
+export interface LogRow {
+  readonly complaint_id: string;
+  readonly actor_type: LogEntry['actor']['type'];
+  readonly actor_id: string | null;
+  readonly action: LogEntry['action'];
+  readonly from_status: ComplaintStatus | null;
+  readonly to_status: ComplaintStatus;
+  readonly payload: LogEntry['payload'];
+  readonly created_at: Date;
+}
+
+export const toLogEntry = (row: LogRow): LogEntry => ({
+  complaintId: row.complaint_id,
+  actor:
+    row.actor_type === 'STAFF'
+      ? { type: 'STAFF', id: row.actor_id ?? '' }
+      : { type: row.actor_type },
+  action: row.action,
+  fromStatus: row.from_status,
+  toStatus: row.to_status,
+  payload: row.payload,
+  createdAt: row.created_at,
+});
 
 export async function insertLog(client: pg.PoolClient, entry: LogEntry): Promise<void> {
   const { complaintId, actor, action, fromStatus, toStatus, payload, createdAt } = entry;

@@ -27,11 +27,13 @@ const limits = {
   ...{ maxPhotos: integer(5), maxPhotoBytes: integer(10_485_760), maxVideos: integer(1) },
   ...{ maxVideoBytes: integer(104_857_600), complaintsPerDay: integer(10) },
 };
+const reason = { code: string('SPAM'), name: text };
 const ready = 'the city has a catalog';
 test.each([
   ['units', ready, CITY, 200, { items: eachLike(unit), nextCursor: null }],
   ['categories', ready, CITY, 200, { items: eachLike(category), nextCursor: null }],
   ['limits', ready, CITY, 200, limits],
+  ['rejection-reasons', ready, CITY, 200, { items: eachLike(reason) }],
   ['units', 'the city does not exist', UNKNOWN, 404, { code: 'NOT_FOUND' }],
   ['units', 'the catalog is not ready', CITY, 503, { code: 'SERVICE_UNAVAILABLE' }],
 ])('STF-01 CMP-02: %s when %s', async (list, state, cityId, status, body) => {

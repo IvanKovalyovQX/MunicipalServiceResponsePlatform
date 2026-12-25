@@ -14,6 +14,16 @@ import {
 import { accountId, processed, rows } from './fixtures/media.ts';
 import { activeStaff, CITY_A, CITY_B, signedInResident } from './fixtures/people.ts';
 import { remember } from './fixtures/secrets.ts';
+import {
+  authors,
+  done,
+  evidence,
+  member,
+  placeOf,
+  send as act,
+  unitNamed,
+  waiting,
+} from './fixtures/staff-work.ts';
 import { expect, test } from './fixtures/test.ts';
 import { Visitor } from './fixtures/visitor.ts';
 
@@ -153,4 +163,59 @@ test('AC-52 PRV-07: twenty residents submit, join and delete their accounts at o
   // Nothing comes back when recovery and the queues have gone round again.
   await new Promise((resolve) => setTimeout(resolve, 15_000));
   expect(await left()).toEqual({ places: [], files: [] });
+});
+
+test('stage1-queue AC-64 PRV-07: accounts are deleted while staff work on their complaints', async ({
+  root,
+}) => {
+  test.setTimeout(300_000);
+  const [road, electrical] = await Promise.all([unitNamed('Road'), unitNamed('Electrical')]);
+  const [ex1, residents, target] = await Promise.all([
+    member(root, 'EXECUTOR', { units: [road] }),
+    authors(20),
+    placeOf(electrical),
+  ]);
+  const file = await evidence(ex1);
+  const work = await Promise.all(
+    residents.map(async (visitor) => {
+      const owner = await accountId(visitor, 'resident');
+      remember('resident ID', owner);
+      return { visitor, owner, id: await waiting(visitor, road) };
+    }),
+  );
+  const owners = work.map(({ owner }) => owner);
+  expect(await placesOf(owners)).toContain('complaint');
+  const wishes = [
+    ['take', {}],
+    [
+      'transfer',
+      { categoryId: target.categoryId, districtId: electrical.districtId, comment: 'x' },
+    ],
+    ['reject', { reason: 'SPAM', comment: 'x' }],
+  ] as const;
+  const statuses = await Promise.all(
+    work.flatMap(({ visitor, id }, index) => {
+      const [action, body] = wishes[index % wishes.length] ?? wishes[0];
+      return [
+        act(ex1, id, action, { version: 1, ...body }).then((answer) => answer.status()),
+        visitor.call('DELETE', '/me').then((answer) => (answer.status() === 204 ? 200 : 0)),
+      ];
+    }),
+  );
+  expect(new Set(statuses)).toEqual(new Set([200]));
+  await done(ex1, work[0]?.id ?? '', 'close', { evidenceMediaIds: [file] });
+  await expect.poll(() => placesOf(owners), { timeout: 30_000 }).toEqual([]);
+  const kept = await complaintRows<Record<string, number | boolean | null>>(
+    `SELECT author_id IS NULL AS free, length(description) > 0 AS text,
+       (SELECT count(*)::int FROM complaint_log l WHERE l.complaint_id = c.id) AS entries,
+       (SELECT count(*)::int FROM complaint_media m
+        WHERE m.complaint_id = c.id AND m.kind = 'REPORT') AS files
+     FROM complaint c WHERE id = ANY ($1) ORDER BY id = $2 DESC`,
+    [work.map(({ id }) => id), work[0]?.id],
+  );
+  const common = { free: true, text: true, files: 1 };
+  expect(kept).toEqual([
+    { ...common, entries: 3 },
+    ...Array.from({ length: 19 }, () => ({ ...common, entries: 2 })),
+  ]);
 });

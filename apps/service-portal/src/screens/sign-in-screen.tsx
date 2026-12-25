@@ -14,7 +14,7 @@ const TEXTS = {
 export interface SignInScreenProps {
   /** Why the person has to sign in again. */
   readonly notice?: SignInNotice;
-  /** An unfinished decision is kept in this tab. */
+  /** Unfinished work is kept in this tab. */
   readonly hasWork?: boolean;
   readonly onSubmit: (credentials: Credentials) => Promise<void>;
 }

@@ -136,7 +136,10 @@ export class Submissions {
       }
       const { complaintId, mediaIds } = attempt;
       const attached = await media.attach(
-        { complaintId, mediaIds, ownerId: request.citizenId, cityId: plan.city.id },
+        {
+          attachment: { complaintId, purpose: 'REPORT' },
+          ...{ mediaIds, ownerId: request.citizenId, cityId: plan.city.id },
+        },
         budget.callMs(),
       );
       if (!Array.isArray(attached)) {
@@ -277,7 +280,7 @@ export class Submissions {
     const { complaintId, mediaIds, isResumed } = attempt;
     try {
       if (!(await store.giveUp(attempt))) return;
-      await media.release(complaintId, mediaIds, budget.callMs());
+      await media.release({ complaintId, purpose: 'REPORT' }, mediaIds, budget.callMs());
       await (isResumed ? store.retire(attempt) : store.remove(attempt));
     } catch (error) {
       logError('files not released yet', error, { complaintId });

@@ -37,6 +37,7 @@ test('CMP-02 LIF-02 ADM-08: reads the category, the unit and the settings togeth
       ...{ status: 200, headers: { 'Content-Type': 'application/json' } },
       body: {
         category: { id: string(CATEGORY), name, enabled: boolean(true) },
+        district: { id: string(DISTRICT), name },
         unitId: uuid(),
         ...{ resolutionHours: integer(336), maxPhotos: integer(5), maxVideos: integer(1) },
         complaintsPerDay: integer(10),
@@ -45,7 +46,8 @@ test('CMP-02 LIF-02 ADM-08: reads the category, the unit and the settings togeth
     });
   await pact.executeTest(async ({ url }) => {
     expect(await rules(url, CITY)).toMatchObject({
-      ...{ category: { id: CATEGORY, enabled: true }, resolutionHours: 336, complaintsPerDay: 10 },
+      ...{ category: { id: CATEGORY, enabled: true }, district: { id: DISTRICT } },
+      ...{ resolutionHours: 336, complaintsPerDay: 10 },
     });
   });
 });
@@ -61,5 +63,22 @@ test.each([
     .willRespondWith({ status });
   await pact.executeTest(async ({ url }) => {
     await expect(rules(url, cityId)).rejects.toThrow('catalog');
+  });
+});
+
+test('PRT-03 DF-05: reads every unit of a city, with its name', async () => {
+  const name = { uk: string('Назва'), en: string('Name') };
+  const unit = { id: uuid(), districtId: uuid(DISTRICT), name, active: boolean(true) };
+  pact
+    .given('the city has a catalog')
+    .uponReceiving('a request for all units')
+    .withRequest({ ...request(CITY), path: `/internal/cities/${CITY}/units`, query: {} })
+    .willRespondWith({
+      ...{ status: 200, headers: { 'Content-Type': 'application/json' } },
+      body: { items: eachLike(unit) },
+    });
+  await pact.executeTest(async ({ url }) => {
+    const units = await new HttpCatalog(url, TOKEN).units(CITY, 5_000);
+    expect(units).toMatchObject([{ active: true, name: { en: 'Name' } }]);
   });
 });

@@ -96,6 +96,14 @@ test('stage1-media AC-63 DF-16: an older installation gets everything media-serv
   assert.equal(new Set(tokens.map((name) => values.get(name))).size, 3);
 });
 
+test('stage1-queue AC-46: an older installation gets the credential for the names of staff', () => {
+  const values = parseEnv(completeEnv(example, old).text);
+  assert.equal(values.get('IDENTITY_SERVICE_URL'), 'http://localhost:3003');
+  const tokens = ['GATEWAY', 'NOTIFICATION', 'COMPLAINT'].map((name) => `IDENTITY_${name}_TOKEN`);
+  for (const name of tokens) assert.ok(SECRETS.includes(name), name);
+  assert.equal(new Set(tokens.map((name) => values.get(name))).size, 3);
+});
+
 test('stage1-complaints AC-56: an older installation gets everything complaint-service needs', () => {
   const values = parseEnv(completeEnv(example, old).text);
   assert.equal(

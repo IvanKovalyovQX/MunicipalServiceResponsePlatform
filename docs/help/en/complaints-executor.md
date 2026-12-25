@@ -1,0 +1,54 @@
+---
+slug: complaints-executor
+title: Working on complaints
+roles: [EXECUTOR]
+---
+
+# Working on complaints
+
+## Find a complaint
+
+Open **Complaints**. You see the complaints of your units that are waiting or in progress. Priority ones come first, then the oldest.
+
+- Use the filters to see other complaints, for example resolved ones or **Only mine**. On a phone they are behind the **Filters** button.
+- The list is updated when you come back to the window or choose **Refresh**. Otherwise it does not change while you look at it.
+- **Yours** means that you are working on the complaint. **Taken by a colleague** means that somebody else is.
+
+Open a complaint to see its description, files, place on the map and history of actions.
+
+## What you can do
+
+| Action | When | What happens |
+| --- | --- | --- |
+| **Take** | Nobody has the complaint | It is yours, and its status becomes "In progress" |
+| **Return to the queue** | It is yours | Any colleague from the unit can take it |
+| **Transfer** | It is waiting or yours | Choose another category or district and write a comment for staff. The complaint goes to the unit that handles them |
+| **Reject** | It is waiting or yours | Choose a reason and write a comment. The resident sees both. This cannot be undone |
+| **Mark as resolved** | It is yours | You need at least one photo or video of the result |
+
+If a colleague was faster, you see a message and the present state of the complaint. Your text stays in the form.
+
+After a transfer to another unit you may no longer see the complaint.
+
+## Mark a complaint as resolved
+
+1. Take the complaint and do the work.
+2. Choose **Mark as resolved**, then **Choose files**. On a phone you can use the camera.
+3. Wait until every file is ready. If a file failed, remove it or try again.
+4. Add a comment if you want. The resident will read it.
+5. Choose **Mark as resolved** and confirm.
+
+The photos and videos are public. Make sure they show no faces, documents or number plates.
+
+If a file is still being processed after 10 minutes, choose **Check again**.
+
+## If something goes wrong
+
+- **We could not confirm that this was saved.** Send the same form again. Nothing is done twice.
+- Your unfinished text and files stay while the browser tab is open, also if you have to sign in again. If you choose **Cancel**, or close or reload the page, the text is lost.
+- Files that you uploaded but did not send are under **Your earlier files** for a day, also after a reload.
+- Files of a closing that was not finished cannot be removed while the complaint is active. Nobody else sees them.
+
+## Comments
+
+Do not write names, phone numbers or other personal data in comments. Comments cannot be deleted later.

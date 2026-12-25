@@ -1,4 +1,4 @@
-import type { CategoryPage, CityLimits, UnitPage } from '@msrp/contracts';
+import type { CategoryPage, CityLimits, RejectionReasons, UnitPage } from '@msrp/contracts';
 import type { CityUnits, FileLimits, SubmissionRules } from '@msrp/contracts/internal';
 import {
   describeError,
@@ -66,8 +66,14 @@ export class CatalogController {
     return answer(this.catalog.cityLimits(parseUuid('cityId', cityId)));
   }
 
+  @Get('api/v1/cities/:cityId/rejection-reasons')
+  @AllowCaller('gateway')
+  async rejectionReasons(@Param('cityId') cityId: string): Promise<RejectionReasons> {
+    return { items: await answer(this.catalog.rejectionReasons(parseUuid('cityId', cityId))) };
+  }
+
   @Get('internal/cities/:cityId/units')
-  @AllowCaller('identity')
+  @AllowCaller('identity', 'complaint')
   async allUnits(@Param('cityId') cityId: string): Promise<CityUnits> {
     return { items: await answer(this.catalog.allUnits(parseUuid('cityId', cityId))) };
   }

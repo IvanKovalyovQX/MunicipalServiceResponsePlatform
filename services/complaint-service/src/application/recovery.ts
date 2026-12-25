@@ -18,7 +18,7 @@ export async function runRecovery(
     const { attempt, isReleased } = claimed;
     const { complaintId, mediaIds } = attempt;
     try {
-      await media.release(complaintId, mediaIds, CALL_MS);
+      await media.release({ complaintId, purpose: 'REPORT' }, mediaIds, CALL_MS);
       await (isReleased ? store.remove(attempt) : store.retire(attempt));
       logInfo(isReleased ? 'unfinished submission deleted' : 'files released', { complaintId });
     } catch (error) {

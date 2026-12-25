@@ -27,6 +27,7 @@ flowchart TB
     CMP -. HTTP .-> GEO
     CMP -. HTTP .-> CAT
     CMP -. HTTP .-> MED
+    CMP -. HTTP .-> ID
 
     ID --> MQ{{RabbitMQ}}
     GEO --> MQ
@@ -133,7 +134,7 @@ src/
 ### identity-service
 - `citizen`: id, email?, email_verified_at?, password_hash?, locale?, created_at, deleted_at?
 - `citizen_identity`: citizen_id, provider (`google`, `diia`), subject
-- `staff`: id, email, password_hash?, name, status, locale, totp_secret? (encrypted), totp_key_id?, totp_enrolled_at?, totp_last_step?, created_at
+- `staff`: id, email, password_hash?, name, status, locale, totp_secret? (encrypted), totp_key_id?, totp_enrolled_at?, totp_last_step?, revision, created_at
 - `staff_role`: staff_id, role, city_id?, unit_id?; one role per staff member, one row per unit
 - `recovery_code`: staff_id, code_hash, used_at?
 - `access_request`: id, form data, locale, status, reason?, decided_by?, decided_at?
@@ -173,11 +174,13 @@ It stores no address, link or text of an email.
 `catalog-service` learns cities and districts from the public API of `geo-service`, every 60 s. It answers only from its own database and never deletes units or routes. Each city and each district gets its initial data once; later changes are never undone.
 
 ### complaint-service
-- `complaint`: id, number (ascending from 100001), author_id?, city_id, city_timezone, district_id, object_id, object_snapshot, category_id, category_name, unit_id?, assignee_id?, description, status, moderation_status, is_priority, sla_started_at, due_at, created_at, closed_at?, resolution_no, closing_comment?, rejection_code?, rejection_name?, rejection_comment?, version
+- `complaint`: id, number (ascending from 100001), author_id?, city_id, city_timezone, district_id, object_id, object_snapshot, category_id, category_name, unit_id?, assignee_id?, assignee_revision?, description, status, moderation_status, is_priority, sla_started_at, due_at, created_at, closed_at?, resolution_no, closing_comment?, rejection_code?, rejection_name?, rejection_comment?, version
 - `complaint_media`: complaint_id, media_id, media_type (`PHOTO`, `VIDEO`), kind (`REPORT`, `EVIDENCE`), resolution_no?, status, reason?, is_hidden; the pair of complaint and file is unique. Rows exist from the attempt to submit on, so there is no reference to `complaint`
 - `complaint_log`: id, complaint_id, actor_type, actor_id? (staff only, never a resident), action, from_status?, to_status, payload, created_at. The database refuses to change or delete a row
 - `complaint_subscriber`: complaint_id, citizen_id, created_at; the pair is unique
 - `submission`: id, author_id?, idempotency_key?, request_hash?, complaint_id, city_id, state, lease_token?, lease_until?, updated_at. An attempt to submit; author and key are unique together
+- `closing_attempt`: id, complaint_id, resolution_no, staff_id, media_ids, created_at, released_at?. An attempt to close; written before the evidence is attached
+- `staff_access`: staff_id, revision, active, role, city_id?, unit_ids. The newest known access of a staff member
 - `city`: id, published, timezone, synced_at. A copy of the public city list
 - `erased_citizen`: id_hash, erased_at. Hashes of accounts deleted in the last 10 minutes
 - `outbox`, `processed_event`
@@ -243,7 +246,7 @@ It stores no address, link or text of an email.
 4. In an isolated container it removes metadata, creates a preview and converts the file: photos to JPEG, video to MP4 without sound.
 5. The file gets status `READY`, and the original is deleted. A file that cannot be accepted gets `FAILED` with a reason, and nothing of it is kept.
 
-A complaint can be submitted while its files are still being processed. It can be closed only with evidence in status `READY`. If processing fails for all of a complaint's files, the author sees this in "My complaints" (what they can do then is decided with the complaint step). `complaint-service` attaches files through an internal call; a file is attached once. If the complaint or the closure is then not saved, `complaint-service` releases the files.
+A complaint can be submitted while its files are still being processed. It can be closed only with evidence in status `READY`. If processing fails for all of a complaint's files, the author sees this in "My complaints" (what they can do then is decided with the complaint step). `complaint-service` attaches files through an internal call; a file is attached once. If a complaint is then not saved, `complaint-service` releases the files. Evidence of a closing that was not saved stays attached, because another attempt at the same closing uses the same attachment; it is released only after the complaint has been closed or rejected.
 
 Files are private. The uploader sees an own unattached file; for an attached file `complaint-service` checks permission and asks for a link that lasts 10 minutes. Unattached files are deleted 24 hours after the upload request or release. The number of files per complaint is checked at submission and closing.
 
@@ -266,6 +269,7 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | GET | `/objects/{id}/segments`, `/objects/{id}/nearby` | Sections of a street in one district; objects nearby |
 | GET | `/objects/{id}/complaints` | Public history |
 | GET | `/cities/{id}/categories` | Categories with examples, also disabled ones; served by `catalog-service` |
+| GET | `/cities/{id}/rejection-reasons` | Enabled rejection reasons; served by `catalog-service`; public |
 | POST | `/media/uploads`, `/media/{id}/complete` | File upload |
 | GET, DELETE | `/media/{id}` | Own file: status; remove while unattached |
 | GET | `/media` | Own unattached files |
@@ -297,10 +301,12 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | POST | `/staff/media/uploads`, `/staff/media/{id}/complete` | Evidence upload |
 | GET, DELETE | `/staff/media/{id}` | Own file: status; remove while unattached |
 | GET | `/staff/media` | Own unattached files |
-| GET | `/staff/complaints` | Queue |
+| GET | `/staff/complaints` | Queue; unrouted with `unrouted=true` |
+| GET | `/staff/complaints/{id}` | Card with the history of actions |
+| GET | `/staff/complaints/units` | Units by which the caller can filter |
 | POST | `/staff/complaints/{id}/take` | Take |
-| POST | `/staff/complaints/{id}/release` | Return to the queue |
-| POST | `/staff/complaints/{id}/transfer` | Transfer |
+| POST | `/staff/complaints/{id}/release` | Return to the queue: by the assignee, or by the portal admin with a comment |
+| POST | `/staff/complaints/{id}/transfer` | Transfer; send an unrouted complaint on |
 | POST | `/staff/complaints/{id}/reject` | Reject |
 | POST | `/staff/complaints/{id}/close` | Close with `evidenceMediaIds` |
 | POST | `/staff/complaints/{id}/moderation` | Moderator's decision |
@@ -318,6 +324,7 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 - Lists use cursor pagination.
 - `POST /complaints` requires an `Idempotency-Key` header.
 - Status changes require `version`. A mismatch returns `409`.
+- A repeat of a saved staff action by the same person with the same content answers success and changes nothing.
 - There is no endpoint for setting an arbitrary status.
 - Every request that changes data needs an allowed `Origin` and the header `x-msrp-csrf: 1`.
 - Addresses under `/internal` are for services only. The gateway does not route them, and each calling service has its own credential.
@@ -363,7 +370,8 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | `complaint.reopened.v1` | analytics |
 | `complaint.overdue.v1` | analytics |
 | `media.ready.v1`, `media.failed.v1` | complaint |
-| `staff.blocked.v1` | complaint |
+| `staff.blocked.v1` | none |
+| `staff.access-changed.v1` | complaint |
 | `citizen.deleted.v1` | complaint, media |
 | `staff.access-decided.v1`, `identity.email-requested.v1` | notification |
 | `catalog.changed.v1`, `geo.changed.v1` (none is published yet) | analytics |
@@ -371,7 +379,9 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 
 `media.ready.v1` holds `mediaId`; `media.failed.v1` holds `mediaId` and a fixed reason code.
 
-`complaint.created.v1` holds `complaintId`, `cityId`, `districtId`, `categoryId` and `unitId` (or null). `complaint-service` has two queues, `complaint.accounts` and `complaint.media`, so that one cannot hold up the other.
+`complaint.created.v1` holds `complaintId`, `cityId`, `districtId`, `categoryId` and `unitId` (or null). `complaint-service` has three queues, `complaint.accounts`, `complaint.media` and `complaint.staff`, so that one cannot hold up the other.
+
+`staff.access-changed.v1` holds `staffId`, `revision`, `active`, `role`, `cityId` (or null) and `unitIds`. `complaint-service` reads it from its own queue `complaint.staff`. `complaint.taken.v1` and `complaint.released.v1` hold `complaintId`, `cityId`, `districtId`, `categoryId`, `unitId` (or null) and `version`; `complaint.transferred.v1` the same; `complaint.rejected.v1` also `reasonCode`; `complaint.closed.v1` also `resolutionNo`, `slaStartedAt`, `dueAt` and `closedAt`.
 
 Events contain no email addresses or complaint text. `notification-service` gets the address from `identity-service` by ID at the time of sending. An incompatible change to an event requires a new version.
 
