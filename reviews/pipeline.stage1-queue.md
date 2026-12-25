@@ -24,3 +24,4 @@
 - **Performance (2026-12-25): ACCEPTED**, AC-NFR-01 worst p95 32 ms. Low findings P-1 to P-4 are listed as known limits in the human review.
 - **Final gate (2026-12-25):** all suites pass on the final code (API 916, stories 327, E2E 15, integration: complaint 194 + 66, identity 118, catalog 71). `pnpm env:start` twice on the development installation: healthy, `.env` and record counts unchanged. S8: waiting for the human.
 - **S8 (2026-12-25):** accepted by the human. Local commit agreed, no push. S9 follows.
+- **S9 (2026-12-25):** commit `8c279c4`; "As built", traceability and `docs/PROJECT-SPECIFICATION.md` updated. Closed.

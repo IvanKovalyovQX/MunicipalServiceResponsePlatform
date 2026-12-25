@@ -419,4 +419,21 @@ None. Known limits: files of an unfinished closing stay attached while the compl
 
 ## 8. As built
 
-Filled in at Stage 9 (spec sync).
+Accepted on 2026-12-25, commit `8c279c4`. Built as specified, with these differences:
+
+- 4.8: when the button that opened a form is gone, "Cancel" moves the focus to the page heading, not to a message, because the message closes together with the form.
+- Session warning: every request of staff extends the session, so "Refresh" and a re-read at focus move the warning. The note in the test plan is corrected.
+- The sign-in page says "Your unfinished work is kept while this tab stays open.", because staff now also leave comments and files behind.
+- Added after review: the place chosen in a form belongs to that form, so a lost answer or a changed complaint can never send it to another unit (`action-form.spec.ts`).
+- Added after the accessibility pass: a complaint that disappears and a wrong date range are announced; "Refresh" announces the present status, and that hidden text is emptied when it is outdated.
+
+For later developers: `ReturnedMeanwhile`, `TransferWithoutAnswer` and the other stories of `complaint-actions.stories.tsx` hold the rules for messages and focus. API tests that count complaints of a building use the reserved objects of `tests/api/src/fixtures/complaints.ts`.
+
+Open:
+
+- `CLOSED` lists of a platform admin without a city, and filters that match almost nothing, read the whole history; "Only mine" does not use its index (`reviews/nfr-performance.stage1-queue.md`, P-1, P-2).
+- Unit names are not cached, so every list waits 1.5 s while `catalog-service` hangs.
+- No automated test proves that no timer refreshes a list.
+- `reopen` in the history of actions has no text before delivery 6b.
+
+Known limits and decisions: `reviews/human-review.stage1-queue.md`.
