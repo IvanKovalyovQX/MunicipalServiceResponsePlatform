@@ -99,6 +99,13 @@ const wrong = (code: string, field: string, reason: string) => ({
   errors: [{ field, reason }],
 });
 
+const initial = {
+  ...{ resolutionHours: 336, reopenWindowHours: 168, complaintsPerDay: 10 },
+  ...{ maxPhotos: 5, maxPhotoBytes: 10_485_760, maxVideos: 1, maxVideoBytes: 104_857_600 },
+};
+const HAS_SETTINGS = 'the city has its first settings';
+const settings = { state: HAS_SETTINGS, path: `${inCity}/settings` };
+
 interface AdminCase {
   readonly what: string;
   readonly state?: string;
@@ -211,6 +218,30 @@ const cases: AdminCase[] = [
     path: `${one}/routing-rules/${CATEGORY}`,
     ...{ sent: { seenUnitId: null, unitId: null }, answer: { code: 'NOT_FOUND' } },
   },
+  {
+    ...{ ...settings, what: 'settings for an admin', method: 'GET', status: 200 },
+    answer: initial,
+  },
+  {
+    ...{ ...settings, what: 'a change of settings', method: 'PUT', status: 200 },
+    ...{ sent: { seen: initial, wanted: { ...initial, resolutionHours: 720 } } },
+    answer: { ...initial, resolutionHours: 720 },
+  },
+  {
+    ...{ ...settings, what: 'settings that have changed', method: 'PUT', status: 409 },
+    ...{ sent: { seen: { ...initial, maxPhotos: 6 }, wanted: initial } },
+    answer: { code: 'VERSION_CONFLICT' },
+  },
+  {
+    ...{ ...settings, what: 'a limit out of range', method: 'PUT', status: 400 },
+    ...{ sent: { seen: initial, wanted: { ...initial, maxPhotos: 21 } } },
+    answer: wrong('VALIDATION_FAILED', 'wanted.maxPhotos', 'INVALID'),
+  },
+  {
+    ...{ ...settings, what: 'settings of an unknown city', method: 'GET', status: 404 },
+    path: `/admin/cities/${CATEGORY}/settings`,
+    answer: { code: 'NOT_FOUND' },
+  },
 ];
 function parametersOf(state: string): Record<string, string> {
   if (/ department$|^a department /.test(state)) return { id: OWN_DEPARTMENT };
@@ -219,7 +250,7 @@ function parametersOf(state: string): Record<string, string> {
   return { ...category, routedTo: OWN_DEPARTMENT, unit: OWN_UNIT, district: DISTRICT };
 }
 test.each(cases)(
-  'stage1-admin-categories stage1-admin-departments stage1-admin-routes ADM-06 ADM-07: $what',
+  'stage1-admin-categories stage1-admin-departments stage1-admin-routes stage1-admin-settings ADM-06 ADM-07 ADM-08: $what',
   async (known) => {
     const { what, state = ready, method, path, query = '', sent, status, answer } = known;
     const full = `/api/v1${path}`;

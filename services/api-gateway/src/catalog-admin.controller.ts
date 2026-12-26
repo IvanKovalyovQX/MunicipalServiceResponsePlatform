@@ -21,6 +21,8 @@ export const CATALOG_ADMIN_ROUTES: readonly string[] = [
   'GET /admin/cities/:cityId/routing-rules',
   'GET /admin/cities/:cityId/units',
   'PUT /admin/categories/:id/routing-rules/:districtId',
+  'GET /admin/cities/:cityId/settings',
+  'PUT /admin/cities/:cityId/settings',
   'PUT /admin/categories/:id',
   'DELETE /admin/categories/:id',
   'PUT /admin/departments/:id',

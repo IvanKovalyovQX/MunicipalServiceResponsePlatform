@@ -66,6 +66,9 @@ test.each([
   // stage1-admin-routes AC-01.
   [`${CITY}/routes`, `${CITY}/routes`],
   [`${CITY}/routes/x`, '/'],
+  // stage1-admin-settings AC-01.
+  [`${CITY}/settings`, `${CITY}/settings`],
+  [`${CITY}/settings/x`, '/'],
   [`${CITY}/other`, '/'],
 ])('AC-01(c) D-06: after sign-in %s opens %s', (asked, opened) => {
   expect(toPanelPath(asked)).toBe(opened);

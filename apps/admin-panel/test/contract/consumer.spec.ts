@@ -82,6 +82,11 @@ const unit = { id: uuid(UNIT), districtId: uuid(DISTRICT), departmentId: uuid(DE
 const newRoute = { seenUnitId: null, unitId: UNIT };
 const noRoute = { seenUnitId: UNIT, unitId: null };
 const newName = { name: content.name };
+const settings = {
+  ...{ resolutionHours: 336, reopenWindowHours: 168, complaintsPerDay: 10 },
+  ...{ maxPhotos: 5, maxPhotoBytes: 10_485_760, maxVideos: 1, maxVideoBytes: 104_857_600 },
+};
+const newSettings = { seen: settings, wanted: { ...settings, resolutionHours: 720 } };
 
 const calls: Call[] = [
   {
@@ -178,6 +183,20 @@ const calls: Call[] = [
     ...{ path: oneRoute, cookie: SESSION, sent: noRoute, status: 200 },
     ...{ answer: { district, unit: null }, result: { unit: null } },
     run: (api) => api.changeRoute(CATEGORY, DISTRICT, noRoute),
+  },
+  {
+    ...{ what: 'settings', state: admin, method: 'GET', path: `${inCity}/settings` },
+    ...{ cookie: SESSION, status: 200, result: settings },
+    answer: Object.fromEntries(
+      Object.entries(settings).map(([name, value]) => [name, integer(value)]),
+    ),
+    run: (api) => api.getSettings(CITY),
+  },
+  {
+    ...{ what: 'changing settings', state: admin, method: 'PUT', path: `${inCity}/settings` },
+    ...{ cookie: SESSION, sent: newSettings, status: 200 },
+    ...{ answer: { resolutionHours: integer(720) }, result: { resolutionHours: 720 } },
+    run: (api) => api.changeSettings(CITY, newSettings),
   },
 ];
 
@@ -283,6 +302,27 @@ test.each([
     expectRequest({
       ...{ what: `refused because ${why}`, state: `${admin} and ${why}`, cookie: SESSION },
       ...{ method: 'PUT', path: oneRoute, sent: newRoute, status, run },
+      answer: { code, ...(field && { errors }) },
+    });
+    await pact.executeTest(async ({ url }) => {
+      await expect(run(new AdminApi(url))).rejects.toMatchObject({ status, code, errors });
+    });
+  },
+);
+
+test.each([
+  ['the settings have changed', 409, 'VERSION_CONFLICT'],
+  ['a limit is out of range', 400, 'VALIDATION_FAILED', 'wanted.maxPhotos'],
+  ['the city is not published', 404, 'NOT_FOUND'],
+] as const)(
+  'stage1-admin-settings ADM-08: refused because %s',
+  async (why, status, code, field?: string) => {
+    browser.cookie = SESSION;
+    const errors = field ? [{ field, reason: 'INVALID' }] : [];
+    const run = (api: AdminApi) => api.changeSettings(CITY, newSettings);
+    expectRequest({
+      ...{ what: `refused because ${why}`, state: `${admin} and ${why}`, cookie: SESSION },
+      ...{ method: 'PUT', path: `${inCity}/settings`, sent: newSettings, status, run },
       answer: { code, ...(field && { errors }) },
     });
     await pact.executeTest(async ({ url }) => {

@@ -4,6 +4,7 @@ import { createCatalogApp } from './app.ts';
 import { CategoryAdmin } from './application/category-admin.ts';
 import { DepartmentAdmin } from './application/department-admin.ts';
 import { RouteAdmin } from './application/route-admin.ts';
+import { SettingsAdmin } from './application/settings-admin.ts';
 import { HttpCategoryUsage } from './infrastructure/http-category-usage.ts';
 import { HttpPublishedCities } from './infrastructure/http-published-cities.ts';
 import { openAdminPool, openReadPool, openWritePool } from './infrastructure/pools.ts';
@@ -12,13 +13,14 @@ import { PostgresWriterLock } from './infrastructure/postgres-catalog-writer.ts'
 import { PostgresCategoryStore } from './infrastructure/postgres-category-store.ts';
 import { PostgresDepartmentStore } from './infrastructure/postgres-department-store.ts';
 import { PostgresRouteStore } from './infrastructure/postgres-route-store.ts';
+import { PostgresSettingsStore } from './infrastructure/postgres-settings-store.ts';
 import { SyncLoop } from './infrastructure/sync-loop.ts';
 import { readAdminSettings, readSyncSettings, readTokens } from './settings.ts';
 
 const database = requireEnv('CATALOG_DATABASE_URL');
 const reader = new PostgresCatalogReader(openReadPool(database));
 const { complaintUrl, usageToken, assertionPublicKey } = readAdminSettings();
-// All three share the few connections of the admins.
+// All of them share the few connections of the admins.
 const admins = openAdminPool(database);
 const app = await createCatalogApp({
   reader,
@@ -29,6 +31,7 @@ const app = await createCatalogApp({
   ),
   departments: new DepartmentAdmin(new PostgresDepartmentStore(admins), systemClock),
   routes: new RouteAdmin(new PostgresRouteStore(admins), systemClock),
+  settings: new SettingsAdmin(new PostgresSettingsStore(admins), systemClock),
   access: {
     tokens: readTokens(),
     assertionKey: readPublicKey(assertionPublicKey),

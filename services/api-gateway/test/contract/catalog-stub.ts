@@ -5,6 +5,7 @@ import type {
   AdminRoutingRule,
   AdminUnit,
   CategoryPage,
+  CitySettings,
   RejectionReasons,
   UnitPage,
 } from '@msrp/contracts';
@@ -69,6 +70,10 @@ const routing: AdminCategoryRouting = {
   ...{ id: adminCategory.id, name: adminCategory.name, enabled: true },
   ...{ departmentId: department.id, rules: [rule] },
 };
+const settings: CitySettings = {
+  ...{ resolutionHours: 336, reopenWindowHours: 168, complaintsPerDay: 10 },
+  ...{ maxPhotos: 5, maxPhotoBytes: 10_485_760, maxVideos: 1, maxVideoBytes: 104_857_600 },
+};
 const refusal = (status: number, code: string, field?: string, reason = 'INVALID') => ({
   status,
   contentType: 'application/problem+json',
@@ -97,6 +102,11 @@ const ANSWERS: Readonly<Record<string, UpstreamResponse>> = {
     ...([400, 'VALIDATION_FAILED', 'unitId'] as const),
   ),
   'an admin is signed in and the category is gone': refusal(404, 'NOT_FOUND'),
+  'an admin is signed in and the settings have changed': refusal(409, 'VERSION_CONFLICT'),
+  'an admin is signed in and a limit is out of range': refusal(
+    ...([400, 'VALIDATION_FAILED', 'wanted.maxPhotos'] as const),
+  ),
+  'an admin is signed in and the city is not published': refusal(404, 'NOT_FOUND'),
   'an admin is signed in and the route is removed': {
     ...{ status: 200, contentType: 'application/json' },
     body: JSON.stringify({ ...rule, unit: null }),
@@ -110,6 +120,7 @@ export const setCatalogState = (name: string) => () => {
 };
 
 function itemAt(path: string) {
+  if (path.endsWith('/settings')) return settings;
   if (path.endsWith('/routing-rules')) return routing;
   if (path.includes('/routing-rules/')) return rule;
   if (path.endsWith('/units')) return unit;
@@ -121,7 +132,8 @@ function adminAnswer({ method, path }: ForwardRequest): UpstreamResponse {
   if (agreed) return agreed;
   if (method === 'DELETE') return { status: 204, contentType: 'application/json', body: '' };
   const item = itemAt(path);
-  const body = method === 'GET' ? { items: [item], nextCursor: null } : item;
+  const isList = method === 'GET' && item !== settings;
+  const body = isList ? { items: [item], nextCursor: null } : item;
   return {
     ...{ status: method === 'POST' ? 201 : 200, contentType: 'application/json' },
     body: JSON.stringify(body),

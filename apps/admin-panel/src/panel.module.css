@@ -74,3 +74,19 @@
   margin: 0;
   font-size: 1rem;
 }
+
+/* The form is longer than a phone. Its general message stands above it and stays in the window. */
+.longForm > form {
+  display: flex;
+  flex-direction: column;
+}
+.longForm > form > [role='alert'] {
+  position: sticky;
+  z-index: 1;
+  top: 0.5rem;
+}
+/* So that the message does not cover what has the focus. */
+.longForm input,
+.longForm button {
+  scroll-margin-top: 9rem;
+}

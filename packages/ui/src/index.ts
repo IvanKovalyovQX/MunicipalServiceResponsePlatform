@@ -17,6 +17,7 @@ export {
   type SelectFieldProps,
   type TextFieldProps,
 } from './fields.tsx';
+export { FieldGroup, type FieldGroupProps } from './field-group.tsx';
 export { LanguageSwitch, type LanguageCode, type LanguageSwitchProps } from './language-switch.tsx';
 export { Actions, Details, Stack, type DetailsProps } from './layout.tsx';
 export { LinkList, type LinkListProps } from './link-list.tsx';

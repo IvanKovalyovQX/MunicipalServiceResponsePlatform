@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.10.0
+  version: 0.11.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -213,6 +213,50 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities/{cityId}/settings:
+    get:
+      operationId: getCitySettings
+      summary: Deadline, reopening window and limits of a city, as stored. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The settings, also those outside the ranges that a change allows
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CitySettings' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: changeCitySettings
+      summary: Change the settings of a city. All are saved or none
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeCitySettings' }
+      responses:
+        '200':
+          description: The settings as they are now, also when nothing was different
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CitySettings' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
   /admin/categories/{id}/routing-rules/{districtId}:
@@ -2150,6 +2194,36 @@ components:
           description: A unit of the same district, or null to remove the route
           type: [string, 'null']
           format: uuid
+    CitySettings:
+      type: object
+      additionalProperties: false
+      required:
+        - resolutionHours
+        - reopenWindowHours
+        - complaintsPerDay
+        - maxPhotos
+        - maxPhotoBytes
+        - maxVideos
+        - maxVideoBytes
+      properties:
+        resolutionHours: { type: integer, minimum: 0, maximum: 2147483647 }
+        reopenWindowHours: { type: integer, minimum: 0, maximum: 2147483647 }
+        complaintsPerDay: { type: integer, minimum: 0, maximum: 2147483647 }
+        maxPhotos: { type: integer, minimum: 0, maximum: 2147483647 }
+        maxPhotoBytes: { type: integer, minimum: 0, maximum: 2147483647 }
+        maxVideos: { type: integer, minimum: 0, maximum: 2147483647 }
+        maxVideoBytes: { type: integer, minimum: 0, maximum: 2147483647 }
+    ChangeCitySettings:
+      type: object
+      additionalProperties: false
+      required: [seen, wanted]
+      properties:
+        seen:
+          description: The settings that the admin saw. Refused when any of them differs by now
+          allOf: [{ $ref: '#/components/schemas/CitySettings' }]
+        wanted:
+          description: A setting that differs from the stored one must be within its range
+          allOf: [{ $ref: '#/components/schemas/CitySettings' }]
     AdminDepartment:
       type: object
       additionalProperties: false

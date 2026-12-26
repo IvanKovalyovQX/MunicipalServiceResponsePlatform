@@ -14,6 +14,7 @@ import {
   CopyButton,
   Details,
   Dialog,
+  FieldGroup,
   PageLayout,
   SelectField,
   Stack,
@@ -369,5 +370,35 @@ export const OptionsWithLargeText: Story = {
     } finally {
       root.style.fontSize = '';
     }
+  },
+};
+
+/** A part of a long form: its note belongs to the group, not to one field. */
+export const Group: Story = {
+  render: function Render() {
+    const { t } = useTranslation();
+    const [days, setDays] = useState('14');
+    return (
+      <PageLayout title={t('admin.settings.link')} appName={t('admin.name')} header={null}>
+        <FieldGroup title={t('admin.settings.times')} note={t('admin.settings.timesNote')}>
+          <TextField
+            label={t('admin.settings.resolutionHours')}
+            name="days"
+            inputMode="numeric"
+            value={days}
+            onChange={setDays}
+          />
+        </FieldGroup>
+      </PageLayout>
+    );
+  },
+  play: async ({ canvasElement, globals }) => {
+    const t = texts(globals);
+    const canvas = within(canvasElement);
+    const group = canvas.getByRole('group', { name: t('admin.settings.times') });
+    await expect(group).toHaveAccessibleDescription(t('admin.settings.timesNote'));
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
+      t('admin.settings.times'),
+    );
   },
 };

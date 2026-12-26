@@ -1,10 +1,13 @@
 import type {
   ChangeCategory,
+  ChangeCitySettings,
   ChangeDepartment,
   ChangeRoutingRule,
+  CitySettings,
   FieldError,
   LocalizedText,
 } from '@msrp/contracts';
+import { SETTING_FIELDS } from '@msrp/contracts/city-settings';
 import { isUuid, parseUuid } from '@msrp/service-kit';
 import { badRequest, invalid, invalidFields } from '../application/problems.ts';
 import {
@@ -54,6 +57,19 @@ class Checks {
   version(value: unknown): void {
     if (value === undefined) this.fail('version', 'REQUIRED');
     else if (!isVersion(value)) this.fail('version');
+  }
+
+  settings(name: string, value: unknown): CitySettings {
+    if (value === undefined) this.fail(name, 'REQUIRED');
+    else if (!isObject(value)) this.fail(name);
+    else {
+      const fields = readFields(value, SETTING_FIELDS);
+      for (const field of SETTING_FIELDS) {
+        if (fields[field] === undefined) this.fail(`${name}.${field}`, 'REQUIRED');
+        else if (!isStoredNumber(fields[field])) this.fail(`${name}.${field}`);
+      }
+    }
+    return value as CitySettings;
   }
 
   id(field: string, value: unknown): string {
@@ -122,6 +138,22 @@ export function readRouteChange(body: unknown): ChangeRoutingRule {
   if (checks.errors.length > 0) throw invalidFields(checks.errors);
   return change;
 }
+
+/** The shape only. Whether an admin may choose a value depends on what is stored. */
+export function readSettingsChange(body: unknown): ChangeCitySettings {
+  const { seen, wanted } = readFields(body, ['seen', 'wanted']);
+  const checks = new Checks();
+  const change = {
+    seen: checks.settings('seen', seen),
+    wanted: checks.settings('wanted', wanted),
+  };
+  if (checks.errors.length > 0) throw invalidFields(checks.errors);
+  return change;
+}
+
+const MAX_STORED = 2_147_483_647;
+const isStoredNumber = (value: unknown): boolean =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_STORED;
 
 const isVersion = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_VERSION;

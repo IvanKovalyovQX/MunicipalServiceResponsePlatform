@@ -142,6 +142,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/cities/{cityId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deadline, reopening window and limits of a city, as stored. Platform admin only */
+        get: operations["getCitySettings"];
+        /** Change the settings of a city. All are saved or none */
+        put: operations["changeCitySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/categories/{id}/routing-rules/{districtId}": {
         parameters: {
             query?: never;
@@ -1510,6 +1528,21 @@ export interface components {
              */
             unitId: string | null;
         };
+        CitySettings: {
+            resolutionHours: number;
+            reopenWindowHours: number;
+            complaintsPerDay: number;
+            maxPhotos: number;
+            maxPhotoBytes: number;
+            maxVideos: number;
+            maxVideoBytes: number;
+        };
+        ChangeCitySettings: {
+            /** @description The settings that the admin saw. Refused when any of them differs by now */
+            seen: components["schemas"]["CitySettings"];
+            /** @description A setting that differs from the stored one must be within its range */
+            wanted: components["schemas"]["CitySettings"];
+        };
         AdminDepartment: {
             /** Format: uuid */
             id: string;
@@ -2703,6 +2736,70 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getCitySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings, also those outside the ranges that a change allows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CitySettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    changeCitySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeCitySettings"];
+            };
+        };
+        responses: {
+            /** @description The settings as they are now, also when nothing was different */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CitySettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

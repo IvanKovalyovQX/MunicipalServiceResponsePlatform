@@ -68,6 +68,21 @@
   padding: 0;
   border: 0;
 }
+.fieldGroup {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fieldGroup > legend {
+  padding: 0;
+}
+.fieldGroup h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
 .options {
   grid-auto-rows: max-content;
   display: grid;

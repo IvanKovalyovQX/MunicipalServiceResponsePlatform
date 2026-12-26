@@ -5,6 +5,7 @@ import type {
   AdminDepartment,
   AdminRoutingRule,
   ChangeCategory,
+  CitySettings,
   LocalizedText,
   Problem,
 } from '@msrp/contracts';
@@ -142,6 +143,15 @@ export class Admin {
     return done<AdminRoutingRule>(reply, 200);
   }
 
+  settings = (cityId = A) => this.call('GET', `/cities/${cityId}/settings`);
+  putSettings = (body: unknown, cityId = A) => this.call('PUT', `/cities/${cityId}/settings`, body);
+  seeSettings = async (cityId = A) => done<CitySettings>(await this.settings(cityId), 200);
+  /** A change with what is seen now. */
+  async savedSettings(over: Partial<CitySettings>, cityId = A): Promise<CitySettings> {
+    const seen = await this.seeSettings(cityId);
+    return done(await this.putSettings({ seen, wanted: { ...seen, ...over } }, cityId), 200);
+  }
+
   /** A step of the preparation. */
   async added(name: LocalizedText, department = 'Road service'): Promise<AdminCategory> {
     const departmentId = await this.department(department);
@@ -158,6 +168,11 @@ export class Admin {
     return this.changed(category, { enabled: false }).finally(() => this.h.clock.set(null));
   }
 }
+/** What every city starts with, in stored units. */
+export const INITIAL: CitySettings = {
+  ...{ resolutionHours: 336, reopenWindowHours: 168, complaintsPerDay: 10 },
+  ...{ maxPhotos: 5, maxPhotoBytes: 10_485_760, maxVideos: 1, maxVideoBytes: 104_857_600 },
+};
 /** The department that the tests add. */
 export const GREEN = text('Служба озеленення', 'Green spaces service');
 

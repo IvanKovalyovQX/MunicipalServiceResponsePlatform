@@ -116,6 +116,64 @@ test('stage1-admin-routes AC-NFR-01 DOC-05: platform admins read how routes work
   }
 });
 
+test('stage1-admin-settings AC-NFR-01 DOC-05: platform admins read what the settings do', () => {
+  const RANGES = [
+    ...[
+      ['365', '14'],
+      ['90', '7'],
+      ['100', '10'],
+      ['20', '5'],
+    ],
+    ...[
+      ['50', '10'],
+      ['5', '1'],
+      ['256', '100'],
+    ],
+  ];
+  for (const [locale, range, parts, sentences] of [
+    [
+      ...['en', (max) => `1 to ${max}`],
+      [
+        ...['The settings', 'Change the settings', 'Whom a change affects', 'A shorter deadline'],
+        ...['File limits and evidence', 'Choose the sizes', 'If somebody else', 'A stored value'],
+      ],
+      [
+        ...['A city that is not published has no such page', 'A day is 24 hours'],
+        ...['1,048,576 bytes', 'There is no confirmation', 'nothing is saved, the valid values'],
+        ...['before reopening was introduced', 'a priority before an older one'],
+        ...['must remove some of them', 'may name the wrong file', 'within 15 minutes'],
+        ...['2.4 Mbit/s', 'nothing of yours is saved', 'until you enter a new one'],
+        'an audit log that cannot be edited',
+      ],
+    ],
+    [
+      ...['uk', (max) => `від 1 до ${max}`],
+      [
+        ...['Які є налаштування', 'Змініть налаштування', 'На що впливає', 'Коротший строк'],
+        ...['Обмеження файлів і докази', 'Оберіть розміри', 'Якщо налаштування', 'Збережене'],
+      ],
+      [
+        ...['Для неопублікованого міста такої сторінки немає', 'Доба — це 24 години'],
+        ...['1 048 576 байтів', 'підтвердження не буде', 'не збережеться нічого'],
+        ...['до появи повторного відкриття', 'пріоритетним раніше за старіше'],
+        ...['має видалити зайві', 'назвати не той файл', 'за 15 хвилин', '2,4 Мбіт/с'],
+        ...['ваші зміни не збережуться', 'доки ви не введете нове'],
+        'в журнал, який неможливо редагувати',
+      ],
+    ],
+  ]) {
+    const text = read(locale, 'settings.md');
+    assert.equal(headOf(text).roles, '[PLATFORM_ADMIN]');
+    for (const heading of parts) assert.ok(sectionOf(text, heading), `${locale}: ${heading}`);
+    for (const part of sentences) assert.ok(text.includes(part), `${locale}: ${part}`);
+    const rows = text.split('\n').filter((line) => line.startsWith('| **'));
+    assert.deepEqual(
+      rows.map((row) => row.slice(2, -2).split(' | ').slice(1)),
+      RANGES.map(([max, initial]) => [range(max), initial]),
+    );
+  }
+});
+
 /** The section of an article with this heading, up to the next one. */
 const sectionOf = (text, heading) => text.split(/^## /m).find((part) => part.startsWith(heading));
 

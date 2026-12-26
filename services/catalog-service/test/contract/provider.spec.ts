@@ -126,6 +126,18 @@ async function withAdminRoute(parameters: unknown): Promise<void> {
     ...[id, district, unit],
   ]);
 }
+/** An earlier interaction may have changed one. */
+async function withFirstSettings(): Promise<void> {
+  await wasRead(NOW)();
+  await h.rows(
+    `UPDATE setting s SET value = first.value FROM (VALUES
+       ('resolution_hours', 336), ('reopen_window_hours', 168), ('complaints_per_day', 10),
+       ('max_photos', 5), ('max_photo_bytes', 10485760), ('max_videos', 1),
+       ('max_video_bytes', 104857600)) AS first (key, value)
+     WHERE s.key = first.key AND s.city_id = $1`,
+    [CITY],
+  );
+}
 /** Those that earlier interactions added have none. */
 async function withoutAddedCategories(): Promise<void> {
   await wasRead(NOW)();
@@ -171,6 +183,7 @@ test.each([
       'a route leads to a department': withAdminDepartment(1, 'route'),
       'a category has a route': withAdminRoute,
       'every category has its routes': withoutAddedCategories,
+      'the city has its first settings': withFirstSettings,
       'the city does not exist': wasRead(NOW),
       'the catalog is not ready': wasRead(null),
     },

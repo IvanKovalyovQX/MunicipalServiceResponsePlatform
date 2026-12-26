@@ -20,8 +20,12 @@ export const invalid = (field: string, reason: FieldError['reason'] = 'INVALID')
   invalidFields([{ field, reason }]);
 export const conflict = (errors: readonly FieldError[]) =>
   new ProblemError(409, 'CONFLICT', 'This is not possible now', ...withErrors(errors));
-export const versionConflict = (what: 'category' | 'department' | 'route') =>
-  new ProblemError(409, 'VERSION_CONFLICT', `The ${what} has changed`);
+export const versionConflict = (what: 'category' | 'department' | 'route' | 'settings') =>
+  new ProblemError(
+    409,
+    'VERSION_CONFLICT',
+    `The ${what} ${what === 'settings' ? 'have' : 'has'} changed`,
+  );
 /** Refuses a name that another one of the city has in these languages. */
 export function refuseReused(languages: readonly (keyof LocalizedText)[]): void {
   if (languages.length === 0) return;

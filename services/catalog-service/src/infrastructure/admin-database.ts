@@ -65,7 +65,7 @@ export async function readPage<Row extends { readonly id: string }>(
 }
 
 export interface AuditEntry {
-  readonly entityType: 'CATEGORY' | 'DEPARTMENT';
+  readonly entityType: 'CATEGORY' | 'DEPARTMENT' | 'SETTINGS';
   readonly entityId: string;
   readonly actorId: string;
   readonly cityId: string;

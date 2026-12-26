@@ -103,6 +103,7 @@ const TARGETS: Record<
 function criterion(path: string, target: string, actor: Actor, verdict: unknown): string {
   if (/^\/admin\/.*departments/.test(path)) return 'stage1-admin-departments AC-01 ';
   if (/^\/admin\/.*(routing-rules|units)/.test(path)) return 'stage1-admin-routes AC-01 ';
+  if (/^\/admin\/.*settings/.test(path)) return 'stage1-admin-settings AC-01 ';
   if (path.startsWith('/admin/')) return 'stage1-admin-categories AC-02 ';
   if (/moderation|reopen|followed/.test(path)) return 'stage1-moderation AC-40 ';
   if (path.startsWith('/staff/complaints')) return 'stage1-queue AC-02 AC-03 ';

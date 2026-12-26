@@ -70,3 +70,42 @@ test('stage1-admin-departments AC-11 spec 5.4: departments and records of the pr
     await h.close();
   }
 });
+
+test('stage1-admin-settings AC-10 spec 5.3: records of the previous version stay, and settings can be recorded', async () => {
+  const h = await Harness.create();
+  try {
+    const service = await h.instance();
+    await h.sync(service);
+    const pl = new Admin(h, service.url);
+    await pl.changed(await pl.see('Road surfacing'), { enabled: false });
+    await pl.addedDepartment();
+
+    // The database as the previous version left it.
+    await h.rows(`ALTER TABLE catalog_audit_log DROP CONSTRAINT catalog_audit_log_entity_type_check,
+      ADD CONSTRAINT catalog_audit_log_entity_type_check
+      CHECK (entity_type IN ('CATEGORY', 'DEPARTMENT'))`);
+    await h.rows('DELETE FROM drizzle.__drizzle_migrations WHERE created_at > 1798279200000');
+    const read = () =>
+      Promise.all([
+        h.rows('SELECT * FROM catalog_audit_log ORDER BY id'),
+        h.rows('SELECT * FROM setting ORDER BY city_id, key'),
+      ]);
+    const before = await read();
+    expect(before[0]).toHaveLength(2);
+    await expect(pl.savedSettings({ maxPhotos: 6 })).rejects.toThrow('503');
+
+    await migrateCatalogDatabase(h.databaseUrl);
+    expect(await read()).toEqual(before);
+    await pl.savedSettings({ maxPhotos: 6 });
+    expect(await h.rows('SELECT 1 FROM catalog_audit_log')).toHaveLength(3);
+    for (const statement of [
+      `UPDATE catalog_audit_log SET action = 'x' WHERE entity_type = 'SETTINGS'`,
+      `DELETE FROM catalog_audit_log WHERE entity_type = 'SETTINGS'`,
+      'TRUNCATE catalog_audit_log',
+    ]) {
+      await expect(h.rows(statement), statement).rejects.toThrow('append-only');
+    }
+  } finally {
+    await h.close();
+  }
+});

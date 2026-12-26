@@ -7,10 +7,12 @@ import { CATALOG_READER, CatalogController } from './api/catalog.controller.ts';
 import { DEPARTMENT_ADMIN, DepartmentAdminController } from './api/department-admin.controller.ts';
 import { HealthController } from './api/health.controller.ts';
 import { ROUTE_ADMIN, RouteAdminController } from './api/route-admin.controller.ts';
+import { SETTINGS_ADMIN, SettingsAdminController } from './api/settings-admin.controller.ts';
 import type { CatalogReader } from './application/catalog.ts';
 import type { CategoryAdmin } from './application/category-admin.ts';
 import type { DepartmentAdmin } from './application/department-admin.ts';
 import type { RouteAdmin } from './application/route-admin.ts';
+import type { SettingsAdmin } from './application/settings-admin.ts';
 
 @Module({})
 class CatalogModule {}
@@ -20,6 +22,7 @@ export interface CatalogAppOptions {
   readonly admin: CategoryAdmin;
   readonly departments: DepartmentAdmin;
   readonly routes: RouteAdmin;
+  readonly settings: SettingsAdmin;
   readonly access: AccessOptions;
 }
 
@@ -32,6 +35,7 @@ export async function createCatalogApp(options: CatalogAppOptions): Promise<INes
         AdminController,
         DepartmentAdminController,
         RouteAdminController,
+        SettingsAdminController,
         HealthController,
       ],
       providers: [
@@ -39,6 +43,7 @@ export async function createCatalogApp(options: CatalogAppOptions): Promise<INes
         { provide: CATEGORY_ADMIN, useValue: options.admin },
         { provide: DEPARTMENT_ADMIN, useValue: options.departments },
         { provide: ROUTE_ADMIN, useValue: options.routes },
+        { provide: SETTINGS_ADMIN, useValue: options.settings },
       ],
     },
     { logger: ['error', 'warn'] },

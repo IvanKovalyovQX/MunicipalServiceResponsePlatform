@@ -38,7 +38,8 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 8a-1 | New admin panel: platform admin signs in, chooses a city, manages categories | ADM-06 (categories), ADM-07 | done |
 | 8a-2 | Admin manages departments; a new one gets a unit in every district | ADM-06 (departments) | done |
 | 8a-3 | Admin chooses the unit for each category and district, and sees missing routes | ADM-06 (routes) | done |
-| 8b | Admin changes the deadline and limits; blocks a staff member | ADM-08 (all except email templates), SLA-05, STF-06 | todo |
+| 8b-1 | Admin changes the deadline, the reopening window and the limits of a city | ADM-08 (numeric settings), SLA-05 | done |
+| 8b-2 | Admin manages the rejection reasons of a city | ADM-08 (rejection reasons) | todo |
 | 8c | Help section for the portal and admin panel | DOC-01, DOC-02, DOC-03, DOC-04, DOC-05 | todo |
 | 9 | Stage check: speed, screens, accessibility, recovery | NFR-01, NFR-02, NFR-03, NFR-04, NFR-05, NFR-06, NFR-07 | todo |
 
@@ -57,6 +58,10 @@ If the approved acceptance criteria of 6b differ from this table, the approved c
 8a-2 was accepted on 2026-12-26. Open remarks: `reviews/backlog.stage1-admin-departments.md` (B-12 is fixed).
 
 8a-3 was accepted on 2026-12-26. Open remarks: `reviews/backlog.stage1-admin-routes.md`.
+
+8b was split into 8b-1 (`stage1-admin-settings`) and 8b-2 on 2026-12-26, agreed by the human. STF-06 (blocking staff) is already built in the staff portal and is only traced. The overdue threshold of ADM-08 belongs to stage 2, with the alert that uses it (ANL-04, NOT-04).
+
+8b-1 was accepted on 2026-12-26. Open remarks: `reviews/backlog.stage1-admin-settings.md`.
 
 ## Gaps found in accepted steps
 

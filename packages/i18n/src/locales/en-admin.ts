@@ -119,4 +119,33 @@ export const enAdmin: typeof ukAdmin = {
     changed:
       'The route has changed in the meantime. Nothing of yours was saved. Check the current data.',
   },
+  settings: {
+    link: 'Settings',
+    title: 'Settings: {{city}}',
+    times: 'Times',
+    complaints: 'Complaints',
+    files: 'Photos and video',
+    timesNote:
+      'A day is 24 hours. A new resolution deadline applies to complaints submitted or reopened after saving; the deadlines of all other complaints stay. A new reopening window applies to complaints closed after saving; a date that an author already sees does not move.',
+    complaintsNote:
+      'A new limit applies from the next submission and counts the complaints already submitted today. Submitted complaints stay.',
+    filesNote:
+      'The limits apply to residents and to the evidence of executors. The number of files is checked at the next submission or closing, also for files already uploaded. The size is checked when a new upload starts: files already permitted or uploaded stay usable. A form that is already open may still show the old numbers. 1 MB is 1,048,576 bytes.',
+    resolutionHours: 'Resolution deadline, days',
+    reopenWindowHours: 'Reopening window, days',
+    complaintsPerDay: 'Complaints per resident per day',
+    maxPhotos: 'Most photos',
+    maxPhotoBytes: 'Largest photo, MB',
+    maxVideos: 'Most videos',
+    maxVideoBytes: 'Largest video, MB',
+    range: 'From {{min}} to {{max}}.',
+    outOfRange: 'Enter a whole number from {{min}} to {{max}}.',
+    oddDays:
+      'Stored now: {{hours}} hours, not a whole number of days. It stays until you enter a new value.',
+    oddSize:
+      'Stored now: {{bytes}} bytes, not a whole number of MB. It stays until you enter a new value.',
+    saved: 'Settings saved: {{city}}.',
+    changed:
+      'The settings have changed in the meantime. Nothing of yours was saved. Check the current values.',
+  },
 };

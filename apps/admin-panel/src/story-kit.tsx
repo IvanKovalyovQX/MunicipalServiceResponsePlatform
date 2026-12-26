@@ -8,7 +8,9 @@ import type {
   AdminUnit,
   ChangeDepartment,
   ChangeRoutingRule,
+  ChangeCitySettings,
   City,
+  CitySettings,
   ProblemCode,
   StaffMe,
 } from '@msrp/contracts';
@@ -25,6 +27,7 @@ import type { PersonActions } from './panel-page.tsx';
 import { panelRoutes } from './routes.tsx';
 import type { RoutingApi } from './routing.tsx';
 import { api, queryClient } from './session.ts';
+import type { SettingsApi } from './settings.tsx';
 
 /** Test data and helpers for stories only. */
 export const cityA: City = {
@@ -197,6 +200,27 @@ export function fakeRouting(
   } satisfies RoutingApi;
 }
 
+/** What every city starts with. */
+export const initialSettings: CitySettings = {
+  ...{ resolutionHours: 336, reopenWindowHours: 168, complaintsPerDay: 10 },
+  ...{ maxPhotos: 5, maxPhotoBytes: 10_485_760, maxVideos: 1, maxVideoBytes: 104_857_600 },
+};
+/** As `fakeApi`, for the settings. `store` is a change by somebody else. */
+export function fakeSettings(start = initialSettings, over: Partial<SettingsApi> = {}) {
+  let stored = start;
+  return {
+    getSettings: fn<SettingsApi['getSettings']>(() => Promise.resolve({ ...stored })),
+    changeSettings: fn((_cityId: string, { wanted }: ChangeCitySettings) => {
+      stored = wanted;
+      return Promise.resolve({ ...stored });
+    }),
+    store: (next: Partial<CitySettings>) => {
+      stored = { ...stored, ...next };
+    },
+    ...over,
+  };
+}
+
 /** A cache of its own for every story. */
 function OwnCache({ children }: { children: ReactNode }) {
   const [client] = useState(
@@ -217,6 +241,9 @@ export function WholePanel() {
   const page = useRoutes(panelRoutes);
   return <QueryClientProvider client={queryClient}>{page}</QueryClientProvider>;
 }
+/** What `WholePanel` reads from now on. After `answerAs`. */
+export const storedForAll = (settings: CitySettings) =>
+  spyOn(api, 'getSettings').mockResolvedValue(settings);
 /** Answers for `WholePanel`. `me` is who is signed in, if anybody. */
 export function answerAs(me: StaffMe | null) {
   queryClient.clear();
@@ -235,6 +262,7 @@ export function answerAs(me: StaffMe | null) {
     spyOn(api, 'listDepartments').mockResolvedValue([road]),
     spyOn(api, 'listRouting').mockResolvedValue([routed(roads, [route(west, road)])]),
     spyOn(api, 'listUnits').mockResolvedValue(units),
+    spyOn(api, 'getSettings').mockResolvedValue(initialSettings),
   ];
   return () => mocks.forEach((mock) => mock.mockRestore());
 }

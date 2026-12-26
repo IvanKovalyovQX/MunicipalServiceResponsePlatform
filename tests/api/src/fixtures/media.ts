@@ -14,8 +14,14 @@ export const base = (side: Side) => (side === 'staff' ? '/staff/media' : '/media
 /** Tags of the test files. The rest of the list are words of the formats themselves. */
 remember('file tag', ...MARKERS.filter((mark) => /^Test|\d/.test(mark)));
 
-export async function requestUpload(visitor: Visitor, side: Side, kind: MediaKind, size: number) {
-  const body = { kind, size, ...(side === 'resident' && { cityId: CITY_A }) };
+export async function requestUpload(
+  visitor: Visitor,
+  side: Side,
+  kind: MediaKind,
+  size: number,
+  cityId = CITY_A,
+) {
+  const body = { kind, size, ...(side === 'resident' && { cityId }) };
   const ticket = await visitor.json<UploadTicket>(visitor.post(`${base(side)}/uploads`, body, 201));
   const { Policy: policy, 'X-Amz-Signature': signature } = ticket.upload.fields;
   if (policy) remember('upload policy', policy);

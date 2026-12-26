@@ -69,7 +69,8 @@ test.each([
     name: 'stage1-admin-categories AC-NFR-01 NFR-01',
     rows: withReplaced(adminTexts('stage1-admin-categories', '### 4.4', 'On "Changed meanwhile"')),
     atLeast: 35,
-    used: ({ admin }: Translation) => texts({ ...admin, departments: {}, routes: {} }),
+    used: ({ admin }: Translation) =>
+      texts({ ...admin, departments: {}, routes: {}, settings: {} }),
   },
   {
     name: 'stage1-admin-departments AC-NFR-01 NFR-01',
@@ -84,6 +85,18 @@ test.each([
     used: ({ admin }: Translation) => [
       ...texts(admin.routes),
       ...[admin.newDepartment, admin.departments.usedByRoutes],
+    ],
+  },
+  {
+    name: 'stage1-admin-settings AC-NFR-01 NFR-01',
+    rows: adminTexts('stage1-admin-settings', 'Texts go to `packages/i18n`', '### 4.5'),
+    atLeast: 36,
+    used: ({ admin, common, state, problem, fieldError }: Translation) => [
+      ...texts(admin.settings),
+      ...[admin.save, admin.unknownCity, admin.allCities, admin.departments.categoriesLink],
+      ...[admin.departments.link, admin.routes.link, fieldError.REQUIRED, common.loading],
+      ...[state.retry, problem.network, problem.temporary, problem.unknown],
+      ...[problem.sessionEnded, problem.forbidden, problem.refresh],
     ],
   },
 ])('$name: the interface has exactly the approved texts', ({ rows, atLeast, used }) => {

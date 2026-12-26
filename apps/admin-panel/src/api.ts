@@ -7,9 +7,11 @@ import type {
   AdminRoutingRule,
   AdminUnit,
   ChangeCategory,
+  ChangeCitySettings,
   ChangeDepartment,
   ChangeRoutingRule,
   City,
+  CitySettings,
   Locale,
   SecondFactorRequest,
   StaffLoginResult,
@@ -72,6 +74,14 @@ export class AdminApi extends HttpClient {
   ): Promise<AdminRoutingRule> {
     const path = `/admin/categories/${segment(categoryId)}/routing-rules/${segment(districtId)}`;
     return this.json('PUT', path, { body: change });
+  }
+
+  getSettings(cityId: string, signal?: AbortSignal): Promise<CitySettings> {
+    return this.json('GET', `/admin/cities/${segment(cityId)}/settings`, { signal });
+  }
+
+  changeSettings(cityId: string, change: ChangeCitySettings): Promise<CitySettings> {
+    return this.json('PUT', `/admin/cities/${segment(cityId)}/settings`, { body: change });
   }
 
   addDepartment(cityId: string, department: AddDepartment): Promise<AdminDepartment> {

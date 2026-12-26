@@ -1,8 +1,14 @@
-import type { TestRunnerConfig } from '@storybook/test-runner';
+import { getStoryContext, type TestRunnerConfig } from '@storybook/test-runner';
 import { checkA11y, injectAxe } from 'axe-playwright';
 
 const WIDTHS = [360, 1280];
 const LOCALES = ['uk', 'en'];
+
+/** `parameters.windowSize`: for a story that checks what is in the window during its play. */
+interface WindowSize {
+  readonly width: number;
+  readonly height: number;
+}
 
 /** Data typed by people in the stories. It stays as it was written in both languages. */
 const TYPED_DATA =
@@ -28,7 +34,10 @@ function readTexts(): string[] {
 
 /** After the play function, checks every story at both widths and in both languages. */
 const config: TestRunnerConfig = {
-  async preVisit(page) {
+  async preVisit(page, context) {
+    const { parameters } = await getStoryContext(page, context);
+    const size = parameters.windowSize as WindowSize | undefined;
+    if (size) await page.setViewportSize(size);
     await injectAxe(page);
   },
   async postVisit(page) {

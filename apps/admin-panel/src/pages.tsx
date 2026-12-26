@@ -30,6 +30,7 @@ import {
   wasSignedIn,
 } from './session.ts';
 import { SessionWarning } from './session-warning.tsx';
+import { SettingsPage } from './settings.tsx';
 
 /** For a platform admin. Everybody else who is signed in learns that this is not for them. */
 export function Protected({ children }: { children: (person: PersonActions) => ReactNode }) {
@@ -103,6 +104,18 @@ export function RoutesRoute() {
     <Protected>
       {(person) => (
         <RoutingPage key={cityId} person={person} cityId={cityId} cities={cities} api={api} />
+      )}
+    </Protected>
+  );
+}
+
+export function SettingsRoute() {
+  const { cityId = '' } = useParams();
+  const cities = toLoadable(useCities());
+  return (
+    <Protected>
+      {(person) => (
+        <SettingsPage key={cityId} person={person} cityId={cityId} cities={cities} api={api} />
       )}
     </Protected>
   );

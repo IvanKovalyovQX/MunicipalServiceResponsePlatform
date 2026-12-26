@@ -3,11 +3,12 @@ import { url } from './stack/env.ts';
 import { services } from './stack/services.ts';
 
 process.loadEnvFile(new URL('../../.env', import.meta.url));
-/** They add a city, change its catalog or take a route away, so they run when nothing else reads the catalog. */
+/** They add a city, change its catalog or limits or take a route away, so they run when nothing else reads the catalog. */
 const CHANGE_CATALOG = [
   'admin-categories.spec.ts',
   'admin-departments.spec.ts',
   'admin-routes.spec.ts',
+  'admin-settings.spec.ts',
   'catalog-sync.spec.ts',
   'staff-unrouted.spec.ts',
 ];
