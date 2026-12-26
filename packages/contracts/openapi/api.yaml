@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.7.0
+  version: 0.8.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -79,6 +79,120 @@ paths:
               schema: { $ref: '#/components/schemas/CategoryPage' }
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities/{cityId}/categories:
+    get:
+      operationId: listAdminCategories
+      summary: Every category of a city with what an admin can change. Platform admin only. Served by catalog-service
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of categories, in their order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCategoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: addCategory
+      summary: Add a category, enabled and last in the list, with routes to the units of its main department
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddCategory' }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCategory' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities/{cityId}/departments:
+    get:
+      operationId: listAdminDepartments
+      summary: Departments of a city, in their order. Platform admin only. Served by catalog-service
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of departments
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDepartmentPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/categories/{id}:
+    put:
+      operationId: changeCategory
+      summary: Change the texts, the main department and whether new complaints can use it
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeCategory' }
+      responses:
+        '200':
+          description: Saved, also when nothing was different
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCategory' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteCategory
+      summary: Delete a category that has no complaints and was disabled at least 10 seconds ago
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: version
+          description: The version that the admin saw
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204': { description: Deleted with its routes }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
   /cities/{cityId}/limits:
@@ -1802,6 +1916,64 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/Category' } }
         nextCursor: { type: [string, 'null'] }
+    AdminCategory:
+      type: object
+      additionalProperties: false
+      required: [id, name, examples, enabled, departmentId, version]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        examples: { $ref: '#/components/schemas/LocalizedText' }
+        enabled: { description: New complaints can use it, type: boolean }
+        departmentId: { description: The main department, type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+    AdminCategoryPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminCategory' } }
+        nextCursor: { type: [string, 'null'] }
+    AdminDepartment:
+      type: object
+      additionalProperties: false
+      required: [id, name, enabled]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        enabled: { description: A category can choose it, type: boolean }
+    AdminDepartmentPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminDepartment' } }
+        nextCursor: { type: [string, 'null'] }
+    AddCategory:
+      description: Texts are trimmed, and runs of white space become one space, before they are checked
+      type: object
+      additionalProperties: false
+      required: [name, examples, departmentId]
+      properties:
+        name:
+          {
+            description: 2 to 80 characters,
+            unique in the city,
+            $ref: '#/components/schemas/LocalizedText',
+          }
+        examples: { description: 2 to 200 characters, $ref: '#/components/schemas/LocalizedText' }
+        departmentId: { type: string, format: uuid }
+    ChangeCategory:
+      description: The same rules for texts as when adding
+      type: object
+      additionalProperties: false
+      required: [version, name, examples, departmentId, enabled]
+      properties:
+        version: { description: The version that the admin saw, type: integer, minimum: 1 }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        examples: { $ref: '#/components/schemas/LocalizedText' }
+        departmentId: { type: string, format: uuid }
+        enabled: { type: boolean }
     CreateAccessRequest:
       type: object
       additionalProperties: false

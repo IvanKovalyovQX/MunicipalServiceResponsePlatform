@@ -1,9 +1,9 @@
 import { CORRELATION_HEADER, parseUuid, SERVICE_TOKEN_HEADER } from '@msrp/service-kit';
 import { Controller, Get, Inject, Param, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import type { ReadUpstream } from './upstream.ts';
+import type { Upstream } from './upstream.ts';
 
-/** Every catalog route, listed explicitly: its internal routes are not reachable from outside. */
+/** Every public catalog route, listed explicitly: its internal routes are not reachable from outside. */
 export const CATALOG_ROUTES = [
   'cities/:cityId/categories',
   'cities/:cityId/units',
@@ -12,7 +12,7 @@ export const CATALOG_ROUTES = [
 ] as const;
 
 export interface CatalogOptions {
-  readonly upstream: ReadUpstream;
+  readonly upstream: Upstream;
   readonly serviceToken: string;
 }
 export const CATALOG_OPTIONS = Symbol('CATALOG_OPTIONS');

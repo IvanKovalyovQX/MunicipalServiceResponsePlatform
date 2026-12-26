@@ -14,19 +14,20 @@ test('AC-02 SLA-02 SLA-03 D-05 D-07: after the upgrade the service marks them by
   const old = await h.instance();
   const w1 = await overdue(h, old);
   const w2 = await h.complaint(old, resident());
-  await h.rows('DROP INDEX complaint_overdue');
-  await h.rows(`DELETE FROM drizzle.__drizzle_migrations
-    WHERE created_at = (SELECT max(created_at) FROM drizzle.__drizzle_migrations)`);
+  await h.rows('DROP INDEX complaint_overdue, complaint_category');
+  // That of the deadline and every later one.
+  await h.rows('DELETE FROM drizzle.__drizzle_migrations WHERE created_at >= 1798210800000');
   const rows = () => h.rows('SELECT * FROM complaint ORDER BY id');
   const before = await rows();
 
   await migrateComplaintDatabase(h.settings.databaseUrl);
   const indexes = () =>
-    h.rows(`SELECT indexname FROM pg_indexes WHERE indexname = 'complaint_overdue'`);
-  expect(await indexes()).toHaveLength(1);
+    h.rows(`SELECT indexname FROM pg_indexes
+      WHERE indexname IN ('complaint_overdue', 'complaint_category')`);
+  expect(await indexes()).toHaveLength(2);
   // Once more changes nothing.
   await migrateComplaintDatabase(h.settings.databaseUrl);
-  expect(await indexes()).toHaveLength(1);
+  expect(await indexes()).toHaveLength(2);
   expect(await rows()).toEqual(before);
   expect([await marks(h, w1), await marks(h, w2)]).toEqual([NEVER, NEVER]);
 

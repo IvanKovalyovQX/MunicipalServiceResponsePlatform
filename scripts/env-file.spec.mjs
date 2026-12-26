@@ -125,3 +125,17 @@ test('stage1-complaints AC-56: an older installation gets everything complaint-s
   for (const name of tokens) assert.ok(SECRETS.includes(name), name);
   assert.equal(new Set(tokens.map((name) => values.get(name))).size, 4);
 });
+
+test('stage1-admin-categories AC-01 D-22: an older installation gets what the panel needs', () => {
+  const origins = 'ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174';
+  const { text } = completeEnv(example, `${old}\n${origins}`);
+  // The line stays as it is: the gateway adds the origin of the panel itself.
+  assert.ok(text.includes(`\n${origins}\n`));
+  const values = parseEnv(text);
+  assert.equal(values.get('ADMIN_PANEL_URL'), 'http://localhost:5175');
+  assert.equal(values.get('VITE_SERVICE_PORTAL_URL'), 'http://localhost:5174');
+  assert.ok(SECRETS.includes('COMPLAINT_CATALOG_TOKEN'));
+  // Equal ones would stop complaint-service at its start.
+  const tokens = ['GATEWAY', 'NOTIFICATION', 'CATALOG'].map((name) => `COMPLAINT_${name}_TOKEN`);
+  assert.equal(new Set(tokens.map((name) => values.get(name))).size, 3);
+});

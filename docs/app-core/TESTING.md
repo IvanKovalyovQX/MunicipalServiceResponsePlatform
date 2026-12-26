@@ -54,7 +54,7 @@ A parameterised test checks every combination, including the forbidden ones.
 | `api-gateway` | Every service it calls |
 | `complaint-service` | `geo-service`, `catalog-service`, `media-service` |
 | `identity-service` | `geo-service`, `catalog-service` |
-| `catalog-service` | `geo-service` |
+| `catalog-service` | `geo-service`, `complaint-service` |
 | `media-service` | `catalog-service` |
 | `notification-service` | `identity-service`, `complaint-service` |
 
@@ -101,6 +101,8 @@ These tests run in a Docker Compose environment with real PostgreSQL, RabbitMQ a
 | API-21 | The threshold alert is sent once until the figure returns to normal | ANL-05 |
 | API-22 | Nothing that the portal admin has not decided on is public; hidden text and files are in no public answer | PRV-02, PRV-04, PRV-06 |
 | API-23 | A subscriber sees only status, category, dates and reason of a rejected complaint; a guest cannot tell it from an unknown one | HIS-07, PRV-01 |
+
+Tests that change the catalog, such as API-14, use a city of their own (`tests/api/src/fixtures/own-city.ts`) and run in the project `catalog-sync`, after `api`: other tests compare the categories of the seeded cities.
 
 ### Permission matrix
 

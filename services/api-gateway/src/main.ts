@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { requireEnv, requirePort } from '@msrp/service-kit';
 import { createGatewayApp } from './app.ts';
+import { allowedOrigins } from './origins.ts';
 import { HttpUpstream } from './upstream.ts';
 
 const app = await createGatewayApp(
@@ -8,7 +9,7 @@ const app = await createGatewayApp(
   {
     upstream: new HttpUpstream(requireEnv('IDENTITY_SERVICE_URL')),
     serviceToken: requireEnv('IDENTITY_GATEWAY_TOKEN'),
-    allowedOrigins: requireEnv('ALLOWED_ORIGINS').split(','),
+    allowedOrigins: allowedOrigins(requireEnv('ALLOWED_ORIGINS'), requireEnv('ADMIN_PANEL_URL')),
     trustedProxyHops: Number(requireEnv('TRUSTED_PROXY_HOPS')),
   },
   {

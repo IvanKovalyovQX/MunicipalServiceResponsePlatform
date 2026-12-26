@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { readSyncSettings, readTokens } from './settings.ts';
+import { readAdminSettings, readSyncSettings, readTokens } from './settings.ts';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -35,3 +35,14 @@ test('AC-NFR-02: four different tokens are accepted', () => {
   expect(PAIRS).toHaveLength(6);
   expect(readTokens()).toEqual(Object.fromEntries(CALLERS.map((caller) => [caller, caller])));
 });
+
+test.each(['COMPLAINT_SERVICE_URL', 'COMPLAINT_CATALOG_TOKEN', 'ASSERTION_PUBLIC_KEY'])(
+  'stage1-admin-categories spec 5.5: the service does not start without %s',
+  (missing) => {
+    const names = ['COMPLAINT_SERVICE_URL', 'COMPLAINT_CATALOG_TOKEN', 'ASSERTION_PUBLIC_KEY'];
+    for (const name of names) vi.stubEnv(name, name);
+    expect(readAdminSettings().usageToken).toBe('COMPLAINT_CATALOG_TOKEN');
+    vi.stubEnv(missing, '');
+    expect(() => readAdminSettings()).toThrow(missing);
+  },
+);

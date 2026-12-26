@@ -18,9 +18,10 @@ import type { StaffMember } from '../domain/staff-access.ts';
 
 /**
  * `open` is for health checks, `public` for what the gateway shows to everybody, `notification` for
- * the internal reads of notification-service, which open nothing else.
+ * the internal reads of notification-service and `catalog` for the one of catalog-service. Their
+ * credentials open nothing else.
  */
-export type AccessKind = 'open' | 'public' | 'resident' | 'staff' | 'notification';
+export type AccessKind = 'open' | 'public' | 'resident' | 'staff' | 'notification' | 'catalog';
 
 interface Rule {
   readonly kind: AccessKind;
@@ -40,6 +41,7 @@ interface ComplaintRequest {
 export interface AccessOptions {
   readonly gatewayToken: string;
   readonly notificationToken: string;
+  readonly categoryToken: string;
   readonly assertionKey: KeyObject;
   readonly clock: Clock;
 }
@@ -49,15 +51,15 @@ export class AccessGuard implements CanActivate {
   constructor(private readonly options: AccessOptions) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const { gatewayToken, notificationToken, assertionKey, clock } = this.options;
+    const { assertionKey, clock } = this.options;
     const rule = Reflect.getMetadata(ACCESS, context.getHandler()) as Rule | undefined;
     if (!rule) throw forbidden();
     const { kind, roles } = rule;
     if (kind === 'open') return true;
     const req = context.switchToHttp().getRequest<ComplaintRequest>();
-    const expected = kind === 'notification' ? notificationToken : gatewayToken;
-    if (!isServiceToken(req.header(SERVICE_TOKEN_HEADER), expected)) throw unauthenticated();
-    if (kind === 'public' || kind === 'notification') return true;
+    const received = req.header(SERVICE_TOKEN_HEADER);
+    if (!isServiceToken(received, this.credentialFor(kind))) throw unauthenticated();
+    if (kind === 'public' || kind === 'notification' || kind === 'catalog') return true;
     const assertion = req.header(ASSERTION_HEADER);
     const actor = verifyAssertion(assertion, 'complaint-service', assertionKey, clock);
     if (kind === 'staff') {
@@ -73,6 +75,21 @@ export class AccessGuard implements CanActivate {
     if (!actor.emailConfirmed) throw forbidden();
     req.citizenId = actor.accountId;
     return true;
+  }
+
+  /** Names every kind, so that a new one cannot be opened by the gateway unnoticed. */
+  private credentialFor(kind: Exclude<AccessKind, 'open'>): string {
+    const { gatewayToken, notificationToken, categoryToken } = this.options;
+    switch (kind) {
+      case 'notification':
+        return notificationToken;
+      case 'catalog':
+        return categoryToken;
+      case 'public':
+      case 'resident':
+      case 'staff':
+        return gatewayToken;
+    }
   }
 }
 

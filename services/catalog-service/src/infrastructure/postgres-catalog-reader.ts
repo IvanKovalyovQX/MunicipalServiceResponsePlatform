@@ -13,6 +13,7 @@ import {
   type Refusal,
 } from '../application/catalog.ts';
 import type { INITIAL_SETTINGS } from '../domain/initial-data.ts';
+import { cityRefusal, isCatalogReady } from './city-refusal.ts';
 
 interface UnitRow {
   readonly id: string;
@@ -82,11 +83,8 @@ function orNotReady<T>(build: () => T): T | Refusal {
 export class PostgresCatalogReader implements CatalogReader {
   constructor(private readonly pool: pg.Pool) {}
 
-  async isReady(): Promise<boolean> {
-    const { rows } = await this.pool.query<{ ready: boolean }>(
-      'SELECT first_synced_at IS NOT NULL AS ready FROM catalog_state',
-    );
-    return rows[0]?.ready === true;
+  isReady(): Promise<boolean> {
+    return isCatalogReady(this.pool);
   }
 
   async activeUnits(cityId: string, { afterId, limit }: PageRequest): Promise<Unit[] | Refusal> {
@@ -206,16 +204,8 @@ export class PostgresCatalogReader implements CatalogReader {
     return { published, value };
   }
 
-  private async refusal(cityId: string, mustBePublished: boolean): Promise<Refusal | null> {
-    const { rows } = await this.pool.query<{ published: boolean; is_read: boolean }>(
-      'SELECT published, synced_at IS NOT NULL AS is_read FROM city WHERE id = $1',
-      [cityId],
-    );
-    const [city] = rows;
-    // Before the first run, an unknown city may simply not have been read yet.
-    if (!city) return (await this.isReady()) ? 'UNKNOWN_CITY' : 'NOT_READY';
-    if (mustBePublished && !city.published) return 'UNKNOWN_CITY';
-    return city.is_read ? null : 'NOT_READY';
+  private refusal(cityId: string, mustBePublished: boolean): Promise<Refusal | null> {
+    return cityRefusal(this.pool, cityId, { mustBePublished });
   }
 
   private async exists(query: string, ...values: string[]): Promise<boolean> {

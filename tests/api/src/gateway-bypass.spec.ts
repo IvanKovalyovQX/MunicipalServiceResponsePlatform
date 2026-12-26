@@ -34,6 +34,13 @@ const COMPLAINT_PATHS = [
   ...['take', 'release', 'transfer', 'reject', 'close'].map((it) => `/staff/complaints/{id}/${it}`),
 ];
 
+/** The admin routes of the catalog. Not in `CATALOG_PATHS`, which are public. */
+const ADMIN_PATHS = [
+  '/admin/cities/{cityId}/categories',
+  '/admin/cities/{cityId}/departments',
+  '/admin/categories/{id}',
+];
+
 const MEDIA_LISTS = ['/media', '/staff/media'];
 const MEDIA_PATHS = MATRIX.filter(
   ({ path }) => MEDIA_LISTS.includes(path) || /^(\/staff)?\/media\//.test(path),
@@ -91,6 +98,7 @@ test('AC-NFR-08 ROLE-02: identity-service answers nobody but the gateway', async
     (operation) =>
       !/districts|^\/cities$|^\/objects/.test(operation.path) &&
       !CATALOG_PATHS.includes(operation.path) &&
+      !ADMIN_PATHS.includes(operation.path) &&
       !COMPLAINT_PATHS.includes(operation.path) &&
       !MEDIA_PATHS.includes(operation),
   );
@@ -118,6 +126,47 @@ test('stage1-catalog AC-NFR-02: catalog-service answers nobody but its two calle
     }
     expect(await send(PORTS.catalog, 'GET', path, as(own)), path).toBe(200);
   }
+});
+
+test('stage1-admin-categories AC-02 ROLE-02: the catalog changes nothing without a signed admin', async () => {
+  const env = stackEnv();
+  const operations = MATRIX.filter(({ path }) => ADMIN_PATHS.includes(path));
+  expect(operations).toHaveLength(5);
+  const as = (token: string) => ({ ...INVENTED, [TOKEN]: token });
+  const unsigned = { 'content-type': 'application/json', [TOKEN]: env.CATALOG_GATEWAY_TOKEN };
+  for (const { method, path } of operations) {
+    const target = `/api/v1${path.replace(/\{\w+\}/, CITY_A)}`;
+    for (const headers of [
+      ...[{}, INVENTED, as(env.CATALOG_IDENTITY_TOKEN), as(env.CATALOG_COMPLAINT_TOKEN)],
+      // The right credential with an identity that nobody signed, and without any.
+      ...[as(env.CATALOG_GATEWAY_TOKEN), unsigned],
+    ]) {
+      expect(await send(PORTS.catalog, method, target, headers), `${method} ${path}`).toBe(401);
+    }
+  }
+});
+
+test('stage1-admin-categories AC-02 D-20: only the catalog asks whether a category has complaints', async () => {
+  const env = stackEnv();
+  const path = `/internal/categories/${CITY_A}/complaints`;
+  const ask = (token?: string) =>
+    send(PORTS.complaint, 'GET', path, token ? { [TOKEN]: token } : {});
+  for (const token of [
+    ...[undefined, 'guess', env.COMPLAINT_GATEWAY_TOKEN, env.COMPLAINT_NOTIFICATION_TOKEN],
+    env.CATALOG_COMPLAINT_TOKEN,
+  ]) {
+    expect(await ask(token)).toBe(401);
+  }
+  const own = env.COMPLAINT_CATALOG_TOKEN;
+  expect(await ask(own)).toBe(200);
+  // It opens nothing else there.
+  const as = { [TOKEN]: own };
+  const recipients = `/internal/complaints/${CITY_A}/recipients?event=closed&resolutionNo=1`;
+  for (const other of [recipients, `/api/v1/complaints/${CITY_A}`]) {
+    expect(await send(PORTS.complaint, 'GET', other, as), other).toBe(401);
+  }
+  expect(await send(PORTS.gateway, 'GET', path, as)).toBe(404);
+  expect(await send(PORTS.gateway, 'GET', `/api/v1${path}`, as)).toBe(404);
 });
 
 test('stage1-catalog AC-NFR-02: identity-service has no unit list left', async () => {
@@ -302,6 +351,7 @@ test('AC-NFR-08 ROLE-02: internal addresses are closed', async () => {
     ['POST', '/internal/media/query', PORTS.media],
     ['POST', '/internal/media/links', PORTS.media],
     ['GET', `/internal/residents/${CITY_A}/contact`],
+    ['GET', `/internal/categories/${CITY_A}/complaints`, PORTS.complaint],
     ['GET', `/internal/complaints/${CITY_A}/recipients`, PORTS.complaint],
     ['GET', `/internal/complaints/${CITY_A}/recipients/${CITY_A}`, PORTS.complaint],
   ] as const;

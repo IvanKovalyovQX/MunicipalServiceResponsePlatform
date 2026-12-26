@@ -18,6 +18,27 @@ export const Announcement = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
+export interface NoticeProps {
+  readonly kind: AlertProps['kind'];
+  /** Changes with every message, so that a repeated one is announced again. */
+  readonly id: number;
+  readonly children: ReactNode;
+}
+
+/**
+ * The result of the last action, for a page where the focus goes somewhere else. Its place is
+ * always there, because a region that appears together with its text may not be read out.
+ */
+export const NoticePlace = ({ notice }: { notice?: NoticeProps }) => (
+  <div role="status">
+    {notice && (
+      <div key={notice.id} className={`${styles.alert} ${styles[notice.kind]}`}>
+        {notice.children}
+      </div>
+    )}
+  </div>
+);
+
 export function Alert({ kind, children, takeFocus = false }: AlertProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {

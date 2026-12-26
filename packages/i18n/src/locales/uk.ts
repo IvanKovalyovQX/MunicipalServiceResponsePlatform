@@ -1,3 +1,4 @@
+import { ukAdmin } from './uk-admin.ts';
 import { ukComplaint, ukReport } from './uk-complaint.ts';
 import { ukObject, ukSearch } from './uk-map.ts';
 import { ukModeration, ukReopening, ukVisibility } from './uk-moderation.ts';
@@ -138,6 +139,7 @@ export const uk = {
     deleted: 'Ваші дані видалено. За бажання ви можете зареєструватися знову.',
     toMap: 'До карти міста',
   },
+  admin: ukAdmin,
   portal: ukPortal,
   queue: ukQueue,
   moderation: ukModeration,

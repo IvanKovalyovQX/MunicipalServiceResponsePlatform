@@ -5,7 +5,7 @@ import type { CityPage, DistrictPage, GeoObject, ObjectSearchPage } from '@msrp/
 import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
 import { createGatewayApp } from '../../src/app.ts';
-import { catalogStub } from './catalog-stub.ts';
+import { CATALOG_STATES, catalogStub, setCatalogState } from './catalog-stub.ts';
 import { COMPLAINT_STATES, createComplaintStub } from './complaint-stub.ts';
 import { createIdentityStub } from './identity-stub.ts';
 
@@ -101,6 +101,7 @@ const setSearchFails = (value: boolean) => () => {
 const stateHandlers = {
   ...Object.fromEntries(STATES.map((name) => [name, identity.setState(name)])),
   ...Object.fromEntries(COMPLAINT_STATES.map((name) => [name, complaints.setState(name)])),
+  ...Object.fromEntries(CATALOG_STATES.map((name) => [name, setCatalogState(name)])),
   'the city has objects': setSearchFails(false),
   'the object does not exist': () => Promise.resolve(),
   'the search is unavailable': setSearchFails(true),
@@ -125,7 +126,7 @@ beforeAll(async () => {
 });
 afterAll(() => app.close());
 
-test.each(['citizen-web', 'service-portal'])(
+test.each(['citizen-web', 'service-portal', 'admin-panel'])(
   'api-gateway honours the %s contract',
   { timeout: 60_000 },
   async (consumer) => {

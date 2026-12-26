@@ -3,8 +3,12 @@ import { url } from './stack/env.ts';
 import { services } from './stack/services.ts';
 
 process.loadEnvFile(new URL('../../.env', import.meta.url));
-/** They add a city or take a route away, so they run when nothing else reads the catalog. */
-const CHANGE_CATALOG = ['catalog-sync.spec.ts', 'staff-unrouted.spec.ts'];
+/** They add a city, change its catalog or take a route away, so they run when nothing else reads the catalog. */
+const CHANGE_CATALOG = [
+  'admin-categories.spec.ts',
+  'catalog-sync.spec.ts',
+  'staff-unrouted.spec.ts',
+];
 const isCi = Boolean(process.env.CI);
 
 export default defineConfig({
@@ -22,7 +26,13 @@ export default defineConfig({
       dependencies: ['setup'],
       testIgnore: [...CHANGE_CATALOG, 'log-scan.spec.ts', 'root.setup.ts'],
     },
-    { name: 'catalog-sync', dependencies: ['api'], testMatch: CHANGE_CATALOG },
+    {
+      name: 'catalog-sync',
+      dependencies: ['api'],
+      testMatch: CHANGE_CATALOG,
+      // Each file makes its city once. Split over groups, a worker would make it twice.
+      fullyParallel: false,
+    },
     { name: 'log-scan', dependencies: ['catalog-sync'], testMatch: 'log-scan.spec.ts' },
   ],
   webServer: services(),

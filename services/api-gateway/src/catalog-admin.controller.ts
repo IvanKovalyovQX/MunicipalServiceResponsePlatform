@@ -1,0 +1,57 @@
+import {
+  ASSERTION_HEADER,
+  CORRELATION_HEADER,
+  parseUuid,
+  ProblemError,
+  SERVICE_TOKEN_HEADER,
+} from '@msrp/service-kit';
+import { All, Controller, Inject, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { CATALOG_OPTIONS, type CatalogOptions } from './catalog.controller.ts';
+import { IDENTITY_OPTIONS, type IdentityOptions } from './identity.controller.ts';
+import { passOn } from './pass-on.ts';
+import { SessionGate } from './session.ts';
+
+/** Every admin route of the catalog, listed explicitly. The catalog itself checks the role. */
+export const CATALOG_ADMIN_ROUTES: readonly string[] = [
+  'GET /admin/cities/:cityId/categories',
+  'POST /admin/cities/:cityId/categories',
+  'GET /admin/cities/:cityId/departments',
+  'PUT /admin/categories/:id',
+  'DELETE /admin/categories/:id',
+];
+const PATHS = [...new Set(CATALOG_ADMIN_ROUTES.map((route) => route.split(' ')[1] ?? ''))];
+const PREFIX = '/api/v1';
+
+/** ADM-06, ADM-07. */
+@Controller('api/v1')
+export class CatalogAdminController {
+  private readonly sessions: SessionGate;
+
+  constructor(
+    @Inject(CATALOG_OPTIONS) private readonly options: CatalogOptions,
+    @Inject(IDENTITY_OPTIONS) identity: IdentityOptions,
+  ) {
+    this.sessions = new SessionGate(identity.upstream, identity.serviceToken);
+  }
+
+  @All(PATHS)
+  async forward(@Req() req: Request, @Res() res: Response): Promise<void> {
+    const pattern = (req.route as { path: string }).path.slice(PREFIX.length);
+    if (!CATALOG_ADMIN_ROUTES.includes(`${req.method} ${pattern}`)) {
+      throw new ProblemError(404, 'NOT_FOUND', 'Not found');
+    }
+    // An ID only, so nothing like `..%2f` ever becomes part of an upstream path.
+    for (const id of Object.values(req.params)) parseUuid('id', String(id));
+    const assertion = await this.sessions.assertionFor(
+      'staff',
+      req.header('cookie'),
+      'catalog-service',
+      req.header(CORRELATION_HEADER) ?? '',
+    );
+    await passOn(req, res, this.options.upstream, {
+      [SERVICE_TOKEN_HEADER]: this.options.serviceToken,
+      [ASSERTION_HEADER]: assertion,
+    });
+  }
+}

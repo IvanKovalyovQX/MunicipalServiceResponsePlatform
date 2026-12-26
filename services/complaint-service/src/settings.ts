@@ -38,10 +38,13 @@ export function readTimes() {
 export function readTokens() {
   const gatewayToken = requireEnv('COMPLAINT_GATEWAY_TOKEN');
   const notificationToken = requireEnv('COMPLAINT_NOTIFICATION_TOKEN');
-  if (gatewayToken === notificationToken) {
-    throw new Error('COMPLAINT_GATEWAY_TOKEN and COMPLAINT_NOTIFICATION_TOKEN must differ');
+  const categoryToken = requireEnv('COMPLAINT_CATALOG_TOKEN');
+  if (new Set([gatewayToken, notificationToken, categoryToken]).size < 3) {
+    throw new Error(
+      'COMPLAINT_GATEWAY_TOKEN, COMPLAINT_NOTIFICATION_TOKEN and COMPLAINT_CATALOG_TOKEN must differ',
+    );
   }
-  return { gatewayToken, notificationToken };
+  return { gatewayToken, notificationToken, categoryToken };
 }
 
 export const readSettings = () => ({

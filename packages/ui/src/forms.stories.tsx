@@ -6,6 +6,7 @@ import { ApiError } from './http.ts';
 import {
   Actions,
   Alert,
+  NoticePlace,
   AppHeader,
   Button,
   Checkbox,
@@ -182,6 +183,8 @@ function Alerts() {
       <Alert kind="error">{t('problem.temporary')}</Alert>
       <Alert kind="info">{t('link.missing')}</Alert>
       <Alert kind="success">{t('recovery.done')}</Alert>
+      <NoticePlace />
+      <NoticePlace notice={{ kind: 'success', id: 1, children: t('recovery.done') }} />
     </Stack>
   );
 }
@@ -191,7 +194,8 @@ export const Alerts_: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('alert')).toHaveLength(1);
-    await expect(canvas.getAllByRole('status')).toHaveLength(2);
+    // The place of a notice is there also while it is empty.
+    await expect(canvas.getAllByRole('status')).toHaveLength(4);
   },
 };
 

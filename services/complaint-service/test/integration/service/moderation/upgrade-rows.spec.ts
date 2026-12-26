@@ -38,7 +38,7 @@ test('AC-41 DOC-05 DF-10: complaints of the previous version keep everything, an
     h.rows<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY id`);
 
   // The database as the previous version left it.
-  await h.rows('DROP INDEX complaint_moderation, complaint_overdue');
+  await h.rows('DROP INDEX complaint_moderation, complaint_overdue, complaint_category');
   await h.rows('ALTER TABLE complaint DROP COLUMN moderation_version, DROP COLUMN reopen_until');
   await h.rows(`DELETE FROM drizzle.__drizzle_migrations
     WHERE created_at >= 1798207200000`);

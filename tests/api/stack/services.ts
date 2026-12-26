@@ -32,4 +32,5 @@ export const services = () => [
 export const webApps = () => [
   web('citizen-web', url('citizenWeb')),
   web('service-portal', url('servicePortal')),
+  web('admin-panel', url('adminPanel')),
 ];

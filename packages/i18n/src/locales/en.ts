@@ -1,3 +1,4 @@
+import { enAdmin } from './en-admin.ts';
 import { enComplaint, enReport } from './en-complaint.ts';
 import { enObject, enSearch } from './en-map.ts';
 import { enModeration, enReopening, enVisibility } from './en-moderation.ts';
@@ -136,6 +137,7 @@ export const en: typeof uk = {
     deleted: 'Your data has been erased. You can register again if you wish.',
     toMap: 'To the city map',
   },
+  admin: enAdmin,
   portal: enPortal,
   queue: enQueue,
   moderation: enModeration,

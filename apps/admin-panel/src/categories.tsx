@@ -1,0 +1,232 @@
+import type { AddCategory, AdminCategory, City, LocalizedText } from '@msrp/contracts';
+import { toLocale, useTranslation } from '@msrp/i18n';
+import { Button, focusHeading, NoticePlace, StateMessage } from '@msrp/ui';
+import { Loaded, problemText, toLoadable, type Loadable } from '@msrp/ui/app';
+import { ApiError } from '@msrp/ui/http';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import type { AdminApi } from './api.ts';
+import { isLastEnabled } from './last-enabled.ts';
+import { PanelPage, type PersonActions } from './panel-page.tsx';
+import styles from './panel.module.css';
+import { CategoryCard, type CategoryAction } from './screens/category-card.tsx';
+import { CategoryForm } from './screens/category-form.tsx';
+import { ConfirmDialog } from './screens/confirm-dialog.tsx';
+import { ADMIN } from './session.ts';
+
+/** What the page needs from the server. Stories give their own. */
+export type CategoriesApi = Pick<
+  AdminApi,
+  'listCategories' | 'listDepartments' | 'addCategory' | 'changeCategory' | 'deleteCategory'
+>;
+
+type Done = 'added' | 'saved' | 'wasDisabled' | 'wasEnabled' | 'deleted';
+type Outcome =
+  | { readonly text: Done; readonly name: LocalizedText }
+  | { readonly text: 'changed' | 'gone' }
+  | { readonly failure: unknown };
+
+/** The category as it was when the dialog opened: its version is what the admin has seen. */
+type Open =
+  | { readonly action: 'add' }
+  | { readonly action: Exclude<CategoryAction, 'enable'>; readonly category: AdminCategory };
+
+export interface CategoriesPageProps {
+  readonly person: PersonActions;
+  readonly cityId: string;
+  readonly cities: Loadable<readonly City[]>;
+  readonly api: CategoriesApi;
+}
+
+/** ADM-06, ADM-07. */
+export function CategoriesPage({ person, cityId, cities, api }: CategoriesPageProps) {
+  const { t, i18n } = useTranslation();
+  if (cities.status !== 'ready') {
+    return (
+      <PanelPage title={t('admin.name')} person={person}>
+        <Loaded value={cities}>{() => null}</Loaded>
+      </PanelPage>
+    );
+  }
+  const city = cities.data.find(({ id }) => id === cityId.toLowerCase());
+  if (!city) return <UnknownCity person={person} />;
+  const name = city.name[toLocale(i18n.language)];
+  return <CityCategories person={person} cityId={city.id} cityName={name} api={api} />;
+}
+
+function UnknownCity({ person }: { person: PersonActions }) {
+  const { t } = useTranslation();
+  return (
+    <PanelPage title={t('admin.unknownCity')} person={person}>
+      <Link to="/">{t('admin.allCities')}</Link>
+    </PanelPage>
+  );
+}
+
+const hasStatus = (error: unknown, status: number) =>
+  error instanceof ApiError && error.status === status;
+const contentOf = ({ version, name, examples, departmentId, enabled }: AdminCategory) => ({
+  ...{ version, name, examples, departmentId, enabled },
+});
+
+interface CityCategoriesProps extends Pick<CategoriesPageProps, 'person' | 'api'> {
+  readonly cityId: string;
+  readonly cityName: string;
+}
+
+function CityCategories({ person, cityId, cityName, api }: CityCategoriesProps) {
+  const { t, i18n } = useTranslation();
+  const client = useQueryClient();
+  const categoriesKey = [ADMIN, 'categories', cityId];
+  const departmentsKey = [ADMIN, 'departments', cityId];
+  const categories = useQuery({
+    queryKey: categoriesKey,
+    queryFn: ({ signal }) => api.listCategories(cityId, signal),
+  });
+  const departments = useQuery({
+    queryKey: departmentsKey,
+    queryFn: ({ signal }) => api.listDepartments(cityId, signal),
+  });
+  // The list names the main department of every category, so it needs both answers.
+  const list = toLoadable({
+    data: departments.data && categories.data,
+    error: categories.error ?? departments.error,
+    refetch: () => Promise.all([categories.refetch(), departments.refetch()]),
+  });
+  const [dialog, setDialog] = useState<Open>();
+  const [enabling, setEnabling] = useState<string>();
+  const [last, setLast] = useState<{ readonly id: number; readonly outcome: Outcome }>();
+
+  useEffect(() => {
+    // The button that was used may be gone together with its category or its state. The new list
+    // can be shown a moment after the message, so this is checked after both.
+    if (last === undefined || (document.activeElement ?? document.body) !== document.body) return;
+    const heading = document.querySelector<HTMLElement>('main h1');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    focusHeading(heading);
+  }, [last]);
+
+  /** Rejects when the dialog can show what is wrong. Otherwise it closes over the new list. */
+  const run = async (action: () => Promise<unknown>, done: Done, name: LocalizedText) => {
+    let outcome: Outcome = { text: done, name };
+    try {
+      await action();
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') {
+        outcome = { text: 'changed' };
+      } else if (hasStatus(error, 404)) outcome = { text: 'gone' };
+      else throw error;
+    }
+    await client.invalidateQueries({ queryKey: categoriesKey });
+    setDialog(undefined);
+    setLast((before) => ({ id: (before?.id ?? 0) + 1, outcome }));
+  };
+
+  const change = (category: AdminCategory, over: Partial<AdminCategory>, done: Done) =>
+    run(
+      () => api.changeCategory(category.id, { ...contentOf(category), ...over }),
+      done,
+      over.name ?? category.name,
+    );
+
+  const enable = async (category: AdminCategory) => {
+    setEnabling(category.id);
+    try {
+      await change(category, { enabled: true }, 'wasEnabled');
+    } catch (failure) {
+      setLast((before) => ({ id: (before?.id ?? 0) + 1, outcome: { failure } }));
+    } finally {
+      setEnabling(undefined);
+    }
+  };
+
+  const open = (next: Open) => {
+    setDialog(next);
+    // Departments may have changed, and a session that has ended is noticed before the typing.
+    if (next.action === 'add' || next.action === 'edit') {
+      void client.invalidateQueries({ queryKey: departmentsKey });
+    }
+  };
+
+  const save = (content: AddCategory) => {
+    if (dialog?.action === 'edit') return change(dialog.category, content, 'saved');
+    return run(() => api.addCategory(cityId, content), 'added', content.name);
+  };
+
+  const outcomeText = (outcome: Outcome) => {
+    if ('failure' in outcome) return problemText(t, outcome.failure);
+    if (!('name' in outcome)) return t(`admin.${outcome.text}`);
+    return t(`admin.${outcome.text}`, { name: outcome.name[toLocale(i18n.language)].trim() });
+  };
+  const isDone = last !== undefined && 'name' in last.outcome;
+
+  if (hasStatus(categories.error, 404)) return <UnknownCity person={person} />;
+  return (
+    <PanelPage title={t('admin.title', { city: cityName })} person={person}>
+      <Link to="/">{t('admin.allCities')}</Link>
+      <NoticePlace
+        notice={
+          last && {
+            ...{ id: last.id, kind: isDone ? 'success' : 'error' },
+            children: outcomeText(last.outcome),
+          }
+        }
+      />
+      <Loaded value={list}>
+        {(shown) => (
+          <>
+            <div>
+              <Button onClick={() => open({ action: 'add' })}>{t('admin.add')}</Button>
+            </div>
+            {shown.length === 0 && <StateMessage kind="empty" text={t('admin.noCategories')} />}
+            <ul className={styles.cards}>
+              {shown.map((category) => (
+                <li key={category.id}>
+                  <CategoryCard
+                    category={category}
+                    department={departments.data?.find(({ id }) => id === category.departmentId)}
+                    pending={enabling === category.id}
+                    onAction={(action) => {
+                      if (action === 'enable') void enable(category);
+                      else open({ action, category });
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+            {dialog && (dialog.action === 'add' || dialog.action === 'edit') && (
+              <CategoryForm
+                category={dialog.action === 'edit' ? dialog.category : undefined}
+                departments={toLoadable(departments)}
+                onClose={() => setDialog(undefined)}
+                onSave={save}
+              />
+            )}
+            {dialog?.action === 'disable' && (
+              <ConfirmDialog
+                action="disable"
+                name={dialog.category.name[toLocale(i18n.language)]}
+                isLastEnabled={isLastEnabled(shown, dialog.category.id)}
+                onClose={() => setDialog(undefined)}
+                onConfirm={() => change(dialog.category, { enabled: false }, 'wasDisabled')}
+              />
+            )}
+            {dialog?.action === 'delete' && (
+              <ConfirmDialog
+                action="delete"
+                name={dialog.category.name[toLocale(i18n.language)]}
+                onClose={() => setDialog(undefined)}
+                onConfirm={() => {
+                  const { id, version, name } = dialog.category;
+                  return run(() => api.deleteCategory(id, version), 'deleted', name);
+                }}
+              />
+            )}
+          </>
+        )}
+      </Loaded>
+    </PanelPage>
+  );
+}

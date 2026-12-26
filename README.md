@@ -19,6 +19,7 @@ pnpm env:start
 | ----------------------------------- | ---------------- |
 | http://localhost:5173               | `citizen-web`    |
 | http://localhost:5174               | `service-portal` |
+| http://localhost:5175               | `admin-panel`    |
 | http://localhost:3000/api/v1/cities | `api-gateway`    |
 | http://localhost:9001               | MinIO console    |
 | http://localhost:8025               | Email stub       |
@@ -34,7 +35,7 @@ Google sign-in uses a local stand-in (`tools/google-double`). It lets you choose
 pnpm staff:create-admin -- --email you@example.test --name "Your name" --locale uk
 ```
 
-The command asks for a password. Sign in to `service-portal` with it and set up two-step verification. More in [docs/help](docs/help/en/platform-admin-setup.md).
+The command asks for a password. Sign in to `service-portal` with it and set up two-step verification. More in [docs/help](docs/help/en/platform-admin-setup.md). The same account then signs in to `admin-panel`.
 
 ## Map import
 

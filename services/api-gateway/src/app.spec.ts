@@ -7,6 +7,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { parse } from 'yaml';
 import { createGatewayApp } from './app.ts';
+import { CATALOG_ADMIN_ROUTES } from './catalog-admin.controller.ts';
 import { CATALOG_ROUTES } from './catalog.controller.ts';
 import { COMPLAINT_ROUTES } from './complaint.controller.ts';
 import { IDENTITY_ROUTES } from './identity-routes.ts';
@@ -58,6 +59,10 @@ beforeAll(async () => {
         get: (request) => {
           calls.push({ ...request, method: 'GET', to: 'catalog' });
           return Promise.resolve(ok);
+        },
+        send: (request) => {
+          calls.push({ ...request, to: 'catalog' });
+          return Promise.resolve(reply);
         },
       },
     },
@@ -146,7 +151,9 @@ test.each(operations)('AC-62 ROLE-02: $route is served as documented', async (op
   expect(guest.status).toBe(isSession ? 401 : 200);
   calls = [];
   await call(method, path, { ...SAFE, cookie: `${RESIDENT}; ${STAFF}` });
-  const isCatalog = CATALOG_ROUTES.some((known) => route === `GET /${known}`);
+  const isCatalog =
+    CATALOG_ADMIN_ROUTES.includes(route) ||
+    CATALOG_ROUTES.some((known) => route === `GET /${known}`);
   const isKnown = route in IDENTITY_ROUTES ? 'identity' : 'geo';
   const isComplaint = route in COMPLAINT_ROUTES ? 'complaint' : isKnown;
   const target = isCatalog ? 'catalog' : route in MEDIA_ROUTES ? 'media' : isComplaint;
@@ -161,6 +168,7 @@ test('no route is served without being documented', () => {
     ...Object.keys(MEDIA_ROUTES),
     ...Object.keys(COMPLAINT_ROUTES),
     ...CATALOG_ROUTES.map((path) => `GET /${path}`),
+    ...CATALOG_ADMIN_ROUTES,
   ];
   expect(served.filter((route) => !documented.includes(route))).toEqual([]);
 });
@@ -464,4 +472,30 @@ test('every answer forbids type guessing and does not leak its address', async (
     expect(headers.get('x-content-type-options')).toBe('nosniff');
     expect(headers.get('referrer-policy')).toBe('no-referrer');
   }
+});
+
+test('stage1-admin-categories AC-02: an admin route gets an assertion for the catalog', async () => {
+  const id = '1e7f2f3e-52c5-4c0a-9d55-3f5a5b7a1c02';
+  reply = { status: 204, contentType: 'application/json', body: '' };
+  const res = await call('DELETE', `/admin/categories/${id}?version=3`, {
+    ...{ ...SAFE, cookie: STAFF, 'x-msrp-assertion': 'forged', authorization: 'Bearer forged' },
+  });
+  expect([res.status, res.headers.get('cache-control')]).toEqual([204, 'no-store']);
+  expect(JSON.parse(calls[0]?.body ?? '')).toMatchObject({
+    ...{ accountType: 'STAFF', audience: 'catalog-service' },
+  });
+  expect(calls[1]).toMatchObject({ to: 'catalog', method: 'DELETE', query: '?version=3' });
+  expect(calls[1]?.headers).toEqual({
+    ...{ 'x-msrp-service-token': 'catalog-credential', 'x-msrp-assertion': 'signed' },
+  });
+});
+
+test.each([
+  ['PUT', '/admin/categories/..%2f..%2finternal', 400],
+  ['PATCH', '/admin/categories/1e7f2f3e-52c5-4c0a-9d55-3f5a5b7a1c02', 404],
+  ['GET', '/admin/categories/1e7f2f3e-52c5-4c0a-9d55-3f5a5b7a1c02', 404],
+  ['GET', '/admin/categories', 404],
+])('stage1-admin-categories AC-02: %s %s goes nowhere', async (method, path, status) => {
+  expect((await call(method, path, { ...SAFE, cookie: STAFF })).status).toBe(status);
+  expect(calls).toEqual([]);
 });

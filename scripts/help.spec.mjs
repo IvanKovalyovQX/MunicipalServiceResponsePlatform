@@ -31,6 +31,18 @@ test('stage1-queue AC-63 DOC-02: the articles about complaints are there', () =>
   }
 });
 
+test('stage1-admin-categories AC-NFR-01 DOC-05: platform admins read how categories work', () => {
+  for (const [locale, parts] of Object.entries({
+    en: ['Add a category', 'Edit a category', 'Disable and enable', 'Delete a category'],
+    uk: ['Додайте категорію', 'Змініть категорію', 'Вимкніть або увімкніть', 'Видаліть категорію'],
+  })) {
+    const text = read(locale, 'categories.md');
+    assert.equal(headOf(text).roles, '[PLATFORM_ADMIN]');
+    for (const heading of parts) assert.ok(sectionOf(text, heading), `${locale}: ${heading}`);
+    for (const limit of ['80', '200', '10']) assert.ok(text.includes(limit), `${locale}: ${limit}`);
+  }
+});
+
 /** The section of an article with this heading, up to the next one. */
 const sectionOf = (text, heading) => text.split(/^## /m).find((part) => part.startsWith(heading));
 

@@ -33,7 +33,15 @@ test('AC-46 DOC-05: complaints of the previous version are in the queue after th
 
   // The database as the previous version left it.
   const dropped = ['active_city', 'active_unit', 'active_all', 'unrouted'];
-  const indexes = [...dropped, 'assignee', 'done_city', 'done_unit', 'moderation', 'overdue'];
+  const indexes = [
+    ...dropped,
+    'assignee',
+    'done_city',
+    'done_unit',
+    'moderation',
+    'overdue',
+    'category',
+  ];
   await h.rows(`DROP INDEX ${indexes.map((name) => `complaint_${name}`).join(', ')}`);
   await h.rows('DROP TABLE closing_attempt, staff_access');
   const added = ['assignee_revision', 'moderation_version', 'reopen_until'];

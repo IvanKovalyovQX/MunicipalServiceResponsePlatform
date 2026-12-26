@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { SERVICE_TOKEN_HEADER } from '@msrp/service-kit';
+import { ASSERTION_HEADER, SERVICE_TOKEN_HEADER } from '@msrp/service-kit';
 import { MatchersV3, PactV3 } from '@pact-foundation/pact';
 import { expect, test } from 'vitest';
 import { HttpUpstream } from '../../src/upstream.ts';
@@ -49,6 +49,106 @@ test.each([
       query: '',
       correlationId,
       headers: { [SERVICE_TOKEN_HEADER]: TOKEN },
+    });
+    expect(res.status).toBe(status);
+  });
+});
+
+// The provider test signs a real identity of a platform admin.
+const adminHeaders = { ...headers, [ASSERTION_HEADER]: string('signed') };
+const DEPARTMENT = '96b15dda-cf1d-5368-86b8-0b2ae8e2912f';
+/** Not the category of complaint-service's contract, which the same provider run uses. */
+const CATEGORY = '1e7f2f3e-52c5-4c0a-9d55-3f5a5b7a1c03';
+const shown = {
+  ...{ id: uuid(), name: text, examples: text, enabled: boolean(true) },
+  ...{ departmentId: uuid(), version: integer(1) },
+};
+const department = { id: uuid(), name: text, enabled: boolean(true) };
+const content = {
+  name: { uk: 'Нова категорія', en: 'New category' },
+  examples: { uk: 'Приклад', en: 'Example' },
+  departmentId: DEPARTMENT,
+};
+const changed = { ...content, name: { uk: 'Інша назва', en: 'Other name' }, version: 1 };
+const inCity = `/admin/cities/${CITY}`;
+const one = `/admin/categories/${CATEGORY}`;
+const page = (item: object) => ({ items: eachLike(item), nextCursor: null });
+const wrong = (code: string, field: string, reason: string) => ({
+  code,
+  errors: [{ field, reason }],
+});
+
+interface AdminCase {
+  readonly what: string;
+  readonly state?: string;
+  readonly method: string;
+  readonly path: string;
+  readonly query?: string;
+  readonly sent?: object;
+  readonly status: number;
+  readonly answer?: object;
+}
+const cases: AdminCase[] = [
+  {
+    ...{ what: 'categories for an admin', method: 'GET', path: `${inCity}/categories` },
+    ...{ status: 200, answer: page(shown) },
+  },
+  {
+    ...{ what: 'departments for an admin', method: 'GET', path: `${inCity}/departments` },
+    ...{ status: 200, answer: page(department) },
+  },
+  {
+    ...{ what: 'a new category', method: 'POST', path: `${inCity}/categories`, sent: content },
+    ...{ status: 201, answer: shown },
+  },
+  {
+    ...{ what: 'a new category with a short name', method: 'POST', path: `${inCity}/categories` },
+    ...{ sent: { ...content, name: { uk: 'Нова', en: 'N' } }, status: 400 },
+    answer: wrong('VALIDATION_FAILED', 'name.en', 'TOO_SHORT'),
+  },
+  {
+    ...{ what: 'a change of a category', state: 'a category was added', method: 'PUT', path: one },
+    ...{ sent: { ...changed, enabled: true }, status: 200, answer: { ...shown, id: CATEGORY } },
+  },
+  {
+    ...{ what: 'a change of an old version', state: 'a category was changed', method: 'PUT' },
+    ...{ path: one, sent: { ...changed, enabled: true }, status: 409 },
+    answer: { code: 'VERSION_CONFLICT' },
+  },
+  {
+    ...{ what: 'a deletion', state: 'a category was disabled long ago', method: 'DELETE' },
+    ...{ path: one, query: '?version=1', status: 204 },
+  },
+  {
+    ...{ what: 'an early deletion', state: 'a category was disabled just now', method: 'DELETE' },
+    ...{ path: one, query: '?version=1', status: 409 },
+    answer: wrong('CONFLICT', 'disabledAt', 'INVALID'),
+  },
+];
+test.each(cases)('stage1-admin-categories ADM-06 ADM-07: $what', async (known) => {
+  const { what, state = ready, method, path, query = '', sent, status, answer } = known;
+  const full = `/api/v1${path}`;
+  const sentHeaders = { ...adminHeaders, ...(sent && json) };
+  pact
+    .given(state, state === ready ? undefined : { id: CATEGORY, department: DEPARTMENT })
+    .uponReceiving(`a request about ${what}`)
+    .withRequest({
+      ...{ method, path: full, headers: sentHeaders },
+      ...(query && { query: { version: '1' } }),
+      ...(sent && { body: sent }),
+    })
+    .willRespondWith({
+      status,
+      ...(answer && { headers: status < 400 ? json : problem, body: answer }),
+    });
+  await pact.executeTest(async ({ url }) => {
+    const res = await new HttpUpstream(url).send({
+      ...{ method, path: full, query, correlationId },
+      headers: {
+        ...{ [SERVICE_TOKEN_HEADER]: TOKEN, [ASSERTION_HEADER]: 'signed' },
+        ...(sent && { 'content-type': 'application/json' }),
+      },
+      ...(sent && { body: JSON.stringify(sent) }),
     });
     expect(res.status).toBe(status);
   });

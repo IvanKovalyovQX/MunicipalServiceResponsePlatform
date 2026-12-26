@@ -11,6 +11,7 @@ import type { EventType } from '@msrp/contracts/events';
 import { keys } from 'media-service/test-harness';
 import { afterAll, beforeAll, test } from 'vitest';
 import {
+  CATEGORY_TOKEN,
   CITY_A,
   content,
   GATEWAY_TOKEN,
@@ -228,6 +229,37 @@ test('stage1-emails D-01: complaint-service honours the notification contract', 
       'nobody follows the closed complaint': async (parameters) => {
         await h.closed(service, executor, await followed(parameters));
         await h.rows('TRUNCATE complaint_subscriber');
+      },
+    },
+    logLevel: 'warn',
+  }).verifyProvider();
+}, 60_000);
+
+test('stage1-admin-categories ADM-07: complaint-service honours the catalog contract', async () => {
+  const file = '../../../../pacts/catalog-service-complaint-service.json';
+  const idsOf = (parameters: unknown): Ids => ({
+    ...(parameters as { category: string }),
+    ...{ complaint: randomUUID(), object: randomUUID(), file: randomUUID() },
+    ...{ target: randomUUID(), district: randomUUID() },
+  });
+  await new Verifier({
+    provider: 'complaint-service',
+    providerBaseUrl: service.url,
+    pactUrls: [fileURLToPath(new URL(file, import.meta.url))],
+    requestFilter: (req, _res, next) => {
+      req.headers[SERVICE_TOKEN_HEADER] = CATEGORY_TOKEN;
+      next();
+    },
+    stateHandlers: {
+      'a category has complaints': async (parameters) => {
+        await waiting(idsOf(parameters));
+      },
+      'a category has no complaints': async (parameters) => {
+        const { category } = idsOf(parameters);
+        await h.rows(
+          'UPDATE complaint SET category_id = gen_random_uuid() WHERE category_id = $1',
+          [category],
+        );
       },
     },
     logLevel: 'warn',

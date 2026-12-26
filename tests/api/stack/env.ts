@@ -18,6 +18,7 @@ export const PORTS = {
   google: 4099,
   citizenWeb: 5273,
   servicePortal: 5274,
+  adminPanel: 5275,
 } as const;
 export const url = (name: keyof typeof PORTS) => `http://localhost:${PORTS[name]}`;
 export const LOGS = new URL('../test-results/logs/', import.meta.url);
@@ -73,6 +74,7 @@ export function stackEnv() {
     COMPLAINT_SERVICE_URL: url('complaint'),
     COMPLAINT_GATEWAY_TOKEN: 'api-tests-complaint-gateway',
     COMPLAINT_NOTIFICATION_TOKEN: 'api-tests-complaint-notification',
+    COMPLAINT_CATALOG_TOKEN: 'api-tests-complaint-catalog',
     COMPLAINT_TEST_CLOCK_PORT: String(PORTS.complaintClock),
     COMPLAINT_RECOVERY_SECONDS: '1',
     COMPLAINT_RECOVERY_AFTER_SECONDS: '10',
@@ -81,6 +83,8 @@ export function stackEnv() {
     NOTIFICATION_SERVICE_PORT: String(PORTS.notification),
     CITIZEN_WEB_URL: url('citizenWeb'),
     SERVICE_PORTAL_URL: url('servicePortal'),
+    ADMIN_PANEL_URL: url('adminPanel'),
+    VITE_SERVICE_PORTAL_URL: url('servicePortal'),
     ALLOWED_ORIGINS: `${url('citizenWeb')},${url('servicePortal')}`,
     GOOGLE_ISSUER: url('google'),
     GOOGLE_CLIENT_ID: 'api-tests',

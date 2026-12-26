@@ -43,9 +43,23 @@ test.each(['0', '-1', '1.5', 'soon', '86401'])('a time of "%s" is refused', (val
 test('AC-NFR-02 D-01: the gateway and notification-service cannot share a credential', () => {
   vi.stubEnv('COMPLAINT_GATEWAY_TOKEN', 'first');
   vi.stubEnv('COMPLAINT_NOTIFICATION_TOKEN', 'second');
-  expect(readTokens()).toEqual({ gatewayToken: 'first', notificationToken: 'second' });
+  vi.stubEnv('COMPLAINT_CATALOG_TOKEN', 'third');
+  expect(readTokens()).toEqual({
+    ...{ gatewayToken: 'first', notificationToken: 'second', categoryToken: 'third' },
+  });
   vi.stubEnv('COMPLAINT_NOTIFICATION_TOKEN', 'first');
   expect(() => readTokens()).toThrow('must differ');
   vi.stubEnv('COMPLAINT_NOTIFICATION_TOKEN', '');
   expect(() => readTokens()).toThrow('COMPLAINT_NOTIFICATION_TOKEN');
+});
+
+test('stage1-admin-categories AC-02: catalog-service has a credential of its own', () => {
+  vi.stubEnv('COMPLAINT_GATEWAY_TOKEN', 'first');
+  vi.stubEnv('COMPLAINT_NOTIFICATION_TOKEN', 'second');
+  for (const shared of ['first', 'second']) {
+    vi.stubEnv('COMPLAINT_CATALOG_TOKEN', shared);
+    expect(() => readTokens(), shared).toThrow('must differ');
+  }
+  vi.stubEnv('COMPLAINT_CATALOG_TOKEN', '');
+  expect(() => readTokens()).toThrow('COMPLAINT_CATALOG_TOKEN');
 });

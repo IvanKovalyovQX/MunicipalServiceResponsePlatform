@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/categories/{id}/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether any complaint has this category now, whatever its status. Called by catalog-service */
+        get: operations["hasCategoryComplaints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/staff/names": {
         parameters: {
             query?: never;
@@ -300,6 +317,9 @@ export interface components {
         LocalizedText: {
             uk: string;
             en: string;
+        };
+        CategoryUse: {
+            hasComplaints: boolean;
         };
         SubmissionRules: {
             /** @description Null when it is unknown or of another city */
@@ -717,6 +737,49 @@ export interface operations {
             };
             /** @description No longer a recipient, or the result no longer stands: do not send */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The database is not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    hasCategoryComplaints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Also for a category that nobody knows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryUse"];
+                };
+            };
+            /** @description The request is not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid service credential */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

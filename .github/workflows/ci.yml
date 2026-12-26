@@ -54,7 +54,9 @@ jobs:
       - run: pnpm db:migrate
       # Needs the database: identity-service is verified as a real provider.
       - run: pnpm test:contract
-      - run: pnpm turbo run test:integration --filter=!media-service --filter=!complaint-service
+      # identity-service runs alone: together they need more than the 100 connections of the server.
+      - run: pnpm turbo run test:integration --filter=!media-service --filter=!complaint-service --filter=!identity-service
+      - run: pnpm test:integration:identity
 
   # With a real media-service, and processes that are killed.
   integration-complaint:

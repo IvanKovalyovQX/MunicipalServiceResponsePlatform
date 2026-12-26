@@ -3,7 +3,7 @@ import { expect, request, type APIRequestContext, type APIResponse } from '@play
 import { url } from '../../stack/env.ts';
 import { remember } from './secrets.ts';
 
-export type App = 'citizenWeb' | 'servicePortal';
+export type App = 'citizenWeb' | 'servicePortal' | 'adminPanel';
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** One browser of one person: its own cookies and its own network address. */

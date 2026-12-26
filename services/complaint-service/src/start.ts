@@ -31,6 +31,7 @@ import { HttpGeo } from './infrastructure/http-geo.ts';
 import { HttpIdentity } from './infrastructure/http-identity.ts';
 import { HttpMedia } from './infrastructure/http-media.ts';
 import { outboxStore } from './infrastructure/outbox.ts';
+import { PostgresCategoryUse } from './infrastructure/postgres-category-use.ts';
 import { PostgresComplaintStore } from './infrastructure/postgres-complaint-store.ts';
 import { PostgresEmailStore } from './infrastructure/postgres-email-store.ts';
 import { PostgresModerationStore } from './infrastructure/postgres-moderation.ts';
@@ -63,10 +64,12 @@ export async function buildComplaintService(settings: Settings, clock: Clock) {
     staffReads: new StaffReads({ store: staffReadStore, media, catalog, identity }),
     staffActions: new StaffActions({ store: staffActionStore, catalog, media, clock }),
     emailReads: new EmailReads(new PostgresEmailStore(pool)),
+    categoryUse: new PostgresCategoryUse(pool),
     store,
     access: {
       gatewayToken: settings.gatewayToken,
       notificationToken: settings.notificationToken,
+      categoryToken: settings.categoryToken,
       assertionKey: readPublicKey(settings.assertionPublicKey),
       // Always real time: identity-service signs with it, whatever a test does to the other clock.
       clock: systemClock,

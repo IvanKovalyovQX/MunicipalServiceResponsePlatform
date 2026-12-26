@@ -2,15 +2,20 @@ import 'reflect-metadata';
 import { randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
-import { requireEnv } from '@msrp/service-kit';
+import { requireEnv, systemClock } from '@msrp/service-kit';
 import pg from 'pg';
+import { CategoryAdmin } from '../../src/application/category-admin.ts';
 import { synchronise, type RunOutcome } from '../../src/application/synchronise.ts';
 import { createCatalogApp } from '../../src/app.ts';
+import { HttpCategoryUsage } from '../../src/infrastructure/http-category-usage.ts';
 import { HttpPublishedCities } from '../../src/infrastructure/http-published-cities.ts';
 import { migrateCatalogDatabase } from '../../src/infrastructure/migrate.ts';
-import { openReadPool, openWritePool } from '../../src/infrastructure/pools.ts';
+import { openAdminPool, openReadPool, openWritePool } from '../../src/infrastructure/pools.ts';
 import { PostgresCatalogReader } from '../../src/infrastructure/postgres-catalog-reader.ts';
 import { PostgresWriterLock } from '../../src/infrastructure/postgres-catalog-writer.ts';
+import { PostgresCategoryStore } from '../../src/infrastructure/postgres-category-store.ts';
+import { keys, TestClock } from './admin-support.ts';
+import { ComplaintStandIn } from './complaint-stand-in.ts';
 import { GeoStandIn, type GeoCity } from './geo-stand-in.ts';
 
 export const A = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -25,6 +30,8 @@ export const TOKENS = {
   media: 'media-token',
   complaint: 'complaint-token',
 };
+/** What complaint-service expects from this service. */
+export const USAGE_TOKEN = 'usage-token';
 
 const district = (id: string, uk: string, en: string) => ({ id, name: { uk, en } });
 export const west = () => district(WEST, 'Західний район', 'West District');
@@ -40,12 +47,18 @@ export const cities = (): GeoCity[] => [
 
 const TABLES = [
   ...['catalog_state', 'city', 'district', 'department', 'category', 'unit'],
-  ...['routing_rule', 'setting', 'rejection_reason'],
+  ...['routing_rule', 'setting', 'rejection_reason', 'catalog_audit_log'],
 ];
 
 export interface Reply {
   readonly status: number;
   readonly body: Record<string, unknown> & { items?: Record<string, unknown>[] };
+}
+
+interface InstanceOptions {
+  readonly databaseUrl: string;
+  readonly complaintUrl: string;
+  readonly clock: TestClock;
 }
 
 /** One instance of the service on the database of a harness. */
@@ -58,17 +71,26 @@ export class Instance {
     readonly close: () => Promise<void>,
   ) {}
 
-  static async start(databaseUrl: string): Promise<Instance> {
-    const pools = [openReadPool(databaseUrl), openWritePool(databaseUrl)] as const;
-    const reader = new PostgresCatalogReader(pools[0]);
-    const app = await createCatalogApp({ reader, tokens: TOKENS });
+  static async start({ databaseUrl, complaintUrl, clock }: InstanceOptions): Promise<Instance> {
+    const pools = [openReadPool, openWritePool, openAdminPool].map((open) => open(databaseUrl));
+    const [reads, writes, admins] = pools as [pg.Pool, pg.Pool, pg.Pool];
+    const reader = new PostgresCatalogReader(reads);
+    const app = await createCatalogApp({
+      reader,
+      admin: new CategoryAdmin(
+        new PostgresCategoryStore(admins),
+        new HttpCategoryUsage(complaintUrl, USAGE_TOKEN),
+        clock,
+      ),
+      access: { tokens: TOKENS, assertionKey: keys.publicKey, clock: systemClock },
+    });
     await app.listen(0, '127.0.0.1');
     const { port } = (app.getHttpServer() as { address(): AddressInfo }).address();
     return new Instance(
       app,
       `http://127.0.0.1:${port}`,
       reader,
-      new PostgresWriterLock(pools[1]),
+      new PostgresWriterLock(writes),
       async () => {
         await app.close();
         await Promise.all(pools.map((pool) => pool.end()));
@@ -95,6 +117,8 @@ export class Instance {
 }
 
 export class Harness {
+  readonly clock = new TestClock();
+  readonly complaints = new ComplaintStandIn();
   private readonly instances: Instance[] = [];
 
   private constructor(
@@ -120,13 +144,19 @@ export class Harness {
     const geo = new GeoStandIn();
     geo.cities = cities();
     await geo.start();
-    const sql = new pg.Pool({ connectionString: url.href });
+    const sql = new pg.Pool({ connectionString: url.href, max: 3 });
     sql.on('error', () => undefined);
-    return new Harness(geo, url.href, sql, () => administer(`DROP DATABASE ${name} WITH (FORCE)`));
+    const h = new Harness(geo, url.href, sql, () =>
+      administer(`DROP DATABASE ${name} WITH (FORCE)`),
+    );
+    await h.complaints.start();
+    return h;
   }
 
   async instance(databaseUrl = this.databaseUrl): Promise<Instance> {
-    const instance = await Instance.start(databaseUrl);
+    const instance = await Instance.start({
+      ...{ databaseUrl, complaintUrl: this.complaints.url, clock: this.clock },
+    });
     this.instances.push(instance);
     return instance;
   }
@@ -154,6 +184,7 @@ export class Harness {
   async close(): Promise<void> {
     await Promise.all(this.instances.map((instance) => instance.close()));
     await this.geo.stop();
+    await this.complaints.stop();
     await this.sql.end();
     await this.drop();
   }

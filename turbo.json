@@ -26,7 +26,11 @@
     },
     "api-gateway#test:contract": {
       "cache": false,
-      "dependsOn": ["citizen-web#test:contract", "service-portal#test:contract"]
+      "dependsOn": [
+        "citizen-web#test:contract",
+        "service-portal#test:contract",
+        "admin-panel#test:contract"
+      ]
     },
     "geo-service#test:contract": {
       "cache": false,
@@ -61,7 +65,14 @@
     },
     "complaint-service#test:contract": {
       "cache": false,
-      "dependsOn": ["api-gateway#test:contract", "notification-service#test:contract"]
+      "dependsOn": [
+        "api-gateway#test:contract",
+        "notification-service#test:contract",
+        "catalog-service#test:contract:consumer"
+      ]
+    },
+    "test:contract:consumer": {
+      "cache": false
     }
   },
   "globalPassThroughEnv": ["PACT_DO_NOT_TRACK"]

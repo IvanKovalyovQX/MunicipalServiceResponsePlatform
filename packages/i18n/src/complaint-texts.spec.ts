@@ -52,6 +52,15 @@ test.each([
     used: ({ moderation, reopening, visibility }: Translation) =>
       texts({ moderation, reopening, visibility }),
   },
+  {
+    name: 'stage1-admin-categories AC-NFR-01 NFR-01',
+    // There the Ukrainian text comes first.
+    rows: approvedTexts('stage1-admin-categories', '### 4.4', 'On "Changed meanwhile"').map(
+      ([use = '', ukrainian = '', english = '']) => [use, english, ukrainian],
+    ),
+    atLeast: 35,
+    used: ({ admin }: Translation) => texts(admin),
+  },
 ])('$name: the interface has exactly the approved texts', ({ rows, atLeast, used }) => {
   const en = used(resources.en.translation);
   const uk = used(resources.uk.translation);

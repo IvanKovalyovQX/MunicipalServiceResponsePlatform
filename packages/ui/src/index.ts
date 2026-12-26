@@ -1,4 +1,4 @@
-export { Alert, Announcement, type AlertProps } from './alert.tsx';
+export { Alert, Announcement, NoticePlace, type AlertProps, type NoticeProps } from './alert.tsx';
 export { AppHeader, HeaderLinks, type AppHeaderProps } from './app-header.tsx';
 export { Button, buttonClass, type ButtonProps, type ButtonVariant } from './button.tsx';
 export { CopyButton, type CopyTextProps } from './copy-text.tsx';

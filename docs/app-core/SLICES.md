@@ -35,7 +35,9 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 6b | Moderation, reopening, small resident items | PRV-03, PRV-04, PRV-06, PRV-07, LIF-09, CMP-05, CMP-06, CMP-10 | done |
 | 7a | Emails: received, closed with a link to the evidence, rejected, access decision | NOT-01, NOT-02, NOT-03, NOT-05, NOT-06, NOT-07, NOT-08 | done |
 | 7b | 14-day deadline: overdue complaints become a priority; reopening restarts it | SLA-01, SLA-02, SLA-03, SLA-04 | done |
-| 8a | Admin manages categories, departments and routes | ADM-06, ADM-07 | todo |
+| 8a-1 | New admin panel: platform admin signs in, chooses a city, manages categories | ADM-06 (categories), ADM-07 | done |
+| 8a-2 | Admin manages departments; a new one gets a unit in every district | ADM-06 (departments) | todo |
+| 8a-3 | Admin chooses the unit for each category and district, and sees missing routes | ADM-06 (routes) | todo |
 | 8b | Admin changes the deadline and limits; blocks a staff member | ADM-08 (all except email templates), SLA-05, STF-06 | todo |
 | 8c | Help section for the portal and admin panel | DOC-01, DOC-02, DOC-03, DOC-04, DOC-05 | todo |
 | 9 | Stage check: speed, screens, accessibility, recovery | NFR-01, NFR-02, NFR-03, NFR-04, NFR-05, NFR-06, NFR-07 | todo |
@@ -47,6 +49,10 @@ If the approved acceptance criteria of 6b differ from this table, the approved c
 7a was accepted on 2026-12-26. Open remarks: `reviews/backlog.stage1-emails.md`.
 
 7b was accepted on 2026-12-26. Open remarks: `reviews/backlog.stage1-deadline.md`.
+
+8a was split into 8a-1 (`stage1-admin-categories`), 8a-2 (`stage1-admin-departments`) and 8a-3 (`stage1-admin-routes`) on 2026-12-26, agreed by the human: the admin panel does not exist yet, and one slice would exceed 12 criteria.
+
+8a-1 was accepted on 2026-12-26. Open remarks: `reviews/backlog.stage1-admin-categories.md`; fix B-11 and B-09 first. Changing the order of categories belongs to no slice yet.
 
 ## Gaps found in accepted steps
 

@@ -2,6 +2,7 @@ import { correlationMiddleware, ProblemFilter } from '@msrp/service-kit';
 import { Module, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AccessGuard, type AccessOptions } from './api/access.ts';
+import { CATEGORY_USE, CategoryUseController } from './api/category-use.controller.ts';
 import {
   ComplaintsController,
   READS,
@@ -16,6 +17,7 @@ import {
   STAFF_READS,
   StaffComplaintsController,
 } from './api/staff-complaints.controller.ts';
+import type { CategoryUseStore } from './application/category-use.ts';
 import type { ComplaintReads } from './application/complaint-reads.ts';
 import type { ComplaintStore } from './application/complaint-store.ts';
 import type { EmailReads } from './application/email-reads.ts';
@@ -36,6 +38,7 @@ export interface ComplaintAppOptions {
   readonly staffReads: StaffReads;
   readonly staffActions: StaffActions;
   readonly emailReads: EmailReads;
+  readonly categoryUse: CategoryUseStore;
   readonly store: ComplaintStore;
   readonly access: AccessOptions;
 }
@@ -49,6 +52,7 @@ export async function createComplaintApp(options: ComplaintAppOptions): Promise<
         StaffComplaintsController,
         ModerationController,
         InternalController,
+        CategoryUseController,
         HealthController,
       ],
       providers: [
@@ -59,6 +63,7 @@ export async function createComplaintApp(options: ComplaintAppOptions): Promise<
         { provide: STAFF_READS, useValue: options.staffReads },
         { provide: STAFF_ACTIONS, useValue: options.staffActions },
         { provide: EMAIL_READS, useValue: options.emailReads },
+        { provide: CATEGORY_USE, useValue: options.categoryUse },
         { provide: COMPLAINT_STORE, useValue: options.store },
       ],
     },

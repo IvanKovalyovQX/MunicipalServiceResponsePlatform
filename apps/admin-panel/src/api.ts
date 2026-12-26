@@ -1,0 +1,65 @@
+import type {
+  AddCategory,
+  AdminCategory,
+  AdminDepartment,
+  ChangeCategory,
+  City,
+  Locale,
+  SecondFactorRequest,
+  StaffLoginResult,
+  StaffMe,
+} from '@msrp/contracts';
+import { HttpClient, type Method } from '@msrp/ui/http';
+
+const segment = encodeURIComponent;
+
+/** Requests that need the session. The server measures the idle time from the last one. */
+export const usesSession = (_method: Method, path: string) =>
+  path.startsWith('/admin/') || (path.startsWith('/staff/') && !path.startsWith('/staff/auth/'));
+
+/** Setting up the second factor is not here: only the staff portal does that (D-06). */
+export class AdminApi extends HttpClient {
+  signIn(email: string, password: string): Promise<StaffLoginResult> {
+    return this.json('POST', '/staff/auth/login', { body: { email, password } });
+  }
+
+  verifyTwoFactor(factor: SecondFactorRequest): Promise<StaffMe> {
+    return this.json('POST', '/staff/auth/2fa', { body: factor });
+  }
+
+  signOut(): Promise<void> {
+    return this.send('POST', '/staff/auth/logout');
+  }
+
+  getMe(signal?: AbortSignal): Promise<StaffMe> {
+    return this.json('GET', '/staff/me', { signal });
+  }
+
+  saveLocale(locale: Locale): Promise<StaffMe> {
+    return this.json('PATCH', '/staff/me', { body: { locale } });
+  }
+
+  listCities(signal?: AbortSignal): Promise<City[]> {
+    return this.all('/cities', signal);
+  }
+
+  listCategories(cityId: string, signal?: AbortSignal): Promise<AdminCategory[]> {
+    return this.all(`/admin/cities/${segment(cityId)}/categories`, signal);
+  }
+
+  listDepartments(cityId: string, signal?: AbortSignal): Promise<AdminDepartment[]> {
+    return this.all(`/admin/cities/${segment(cityId)}/departments`, signal);
+  }
+
+  addCategory(cityId: string, category: AddCategory): Promise<AdminCategory> {
+    return this.json('POST', `/admin/cities/${segment(cityId)}/categories`, { body: category });
+  }
+
+  changeCategory(id: string, change: ChangeCategory): Promise<AdminCategory> {
+    return this.json('PUT', `/admin/categories/${segment(id)}`, { body: change });
+  }
+
+  deleteCategory(id: string, version: number): Promise<void> {
+    return this.send('DELETE', `/admin/categories/${segment(id)}?version=${version}`);
+  }
+}

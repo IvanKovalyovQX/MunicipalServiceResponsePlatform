@@ -7,7 +7,7 @@ import { TOTP } from 'otpauth';
 import { LOGS } from '../../stack/env.ts';
 import { emailsTo, newestEmail, tokenIn } from './mail.ts';
 import { remember } from './secrets.ts';
-import { Visitor } from './visitor.ts';
+import { Visitor, type App } from './visitor.ts';
 
 export const CITY_A = '11111111-1111-4111-8111-111111111111';
 export const CITY_B = '22222222-2222-4222-8222-222222222222';
@@ -153,9 +153,19 @@ export async function signInAgain({ email, recoveryCodes }: StaffPerson): Promis
 
 const ROOT_COOKIE = fileURLToPath(new URL('../root-session.log', LOGS));
 export const saveRoot = (cookie: string) => writeFileSync(ROOT_COOKIE, cookie);
+const ROOT_CODES = fileURLToPath(new URL('../root-codes.log', LOGS));
+export const saveRootCodes = (codes: readonly string[]) =>
+  writeFileSync(ROOT_CODES, codes.join('\n'));
+/** For a sign-in of the first platform admin in a browser. Each code works once. */
+export function rootRecoveryCode(): string {
+  const [code, ...left] = readFileSync(ROOT_CODES, 'utf8').split('\n');
+  if (!code) throw new Error('No recovery code is left');
+  saveRootCodes(left);
+  return code;
+}
 /** The first platform admin signs in once; all workers use that session. */
-export async function rootVisitor(): Promise<Visitor> {
-  const visitor = await Visitor.open('servicePortal');
+export async function rootVisitor(app: App = 'servicePortal'): Promise<Visitor> {
+  const visitor = await Visitor.open(app);
   const cookie = `__Host-msrp_staff=${readFileSync(ROOT_COOKIE, 'utf8')}`;
   const call = visitor.call.bind(visitor);
   visitor.call = (method, path, data, expected, headers) =>

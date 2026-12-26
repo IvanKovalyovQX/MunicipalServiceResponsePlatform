@@ -1,7 +1,13 @@
 import { fileURLToPath } from 'node:url';
-import { SERVICE_TOKEN_HEADER } from '@msrp/service-kit';
+import {
+  ASSERTION_HEADER,
+  SERVICE_TOKEN_HEADER,
+  signAssertion,
+  systemClock,
+} from '@msrp/service-kit';
 import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
+import { ago, keys, staffActor } from '../integration/admin-support.ts';
 import { Harness, NOW, TOKENS, type Instance } from '../integration/harness.ts';
 
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
@@ -48,6 +54,21 @@ async function withCategoryId(id: string): Promise<void> {
   }
 }
 
+/** The agreed category of the admin routes, in its own state each time. */
+const withAdminCategory =
+  (version: number, disabledAt: () => Date | null) => async (parameters: unknown) => {
+    await wasRead(NOW)();
+    const { id, department } = parameters as { id: string; department: string };
+    const texts = JSON.stringify({ uk: 'Категорія', en: 'Category' });
+    const at = disabledAt();
+    await h.rows('DELETE FROM category WHERE id = $1', [id]);
+    await h.rows(
+      `INSERT INTO category (id, city_id, code, position, department_id, name, examples, status,
+         version, disabled_at) VALUES ($1, $2, 'contract', 99, $3, $4, $4, $5, $6, $7)`,
+      [id, CITY, department, texts, at ? 'DISABLED' : 'ENABLED', version, at],
+    );
+  };
+
 test.each([
   ['api-gateway', TOKENS.gateway],
   ['identity-service', TOKENS.identity],
@@ -62,6 +83,11 @@ test.each([
     // The contract holds an example credential: the real one is set here.
     requestFilter: (req, _res, next) => {
       req.headers[SERVICE_TOKEN_HEADER] = token;
+      if (req.headers[ASSERTION_HEADER]) {
+        const actor = staffActor();
+        const signed = signAssertion(actor, 'catalog-service', keys.privateKey, systemClock);
+        req.headers[ASSERTION_HEADER] = signed;
+      }
       next();
     },
     stateHandlers: {
@@ -70,6 +96,10 @@ test.each([
         await wasRead(NOW)();
         await withCategoryId((parameters as { id: string }).id);
       },
+      'a category was added': withAdminCategory(1, () => null),
+      'a category was changed': withAdminCategory(2, () => null),
+      'a category was disabled long ago': withAdminCategory(1, () => ago(3_600_000)),
+      'a category was disabled just now': withAdminCategory(1, () => ago(0)),
       'the city does not exist': wasRead(NOW),
       'the catalog is not ready': wasRead(null),
     },

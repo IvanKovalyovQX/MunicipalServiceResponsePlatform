@@ -19,6 +19,7 @@ export type MediaFacts = Schemas['MediaFacts'];
 export type MediaFactsList = Schemas['MediaFactsList'];
 export type MediaLinks = Schemas['MediaLinks'];
 export type MediaLinksList = Schemas['MediaLinksList'];
+export type CategoryUse = Schemas['CategoryUse'];
 export type SubmissionRules = Schemas['SubmissionRules'];
 export type StaffNamesRequest = Schemas['StaffNamesRequest'];
 export type StaffNames = Schemas['StaffNames'];

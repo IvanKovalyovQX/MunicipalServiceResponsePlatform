@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP internal API
-  version: 0.6.0
+  version: 0.7.0
   description: Calls between services. api-gateway never routes these paths.
 security: [{ serviceToken: [] }]
 paths:
@@ -86,6 +86,18 @@ paths:
         '400': { description: The request is not valid }
         '401': { description: No valid service credential }
         '410': { description: 'No longer a recipient, or the result no longer stands: do not send' }
+        '503': { description: The database is not available }
+  /internal/categories/{id}/complaints:
+    get:
+      operationId: hasCategoryComplaints
+      summary: Whether any complaint has this category now, whatever its status. Called by catalog-service
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200':
+          description: Also for a category that nobody knows
+          content: { application/json: { schema: { $ref: '#/components/schemas/CategoryUse' } } }
+        '400': { description: The request is not valid }
+        '401': { description: No valid service credential }
         '503': { description: The database is not available }
   /internal/staff/names:
     post:
@@ -300,6 +312,12 @@ components:
       properties:
         uk: { type: string }
         en: { type: string }
+    CategoryUse:
+      type: object
+      additionalProperties: false
+      required: [hasComplaints]
+      properties:
+        hasComplaints: { type: boolean }
     SubmissionRules:
       type: object
       additionalProperties: false

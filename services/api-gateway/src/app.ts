@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
+import { CatalogAdminController } from './catalog-admin.controller.ts';
 import { CATALOG_OPTIONS, CatalogController, type CatalogOptions } from './catalog.controller.ts';
 import {
   COMPLAINT_OPTIONS,
@@ -39,6 +40,7 @@ export async function createGatewayApp(
         HealthController,
         ...(identity ? [IdentityController] : []),
         ...(catalog ? [CatalogController] : []),
+        ...(identity && catalog ? [CatalogAdminController] : []),
         ...(identity && media ? [MediaController] : []),
         ...(identity && complaints ? [ComplaintController] : []),
       ],

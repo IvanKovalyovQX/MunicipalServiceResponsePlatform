@@ -30,3 +30,10 @@ export function readTokens() {
   }
   return { gateway, identity, media, complaint };
 }
+
+/** For the admin routes. The credential is what complaint-service expects from this service. */
+export const readAdminSettings = () => ({
+  complaintUrl: requireEnv('COMPLAINT_SERVICE_URL'),
+  usageToken: requireEnv('COMPLAINT_CATALOG_TOKEN'),
+  assertionPublicKey: requireEnv('ASSERTION_PUBLIC_KEY'),
+});

@@ -19,6 +19,8 @@ export interface ButtonProps {
   readonly expanded?: boolean;
   /** In a dialog that opens: the focus starts here instead of at the title. */
   readonly firstFocus?: boolean;
+  /** For screen readers, when several buttons have one text. It begins with that text. */
+  readonly fullName?: string;
   /** Extra context for screen readers, for example whose row the button belongs to. */
   readonly describedBy?: string;
 }
@@ -32,6 +34,7 @@ export function Button({
   onClick,
   expanded,
   firstFocus,
+  fullName,
   describedBy,
 }: ButtonProps) {
   return (
@@ -41,6 +44,7 @@ export function Button({
       aria-disabled={pending || unavailable || undefined}
       aria-busy={pending || undefined}
       aria-expanded={expanded}
+      aria-label={fullName}
       aria-describedby={describedBy}
       data-first-focus={firstFocus || undefined}
       onClick={(event) => {

@@ -101,6 +101,7 @@ const TARGETS: Record<
 };
 /** The acceptance criterion that a refused cell proves. */
 function criterion(path: string, target: string, actor: Actor, verdict: unknown): string {
+  if (path.startsWith('/admin/')) return 'stage1-admin-categories AC-02 ';
   if (/moderation|reopen|followed/.test(path)) return 'stage1-moderation AC-40 ';
   if (path.startsWith('/staff/complaints')) return 'stage1-queue AC-02 AC-03 ';
   if (path.includes('complaint')) return 'stage1-complaints AC-36 ';

@@ -103,7 +103,7 @@ export function createIdentityStub() {
   const options: IdentityOptions = {
     upstream: { send, get: (request) => send({ ...request, method: 'GET' }) },
     serviceToken: 'contract',
-    allowedOrigins: ['http://localhost:5173', 'http://localhost:5174'],
+    allowedOrigins: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175'],
     trustedProxyHops: 0,
   };
   const setState = (name: string) => () => {

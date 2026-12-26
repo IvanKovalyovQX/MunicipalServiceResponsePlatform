@@ -1,0 +1,185 @@
+import { fileURLToPath } from 'node:url';
+import { MatchersV3, PactV3 } from '@pact-foundation/pact';
+import { expect, test } from 'vitest';
+import { AdminApi } from '../../src/api.ts';
+import { actAsBrowser } from './browser.ts';
+
+const { boolean, eachLike, integer, regex, string, uuid } = MatchersV3;
+const ORIGIN = 'http://localhost:5175';
+const SESSION = '__Host-msrp_staff=staff-session';
+const CHALLENGE = '__Host-msrp_staff_challenge=staff-challenge';
+const EMAIL = 'petro@example.test';
+const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
+const CATEGORY = '1e7f2f3e-52c5-4c0a-9d55-3f5a5b7a1c03';
+const DEPARTMENT = '96b15dda-cf1d-5368-86b8-0b2ae8e2912f';
+
+const browser = actAsBrowser(ORIGIN);
+const pact = new PactV3({
+  consumer: 'admin-panel',
+  provider: 'api-gateway',
+  dir: fileURLToPath(new URL('../../../../pacts', import.meta.url)),
+  logLevel: 'warn',
+});
+const json = { 'Content-Type': 'application/json' };
+const unsafe = { Origin: ORIGIN, 'x-msrp-csrf': '1' };
+const name = { uk: string('Назва'), en: string('Name') };
+const me = {
+  ...{ id: uuid(), name: string('Petro Koval'), email: string(EMAIL) },
+  role: regex('^(EXECUTOR|CONTROLLER|PORTAL_ADMIN|PLATFORM_ADMIN)$', 'PLATFORM_ADMIN'),
+  locale: regex('^(uk|en)$', 'uk'),
+  session: {
+    ...{ idleSeconds: integer(1800), endsInSeconds: integer(43_200) },
+    warningSeconds: integer(300),
+  },
+};
+const category = {
+  ...{ id: uuid(CATEGORY), name, examples: name, enabled: boolean(true) },
+  ...{ departmentId: uuid(DEPARTMENT), version: integer(1) },
+};
+const page = (item: object) => ({ items: eachLike(item), nextCursor: null });
+const content = {
+  name: { uk: 'Нова категорія', en: 'New category' },
+  examples: { uk: 'Приклад', en: 'Example' },
+  departmentId: DEPARTMENT,
+};
+
+interface Call {
+  readonly what: string;
+  readonly state: string;
+  readonly method: string;
+  readonly path: string;
+  readonly query?: Record<string, string>;
+  readonly cookie?: string;
+  readonly sent?: object;
+  readonly status: number;
+  readonly answer?: object;
+  readonly run: (api: AdminApi) => Promise<unknown>;
+  readonly result?: object;
+}
+const admin = 'an admin is signed in';
+const inCity = `/admin/cities/${CITY}`;
+const one = `/admin/categories/${CATEGORY}`;
+
+const calls: Call[] = [
+  {
+    ...{ what: 'the password', state: 'the staff member has 2FA', method: 'POST' },
+    ...{ path: '/staff/auth/login', sent: { email: EMAIL, password: 'Quiet-Meadow-2026' } },
+    ...{ status: 200, answer: { next: 'VERIFY' }, result: { next: 'VERIFY' } },
+    run: (api) => api.signIn(EMAIL, 'Quiet-Meadow-2026'),
+  },
+  {
+    ...{ what: 'the second step', state: 'the second step is open', method: 'POST' },
+    ...{ path: '/staff/auth/2fa', cookie: CHALLENGE, sent: { code: '123456' } },
+    ...{ status: 200, answer: me, result: { email: EMAIL } },
+    run: (api) => api.verifyTwoFactor({ code: '123456' }),
+  },
+  {
+    ...{ what: 'the person', state: 'the staff member is signed in', method: 'GET' },
+    ...{ path: '/staff/me', cookie: SESSION, status: 200, answer: me, result: { email: EMAIL } },
+    run: (api) => api.getMe(),
+  },
+  {
+    ...{ what: 'the language', state: 'the staff member is signed in', method: 'PATCH' },
+    ...{ path: '/staff/me', cookie: SESSION, sent: { locale: 'en' }, status: 200, answer: me },
+    run: (api) => api.saveLocale('en'),
+  },
+  {
+    ...{ what: 'signing out', state: 'the staff member is signed in', method: 'POST' },
+    ...{ path: '/staff/auth/logout', cookie: SESSION, status: 204 },
+    run: (api) => api.signOut(),
+  },
+  {
+    ...{ what: 'cities', state: 'a published city exists', method: 'GET', path: '/cities' },
+    ...{ status: 200, answer: page({ id: uuid(CITY), name }), result: [{ id: CITY }] },
+    run: (api) => api.listCities(),
+  },
+  {
+    ...{ what: 'categories', state: admin, method: 'GET', path: `${inCity}/categories` },
+    ...{ cookie: SESSION, status: 200, answer: page(category), result: [{ id: CATEGORY }] },
+    run: (api) => api.listCategories(CITY),
+  },
+  {
+    ...{ what: 'departments', state: admin, method: 'GET', path: `${inCity}/departments` },
+    ...{ cookie: SESSION, status: 200, result: [{ id: DEPARTMENT }] },
+    answer: page({ id: uuid(DEPARTMENT), name, enabled: boolean(true) }),
+    run: (api) => api.listDepartments(CITY),
+  },
+  {
+    ...{ what: 'adding', state: admin, method: 'POST', path: `${inCity}/categories` },
+    ...{ cookie: SESSION, sent: content, status: 201, answer: category, result: { version: 1 } },
+    run: (api) => api.addCategory(CITY, content),
+  },
+  {
+    ...{ what: 'changing', state: admin, method: 'PUT', path: one, cookie: SESSION },
+    ...{ sent: { ...content, version: 1, enabled: false }, status: 200, answer: category },
+    run: (api) => api.changeCategory(CATEGORY, { ...content, version: 1, enabled: false }),
+  },
+  {
+    ...{ what: 'deleting', state: admin, method: 'DELETE', path: one, cookie: SESSION },
+    ...{ query: { version: '3' }, status: 204 },
+    run: (api) => api.deleteCategory(CATEGORY, 3),
+  },
+];
+
+function expectRequest({ what, state, method, path, query, cookie, sent, status, answer }: Call) {
+  pact
+    .given(state)
+    .uponReceiving(`a request of the admin panel: ${what}`)
+    .withRequest({
+      ...{ method, path: `/api/v1${path}`, ...(query && { query }), ...(sent && { body: sent }) },
+      headers: {
+        ...(method !== 'GET' && unsafe),
+        ...(cookie && { Cookie: cookie }),
+        ...(sent && json),
+      },
+    })
+    .willRespondWith({
+      status,
+      ...(answer && {
+        headers: {
+          'Content-Type': status < 400 ? json['Content-Type'] : 'application/problem+json',
+        },
+        body: answer,
+      }),
+    });
+}
+
+test.each(calls)('stage1-admin-categories ADM-06 ADM-07: $what', async (call) => {
+  browser.cookie = call.cookie ?? '';
+  expectRequest(call);
+  await pact.executeTest(async ({ url }) => {
+    const answer = await call.run(new AdminApi(url));
+    if (call.result) expect(answer).toMatchObject(call.result);
+  });
+});
+
+const remove = (api: AdminApi) => api.deleteCategory(CATEGORY, 3);
+const REFUSALS = [
+  ['the name is used', 409, 'CONFLICT', 'name.en', 'REUSED'],
+  ['the category has changed', 409, 'VERSION_CONFLICT'],
+  ['the category was disabled just now', 409, 'CONFLICT', 'disabledAt', 'INVALID'],
+  ['the category has complaints', 409, 'CONFLICT', 'complaints', 'INVALID'],
+  ['complaints cannot be checked', 503, 'SERVICE_UNAVAILABLE'],
+] as const;
+test.each(REFUSALS)(
+  'stage1-admin-categories ADM-07: refused because %s',
+  async (why, status, code, field?: string, reason?: string) => {
+    browser.cookie = SESSION;
+    const isNew = field === 'name.en';
+    const errors = field ? [{ field, reason }] : [];
+    expectRequest({
+      ...{ what: `refused because ${why}`, state: `${admin} and ${why}`, cookie: SESSION },
+      ...(isNew
+        ? { method: 'POST', path: `${inCity}/categories`, sent: content }
+        : { method: 'DELETE', path: one, query: { version: '3' } }),
+      ...{ status, answer: { code, ...(field && { errors }) } },
+      run: remove,
+    });
+    await pact.executeTest(async ({ url }) => {
+      const api = new AdminApi(url);
+      await expect(isNew ? api.addCategory(CITY, content) : remove(api)).rejects.toMatchObject({
+        ...{ status, code, errors },
+      });
+    });
+  },
+);
