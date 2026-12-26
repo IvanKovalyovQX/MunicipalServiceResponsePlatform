@@ -10,6 +10,7 @@ import {
   fakeServer,
   labelOf,
   mine,
+  moment,
   never,
   page,
   Pages,
@@ -88,7 +89,7 @@ export const Everything: Story = {
       t('complaint.status.CLOSED'),
       t('complaint.submittedOn', { date: day('2026-12-21T12:00:00Z') }),
       t('complaint.resolvedOn', { date: day('2027-01-02T12:00:00Z') }),
-      t('queue.label.deadline', { date: day('2027-01-04T12:00:00Z') }),
+      t('queue.label.deadline', { date: moment('2027-01-03T22:30:00Z') }),
     ]) {
       await expect(state).toHaveTextContent(text);
     }

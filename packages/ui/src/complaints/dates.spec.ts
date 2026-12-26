@@ -20,6 +20,10 @@ test('stage1-complaints AC-73 NFR-01: dates are those of the city, not of the re
       const end = '2027-05-10T08:15:42Z';
       expect(formatTime(end, KYIV, 'en')).toBe('10 May 2027 at 11:15');
       expect(formatTime(end, KYIV, 'uk')).toBe('10 травня 2027 р. о 11:15');
+      // stage1-deadline AC-08 AC-10 SLA-03: deadlines.
+      expect(formatTime('2027-01-09T12:20:00Z', KYIV, 'uk')).toBe('9 січня 2027 р. о 14:20');
+      expect(formatTime('2027-01-09T12:20:00Z', KYIV, 'en')).toBe('9 January 2027 at 14:20');
+      expect(formatTime('2027-02-03T10:00:00Z', KYIV, 'en')).toBe('3 February 2027 at 12:00');
     }
   } finally {
     if (readerZone === undefined) delete process.env.TZ;

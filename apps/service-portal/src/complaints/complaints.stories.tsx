@@ -7,6 +7,7 @@ import {
   entries,
   entry,
   fakeServer,
+  moment,
   never,
   page,
   Pages,
@@ -59,7 +60,7 @@ export const SixtyEntries: Story = {
     // The dates of the city, where it is already the next day.
     for (const text of [
       t('complaint.submittedOn', { date: day('2026-12-21T12:00:00Z') }),
-      t('queue.label.deadline', { date: day('2027-01-04T12:00:00Z') }),
+      t('queue.label.deadline', { date: moment('2027-01-03T22:30:00Z') }),
     ]) {
       await expect(first).toHaveTextContent(text);
     }

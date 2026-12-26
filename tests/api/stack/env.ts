@@ -77,6 +77,7 @@ export function stackEnv() {
     COMPLAINT_RECOVERY_SECONDS: '1',
     COMPLAINT_RECOVERY_AFTER_SECONDS: '10',
     COMPLAINT_CITY_SYNC_SECONDS: '1',
+    COMPLAINT_OVERDUE_SECONDS: '1',
     NOTIFICATION_SERVICE_PORT: String(PORTS.notification),
     CITIZEN_WEB_URL: url('citizenWeb'),
     SERVICE_PORTAL_URL: url('servicePortal'),

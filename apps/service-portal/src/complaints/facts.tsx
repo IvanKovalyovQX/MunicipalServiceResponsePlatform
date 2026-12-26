@@ -1,6 +1,6 @@
 import type { StaffComplaint, StaffComplaintItem, StaffComplaintUnit } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { closingDates, Dates, fileName, formatDay, StatusBadge } from '@msrp/ui/complaints';
+import { closingDates, Dates, fileName, formatTime, StatusBadge } from '@msrp/ui/complaints';
 import { useUnitText } from '../unit-lines.tsx';
 import styles from './complaints.module.css';
 
@@ -12,7 +12,7 @@ type Facts = Pick<
 /** Status and priority in words, and the dates of the city. */
 export function StateLine({ facts }: { facts: Facts }) {
   const { t, i18n } = useTranslation();
-  const date = formatDay(facts.dueAt, facts.timeZone, toLocale(i18n.language));
+  const date = formatTime(facts.dueAt, facts.timeZone, toLocale(i18n.language));
   return (
     <>
       <span className={styles.row}>

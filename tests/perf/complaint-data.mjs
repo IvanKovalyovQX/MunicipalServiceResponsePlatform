@@ -33,10 +33,13 @@ const DAY = 86_400_000;
 const STAFF = randomUUID();
 const clockAt = (/** @type {number} */ time) => ({ now: () => new Date(time) });
 
-/** One complaint with its history, exactly as the domain decides it. */
+/**
+ * One complaint with its history, as the domain decides it. An active one has its deadline ahead,
+ * whatever its age, unless `isOverdue` is asked for.
+ */
 export function build(wish) {
   const { number, authorId, place, category, status, createdAt } = wish;
-  const { staffId = STAFF, unitId = randomUUID() } = wish;
+  const { staffId = STAFF, unitId = randomUUID(), isOverdue = false } = wish;
   const id = randomUUID();
   const report = { id: randomUUID(), ownerId: authorId, type: 'PHOTO', status: 'READY' };
   const files = [{ ...report, kind: 'REPORT', resolutionNo: null }];
@@ -70,7 +73,11 @@ export function build(wish) {
     act({ action: 'close', evidence: [evidence] }, 2);
     files.push({ ...evidence, kind: 'EVIDENCE', resolutionNo: 1 });
   }
-  return { complaint: steps.at(-1).complaint, log: steps.map((step) => step.log), files };
+  const { complaint } = steps.at(-1);
+  // Otherwise complaint-service would make most of them a priority while something is measured.
+  const isWaiting = !isOverdue && (status === 'OPEN' || status === 'IN_PROGRESS');
+  const dueAt = isWaiting ? new Date(Date.now() + 14 * DAY) : complaint.dueAt;
+  return { complaint: { ...complaint, dueAt }, log: steps.map((step) => step.log), files };
 }
 
 const insert = (client, table, columns, rows) =>

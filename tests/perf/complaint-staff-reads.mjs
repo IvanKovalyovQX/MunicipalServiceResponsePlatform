@@ -74,14 +74,14 @@ try {
       if (isUnrouted) unrouted++;
       if (isRare) rare++;
       const unit = isOwn ? own : otherUnits[index % otherUnits.length];
+      const isPriority = isActive && index % 100 === 0 && index / 100 < PRIORITY;
       const item = build({
-        ...{ number, status, staffId: isOwn ? executor.id : undefined },
+        ...{ number, status, isOverdue: isPriority, staffId: isOwn ? executor.id : undefined },
         ...{ authorId: authors[index % authors.length], unitId: isUnrouted ? null : unit.id },
         place: placeIn(isOwn ? districtId : unit.districtId),
         category: isOwn ? category : categories[index % categories.length],
         createdAt: isRare ? rareDay : Date.now() - 3 * DAY - (index % 700) * DAY - index,
       });
-      const isPriority = isActive && index % 100 === 0 && index / 100 < PRIORITY;
       return isPriority ? { ...item, complaint: { ...item.complaint, isPriority } } : item;
     });
     await save(complaints, built);

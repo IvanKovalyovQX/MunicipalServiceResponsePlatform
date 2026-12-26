@@ -13,16 +13,24 @@ function readSeconds(name: string, byDefault: number): number {
 /** Longer than a request lives, with its lease. A younger attempt may still be running. */
 const YOUNGEST_ABANDONED = 7;
 
+/** A complaint becomes a priority at most 15 minutes after its deadline (SLA-02). */
+const SLOWEST_OVERDUE = 600;
+
 /** Technical times. Deadlines and limits are settings of the city, in the catalog. */
 export function readTimes() {
   const recoveryAfterSeconds = readSeconds('COMPLAINT_RECOVERY_AFTER_SECONDS', 120);
   if (recoveryAfterSeconds < YOUNGEST_ABANDONED) {
     throw new Error(`COMPLAINT_RECOVERY_AFTER_SECONDS must be at least ${YOUNGEST_ABANDONED}`);
   }
+  const overdueSeconds = readSeconds('COMPLAINT_OVERDUE_SECONDS', 300);
+  if (overdueSeconds > SLOWEST_OVERDUE) {
+    throw new Error(`COMPLAINT_OVERDUE_SECONDS must be at most ${SLOWEST_OVERDUE}`);
+  }
   return {
     recoverySeconds: readSeconds('COMPLAINT_RECOVERY_SECONDS', 30),
     recoveryAfterSeconds,
     citySyncSeconds: readSeconds('COMPLAINT_CITY_SYNC_SECONDS', 60),
+    overdueSeconds,
   };
 }
 

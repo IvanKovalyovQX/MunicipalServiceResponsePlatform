@@ -423,7 +423,7 @@ describe('reopening', () => {
   });
 });
 
-describe('SLA-02: priority', () => {
+describe('stage1-deadline AC-01 AC-04 SLA-02: priority', () => {
   const { dueAt } = complaint('OPEN');
 
   test('starts exactly at the deadline', () => {
@@ -433,9 +433,15 @@ describe('SLA-02: priority', () => {
       expect(change?.complaint).toMatchObject({
         isPriority: true,
         status: 'IN_PROGRESS',
-        version: 4,
+        // stage1-deadline D-01: nobody's next action is refused because of the deadline.
+        version: 3,
       });
-      expect(change?.log).toMatchObject({ action: 'overdue', actor: SYSTEM });
+      // Everything else stays, and the entry can never be taken for a repeated action.
+      expect(change?.complaint).toEqual(complaint('IN_PROGRESS', { isPriority: true }));
+      expect(change?.log).toEqual({
+        ...{ complaintId: change?.complaint.id, action: 'overdue', actor: SYSTEM, payload: {} },
+        ...{ fromStatus: 'IN_PROGRESS', toStatus: 'IN_PROGRESS', createdAt: now },
+      });
     }
   });
 

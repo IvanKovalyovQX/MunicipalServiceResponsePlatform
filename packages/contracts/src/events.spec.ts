@@ -26,6 +26,7 @@ const created = { complaintId: ID, cityId: ID, districtId: ID, categoryId: ID, u
 const place = { ...created, version: 2 };
 const TIME = '2026-12-24T11:00:00.000Z';
 const closed = { ...place, resolutionNo: 1, slaStartedAt: TIME, dueAt: TIME, closedAt: TIME };
+const overdue = { ...place, version: 1, slaStartedAt: TIME, dueAt: TIME };
 const access = {
   ...{ staffId: ID, revision: 2, active: true, role: 'EXECUTOR', cityId: ID, unitIds: [ID] },
 };
@@ -53,6 +54,8 @@ test.each([
   event('complaint.rejected.v1', { ...place, reasonCode: 'SPAM' }),
   event('complaint.closed.v1', closed),
   event('complaint.reopened.v1', closed),
+  event('complaint.overdue.v1', overdue),
+  event('complaint.overdue.v1', { ...overdue, unitId: null }),
 ])('accepts $type', (value) => {
   expect(parseEvent(value)).toEqual(value);
 });
@@ -96,6 +99,16 @@ test.each([
     event('complaint.closed.v1', { ...closed, resolutionNo: 2 ** 31 }),
   ],
   ['who reopened', event('complaint.reopened.v1', { ...closed, citizenId: ID })],
+  [
+    'the number of a resolution when a deadline passes',
+    event('complaint.overdue.v1', { ...overdue, resolutionNo: 1 }),
+  ],
+  ['who is late', event('complaint.overdue.v1', { ...overdue, assigneeId: ID })],
+  ['the text of a late complaint', event('complaint.overdue.v1', { ...overdue, description: 'x' })],
+  [
+    'a late complaint without its deadline',
+    event('complaint.overdue.v1', { ...overdue, dueAt: undefined }),
+  ],
   ['text', 'a@example.test'],
   ['null', null],
 ])('AC-NFR-13: refuses %s without repeating the value', (_name, value) => {

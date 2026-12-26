@@ -61,6 +61,8 @@ export interface EventData {
     slaStartedAt: string;
     dueAt: string;
   };
+  /** Its `version` is that of the change before it: becoming a priority does not raise it. */
+  'complaint.overdue.v1': ComplaintPlace & { slaStartedAt: string; dueAt: string };
 }
 export type EventType = keyof EventData;
 
@@ -160,6 +162,7 @@ export const eventDataSchemas: Record<EventType, object> = {
   'complaint.reopened.v1': object({
     ...{ ...place, resolutionNo: count, closedAt: time, slaStartedAt: time, dueAt: time },
   }),
+  'complaint.overdue.v1': object({ ...place, slaStartedAt: time, dueAt: time }),
 };
 export const EVENT_TYPES = Object.keys(eventDataSchemas) as EventType[];
 

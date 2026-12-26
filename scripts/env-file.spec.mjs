@@ -115,6 +115,8 @@ test('stage1-complaints AC-56: an older installation gets everything complaint-s
   assert.equal(values.get('COMPLAINT_RECOVERY_SECONDS'), '30');
   assert.equal(values.get('COMPLAINT_RECOVERY_AFTER_SECONDS'), '120');
   assert.equal(values.get('COMPLAINT_CITY_SYNC_SECONDS'), '60');
+  // stage1-deadline 5.3
+  assert.equal(values.get('COMPLAINT_OVERDUE_SECONDS'), '300');
   // Only for tests: a service that could change its own time must not be configured by default.
   assert.equal(values.has('COMPLAINT_TEST_CLOCK_PORT'), false);
   const tokens = ['CATALOG_COMPLAINT_TOKEN', 'COMPLAINT_GATEWAY_TOKEN', 'MEDIA_COMPLAINT_TOKEN'];

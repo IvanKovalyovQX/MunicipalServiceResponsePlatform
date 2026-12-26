@@ -4,14 +4,30 @@ import { readTimes, readTokens } from './settings.ts';
 afterEach(() => vi.unstubAllEnvs());
 
 test('spec 5.6: the times have the agreed defaults', () => {
-  for (const name of ['RECOVERY_SECONDS', 'RECOVERY_AFTER_SECONDS', 'CITY_SYNC_SECONDS']) {
+  for (const name of [
+    ...['RECOVERY_SECONDS', 'RECOVERY_AFTER_SECONDS', 'CITY_SYNC_SECONDS', 'OVERDUE_SECONDS'],
+  ]) {
     vi.stubEnv(`COMPLAINT_${name}`, '');
   }
   expect(readTimes()).toEqual({
     recoverySeconds: 30,
     recoveryAfterSeconds: 120,
     citySyncSeconds: 60,
+    overdueSeconds: 300,
   });
+});
+
+test('stage1-deadline AC-NFR-01 SLA-02: overdue complaints cannot be set to wait too long', () => {
+  vi.stubEnv('COMPLAINT_OVERDUE_SECONDS', undefined);
+  expect(readTimes().overdueSeconds).toBe(300);
+  vi.stubEnv('COMPLAINT_OVERDUE_SECONDS', '600');
+  expect(readTimes().overdueSeconds).toBe(600);
+  vi.stubEnv('COMPLAINT_OVERDUE_SECONDS', '601');
+  expect(() => readTimes()).toThrow('COMPLAINT_OVERDUE_SECONDS must be at most 600');
+  for (const value of ['0', '-1', '1.5', 'soon']) {
+    vi.stubEnv('COMPLAINT_OVERDUE_SECONDS', value);
+    expect(() => readTimes(), value).toThrow('COMPLAINT_OVERDUE_SECONDS must be a whole number');
+  }
 });
 
 test('CMP-09: recovery cannot be set to take an attempt that may still be running', () => {

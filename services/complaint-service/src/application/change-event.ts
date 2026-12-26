@@ -41,6 +41,11 @@ export function toChangeEvent({ complaint, log }: Change): Pick<DomainEvent, 'ty
       };
       return { type: 'complaint.reopened.v1', data: { ...place, resolutionNo, ...times } };
     }
+    case 'overdue': {
+      const { slaStartedAt, dueAt } = complaint;
+      const times = { slaStartedAt: slaStartedAt.toISOString(), dueAt: dueAt.toISOString() };
+      return { type: 'complaint.overdue.v1', data: { ...place, ...times } };
+    }
   }
   throw new Error(`No event for ${log.action}`);
 }

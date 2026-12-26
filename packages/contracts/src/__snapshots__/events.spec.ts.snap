@@ -114,6 +114,58 @@ exports[`event schemas are unchanged 1`] = `
     ],
     "type": "object",
   },
+  "complaint.overdue.v1": {
+    "additionalProperties": false,
+    "properties": {
+      "categoryId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "cityId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "complaintId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "districtId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "dueAt": {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z$",
+        "type": "string",
+      },
+      "slaStartedAt": {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z$",
+        "type": "string",
+      },
+      "unitId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": [
+          "string",
+          "null",
+        ],
+      },
+      "version": {
+        "maximum": 2147483647,
+        "minimum": 1,
+        "type": "integer",
+      },
+    },
+    "required": [
+      "complaintId",
+      "cityId",
+      "districtId",
+      "categoryId",
+      "unitId",
+      "version",
+      "slaStartedAt",
+      "dueAt",
+    ],
+    "type": "object",
+  },
   "complaint.rejected.v1": {
     "additionalProperties": false,
     "properties": {

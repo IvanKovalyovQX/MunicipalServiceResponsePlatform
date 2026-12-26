@@ -21,6 +21,7 @@ const toEnvironment = (settings: Settings) => ({
   COMPLAINT_RECOVERY_SECONDS: String(settings.recoverySeconds),
   COMPLAINT_RECOVERY_AFTER_SECONDS: String(settings.recoveryAfterSeconds),
   COMPLAINT_CITY_SYNC_SECONDS: String(settings.citySyncSeconds),
+  COMPLAINT_OVERDUE_SECONDS: String(settings.overdueSeconds),
 });
 
 /** The real program in a process of its own, which a test can kill. */

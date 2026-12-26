@@ -189,7 +189,7 @@ It stores no address, link or text of an email. Account emails (`delivery`) and 
 - `erased_citizen`: id_hash, erased_at. Hashes of accounts deleted in the last 10 minutes
 - `outbox`, `processed_event`
 
-`object_snapshot` stores the object's type, title, detail and district name at the time of submission. The category name and the city's time zone are copied as well. `unit_id` is empty if no route is configured. `version` is used for optimistic locking.
+`object_snapshot` stores the object's type, title, detail and district name at the time of submission. The category name and the city's time zone are copied as well. `unit_id` is empty if no route is configured. `version` is used for optimistic locking. Every action of staff on the complaint and its reopening raise it. Becoming a priority does not, so the deadline never refuses the next action of a person. A moderation decision raises `moderation_version` instead.
 
 ### media-service
 - `media`: id, owner_type (`RESIDENT`, `STAFF`), owner_id?, city_id, kind (`PHOTO`, `VIDEO`), status (`UPLOADING`, `PROCESSING`, `READY`, `FAILED`), reason?, size, limit_bytes, checksum?, original_key?, file_key?, preview_key?, complaint_id?, purpose?, resolution_no?, attempts, lease_token?, lease_until?, next_attempt_at?, last_claimed_at?, created_at, upload_expires_at, expires_at?, completed_at?, finished_at?, deleted_at?
@@ -390,7 +390,7 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 
 `staff.access-changed.v1` holds `staffId`, `revision`, `active`, `role`, `cityId` (or null) and `unitIds`. `complaint-service` reads it from its own queue `complaint.staff`. `complaint.taken.v1` and `complaint.released.v1` hold `complaintId`, `cityId`, `districtId`, `categoryId`, `unitId` (or null) and `version`; `complaint.transferred.v1` the same; `complaint.rejected.v1` also `reasonCode`; `complaint.closed.v1` also `resolutionNo`, `slaStartedAt`, `dueAt` and `closedAt`.
 
-`complaint.reopened.v1` holds `complaintId`, `cityId`, `districtId`, `categoryId`, `unitId`, `version`, `resolutionNo`, `closedAt` (of the closing that was undone), `slaStartedAt` and `dueAt`. Moderation publishes no event.
+`complaint.reopened.v1` holds `complaintId`, `cityId`, `districtId`, `categoryId`, `unitId`, `version`, `resolutionNo`, `closedAt` (of the closing that was undone), `slaStartedAt` and `dueAt`. `complaint.overdue.v1` holds `complaintId`, `cityId`, `districtId`, `categoryId`, `unitId`, `version`, `slaStartedAt` and `dueAt`. Its `version` is the one of the change before it, so repeats are recognised by `eventId` only. No queue takes it until the analytics service exists. Moderation publishes no event.
 
 `notification-service` has three queues: `notification.events` for account emails, `notification.complaints` for `complaint.created.v1`, `complaint.closed.v1` and `complaint.rejected.v1`, and `notification.accounts` for `citizen.deleted.v1`. An event about a complaint names no resident. `notification-service` asks `complaint-service` who is to be told, and before every attempt asks again what this person may read; 410 means that the email must not be sent. It then asks `identity-service` for the address and language. A deletion cancels what still waits for the resident.
 
@@ -401,9 +401,12 @@ A temporary failure never sends a message to the dead-letter queue: `notificatio
 ## 10. Resolution deadline
 
 - `due_at` is calculated on submission and reopening and stored in UTC.
-- Every 5 minutes, a job finds active complaints with `due_at <= now()` and `is_priority = false`, sets the priority and publishes `complaint.overdue.v1`.
-- The job is safe to run in several instances: `FOR UPDATE SKIP LOCKED`.
-- Time comes from a `Clock` interface so that tests can control it.
+- Every 5 minutes, and at the start of `complaint-service`, a job finds active complaints with `due_at <= now` and `is_priority = false`, sets the priority, adds a history entry and publishes `complaint.overdue.v1`. The domain decides about each one.
+- `COMPLAINT_OVERDUE_SECONDS` is the time between two runs: 300 by default. The service does not start with more than 600, because a complaint must be marked within 15 minutes.
+- One transaction marks at most 100 complaints, and a run goes on until none is left. One that fails is rolled back alone, logged and tried again by the next run.
+- The job is safe to run in several instances and never waits for a person who works on a complaint: `FOR UPDATE SKIP LOCKED`. A row that is locked waits for the next run.
+- The partial index `complaint_overdue` holds only active complaints without priority.
+- Time comes from a `Clock` interface so that tests can control it, also in the query of the job.
 
 ## 11. Security
 

@@ -111,6 +111,7 @@ A separate parameterised suite covers every role × every protected endpoint × 
 - Each test creates its own data through the API or factories and does not depend on run order.
 - Asynchronous results are awaited with `expect.poll` and a timeout, without fixed pauses.
 - Time is shifted with a test clock. This mechanism is not included in the production build.
+- The API tests share one clock of `complaint-service`, so none of them moves it past a deadline: every active complaint would become a priority for good. API-08 moves `due_at` of its own complaint in the database, and the job of the stack runs every second.
 - Responses are validated against OpenAPI.
 
 ## 5. Storybook

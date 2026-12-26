@@ -34,7 +34,7 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 |---|---|---|---|
 | 6b | Moderation, reopening, small resident items | PRV-03, PRV-04, PRV-06, PRV-07, LIF-09, CMP-05, CMP-06, CMP-10 | done |
 | 7a | Emails: received, closed with a link to the evidence, rejected, access decision | NOT-01, NOT-02, NOT-03, NOT-05, NOT-06, NOT-07, NOT-08 | done |
-| 7b | 14-day deadline: overdue complaints become a priority; reopening restarts it | SLA-01, SLA-02, SLA-03, SLA-04 | todo |
+| 7b | 14-day deadline: overdue complaints become a priority; reopening restarts it | SLA-01, SLA-02, SLA-03, SLA-04 | done |
 | 8a | Admin manages categories, departments and routes | ADM-06, ADM-07 | todo |
 | 8b | Admin changes the deadline and limits; blocks a staff member | ADM-08 (all except email templates), SLA-05, STF-06 | todo |
 | 8c | Help section for the portal and admin panel | DOC-01, DOC-02, DOC-03, DOC-04, DOC-05 | todo |
@@ -45,6 +45,8 @@ If the approved acceptance criteria of 6b differ from this table, the approved c
 6b was accepted on 2026-12-25 (commit `475f306`) with the open checks listed in `reviews/human-review.stage1-moderation.md`. Its approved criteria do not cite CMP-05, CMP-10 or PRV-03: the first two were accepted in step 5 (AC-26 to AC-28, AC-39, AC-69), PRV-03 in step 6a (AC-11).
 
 7a was accepted on 2026-12-26. Open remarks: `reviews/backlog.stage1-emails.md`.
+
+7b was accepted on 2026-12-26. Open remarks: `reviews/backlog.stage1-deadline.md`.
 
 ## Gaps found in accepted steps
 

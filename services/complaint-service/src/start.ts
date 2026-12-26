@@ -11,6 +11,7 @@ import { createComplaintApp } from './app.ts';
 import { syncCities } from './application/city-sync.ts';
 import { ComplaintReads } from './application/complaint-reads.ts';
 import { EmailReads } from './application/email-reads.ts';
+import { markOverdueComplaints } from './application/mark-overdue.ts';
 import { Moderation } from './application/moderation.ts';
 import {
   receiveAccountEvent,
@@ -33,6 +34,7 @@ import { outboxStore } from './infrastructure/outbox.ts';
 import { PostgresComplaintStore } from './infrastructure/postgres-complaint-store.ts';
 import { PostgresEmailStore } from './infrastructure/postgres-email-store.ts';
 import { PostgresModerationStore } from './infrastructure/postgres-moderation.ts';
+import { overdueStore } from './infrastructure/postgres-overdue.ts';
 import { PostgresReopeningStore } from './infrastructure/postgres-reopening.ts';
 import { PostgresStaffActionStore } from './infrastructure/postgres-staff-actions.ts';
 import { PostgresStaffReadStore } from './infrastructure/postgres-staff-reads.ts';
@@ -97,12 +99,15 @@ export async function buildComplaintService(settings: Settings, clock: Clock) {
       releaseSpentEvidence(staffActionStore, media, settings.recoveryAfterSeconds),
     recover: () => runRecovery(submissionStore, media, settings.recoveryAfterSeconds),
     syncCities: () => syncCities(geo, store),
+    markOverdue: (stopping?: AbortSignal) =>
+      markOverdueComplaints(overdueStore(pool, clock), stopping),
   };
 }
 
 export async function startComplaintService(settings: Settings, clock: Clock) {
   const service = await buildComplaintService(settings, clock);
-  const { app, pool, relay, consumers, recover, releaseEvidence, syncCities } = service;
+  const { app, pool, relay, consumers, recover, releaseEvidence, syncCities, markOverdue } =
+    service;
   try {
     await app.listen(settings.port);
   } catch (error) {
@@ -113,13 +118,16 @@ export async function startComplaintService(settings: Settings, clock: Clock) {
   background.every(settings.citySyncSeconds, 'reading cities', syncCities);
   background.every(settings.recoverySeconds, 'recovery', recover);
   background.every(settings.recoverySeconds, 'releasing evidence', releaseEvidence);
+  background.every(settings.overdueSeconds, 'marking overdue complaints', markOverdue);
   relay.start();
   for (const consumer of consumers) consumer.start();
 
   const stop = async () => {
+    // First, so that no further batch starts while the last requests are answered.
+    const backgroundStopped = background.stop();
     await app.close();
     await Promise.all([
-      background.stop(),
+      backgroundStopped,
       relay.stop(),
       ...consumers.map((consumer) => consumer.stop()),
     ]);

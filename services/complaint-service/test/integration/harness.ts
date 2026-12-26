@@ -152,6 +152,8 @@ export class Harness {
       notificationToken: NOTIFICATION_TOKEN,
       assertionPublicKey: media.settings.assertionPublicKey,
       ...{ recoverySeconds: 1, recoveryAfterSeconds: 10, citySyncSeconds: 1 },
+      // So long that only the run at the start happens, unless a test asks for more.
+      overdueSeconds: 600,
     };
     const h = new Harness(settings, pool, media, mediaService);
     await h.geo.start();

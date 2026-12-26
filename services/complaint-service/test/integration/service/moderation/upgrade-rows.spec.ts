@@ -38,10 +38,10 @@ test('AC-41 DOC-05 DF-10: complaints of the previous version keep everything, an
     h.rows<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY id`);
 
   // The database as the previous version left it.
-  await h.rows('DROP INDEX complaint_moderation');
+  await h.rows('DROP INDEX complaint_moderation, complaint_overdue');
   await h.rows('ALTER TABLE complaint DROP COLUMN moderation_version, DROP COLUMN reopen_until');
   await h.rows(`DELETE FROM drizzle.__drizzle_migrations
-    WHERE created_at = (SELECT max(created_at) FROM drizzle.__drizzle_migrations)`);
+    WHERE created_at >= 1798207200000`);
   const [old, log] = [await rowsOf('complaint'), await rowsOf('complaint_log')];
 
   await migrateComplaintDatabase(h.settings.databaseUrl);

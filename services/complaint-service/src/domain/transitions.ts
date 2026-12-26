@@ -314,7 +314,8 @@ export function markOverdue(complaint: Complaint, clock: Clock): Change | null {
   const now = clock.now();
   if (complaint.isPriority || !isOverdue(complaint, now)) return null;
   return {
-    complaint: { ...complaint, isPriority: true, version: complaint.version + 1 },
+    // The version stays: it must not refuse the next action of a person (stage1-deadline D-01).
+    complaint: { ...complaint, isPriority: true },
     log: {
       complaintId: complaint.id,
       actor: { type: 'SYSTEM' },
