@@ -294,7 +294,7 @@ Steps:
 ### 5.6. Migrations, upgrade, rollback
 
 - `CAT/drizzle/0001_category_admin.sql` (journal `when` later than 1798149600000): `category.version integer NOT NULL DEFAULT 1`, `category.disabled_at timestamptz`, table `catalog_audit_log` with its trigger.
-- `CS/drizzle/0004_category_index.sql` (`when` later than 1798210800000): `CREATE INDEX complaint_category ON complaint (category_id)`. The build blocks writes to `complaint` while it runs, as earlier index migrations.
+- `CS/drizzle/0004_category.sql` (`when` later than 1798210800000): `CREATE INDEX complaint_category ON complaint (category_id)`. The build blocks writes to `complaint` while it runs, as earlier index migrations.
 - **Upgrade order:** run `pnpm infra:up` (adds the variables), migrate, start `complaint-service`, `catalog-service`, `api-gateway`, then the panel. A new `CAT` beside an old `CS` answers 503 to a deletion and nothing is lost.
 - **Rollback:** deploy the previous versions and stop serving the panel; no database change. The old synchronisation inserts categories with the column defaults. Added categories and changed routes stay and work; deleted ones stay deleted; nobody can change the catalog.
 

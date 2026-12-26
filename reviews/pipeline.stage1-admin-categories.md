@@ -1,9 +1,9 @@
 # Pipeline: stage1-admin-categories (Stage 1, slice 8a-1)
 
 ## Current state
-Stage: S9 · accepted by the human · review 1/3 · acceptance 2/3
+Stage: closed · accepted by the human · review 1/3 · acceptance 2/3
 Open blocking: none
-Next action: `ba-spec-update` (running), then `guard.mjs close`. No commit has been asked for; 8a-2 needs the human's go-ahead
+Next action: none. 8a-2 needs the human's go-ahead
 Waiting for human: no
 
 ## Tier
@@ -51,3 +51,4 @@ ADM-06 for categories, ADM-07, and the first version of `admin-panel` (sign-in o
 - **Regression on the final code (2026-12-26):** lint, type check, unit, build, stories 439, contract 258, integration 920, API 1016, E2E 18: all passed at the first attempt, except lint, which first complained about page snapshots of the testers' browser in the ignored `.playwright-mcp/` (moved out). No refused database connection. Criteria intact.
 - **S8:** stopped for the human. Nothing committed.
 - **SIGN-OFF (2026-12-26):** the human accepted the slice as it is. **S9:** traceability, "As built", SLICES; `ba-spec-update` started.
+- **S9 result (2026-12-26):** `PROJECT-SPECIFICATION.md` describes the slice; the file name of the migration in spec 5.6 corrected. Committed locally at the human's request (`015d215`), not pushed. Run closed.

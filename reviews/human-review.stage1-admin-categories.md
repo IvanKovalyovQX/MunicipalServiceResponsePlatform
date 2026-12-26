@@ -1,6 +1,6 @@
 # Human review: stage1-admin-categories (slice 8a-1)
 
-**ACCEPTED by the human on 2026-12-26**, as it is: B-11 and B-09 stay in the backlog. Not committed.
+**ACCEPTED by the human on 2026-12-26**, as it is: B-11 and B-09 stay in the backlog. Committed locally as `015d215`, not pushed.
 
 ## What was built
 A new application, the admin panel (`http://localhost:5175`). A platform admin signs in, chooses a city and manages its categories: add, edit, disable, enable, delete. Complaints keep the name and unit they have. A category is deleted only when it is disabled for at least 10 seconds and has no complaints. Every change goes into an audit log that cannot be edited.
