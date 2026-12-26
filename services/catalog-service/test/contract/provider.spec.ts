@@ -138,6 +138,22 @@ async function withFirstSettings(): Promise<void> {
     [CITY],
   );
 }
+/** The agreed reason of the admin routes, enabled, in its own state each time. */
+const withAdminReason =
+  (version: number, isOnlyEnabled = false) =>
+  async (parameters: unknown) => {
+    await wasRead(NOW)();
+    const { id } = parameters as { id: string };
+    await h.rows(`DELETE FROM rejection_reason WHERE id = $1 OR code LIKE 'ADDED%'`, [id]);
+    await h.rows('UPDATE rejection_reason SET status = $1', [
+      isOnlyEnabled ? 'DISABLED' : 'ENABLED',
+    ]);
+    await h.rows(
+      `INSERT INTO rejection_reason (id, city_id, code, position, name, status, version)
+       VALUES ($1, $2, 'CONTRACT', 99, $3, 'ENABLED', $4)`,
+      [id, CITY, JSON.stringify({ uk: 'Причина', en: 'Contract reason' }), version],
+    );
+  };
 /** Those that earlier interactions added have none. */
 async function withoutAddedCategories(): Promise<void> {
   await wasRead(NOW)();
@@ -184,6 +200,9 @@ test.each([
       'a category has a route': withAdminRoute,
       'every category has its routes': withoutAddedCategories,
       'the city has its first settings': withFirstSettings,
+      'a reason was added': withAdminReason(1),
+      'a reason was changed': withAdminReason(2),
+      'a reason is the only enabled one': withAdminReason(1, true),
       'the city does not exist': wasRead(NOW),
       'the catalog is not ready': wasRead(null),
     },

@@ -106,6 +106,12 @@ const initial = {
 const HAS_SETTINGS = 'the city has its first settings';
 const settings = { state: HAS_SETTINGS, path: `${inCity}/settings` };
 
+const OWN_REASON = '7a3c1f0e-5d2b-4e6a-9c18-2b4d6f8a0c05';
+const oneReason = `/admin/rejection-reasons/${OWN_REASON}`;
+const adminReason = { id: uuid(), name: text, enabled: boolean(true), version: integer(1) };
+const newReason = { name: { uk: 'Нова причина', en: 'New reason' } };
+const reasonChange = { ...newReason, version: 1, enabled: true };
+
 interface AdminCase {
   readonly what: string;
   readonly state?: string;
@@ -242,15 +248,53 @@ const cases: AdminCase[] = [
     path: `/admin/cities/${CATEGORY}/settings`,
     answer: { code: 'NOT_FOUND' },
   },
+  {
+    ...{ what: 'rejection reasons for an admin', method: 'GET', status: 200 },
+    ...{ path: `${inCity}/rejection-reasons`, answer: page(adminReason) },
+  },
+  {
+    ...{ what: 'a new rejection reason', state: 'a reason was added', method: 'POST' },
+    ...{ path: `${inCity}/rejection-reasons`, sent: newReason, status: 201, answer: adminReason },
+  },
+  {
+    ...{ what: 'a used name of a reason', state: 'a reason was added', method: 'POST' },
+    ...{ path: `${inCity}/rejection-reasons`, status: 409 },
+    sent: { name: { uk: 'Інша причина', en: 'Contract reason' } },
+    answer: wrong('CONFLICT', 'name.en', 'REUSED'),
+  },
+  {
+    ...{ what: 'a change of a reason', state: 'a reason was added', method: 'PUT' },
+    ...{ path: oneReason, sent: reasonChange, status: 200 },
+    answer: { ...adminReason, id: OWN_REASON },
+  },
+  {
+    ...{ what: 'a short name of a reason', state: 'a reason was added', method: 'PUT' },
+    ...{ path: oneReason, sent: { ...reasonChange, name: { uk: 'Нова', en: 'N' } }, status: 400 },
+    answer: wrong('VALIDATION_FAILED', 'name.en', 'TOO_SHORT'),
+  },
+  {
+    ...{ what: 'an old version of a reason', state: 'a reason was changed', method: 'PUT' },
+    ...{ path: oneReason, sent: reasonChange, status: 409, answer: { code: 'VERSION_CONFLICT' } },
+  },
+  {
+    ...{ what: 'disabling the last enabled reason', state: 'a reason is the only enabled one' },
+    ...{ method: 'PUT', path: oneReason, sent: { ...reasonChange, enabled: false }, status: 409 },
+    answer: wrong('CONFLICT', 'enabled', 'INVALID'),
+  },
+  {
+    ...{ what: 'an unknown reason', method: 'PUT', path: `/admin/rejection-reasons/${CATEGORY}` },
+    ...{ sent: reasonChange, status: 404, answer: { code: 'NOT_FOUND' } },
+  },
 ];
 function parametersOf(state: string): Record<string, string> {
   if (/ department$|^a department /.test(state)) return { id: OWN_DEPARTMENT };
+  if (state.startsWith('a reason ')) return { id: OWN_REASON };
   const category = { id: CATEGORY, department: DEPARTMENT };
   if (state !== HAS_ROUTE) return category;
   return { ...category, routedTo: OWN_DEPARTMENT, unit: OWN_UNIT, district: DISTRICT };
 }
 test.each(cases)(
-  'stage1-admin-categories stage1-admin-departments stage1-admin-routes stage1-admin-settings ADM-06 ADM-07 ADM-08: $what',
+  'stage1-admin-categories stage1-admin-departments stage1-admin-routes stage1-admin-settings stage1-admin-reasons ADM-06 ADM-07 ADM-08: $what',
   async (known) => {
     const { what, state = ready, method, path, query = '', sent, status, answer } = known;
     const full = `/api/v1${path}`;

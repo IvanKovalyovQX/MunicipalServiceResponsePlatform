@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.11.0
+  version: 0.12.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -259,6 +259,52 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities/{cityId}/rejection-reasons:
+    get:
+      operationId: listAdminRejectionReasons
+      summary: Rejection reasons of a city, disabled ones too, in their order. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of reasons
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRejectionReasonPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: addRejectionReason
+      summary: Add a rejection reason, enabled and last in the list
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddRejectionReason' }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRejectionReason' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /admin/categories/{id}/routing-rules/{districtId}:
     put:
       operationId: changeRoutingRule
@@ -326,6 +372,32 @@ paths:
         - $ref: '#/components/parameters/Csrf'
       responses:
         '204': { description: Deleted }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/rejection-reasons/{id}:
+    put:
+      operationId: changeRejectionReason
+      summary: Rename, disable or enable a rejection reason. One of the city always stays enabled
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeRejectionReason' }
+      responses:
+        '200':
+          description: Saved, also when nothing was different
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRejectionReason' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -2254,6 +2326,37 @@ components:
       properties:
         version: { description: The version that the admin saw, type: integer, minimum: 1 }
         name: { $ref: '#/components/schemas/LocalizedText' }
+    AdminRejectionReason:
+      type: object
+      additionalProperties: false
+      required: [id, name, enabled, version]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        enabled: { description: Staff can choose it, type: boolean }
+        version: { type: integer, minimum: 1 }
+    AdminRejectionReasonPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminRejectionReason' } }
+        nextCursor: { type: [string, 'null'] }
+    AddRejectionReason:
+      description: The name is cleaned and checked as that of a category
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/LocalizedText' }
+    ChangeRejectionReason:
+      type: object
+      additionalProperties: false
+      required: [version, name, enabled]
+      properties:
+        version: { description: The version that the admin saw, type: integer, minimum: 1 }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        enabled: { type: boolean }
     AddCategory:
       description: Texts are trimmed, and runs of white space become one space, before they are checked
       type: object

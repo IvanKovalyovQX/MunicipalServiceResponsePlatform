@@ -148,4 +148,29 @@ export const enAdmin: typeof ukAdmin = {
     changed:
       'The settings have changed in the meantime. Nothing was saved this time. Check the current values.',
   },
+  reasons: {
+    link: 'Rejection reasons',
+    title: 'Rejection reasons: {{city}}',
+    seen: 'Residents see the name of a reason on the complaint page and in emails. Do not put internal information in it.',
+    solved:
+      'A solved problem is closed with evidence, not rejected. So do not add reasons such as "Fixed".',
+    newName:
+      'Rename a reason only to correct its wording. If the meaning changes, add a new reason and disable this one. The new name applies to rejections made after saving, also when an executor already has the form open. Complaints rejected earlier and their emails keep the old name.',
+    add: 'Add reason',
+    none: 'This city has no rejection reasons.',
+    newTitle: 'New rejection reason',
+    editTitle: 'Edit rejection reason',
+    reused: 'A reason with this name already exists. If it is disabled, enable it.',
+    disableTitle: 'Disable the reason?',
+    disableText:
+      '{{name}}: this reason can no longer be chosen for a rejection. Complaints already rejected keep it.',
+    lastEnabled:
+      'This is the last enabled reason, so it cannot be disabled: without a reason no complaint can be rejected. Enable or add another one first.',
+    added: 'Reason added: {{name}}.',
+    wasDisabled: 'Reason disabled: {{name}}.',
+    wasEnabled: 'Reason enabled: {{name}}.',
+    changed:
+      'The reason has changed in the meantime. Nothing was saved this time. Check the current data.',
+    gone: 'This reason no longer exists.',
+  },
 };

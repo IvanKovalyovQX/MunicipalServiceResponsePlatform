@@ -70,7 +70,7 @@ test.each([
     rows: withReplaced(adminTexts('stage1-admin-categories', '### 4.4', 'On "Changed meanwhile"')),
     atLeast: 35,
     used: ({ admin }: Translation) =>
-      texts({ ...admin, departments: {}, routes: {}, settings: {} }),
+      texts({ ...admin, departments: {}, routes: {}, settings: {}, reasons: {} }),
   },
   {
     name: 'stage1-admin-departments AC-NFR-01 NFR-01',
@@ -97,6 +97,21 @@ test.each([
       ...[admin.departments.link, admin.routes.link, fieldError.REQUIRED, common.loading],
       ...[state.retry, problem.network, problem.temporary, problem.unknown],
       ...[problem.sessionEnded, problem.forbidden, problem.refresh],
+    ],
+  },
+  {
+    name: 'stage1-admin-reasons AC-NFR-01 NFR-01',
+    rows: adminTexts('stage1-admin-reasons', '### 4.3', 'Texts of the staff portal'),
+    atLeast: 40,
+    used: ({ admin, common, state, problem, fieldError }: Translation) => [
+      ...texts(admin.reasons),
+      ...[admin.saved, admin.nameUk, admin.nameEn, admin.nameShort, admin.nameLong, admin.status],
+      ...[admin.enabled, admin.disabled, admin.edit, admin.disable, admin.enable, admin.save],
+      ...[admin.allCities, admin.unknownCity, admin.departments.categoriesLink],
+      ...[admin.departments.link, admin.routes.link, admin.settings.link],
+      ...[fieldError.REQUIRED, fieldError.INVALID, common.loading, common.cancel, state.retry],
+      ...[problem.network, problem.temporary, problem.unknown, problem.sessionEnded],
+      ...[problem.forbidden, problem.refresh],
     ],
   },
 ])('$name: the interface has exactly the approved texts', ({ rows, atLeast, used }) => {

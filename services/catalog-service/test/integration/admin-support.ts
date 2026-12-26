@@ -3,8 +3,10 @@ import type {
   AdminCategory,
   AdminCategoryRouting,
   AdminDepartment,
+  AdminRejectionReason,
   AdminRoutingRule,
   ChangeCategory,
+  ChangeRejectionReason,
   CitySettings,
   LocalizedText,
   Problem,
@@ -143,6 +145,33 @@ export class Admin {
     return done<AdminRoutingRule>(reply, 200);
   }
 
+  reasons = (cityId = A, query = '') =>
+    this.call('GET', `/cities/${cityId}/rejection-reasons${query}`);
+  postReason = (body: unknown, cityId = A) =>
+    this.call('POST', `/cities/${cityId}/rejection-reasons`, body);
+  putReason = (id: string, body: unknown) => this.call('PUT', `/rejection-reasons/${id}`, body);
+  async allReasons(cityId = A): Promise<AdminRejectionReason[]> {
+    const { items } = done<{ items: AdminRejectionReason[] }>(
+      await this.reasons(cityId, '?limit=100'),
+      200,
+    );
+    return items;
+  }
+  /** The reason as the admin sees it, by its English name. */
+  async seeReason(name: string, cityId = A): Promise<AdminRejectionReason> {
+    const found = (await this.allReasons(cityId)).find((it) => it.name.en === name);
+    if (!found) throw new Error(`No reason ${name}`);
+    return found;
+  }
+  async addedReason(name = PRIVATE, cityId = A): Promise<AdminRejectionReason> {
+    return done(await this.postReason({ name }, cityId), 201);
+  }
+  /** A change with what is seen now, by the English name. A step of the preparation. */
+  async changedReason(name: string, over: Partial<ChangeRejectionReason>, cityId = A) {
+    const { id, ...seen } = await this.seeReason(name, cityId);
+    return done<AdminRejectionReason>(await this.putReason(id, { ...seen, ...over }), 200);
+  }
+
   settings = (cityId = A) => this.call('GET', `/cities/${cityId}/settings`);
   putSettings = (body: unknown, cityId = A) => this.call('PUT', `/cities/${cityId}/settings`, body);
   seeSettings = async (cityId = A) => done<CitySettings>(await this.settings(cityId), 200);
@@ -173,6 +202,8 @@ export const INITIAL: CitySettings = {
   ...{ resolutionHours: 336, reopenWindowHours: 168, complaintsPerDay: 10 },
   ...{ maxPhotos: 5, maxPhotoBytes: 10_485_760, maxVideos: 1, maxVideoBytes: 104_857_600 },
 };
+/** The rejection reason that the tests add. */
+export const PRIVATE = text('Приватна територія', 'Private property');
 /** The department that the tests add. */
 export const GREEN = text('Служба озеленення', 'Green spaces service');
 

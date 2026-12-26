@@ -56,6 +56,7 @@ export function CityLinks({ cityId, cityName }: ShownCity) {
     { id: 'departments', to: `${page}/departments`, text: t('admin.departments.link') },
     { id: 'routes', to: `${page}/routes`, text: t('admin.routes.link') },
     { id: 'settings', to: `${page}/settings`, text: t('admin.settings.link') },
+    { id: 'reasons', to: `${page}/rejection-reasons`, text: t('admin.reasons.link') },
   ];
   return (
     <>

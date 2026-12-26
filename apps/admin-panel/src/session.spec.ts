@@ -68,6 +68,9 @@ test.each([
   [`${CITY}/routes/x`, '/'],
   // stage1-admin-settings AC-01.
   [`${CITY}/settings`, `${CITY}/settings`],
+  // stage1-admin-reasons AC-01.
+  [`${CITY}/rejection-reasons`, `${CITY}/rejection-reasons`],
+  [`${CITY}/rejection-reasons/x`, '/'],
   [`${CITY}/settings/x`, '/'],
   [`${CITY}/other`, '/'],
 ])('AC-01(c) D-06: after sign-in %s opens %s', (asked, opened) => {

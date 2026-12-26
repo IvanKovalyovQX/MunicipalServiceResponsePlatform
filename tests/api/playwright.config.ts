@@ -7,6 +7,7 @@ process.loadEnvFile(new URL('../../.env', import.meta.url));
 const CHANGE_CATALOG = [
   'admin-categories.spec.ts',
   'admin-departments.spec.ts',
+  'admin-reasons.spec.ts',
   'admin-routes.spec.ts',
   'admin-settings.spec.ts',
   'catalog-sync.spec.ts',

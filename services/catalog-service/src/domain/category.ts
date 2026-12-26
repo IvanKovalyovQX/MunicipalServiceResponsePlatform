@@ -36,7 +36,7 @@ export function changeCategory(known: Category, wanted: CategoryContent, now: Da
 }
 
 /** The name of a change in the audit log. A change of the state comes before that of the texts. */
-export function changeAction(before: Category, after: Category) {
+export function changeAction(before: Pick<Category, 'enabled'>, after: Pick<Category, 'enabled'>) {
   if (before.enabled === after.enabled) return 'updated';
   return after.enabled ? 'enabled' : 'disabled';
 }

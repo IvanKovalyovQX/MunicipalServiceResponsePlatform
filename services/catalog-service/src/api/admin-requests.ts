@@ -2,6 +2,7 @@ import type {
   ChangeCategory,
   ChangeCitySettings,
   ChangeDepartment,
+  ChangeRejectionReason,
   ChangeRoutingRule,
   CitySettings,
   FieldError,
@@ -52,6 +53,11 @@ class Checks {
       if (problem) this.fail(field, problem);
     }
     return text;
+  }
+
+  enabled(value: unknown): void {
+    if (value === undefined) this.fail('enabled', 'REQUIRED');
+    else if (typeof value !== 'boolean') this.fail('enabled');
   }
 
   version(value: unknown): void {
@@ -107,8 +113,7 @@ export function readChange(body: unknown): ChangeCategory {
   const { version, enabled } = fields;
   const checks = new Checks();
   checks.version(version);
-  if (enabled === undefined) checks.fail('enabled', 'REQUIRED');
-  else if (typeof enabled !== 'boolean') checks.fail('enabled');
+  checks.enabled(enabled);
   const content = readContent(fields, checks);
   return { ...content, version: version as number, enabled: enabled as boolean };
 }
@@ -119,14 +124,25 @@ function readName({ name }: Fields, checks: Checks): LocalizedText {
   return text;
 }
 
-export const readNewDepartment = (body: unknown) =>
-  readName(readFields(body, ['name']), new Checks());
+const readNewName = (body: unknown) => readName(readFields(body, ['name']), new Checks());
+export const readNewDepartment = readNewName;
+export const readNewReason = readNewName;
 
 export function readDepartmentChange(body: unknown): ChangeDepartment {
   const fields = readFields(body, ['name', 'version']);
   const checks = new Checks();
   checks.version(fields.version);
   return { name: readName(fields, checks), version: fields.version as number };
+}
+
+export function readReasonChange(body: unknown): ChangeRejectionReason {
+  const fields = readFields(body, ['name', 'version', 'enabled']);
+  const { version, enabled } = fields;
+  const checks = new Checks();
+  checks.version(version);
+  checks.enabled(enabled);
+  const name = readName(fields, checks);
+  return { name, version: version as number, enabled: enabled as boolean };
 }
 
 /** Null means no unit, so a field that is left out is refused. */

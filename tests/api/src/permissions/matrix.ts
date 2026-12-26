@@ -220,6 +220,9 @@ export const MATRIX: readonly Operation[] = [
   op('GET /admin/cities/{cityId}/units', { any: PLATFORM_ONLY }, undefined, 200),
   op('GET /admin/cities/{cityId}/settings', { any: PLATFORM_ONLY }, undefined, 200),
   op('PUT /admin/cities/{cityId}/settings', { any: PLATFORM_ONLY }, {}, 400),
+  op('GET /admin/cities/{cityId}/rejection-reasons', { any: PLATFORM_ONLY }, undefined, 200),
+  op('POST /admin/cities/{cityId}/rejection-reasons', { any: PLATFORM_ONLY }, {}, 400),
+  op('PUT /admin/rejection-reasons/{id}', { any: PLATFORM_ONLY }, {}, 400),
   op('PUT /admin/categories/{id}/routing-rules/{districtId}', { any: PLATFORM_ONLY }, {}, 400),
   // Without content or version nothing is changed: a 400 shows that access was not refused.
   op('PUT /admin/categories/{id}', { any: PLATFORM_ONLY }, {}, 400),

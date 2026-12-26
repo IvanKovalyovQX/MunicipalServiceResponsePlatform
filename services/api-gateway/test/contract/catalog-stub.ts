@@ -2,6 +2,7 @@ import type {
   AdminCategory,
   AdminCategoryRouting,
   AdminDepartment,
+  AdminRejectionReason,
   AdminRoutingRule,
   AdminUnit,
   CategoryPage,
@@ -74,6 +75,11 @@ const settings: CitySettings = {
   ...{ resolutionHours: 336, reopenWindowHours: 168, complaintsPerDay: 10 },
   ...{ maxPhotos: 5, maxPhotoBytes: 10_485_760, maxVideos: 1, maxVideoBytes: 104_857_600 },
 };
+const reason: AdminRejectionReason = {
+  id: '7a3c1f0e-5d2b-4e6a-9c18-2b4d6f8a0c05',
+  name: { uk: 'Повтор', en: 'Duplicate' },
+  ...{ enabled: true, version: 1 },
+};
 const refusal = (status: number, code: string, field?: string, reason = 'INVALID') => ({
   status,
   contentType: 'application/problem+json',
@@ -107,6 +113,17 @@ const ANSWERS: Readonly<Record<string, UpstreamResponse>> = {
     ...([400, 'VALIDATION_FAILED', 'wanted.maxPhotos'] as const),
   ),
   'an admin is signed in and the city is not published': refusal(404, 'NOT_FOUND'),
+  'an admin is signed in and the reason name is used': refusal(
+    ...([409, 'CONFLICT', 'name.en', 'REUSED'] as const),
+  ),
+  'an admin is signed in and the reason is the last enabled one': refusal(
+    ...([409, 'CONFLICT', 'enabled'] as const),
+  ),
+  'an admin is signed in and the reason has changed': refusal(409, 'VERSION_CONFLICT'),
+  'an admin is signed in and the reason name is too short': refusal(
+    ...([400, 'VALIDATION_FAILED', 'name.en', 'TOO_SHORT'] as const),
+  ),
+  'an admin is signed in and the reason is gone': refusal(404, 'NOT_FOUND'),
   'an admin is signed in and the route is removed': {
     ...{ status: 200, contentType: 'application/json' },
     body: JSON.stringify({ ...rule, unit: null }),
@@ -120,6 +137,7 @@ export const setCatalogState = (name: string) => () => {
 };
 
 function itemAt(path: string) {
+  if (path.includes('/rejection-reasons')) return reason;
   if (path.endsWith('/settings')) return settings;
   if (path.endsWith('/routing-rules')) return routing;
   if (path.includes('/routing-rules/')) return rule;

@@ -1,14 +1,17 @@
 import type {
   AddCategory,
   AddDepartment,
+  AddRejectionReason,
   AdminCategory,
   AdminCategoryRouting,
   AdminDepartment,
+  AdminRejectionReason,
   AdminRoutingRule,
   AdminUnit,
   ChangeCategory,
   ChangeCitySettings,
   ChangeDepartment,
+  ChangeRejectionReason,
   ChangeRoutingRule,
   City,
   CitySettings,
@@ -82,6 +85,19 @@ export class AdminApi extends HttpClient {
 
   changeSettings(cityId: string, change: ChangeCitySettings): Promise<CitySettings> {
     return this.json('PUT', `/admin/cities/${segment(cityId)}/settings`, { body: change });
+  }
+
+  listReasons(cityId: string, signal?: AbortSignal): Promise<AdminRejectionReason[]> {
+    return this.all(`/admin/cities/${segment(cityId)}/rejection-reasons`, signal);
+  }
+
+  addReason(cityId: string, reason: AddRejectionReason): Promise<AdminRejectionReason> {
+    const path = `/admin/cities/${segment(cityId)}/rejection-reasons`;
+    return this.json('POST', path, { body: reason });
+  }
+
+  changeReason(id: string, change: ChangeRejectionReason): Promise<AdminRejectionReason> {
+    return this.json('PUT', `/admin/rejection-reasons/${segment(id)}`, { body: change });
   }
 
   addDepartment(cityId: string, department: AddDepartment): Promise<AdminDepartment> {

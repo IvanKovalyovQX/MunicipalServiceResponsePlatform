@@ -1,12 +1,15 @@
 import type {
   AddCategory,
   AddDepartment,
+  AddRejectionReason,
   AdminCategory,
   AdminCategoryRouting,
   AdminDepartment,
+  AdminRejectionReason,
   AdminRoutingRule,
   AdminUnit,
   ChangeDepartment,
+  ChangeRejectionReason,
   ChangeRoutingRule,
   ChangeCitySettings,
   City,
@@ -24,6 +27,7 @@ import { fn, spyOn } from 'storybook/test';
 import type { CategoriesApi } from './categories.tsx';
 import type { DepartmentsApi } from './departments.tsx';
 import type { PersonActions } from './panel-page.tsx';
+import type { ReasonsApi } from './reasons.tsx';
 import { panelRoutes } from './routes.tsx';
 import type { RoutingApi } from './routing.tsx';
 import { api, queryClient } from './session.ts';
@@ -221,6 +225,44 @@ export function fakeSettings(start = initialSettings, over: Partial<SettingsApi>
   };
 }
 
+const reasonOf = (id: string, uk: string, en: string, enabled = true): AdminRejectionReason => ({
+  ...{ id, name: { uk, en }, enabled, version: 1 },
+});
+export const spam = reasonOf('reason-spam', 'Спам', 'Spam');
+export const duplicate = reasonOf('reason-duplicate', 'Дублікат', 'Duplicate', false);
+export const tooLittle = reasonOf(
+  ...(['reason-little', 'Недостатньо інформації', 'Insufficient information'] as const),
+);
+/** As `fakeApi`, for the rejection reasons. `store` is a change by somebody else. */
+export function fakeReasons(
+  start: readonly AdminRejectionReason[] = [spam, duplicate, tooLittle],
+  over: Partial<ReasonsApi> = {},
+) {
+  let list = [...start];
+  const store = (id: string, next: Partial<ChangeRejectionReason>) => {
+    list = list.map((it) => (it.id === id ? { ...it, ...next, version: it.version + 1 } : it));
+    return list.find((it) => it.id === id) ?? spam;
+  };
+  return {
+    listReasons: fn<ReasonsApi['listReasons']>(() => Promise.resolve([...list])),
+    addReason: fn((_cityId: string, { name }: AddRejectionReason) => {
+      const added = { id: `reason-${list.length}`, name, enabled: true, version: 1 };
+      list = [...list, added];
+      return Promise.resolve(added);
+    }),
+    changeReason: fn<ReasonsApi['changeReason']>((id, change) => {
+      const known = list.find((it) => it.id === id);
+      if (known?.version !== change.version) return failsWith(409, 'VERSION_CONFLICT')();
+      const isSame =
+        known.enabled === change.enabled &&
+        JSON.stringify(known.name) === JSON.stringify(change.name);
+      return Promise.resolve(isSame ? known : store(id, change));
+    }),
+    store,
+    ...over,
+  };
+}
+
 /** A cache of its own for every story. */
 function OwnCache({ children }: { children: ReactNode }) {
   const [client] = useState(
@@ -263,6 +305,7 @@ export function answerAs(me: StaffMe | null) {
     spyOn(api, 'listRouting').mockResolvedValue([routed(roads, [route(west, road)])]),
     spyOn(api, 'listUnits').mockResolvedValue(units),
     spyOn(api, 'getSettings').mockResolvedValue(initialSettings),
+    spyOn(api, 'listReasons').mockResolvedValue([spam, duplicate, tooLittle]),
   ];
   return () => mocks.forEach((mock) => mock.mockRestore());
 }

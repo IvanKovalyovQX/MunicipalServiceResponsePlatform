@@ -119,9 +119,10 @@ export const Shown: Story = {
     await expect(links.map(({ textContent }) => textContent)).toEqual([
       ...[t('admin.allCities'), t('admin.departments.categoriesLink')],
       ...[t('admin.departments.link'), t('admin.routes.link'), t('admin.settings.link')],
+      t('admin.reasons.link'),
     ]);
     await expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([
-      ...[null, null, null, null, 'page'],
+      ...[null, null, null, null, 'page', null],
     ]);
   },
 };

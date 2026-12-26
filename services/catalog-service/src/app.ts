@@ -6,11 +6,13 @@ import { AdminController, CATEGORY_ADMIN } from './api/admin.controller.ts';
 import { CATALOG_READER, CatalogController } from './api/catalog.controller.ts';
 import { DEPARTMENT_ADMIN, DepartmentAdminController } from './api/department-admin.controller.ts';
 import { HealthController } from './api/health.controller.ts';
+import { REASON_ADMIN, ReasonAdminController } from './api/reason-admin.controller.ts';
 import { ROUTE_ADMIN, RouteAdminController } from './api/route-admin.controller.ts';
 import { SETTINGS_ADMIN, SettingsAdminController } from './api/settings-admin.controller.ts';
 import type { CatalogReader } from './application/catalog.ts';
 import type { CategoryAdmin } from './application/category-admin.ts';
 import type { DepartmentAdmin } from './application/department-admin.ts';
+import type { ReasonAdmin } from './application/reason-admin.ts';
 import type { RouteAdmin } from './application/route-admin.ts';
 import type { SettingsAdmin } from './application/settings-admin.ts';
 
@@ -23,6 +25,7 @@ export interface CatalogAppOptions {
   readonly departments: DepartmentAdmin;
   readonly routes: RouteAdmin;
   readonly settings: SettingsAdmin;
+  readonly reasons: ReasonAdmin;
   readonly access: AccessOptions;
 }
 
@@ -36,6 +39,7 @@ export async function createCatalogApp(options: CatalogAppOptions): Promise<INes
         DepartmentAdminController,
         RouteAdminController,
         SettingsAdminController,
+        ReasonAdminController,
         HealthController,
       ],
       providers: [
@@ -44,6 +48,7 @@ export async function createCatalogApp(options: CatalogAppOptions): Promise<INes
         { provide: DEPARTMENT_ADMIN, useValue: options.departments },
         { provide: ROUTE_ADMIN, useValue: options.routes },
         { provide: SETTINGS_ADMIN, useValue: options.settings },
+        { provide: REASON_ADMIN, useValue: options.reasons },
       ],
     },
     { logger: ['error', 'warn'] },

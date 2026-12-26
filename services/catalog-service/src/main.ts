@@ -3,6 +3,7 @@ import { readPublicKey, requireEnv, requirePort, systemClock } from '@msrp/servi
 import { createCatalogApp } from './app.ts';
 import { CategoryAdmin } from './application/category-admin.ts';
 import { DepartmentAdmin } from './application/department-admin.ts';
+import { ReasonAdmin } from './application/reason-admin.ts';
 import { RouteAdmin } from './application/route-admin.ts';
 import { SettingsAdmin } from './application/settings-admin.ts';
 import { HttpCategoryUsage } from './infrastructure/http-category-usage.ts';
@@ -12,6 +13,7 @@ import { PostgresCatalogReader } from './infrastructure/postgres-catalog-reader.
 import { PostgresWriterLock } from './infrastructure/postgres-catalog-writer.ts';
 import { PostgresCategoryStore } from './infrastructure/postgres-category-store.ts';
 import { PostgresDepartmentStore } from './infrastructure/postgres-department-store.ts';
+import { PostgresReasonStore } from './infrastructure/postgres-reason-store.ts';
 import { PostgresRouteStore } from './infrastructure/postgres-route-store.ts';
 import { PostgresSettingsStore } from './infrastructure/postgres-settings-store.ts';
 import { SyncLoop } from './infrastructure/sync-loop.ts';
@@ -32,6 +34,7 @@ const app = await createCatalogApp({
   departments: new DepartmentAdmin(new PostgresDepartmentStore(admins), systemClock),
   routes: new RouteAdmin(new PostgresRouteStore(admins), systemClock),
   settings: new SettingsAdmin(new PostgresSettingsStore(admins), systemClock),
+  reasons: new ReasonAdmin(new PostgresReasonStore(admins), systemClock),
   access: {
     tokens: readTokens(),
     assertionKey: readPublicKey(assertionPublicKey),

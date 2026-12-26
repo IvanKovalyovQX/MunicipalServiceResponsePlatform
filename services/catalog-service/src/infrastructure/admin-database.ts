@@ -35,7 +35,7 @@ export async function inCity<T>(
 }
 
 export interface AdminList {
-  readonly table: 'category' | 'department';
+  readonly table: 'category' | 'department' | 'rejection_reason';
   readonly columns: string;
   /** Which rows are shown. Any row of the city marks a place to continue from. */
   readonly shown?: string;
@@ -65,7 +65,7 @@ export async function readPage<Row extends { readonly id: string }>(
 }
 
 export interface AuditEntry {
-  readonly entityType: 'CATEGORY' | 'DEPARTMENT' | 'SETTINGS';
+  readonly entityType: 'CATEGORY' | 'DEPARTMENT' | 'SETTINGS' | 'REJECTION_REASON';
   readonly entityId: string;
   readonly actorId: string;
   readonly cityId: string;

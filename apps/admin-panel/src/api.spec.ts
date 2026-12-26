@@ -35,3 +35,15 @@ test('stage1-admin-routes AC-02 AC-06 R-3: a gap on the second page is counted a
   expect(onlyMissing(all).map(({ id }) => id)).toEqual(['second']);
   expect((await api.listUnits('a')).map(({ id }) => id)).toEqual(['u1', 'u2']);
 });
+
+test('stage1-admin-reasons AC-02: reasons on the second page are in the list', async () => {
+  const pages: Record<string, object> = {
+    '/rejection-reasons': { items: [{ id: 'first' }], nextCursor: 'next' },
+    '/rejection-reasons?cursor=next': { items: [{ id: 'second' }], nextCursor: null },
+  };
+  vi.stubGlobal('fetch', (url: string) =>
+    Promise.resolve(Response.json(pages[url.replace('/api/v1/admin/cities/a', '')])),
+  );
+  const all = await new AdminApi('').listReasons('a');
+  expect(all.map(({ id }) => id)).toEqual(['first', 'second']);
+});

@@ -11,6 +11,8 @@ export const unavailable = () =>
 export const cityNotFound = () => new ProblemError(404, 'NOT_FOUND', 'City not found');
 export const categoryNotFound = () => new ProblemError(404, 'NOT_FOUND', 'Category not found');
 export const departmentNotFound = () => new ProblemError(404, 'NOT_FOUND', 'Department not found');
+export const reasonNotFound = () =>
+  new ProblemError(404, 'NOT_FOUND', 'Rejection reason not found');
 export const districtNotFound = () => new ProblemError(404, 'NOT_FOUND', 'District not found');
 export const badRequest = (detail: string) =>
   new ProblemError(400, 'VALIDATION_FAILED', 'Invalid request', detail);
@@ -20,7 +22,9 @@ export const invalid = (field: string, reason: FieldError['reason'] = 'INVALID')
   invalidFields([{ field, reason }]);
 export const conflict = (errors: readonly FieldError[]) =>
   new ProblemError(409, 'CONFLICT', 'This is not possible now', ...withErrors(errors));
-export const versionConflict = (what: 'category' | 'department' | 'route' | 'settings') =>
+export const versionConflict = (
+  what: 'category' | 'department' | 'route' | 'settings' | 'rejection reason',
+) =>
   new ProblemError(
     409,
     'VERSION_CONFLICT',

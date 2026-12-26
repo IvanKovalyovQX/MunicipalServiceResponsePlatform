@@ -6,6 +6,7 @@ import { requireEnv, systemClock } from '@msrp/service-kit';
 import pg from 'pg';
 import { CategoryAdmin } from '../../src/application/category-admin.ts';
 import { DepartmentAdmin } from '../../src/application/department-admin.ts';
+import { ReasonAdmin } from '../../src/application/reason-admin.ts';
 import { SettingsAdmin } from '../../src/application/settings-admin.ts';
 import { RouteAdmin } from '../../src/application/route-admin.ts';
 import { synchronise, type RunOutcome } from '../../src/application/synchronise.ts';
@@ -18,6 +19,7 @@ import { PostgresCatalogReader } from '../../src/infrastructure/postgres-catalog
 import { PostgresWriterLock } from '../../src/infrastructure/postgres-catalog-writer.ts';
 import { PostgresCategoryStore } from '../../src/infrastructure/postgres-category-store.ts';
 import { PostgresDepartmentStore } from '../../src/infrastructure/postgres-department-store.ts';
+import { PostgresReasonStore } from '../../src/infrastructure/postgres-reason-store.ts';
 import { PostgresSettingsStore } from '../../src/infrastructure/postgres-settings-store.ts';
 import { PostgresRouteStore } from '../../src/infrastructure/postgres-route-store.ts';
 import { keys, TestClock } from './admin-support.ts';
@@ -91,6 +93,7 @@ export class Instance {
       departments: new DepartmentAdmin(new PostgresDepartmentStore(admins), clock),
       routes: new RouteAdmin(new PostgresRouteStore(admins), clock),
       settings: new SettingsAdmin(new PostgresSettingsStore(admins), clock),
+      reasons: new ReasonAdmin(new PostgresReasonStore(admins), clock),
       access: { tokens: TOKENS, assertionKey: keys.publicKey, clock: systemClock },
     });
     await app.listen(0, '127.0.0.1');
@@ -116,6 +119,7 @@ export class Instance {
   units = (cityId = A, query = '') => this.get(`/api/v1/cities/${cityId}/units${query}`);
   categories = (cityId = A, query = '') => this.get(`/api/v1/cities/${cityId}/categories${query}`);
   fileLimits = (cityId = A) => this.get(`/internal/cities/${cityId}/file-limits`, TOKENS.media);
+  reasons = (cityId = A) => this.get(`/api/v1/cities/${cityId}/rejection-reasons`);
   limits = (cityId = A) => this.get(`/api/v1/cities/${cityId}/limits`);
   rules = (categoryId: string, districtId: string, cityId = A) =>
     this.get(

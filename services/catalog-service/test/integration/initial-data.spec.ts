@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { INITIAL_CATEGORIES } from '../../src/domain/initial-data.ts';
+import { Admin, text } from './admin-support.ts';
 import { A, B, cities, east, Harness, WEST, type Instance } from './harness.ts';
 
 let h: Harness;
@@ -117,6 +118,19 @@ test('AC-15 SLA-05 DF-01: later changes are never undone', async () => {
   const { district: after, ...restAfter } = await h.snapshot();
   expect(restAfter).toEqual(rest);
   expect(after).toHaveLength(before?.length ?? 0);
+});
+
+test('stage1-admin-reasons AC-09 DF-01: the synchronisation keeps a renamed, a disabled and an added reason', async () => {
+  await h.sync(service);
+  const pl = new Admin(h, service.url);
+  await pl.changedReason('Spam', { name: text('Реклама', 'Advertising') });
+  await pl.changedReason('Duplicate', { enabled: false });
+  await pl.addedReason();
+  const changed = await h.snapshot();
+  expect(changed.rejection_reason).toHaveLength(9);
+  await h.sync(service);
+  await h.sync(await h.instance());
+  expect(await h.snapshot()).toEqual(changed);
 });
 
 test('AC-16 DF-01: initial data is given completely or not at all', async () => {

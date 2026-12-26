@@ -8,6 +8,7 @@ import { CategoriesPage } from './categories.tsx';
 import { DepartmentsPage } from './departments.tsx';
 import { PanelPage, type PersonActions } from './panel-page.tsx';
 import { toPanelPath, toPortal } from './paths.ts';
+import { ReasonsPage } from './reasons.tsx';
 import { RoutingPage } from './routing.tsx';
 import { CitiesScreen } from './screens/cities-screen.tsx';
 import {
@@ -116,6 +117,18 @@ export function SettingsRoute() {
     <Protected>
       {(person) => (
         <SettingsPage key={cityId} person={person} cityId={cityId} cities={cities} api={api} />
+      )}
+    </Protected>
+  );
+}
+
+export function ReasonsRoute() {
+  const { cityId = '' } = useParams();
+  const cities = toLoadable(useCities());
+  return (
+    <Protected>
+      {(person) => (
+        <ReasonsPage key={cityId} person={person} cityId={cityId} cities={cities} api={api} />
       )}
     </Protected>
   );

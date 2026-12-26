@@ -160,6 +160,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/cities/{cityId}/rejection-reasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rejection reasons of a city, disabled ones too, in their order. Platform admin only */
+        get: operations["listAdminRejectionReasons"];
+        put?: never;
+        /** Add a rejection reason, enabled and last in the list */
+        post: operations["addRejectionReason"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/categories/{id}/routing-rules/{districtId}": {
         parameters: {
             query?: never;
@@ -190,6 +208,23 @@ export interface paths {
         post?: never;
         /** Delete a department that no category and no route uses. Its units stay as inactive ones */
         delete: operations["deleteDepartment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/rejection-reasons/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename, disable or enable a rejection reason. One of the city always stays enabled */
+        put: operations["changeRejectionReason"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1564,6 +1599,28 @@ export interface components {
             version: number;
             name: components["schemas"]["LocalizedText"];
         };
+        AdminRejectionReason: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
+            /** @description Staff can choose it */
+            enabled: boolean;
+            version: number;
+        };
+        AdminRejectionReasonPage: {
+            items: components["schemas"]["AdminRejectionReason"][];
+            nextCursor: string | null;
+        };
+        /** @description The name is cleaned and checked as that of a category */
+        AddRejectionReason: {
+            name: components["schemas"]["LocalizedText"];
+        };
+        ChangeRejectionReason: {
+            /** @description The version that the admin saw */
+            version: number;
+            name: components["schemas"]["LocalizedText"];
+            enabled: boolean;
+        };
         /** @description Texts are trimmed, and runs of white space become one space, before they are checked */
         AddCategory: {
             /** @description 2 to 80 characters */
@@ -2804,6 +2861,74 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    listAdminRejectionReasons: {
+        parameters: {
+            query?: {
+                /** @description Opaque value from `nextCursor` of the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of reasons */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRejectionReasonPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    addRejectionReason: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddRejectionReason"];
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRejectionReason"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     changeRoutingRule: {
         parameters: {
             query?: never;
@@ -2900,6 +3025,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    changeRejectionReason: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRejectionReason"];
+            };
+        };
+        responses: {
+            /** @description Saved, also when nothing was different */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRejectionReason"];
+                };
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];

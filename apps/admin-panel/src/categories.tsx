@@ -1,5 +1,5 @@
 import type { AddCategory, AdminCategory, LocalizedText } from '@msrp/contracts';
-import { toLocale, useTranslation } from '@msrp/i18n';
+import { toLocale, useTranslation, type TFunction } from '@msrp/i18n';
 import { Button, focusHeading, NoticePlace, StateMessage } from '@msrp/ui';
 import { Loaded, problemText, toLoadable } from '@msrp/ui/app';
 import { ApiError } from '@msrp/ui/http';
@@ -53,6 +53,15 @@ export const CategoriesPage = ({ api, ...page }: CategoriesPageProps) => (
 const contentOf = ({ version, name, examples, departmentId, enabled }: AdminCategory) => ({
   ...{ version, name, examples, departmentId, enabled },
 });
+
+/** Why a category was not deleted (4.4). Everything else has the general text. */
+function deletionRefusal(t: TFunction, failure: unknown): string | undefined {
+  if (!(failure instanceof ApiError)) return undefined;
+  if (failure.code === 'SERVICE_UNAVAILABLE') return t('admin.notChecked');
+  const has = (name: string) => failure.errors.some(({ field }) => field === name);
+  if (has('disabledAt')) return t('admin.tooSoon');
+  return has('complaints') ? t('admin.hasComplaints') : undefined;
+}
 
 type CityCategoriesProps = ShownCity & Pick<CategoriesPageProps, 'person' | 'api'>;
 
@@ -141,6 +150,7 @@ function CityCategories({ person, cityId, cityName, api }: CityCategoriesProps) 
     if (!('name' in outcome)) return t(`admin.${outcome.text}`);
     return t(`admin.${outcome.text}`, { name: outcome.name[toLocale(i18n.language)].trim() });
   };
+  const nameOf = ({ name }: AdminCategory) => name[toLocale(i18n.language)];
   const isDone = last !== undefined && 'name' in last.outcome;
 
   if (hasStatus(categories.error, 404)) return <UnknownCity person={person} />;
@@ -187,17 +197,20 @@ function CityCategories({ person, cityId, cityName, api }: CityCategoriesProps) 
             )}
             {dialog?.action === 'disable' && (
               <ConfirmDialog
-                action="disable"
-                name={dialog.category.name[toLocale(i18n.language)]}
-                isLastEnabled={isLastEnabled(shown, dialog.category.id)}
+                title={t('admin.disableTitle')}
+                text={t('admin.disableText', { name: nameOf(dialog.category) })}
+                note={isLastEnabled(shown, dialog.category.id) ? t('admin.lastEnabled') : undefined}
+                confirm={t('admin.disable')}
                 onClose={() => setDialog(undefined)}
                 onConfirm={() => change(dialog.category, { enabled: false }, 'wasDisabled')}
               />
             )}
             {dialog?.action === 'delete' && (
               <ConfirmDialog
-                action="delete"
-                name={dialog.category.name[toLocale(i18n.language)]}
+                title={t('admin.deleteTitle')}
+                text={t('admin.deleteText', { name: nameOf(dialog.category) })}
+                confirm={t('admin.delete')}
+                failureText={(failure) => deletionRefusal(t, failure)}
                 onClose={() => setDialog(undefined)}
                 onConfirm={() => {
                   const { id, version, name } = dialog.category;

@@ -11,6 +11,7 @@ const CHALLENGE = '__Host-msrp_staff_challenge=staff-challenge';
 const EMAIL = 'petro@example.test';
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
 const CATEGORY = '1e7f2f3e-52c5-4c0a-9d55-3f5a5b7a1c03';
+const REASON = '7a3c1f0e-5d2b-4e6a-9c18-2b4d6f8a0c05';
 const DEPARTMENT = '96b15dda-cf1d-5368-86b8-0b2ae8e2912f';
 
 const browser = actAsBrowser(ORIGIN);
@@ -38,6 +39,9 @@ const category = {
 };
 const department = {
   ...{ id: uuid(DEPARTMENT), name, enabled: boolean(true), version: integer(1) },
+};
+const reason = {
+  ...{ id: uuid(REASON), name, enabled: boolean(true), version: integer(1) },
 };
 const page = (item: object) => ({ items: eachLike(item), nextCursor: null });
 const content = {
@@ -86,6 +90,9 @@ const settings = {
   ...{ resolutionHours: 336, reopenWindowHours: 168, complaintsPerDay: 10 },
   ...{ maxPhotos: 5, maxPhotoBytes: 10_485_760, maxVideos: 1, maxVideoBytes: 104_857_600 },
 };
+const reasons = `${inCity}/rejection-reasons`;
+const oneReason = `/admin/rejection-reasons/${REASON}`;
+const reasonChange = { ...newName, version: 1, enabled: false };
 const newSettings = { seen: settings, wanted: { ...settings, resolutionHours: 720 } };
 
 const calls: Call[] = [
@@ -197,6 +204,21 @@ const calls: Call[] = [
     ...{ cookie: SESSION, sent: newSettings, status: 200 },
     ...{ answer: { resolutionHours: integer(720) }, result: { resolutionHours: 720 } },
     run: (api) => api.changeSettings(CITY, newSettings),
+  },
+  {
+    ...{ what: 'rejection reasons', state: admin, method: 'GET', path: reasons },
+    ...{ cookie: SESSION, status: 200, answer: page(reason), result: [{ id: REASON }] },
+    run: (api) => api.listReasons(CITY),
+  },
+  {
+    ...{ what: 'adding a rejection reason', state: admin, method: 'POST', path: reasons },
+    ...{ cookie: SESSION, sent: newName, status: 201, answer: reason, result: { version: 1 } },
+    run: (api) => api.addReason(CITY, newName),
+  },
+  {
+    ...{ what: 'changing a rejection reason', state: admin, method: 'PUT', path: oneReason },
+    ...{ cookie: SESSION, sent: reasonChange, status: 200, answer: reason },
+    run: (api) => api.changeReason(REASON, reasonChange),
   },
 ];
 
@@ -323,6 +345,29 @@ test.each([
     expectRequest({
       ...{ what: `refused because ${why}`, state: `${admin} and ${why}`, cookie: SESSION },
       ...{ method: 'PUT', path: `${inCity}/settings`, sent: newSettings, status, run },
+      answer: { code, ...(field && { errors }) },
+    });
+    await pact.executeTest(async ({ url }) => {
+      await expect(run(new AdminApi(url))).rejects.toMatchObject({ status, code, errors });
+    });
+  },
+);
+
+test.each([
+  ['the reason name is used', 409, 'CONFLICT', 'name.en', 'REUSED'],
+  ['the reason is the last enabled one', 409, 'CONFLICT', 'enabled', 'INVALID'],
+  ['the reason has changed', 409, 'VERSION_CONFLICT'],
+  ['the reason name is too short', 400, 'VALIDATION_FAILED', 'name.en', 'TOO_SHORT'],
+  ['the reason is gone', 404, 'NOT_FOUND'],
+] as const)(
+  'stage1-admin-reasons ADM-08: refused because %s',
+  async (why, status, code, field?: string, reasonOfField?: string) => {
+    browser.cookie = SESSION;
+    const errors = field ? [{ field, reason: reasonOfField }] : [];
+    const run = (api: AdminApi) => api.changeReason(REASON, reasonChange);
+    expectRequest({
+      ...{ what: `refused because ${why}`, state: `${admin} and ${why}`, cookie: SESSION },
+      ...{ method: 'PUT', path: oneReason, sent: reasonChange, status, run },
       answer: { code, ...(field && { errors }) },
     });
     await pact.executeTest(async ({ url }) => {

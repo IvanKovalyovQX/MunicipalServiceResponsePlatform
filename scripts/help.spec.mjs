@@ -174,6 +174,52 @@ test('stage1-admin-settings AC-NFR-01 DOC-05: platform admins read what the sett
   }
 });
 
+test('stage1-admin-reasons AC-NFR-01 DOC-05: the article about rejection reasons in both languages', () => {
+  for (const [locale, title, sections] of [
+    [
+      ...['en', 'Rejection reasons'],
+      {
+        'Rejection reasons': ['A city that is not published', 'Residents see the name'],
+        'Add a reason': [
+          '2 to 80 characters',
+          'not even a disabled one',
+          'order cannot be changed',
+        ],
+        'Rename a reason': ['only to correct', 'already has the form open', 'keep the old name'],
+        'Disable and enable a reason': ['cannot be deleted', 'choose another one', 'At least one'],
+        'If somebody else': ['nothing of yours is saved', 'an audit log that cannot be edited'],
+      },
+    ],
+    [
+      ...['uk', 'Причини відхилення звернень'],
+      {
+        'Причини відхилення звернень': ['Для неопублікованого міста', 'Мешканці бачать назву'],
+        'Додайте причину': ['від 2 до 80 символів', 'навіть вимкненої', 'Порядок змінити не можна'],
+        'Перейменуйте причину': ['виправити формулювання', 'уже відкрив форму', 'попередню назву'],
+        'Вимкніть або увімкніть причину': [
+          'Видалити причину не можна',
+          'обрати іншу',
+          'Щонайменше одна',
+        ],
+        'Якщо причину змінив': ['ваші зміни не збережуться', 'який неможливо редагувати'],
+      },
+    ],
+  ]) {
+    const text = read(locale, 'rejection-reasons.md');
+    const head = headOf(text);
+    assert.deepEqual(
+      [head.slug, head.title, head.roles],
+      [...['rejection-reasons', title, '[PLATFORM_ADMIN]']],
+    );
+    for (const [heading, sentences] of Object.entries(sections)) {
+      const section = heading === title ? text.split(/^## /m)[0] : sectionOf(text, heading);
+      for (const part of sentences) assert.ok(section?.includes(part), `${locale}: ${part}`);
+    }
+    // Why no such reason belongs in the list.
+    assert.ok(text.includes(locale === 'en' ? 'closed with evidence' : 'закривають із доказами'));
+  }
+});
+
 /** The section of an article with this heading, up to the next one. */
 const sectionOf = (text, heading) => text.split(/^## /m).find((part) => part.startsWith(heading));
 
