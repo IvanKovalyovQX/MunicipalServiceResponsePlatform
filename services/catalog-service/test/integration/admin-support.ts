@@ -1,5 +1,11 @@
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
-import type { AdminCategory, ChangeCategory, LocalizedText, Problem } from '@msrp/contracts';
+import type {
+  AdminCategory,
+  AdminDepartment,
+  ChangeCategory,
+  LocalizedText,
+  Problem,
+} from '@msrp/contracts';
 import {
   ASSERTION_HEADER,
   SERVICE_TOKEN_HEADER,
@@ -96,12 +102,22 @@ export class Admin {
     if (!found) throw new Error(`No category ${name}`);
     return found;
   }
-  async department(name: string, cityId = A): Promise<string> {
+  postDepartment = (body: unknown, cityId = A) =>
+    this.call('POST', `/cities/${cityId}/departments`, body);
+  putDepartment = (id: string, body: unknown) => this.call('PUT', `/departments/${id}`, body);
+  deleteDepartment = (id: string, version: number | string) =>
+    this.call('DELETE', `/departments/${id}?version=${version}`);
+
+  /** The department as the admin sees it, by its English name. */
+  async seeDepartment(name: string, cityId = A): Promise<AdminDepartment> {
     const { body } = await this.departments(cityId, '?limit=100');
-    const all = body.items as { id: string; name: LocalizedText }[];
-    const found = all.find((it) => it.name.en === name);
+    const found = (body.items as AdminDepartment[]).find((it) => it.name.en === name);
     if (!found) throw new Error(`No department ${name}`);
-    return found.id;
+    return found;
+  }
+  department = async (name: string, cityId = A) => (await this.seeDepartment(name, cityId)).id;
+  async addedDepartment(name = GREEN): Promise<AdminDepartment> {
+    return done<AdminDepartment>(await this.postDepartment({ name }), 201);
   }
 
   /** A step of the preparation. */
@@ -120,9 +136,12 @@ export class Admin {
     return this.changed(category, { enabled: false }).finally(() => this.h.clock.set(null));
   }
 }
-function done({ status, body }: AdminReply, wanted: number): AdminCategory {
+/** The department that the tests add. */
+export const GREEN = text('Служба озеленення', 'Green spaces service');
+
+function done<T = AdminCategory>({ status, body }: AdminReply, wanted: number): T {
   if (status !== wanted) throw new Error(`Refused: ${status} ${JSON.stringify(body)}`);
-  return body as unknown as AdminCategory;
+  return body as unknown as T;
 }
 
 export const ago = (ms: number) => new Date(Date.now() - ms);
@@ -157,10 +176,14 @@ export const untilWaiting = (h: Harness, wanted: number) =>
  * Stops every transaction after it has written to `table`, until the gate is opened. Open it at
  * once: an admin statement may take 2 s and an admin transaction 3 s.
  */
-export async function closeGate(h: Harness, table: string): Promise<() => Promise<void>> {
+export async function closeGate(
+  h: Harness,
+  table: string,
+  event: 'INSERT' | 'UPDATE' = 'INSERT',
+): Promise<() => Promise<void>> {
   await h.rows(`CREATE OR REPLACE FUNCTION gate() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
     PERFORM pg_advisory_xact_lock_shared(4711); RETURN NULL; END $$`);
-  await h.rows(`CREATE OR REPLACE TRIGGER gate AFTER INSERT ON ${table}
+  await h.rows(`CREATE OR REPLACE TRIGGER gate AFTER ${event} ON ${table}
     FOR EACH STATEMENT EXECUTE FUNCTION gate()`);
   const client = await h.sql.connect();
   await client.query('SELECT pg_advisory_lock(4711)');
@@ -168,6 +191,26 @@ export async function closeGate(h: Harness, table: string): Promise<() => Promis
     await client.query('SELECT pg_advisory_unlock(4711)');
     client.release();
   };
+}
+
+/** The units of a department by the English name of the district, active or not. */
+export async function unitsIn(h: Harness, departmentId: string): Promise<Record<string, string>> {
+  const rows = await h.rows<{ place: string; id: string }>(
+    `SELECT d.name->>'en' AS place, u.id FROM unit u JOIN district d ON d.id = u.district_id
+     WHERE u.department_id = $1 ORDER BY 1, 2`,
+    [departmentId],
+  );
+  // Two in one district would hide each other.
+  expect(new Set(rows.map(({ place }) => place)).size).toBe(rows.length);
+  return Object.fromEntries(rows.map(({ place, id }) => [place, id]));
+}
+
+/** Resolves when `wanted` connections wait, and opens the gate when they never do. */
+export async function waitingOr(h: Harness, wanted: number, open: () => Promise<void>) {
+  await untilWaiting(h, wanted).catch(async (error: unknown) => {
+    await open();
+    throw error;
+  });
 }
 
 /** Everything that was logged while `work` ran. */

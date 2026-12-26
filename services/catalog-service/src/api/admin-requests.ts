@@ -1,5 +1,5 @@
-import type { ChangeCategory, FieldError, LocalizedText } from '@msrp/contracts';
-import { isUuid } from '@msrp/service-kit';
+import type { ChangeCategory, ChangeDepartment, FieldError, LocalizedText } from '@msrp/contracts';
+import { isUuid, parseUuid } from '@msrp/service-kit';
 import { badRequest, invalid, invalidFields } from '../application/problems.ts';
 import {
   LANGUAGES,
@@ -7,6 +7,9 @@ import {
   textProblem,
   type TEXT_LIMITS,
 } from '../domain/category-texts.ts';
+
+/** From the path. */
+export const idOf = (name: string, value: string) => parseUuid(name, value).toLowerCase();
 
 const MAX_VERSION = 2_147_483_646;
 const TEXTS = ['name', 'examples', 'departmentId'];
@@ -40,6 +43,11 @@ class Checks {
       if (problem) this.fail(field, problem);
     }
     return text;
+  }
+
+  version(value: unknown): void {
+    if (value === undefined) this.fail('version', 'REQUIRED');
+    else if (!isVersion(value)) this.fail('version');
   }
 
   id(field: string, value: unknown): string {
@@ -76,12 +84,27 @@ export function readChange(body: unknown): ChangeCategory {
   const fields = readFields(body, [...TEXTS, 'version', 'enabled']);
   const { version, enabled } = fields;
   const checks = new Checks();
-  if (version === undefined) checks.fail('version', 'REQUIRED');
-  else if (!isVersion(version)) checks.fail('version');
+  checks.version(version);
   if (enabled === undefined) checks.fail('enabled', 'REQUIRED');
   else if (typeof enabled !== 'boolean') checks.fail('enabled');
   const content = readContent(fields, checks);
   return { ...content, version: version as number, enabled: enabled as boolean };
+}
+
+function readName({ name }: Fields, checks: Checks): LocalizedText {
+  const text = checks.text('name', name);
+  if (checks.errors.length > 0) throw invalidFields(checks.errors);
+  return text;
+}
+
+export const readNewDepartment = (body: unknown) =>
+  readName(readFields(body, ['name']), new Checks());
+
+export function readDepartmentChange(body: unknown): ChangeDepartment {
+  const fields = readFields(body, ['name', 'version']);
+  const checks = new Checks();
+  checks.version(fields.version);
+  return { name: readName(fields, checks), version: fields.version as number };
 }
 
 const isVersion = (value: unknown): value is number =>

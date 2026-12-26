@@ -39,6 +39,7 @@ const ADMIN_PATHS = [
   '/admin/cities/{cityId}/categories',
   '/admin/cities/{cityId}/departments',
   '/admin/categories/{id}',
+  '/admin/departments/{id}',
 ];
 
 const MEDIA_LISTS = ['/media', '/staff/media'];
@@ -128,10 +129,10 @@ test('stage1-catalog AC-NFR-02: catalog-service answers nobody but its two calle
   }
 });
 
-test('stage1-admin-categories AC-02 ROLE-02: the catalog changes nothing without a signed admin', async () => {
+test('stage1-admin-categories AC-02 stage1-admin-departments AC-01 ROLE-02: the catalog changes nothing without a signed admin', async () => {
   const env = stackEnv();
   const operations = MATRIX.filter(({ path }) => ADMIN_PATHS.includes(path));
-  expect(operations).toHaveLength(5);
+  expect(operations).toHaveLength(8);
   const as = (token: string) => ({ ...INVENTED, [TOKEN]: token });
   const unsigned = { 'content-type': 'application/json', [TOKEN]: env.CATALOG_GATEWAY_TOKEN };
   for (const { method, path } of operations) {

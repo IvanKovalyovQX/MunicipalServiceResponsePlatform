@@ -43,6 +43,30 @@ test('stage1-admin-categories AC-NFR-01 DOC-05: platform admins read how categor
   }
 });
 
+test('stage1-admin-departments AC-NFR-01 DOC-05: platform admins read how departments work', () => {
+  for (const [locale, parts, sentences] of [
+    [
+      'en',
+      ['Add a department', 'Rename a department', 'Delete a department', 'Move open complaints'],
+      ['The new units have no executors yet', 'can only reject them, or move them', '2 to 80'],
+    ],
+    [
+      'uk',
+      ['Додайте службу', 'Перейменуйте службу', 'Видаліть службу', 'Перемістіть відкриті'],
+      ['Нові підрозділи ще не мають виконавців', 'лише відхилити їх або перемістити', '2 до 80'],
+    ],
+  ]) {
+    const text = read(locale, 'departments.md');
+    assert.equal(headOf(text).roles, '[PLATFORM_ADMIN]');
+    for (const heading of parts) assert.ok(sectionOf(text, heading), `${locale}: ${heading}`);
+    for (const part of sentences) assert.ok(text.includes(part), `${locale}: ${part}`);
+  }
+  const reasons = { en: 'its department has been deleted', uk: 'його службу видалено' };
+  for (const [locale, reason] of Object.entries(reasons)) {
+    assert.ok(read(locale, 'staff-management.md').includes(reason), locale);
+  }
+});
+
 /** The section of an article with this heading, up to the next one. */
 const sectionOf = (text, heading) => text.split(/^## /m).find((part) => part.startsWith(heading));
 

@@ -168,18 +168,20 @@ It stores no address, link or text of an email. Account emails (`delivery`) and 
 - `catalog_state`: first_synced_at?
 - `city`: id, published, synced_at?, initial_data_at?; a copy of what `geo-service` publishes
 - `district`: id, city_id, name (uk, en), active, initial_routes_at?; the same
-- `department`: id, city_id, code, position, name (uk, en), status
+- `department`: id, city_id, code, position, name (uk, en), status, version, deleted_at?
 - `category`: id, city_id, code, position, department_id, name (uk, en), examples (uk, en), status, version, disabled_at?
-- `unit`: id, department_id, district_id; active while its city is published and its district is active
+- `unit`: id, department_id, district_id; active while its city is published, its district is active and its department is not deleted
 - `routing_rule`: category_id, district_id, unit_id; category_id + district_id is unique
 - `setting`: city_id, key, value, updated_by?, updated_at
 - `rejection_reason`: city_id, code, position, name (uk, en), status
-- `catalog_audit_log`: id, actor_id, city_id, entity_type (`CATEGORY`), entity_id, action, old_value?, new_value?, created_at; append-only
+- `catalog_audit_log`: id, actor_id, city_id, entity_type (`CATEGORY`, `DEPARTMENT`), entity_id, action, old_value?, new_value?, created_at; append-only
 - `help_article`: slug, role, locale, body, version (step 8)
 
 `catalog-service` learns cities and districts from the public API of `geo-service`, every 60 s. It answers reads only from its own database. The synchronisation never deletes units or routes. Each city and each district gets its initial data once; later changes are never undone.
 
-Only a platform admin changes categories. The deletion of a category removes its routes. It is possible 10 seconds after the category was disabled at the earliest, because a submission or transfer that passed its check before that is saved or given up well within this time. Then `catalog-service` asks `complaint-service` whether the category has complaints, and without an answer nothing is deleted. Every change locks the row of its city first, as the synchronisation does, so changes of one city happen one after another. Each change writes one row of `catalog_audit_log` in the same transaction.
+Only a platform admin changes categories and departments. The deletion of a category removes its routes. It is possible 10 seconds after the category was disabled at the earliest, because a submission or transfer that passed its check before that is saved or given up well within this time. Then `catalog-service` asks `complaint-service` whether the category has complaints, and without an answer nothing is deleted. Every change locks the row of its city first, as the synchronisation does, so changes of one city happen one after another. Each change writes one row of `catalog_audit_log` in the same transaction.
+
+A new department gets a unit in every district of its city in the same transaction, also in hidden districts; the synchronisation adds units for later districts. A department is deleted only while no category and no route uses it. Its row and its units stay, because complaints and staff refer to the units: `deleted_at` is set, the units become inactive, and the synchronisation gives a deleted department no new units.
 
 ### complaint-service
 - `complaint`: id, number (ascending from 100001), author_id?, city_id, city_timezone, district_id, object_id, object_snapshot, category_id, category_name, unit_id?, assignee_id?, assignee_revision?, description, status, moderation_status, moderation_version, is_priority, sla_started_at, due_at, created_at, closed_at?, reopen_until?, resolution_no, closing_comment?, rejection_code?, rejection_name?, rejection_comment?, version
@@ -326,19 +328,22 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 
 ### Admin panel
 
-Categories are for platform admins only and served by `catalog-service`:
+Categories and departments are for platform admins only and served by `catalog-service`:
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/admin/cities/{id}/categories` | Every category with its main department and `version` |
 | POST | `/admin/cities/{id}/categories` | Add a category, enabled and last, with its routes |
-| GET | `/admin/cities/{id}/departments` | Departments to choose from |
+| GET | `/admin/cities/{id}/departments` | Departments with their `version`, without deleted ones |
+| POST | `/admin/cities/{id}/departments` | Add a department with a unit in every district |
+| PUT | `/admin/departments/{id}` | Rename a department |
+| DELETE | `/admin/departments/{id}` | Close a department that no category and no route uses |
 | PUT | `/admin/categories/{id}` | Change texts and main department, disable, enable |
 | DELETE | `/admin/categories/{id}?version=` | Delete a disabled category without complaints |
 
 `GET /internal/categories/{id}/complaints` of `complaint-service` answers `catalog-service` only: whether the category has complaints.
 
-Later slices and stages: `/admin/cities`, `/admin/districts`, `/admin/objects`, `/admin/map-drafts`, `/admin/departments`, `/admin/units`, `/admin/routing-rules`, `/admin/settings`, `/admin/staff`, `/admin/audit-log`, `/admin/help-articles`
+Later slices and stages: `/admin/cities`, `/admin/districts`, `/admin/objects`, `/admin/map-drafts`, `/admin/units`, `/admin/routing-rules`, `/admin/settings`, `/admin/staff`, `/admin/audit-log`, `/admin/help-articles`
 
 ### General rules
 

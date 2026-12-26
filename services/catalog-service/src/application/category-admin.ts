@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AdminCategory, AdminDepartment, LocalizedText } from '@msrp/contracts';
+import type { AdminCategory } from '@msrp/contracts';
 import { describeError, type Clock } from '@msrp/service-kit';
 import {
   changeAction,
@@ -16,6 +16,7 @@ import {
   cityNotFound,
   conflict,
   invalid,
+  refuseReused,
   unavailable,
   versionConflict,
 } from './problems.ts';
@@ -41,6 +42,7 @@ export interface AuditRecord {
 export interface CityChange {
   /** Every category of the city. */
   categories(): Promise<Category[]>;
+  /** Null for a deleted one. */
   department(id: string): Promise<{ readonly enabled: boolean } | null>;
   /** Of every district, active or not. */
   units(): Promise<Unit[]>;
@@ -56,7 +58,6 @@ export interface CityChange {
 
 export interface CategoryStore {
   categories(cityId: string, page: PageRequest): Promise<AdminCategory[] | Refusal>;
-  departments(cityId: string, page: PageRequest): Promise<AdminDepartment[] | Refusal>;
   /** Of a published city only. */
   find(id: string): Promise<Category | null>;
   /** All or nothing. Changes of one city happen one after another. */
@@ -75,17 +76,8 @@ export const toAdminCategory = (category: Category): AdminCategory => ({
   ...{ id: category.id, ...contentOf(category), version: category.version },
 });
 
-/** A name that stays may be in use twice already, and must not stand in the way of a change. */
-function refuseReused(name: LocalizedText, others: readonly Category[], known?: LocalizedText) {
-  const kept = known ? reusedNames(name, [known]) : [];
-  const names = others.map((other) => other.name);
-  const taken = reusedNames(name, names).filter((language) => !kept.includes(language));
-  if (taken.length === 0) return;
-  throw conflict(taken.map((language) => ({ field: `name.${language}`, reason: 'REUSED' })));
-}
-
 const REFUSALS: Record<DeletionRefusal, () => Error> = {
-  VERSION_CONFLICT: versionConflict,
+  VERSION_CONFLICT: () => versionConflict('category'),
   ENABLED: () => conflict([{ field: 'status', reason: 'INVALID' }]),
   TOO_EARLY: () => conflict([{ field: 'disabledAt', reason: 'INVALID' }]),
 };
@@ -99,12 +91,11 @@ export class CategoryAdmin {
   ) {}
 
   categories = (cityId: string, page: PageRequest) => this.store.categories(cityId, page);
-  departments = (cityId: string, page: PageRequest) => this.store.departments(cityId, page);
 
   async add(cityId: string, wanted: NewCategory, { staffId }: AdminCall): Promise<AdminCategory> {
     const added = await this.store.inCity(cityId, async (change) => {
       await this.requireDepartment(change, wanted.departmentId);
-      refuseReused(wanted.name, await change.categories());
+      refuseReused(reusedNames(wanted.name, await change.categories()));
       const category: Category = {
         ...{ id: randomUUID(), cityId, ...wanted },
         ...{ enabled: true, version: 1, disabledAt: null },
@@ -131,7 +122,7 @@ export class CategoryAdmin {
       const { known, others } = await this.require(change, id, version);
       const isMoved = known.departmentId !== wanted.departmentId;
       if (isMoved) await this.requireDepartment(change, wanted.departmentId);
-      refuseReused(wanted.name, others, known.name);
+      refuseReused(reusedNames(wanted.name, others, known));
       const now = this.clock.now();
       const next = changeCategory(known, wanted, now);
       if (!next) return known;
@@ -160,7 +151,7 @@ export class CategoryAdmin {
     const deleted = await this.store.inCity(cityId, async (change) => {
       // The same version also proves that nobody enabled it in the meantime.
       const { known } = await this.require(change, id, version);
-      if (known.enabled) throw versionConflict();
+      if (known.enabled) throw versionConflict('category');
       const routes = await change.routes(id);
       await change.remove(id);
       await change.record({
@@ -183,7 +174,7 @@ export class CategoryAdmin {
     const all = await change.categories();
     const known = all.find((it) => it.id === id);
     if (!known) throw categoryNotFound();
-    if (known.version !== version) throw versionConflict();
+    if (known.version !== version) throw versionConflict('category');
     return { known, others: all.filter((it) => it.id !== id) };
   }
 

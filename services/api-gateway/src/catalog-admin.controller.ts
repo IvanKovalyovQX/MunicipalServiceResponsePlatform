@@ -17,8 +17,11 @@ export const CATALOG_ADMIN_ROUTES: readonly string[] = [
   'GET /admin/cities/:cityId/categories',
   'POST /admin/cities/:cityId/categories',
   'GET /admin/cities/:cityId/departments',
+  'POST /admin/cities/:cityId/departments',
   'PUT /admin/categories/:id',
   'DELETE /admin/categories/:id',
+  'PUT /admin/departments/:id',
+  'DELETE /admin/departments/:id',
 ];
 const PATHS = [...new Set(CATALOG_ADMIN_ROUTES.map((route) => route.split(' ')[1] ?? ''))];
 const PREFIX = '/api/v1';

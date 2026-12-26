@@ -1,11 +1,10 @@
-import { randomUUID } from 'node:crypto';
-import type { AdminCategory, AdminDepartment, LocalizedText } from '@msrp/contracts';
+import type { AdminCategory, LocalizedText } from '@msrp/contracts';
 import type pg from 'pg';
 import type { PageRequest, Refusal } from '../application/catalog.ts';
 import type { AuditRecord, CategoryStore, CityChange } from '../application/category-admin.ts';
 import type { Category } from '../domain/category.ts';
 import type { Route, Unit } from '../domain/routes.ts';
-import { cityRefusal } from './city-refusal.ts';
+import { inCity, readPage, writeAudit } from './admin-database.ts';
 
 /** The whole transaction, with its waiting for the city. `DELETION_WAIT_MS` counts on it. */
 export const ADMIN_WRITE_MS = 3_000;
@@ -35,12 +34,7 @@ export class PostgresCategoryStore implements CategoryStore {
   categories(cityId: string, page: PageRequest): Promise<AdminCategory[] | Refusal> {
     const columns = `id, name, examples, status = 'ENABLED' AS enabled,
       department_id AS "departmentId", version`;
-    return this.page<AdminCategory>('category', columns, cityId, page);
-  }
-
-  departments(cityId: string, page: PageRequest): Promise<AdminDepartment[] | Refusal> {
-    const columns = `id, name, status = 'ENABLED' AS enabled`;
-    return this.page<AdminDepartment>('department', columns, cityId, page);
+    return readPage<AdminCategory>(this.pool, { table: 'category', columns }, cityId, page);
   }
 
   async find(id: string): Promise<Category | null> {
@@ -52,56 +46,10 @@ export class PostgresCategoryStore implements CategoryStore {
     return rows[0] ? toCategory(rows[0]) : null;
   }
 
-  /**
-   * The city comes first. A synchronisation that adds a district refers to the city, so either the
-   * new district is seen here or that run sees the new category (spec 5.3).
-   */
-  async inCity<T>(cityId: string, work: (change: CityChange) => Promise<T>): Promise<T | Refusal> {
-    const client = await this.pool.connect();
-    let isBroken = false;
-    try {
-      await client.query('BEGIN');
-      await client.query(`SELECT set_config('transaction_timeout', $1, true)`, [
-        String(ADMIN_WRITE_MS),
-      ]);
-      const refusal = await cityRefusal(client, cityId, {
-        ...{ mustBePublished: true, lock: 'FOR UPDATE' },
-      });
-      const result = refusal ?? (await work(new PostgresCityChange(client, cityId)));
-      await client.query('COMMIT');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK').catch(() => {
-        isBroken = true;
-      });
-      throw error;
-    } finally {
-      client.release(isBroken);
-    }
-  }
-
-  private async page<Row extends { readonly id: string }>(
-    table: 'category' | 'department',
-    columns: string,
-    cityId: string,
-    { afterId, limit }: PageRequest,
-  ): Promise<Row[] | Refusal> {
-    const refusal = await cityRefusal(this.pool, cityId, { mustBePublished: true });
-    if (refusal) return refusal;
-    if (afterId) {
-      const known = `SELECT 1 FROM ${table} WHERE city_id = $1 AND id = $2`;
-      if ((await this.pool.query(known, [cityId, afterId])).rows.length === 0) {
-        return 'UNKNOWN_CURSOR';
-      }
-    }
-    const { rows } = await this.pool.query<Row>(
-      `SELECT ${columns} FROM ${table}
-       WHERE city_id = $1 AND ($2::uuid IS NULL
-         OR (position, id) > (SELECT position, id FROM ${table} WHERE id = $2))
-       ORDER BY position, id LIMIT $3`,
-      [cityId, afterId, limit + 1],
+  inCity<T>(cityId: string, work: (change: CityChange) => Promise<T>): Promise<T | Refusal> {
+    return inCity({ pool: this.pool, limitMs: ADMIN_WRITE_MS }, cityId, (client) =>
+      work(new PostgresCityChange(client, cityId)),
     );
-    return rows;
   }
 }
 
@@ -121,7 +69,8 @@ class PostgresCityChange implements CityChange {
 
   async department(id: string): Promise<{ enabled: boolean } | null> {
     const { rows } = await this.client.query<{ enabled: boolean }>(
-      `SELECT status = 'ENABLED' AS enabled FROM department WHERE id = $1 AND city_id = $2`,
+      `SELECT status = 'ENABLED' AS enabled FROM department
+       WHERE id = $1 AND city_id = $2 AND deleted_at IS NULL`,
       [id, this.cityId],
     );
     return rows[0] ?? null;
@@ -189,13 +138,7 @@ class PostgresCityChange implements CityChange {
     await this.client.query('DELETE FROM category WHERE id = $1', [categoryId]);
   }
 
-  async record(entry: AuditRecord): Promise<void> {
-    const { actorId, cityId, categoryId, action, before, after, at } = entry;
-    await this.client.query(
-      `INSERT INTO catalog_audit_log (id, actor_id, city_id, entity_type, entity_id, action,
-         old_value, new_value, created_at)
-       VALUES ($1, $2, $3, 'CATEGORY', $4, $5, $6, $7, $8)`,
-      [randomUUID(), actorId, cityId, categoryId, action, before, after, at],
-    );
+  record({ categoryId, ...entry }: AuditRecord): Promise<void> {
+    return writeAudit(this.client, { ...entry, entityType: 'CATEGORY', entityId: categoryId });
   }
 }

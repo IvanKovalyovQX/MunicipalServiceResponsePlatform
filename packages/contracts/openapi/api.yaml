@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.8.0
+  version: 0.9.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -146,6 +146,78 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: addDepartment
+      summary: Add a department, last in the list, with a unit in every district and without routes
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddDepartment' }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDepartment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/departments/{id}:
+    put:
+      operationId: changeDepartment
+      summary: Rename a department. The new name appears everywhere, also on old complaints
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeDepartment' }
+      responses:
+        '200':
+          description: Saved, also when nothing was different
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDepartment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteDepartment
+      summary: Delete a department that no category and no route uses. Its units stay as inactive ones
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: version
+          description: The version that the admin saw
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204': { description: Deleted }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
   /admin/categories/{id}:
@@ -1937,11 +2009,12 @@ components:
     AdminDepartment:
       type: object
       additionalProperties: false
-      required: [id, name, enabled]
+      required: [id, name, enabled, version]
       properties:
         id: { type: string, format: uuid }
         name: { $ref: '#/components/schemas/LocalizedText' }
         enabled: { description: A category can choose it, type: boolean }
+        version: { type: integer, minimum: 1 }
     AdminDepartmentPage:
       type: object
       additionalProperties: false
@@ -1949,6 +2022,20 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/AdminDepartment' } }
         nextCursor: { type: [string, 'null'] }
+    AddDepartment:
+      description: The name is cleaned and checked as that of a category
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/LocalizedText' }
+    ChangeDepartment:
+      type: object
+      additionalProperties: false
+      required: [version, name]
+      properties:
+        version: { description: The version that the admin saw, type: integer, minimum: 1 }
+        name: { $ref: '#/components/schemas/LocalizedText' }
     AddCategory:
       description: Texts are trimmed, and runs of white space become one space, before they are checked
       type: object

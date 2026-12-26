@@ -29,8 +29,25 @@ export function textProblem(text: string, kind: keyof typeof TEXT_LIMITS): TextP
 /** Letters that look the same can be written with one or with two code points. */
 const toKey = (text: string) => normaliseText(text).normalize('NFC').toLowerCase();
 
-/** The languages in which one of the other names is the same (D-12). */
-export const reusedNames = (name: LocalizedText, others: readonly LocalizedText[]): Language[] =>
-  LANGUAGES.filter((language) =>
-    others.some((other) => toKey(other[language]) === toKey(name[language])),
+export const isSameText = (one: LocalizedText, two: LocalizedText) =>
+  one.uk === two.uk && one.en === two.en;
+
+interface Named {
+  readonly name: LocalizedText;
+}
+/**
+ * The languages in which one of the others has the same name (D-12). With `known`, the languages
+ * in which the name stays are left out: it may be in use twice already, and must not stand in the
+ * way of a change.
+ */
+export const reusedNames = (
+  name: LocalizedText,
+  others: readonly Named[],
+  known?: Named,
+): Language[] => {
+  const isIn = (language: Language) => (other: Named) =>
+    toKey(other.name[language]) === toKey(name[language]);
+  return LANGUAGES.filter(
+    (language) => others.some(isIn(language)) && !(known && isIn(language)(known)),
   );
+};

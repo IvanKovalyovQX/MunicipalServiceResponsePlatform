@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { CategoriesPage } from './categories.tsx';
+import { DepartmentsPage } from './departments.tsx';
 import { PanelPage, type PersonActions } from './panel-page.tsx';
 import { toPanelPath, toPortal } from './paths.ts';
 import { CitiesScreen } from './screens/cities-screen.tsx';
@@ -77,6 +78,18 @@ export function CategoriesRoute() {
     <Protected>
       {(person) => (
         <CategoriesPage key={cityId} person={person} cityId={cityId} cities={cities} api={api} />
+      )}
+    </Protected>
+  );
+}
+
+export function DepartmentsRoute() {
+  const { cityId = '' } = useParams();
+  const cities = toLoadable(useCities());
+  return (
+    <Protected>
+      {(person) => (
+        <DepartmentsPage key={cityId} person={person} cityId={cityId} cities={cities} api={api} />
       )}
     </Protected>
   );

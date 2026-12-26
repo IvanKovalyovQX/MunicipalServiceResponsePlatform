@@ -50,6 +50,8 @@ export interface TextFieldProps extends FieldProps {
   readonly multiline?: boolean;
   /** Height of a multiline field in lines. */
   readonly rows?: number;
+  /** Of the text, when it is not the language of the page. */
+  readonly lang?: string;
   /** For moving the focus here. Not for a multiline field. */
   readonly inputRef?: Ref<HTMLInputElement>;
 }
@@ -62,6 +64,7 @@ export function TextField(props: TextFieldProps) {
     name,
     value,
     required: !props.optional,
+    lang: props.lang,
     autoComplete: props.autoComplete ?? 'off',
     className: styles.input,
   };

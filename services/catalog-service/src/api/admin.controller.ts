@@ -1,5 +1,5 @@
-import type { AdminCategory, AdminCategoryPage, AdminDepartmentPage } from '@msrp/contracts';
-import { CORRELATION_HEADER, parsePageRequest, parseUuid, toApiPage } from '@msrp/service-kit';
+import type { AdminCategory, AdminCategoryPage } from '@msrp/contracts';
+import { CORRELATION_HEADER, parsePageRequest, toApiPage } from '@msrp/service-kit';
 import {
   Body,
   Controller,
@@ -16,11 +16,10 @@ import {
 } from '@nestjs/common';
 import type { CategoryAdmin } from '../application/category-admin.ts';
 import { AllowStaff, StaffId } from './access.ts';
-import { readChange, readNewCategory, readSeenVersion } from './admin-requests.ts';
+import { idOf, readChange, readNewCategory, readSeenVersion } from './admin-requests.ts';
 import { answer } from './answer.ts';
 
 export const CATEGORY_ADMIN = Symbol('CATEGORY_ADMIN');
-const idOf = (name: string, value: string) => parseUuid(name, value).toLowerCase();
 
 /** ADM-06, ADM-07. For platform admins only, who work in every city. */
 @Controller('api/v1/admin')
@@ -37,18 +36,6 @@ export class AdminController {
     const page = parsePageRequest(query);
     const categories = await answer(this.admin.categories(idOf('cityId', cityId), page));
     return toApiPage(categories, page.limit);
-  }
-
-  @Get('cities/:cityId/departments')
-  @Header('Cache-Control', 'no-store')
-  @AllowStaff('PLATFORM_ADMIN')
-  async departments(
-    @Param('cityId') cityId: string,
-    @Query() query: Record<string, unknown>,
-  ): Promise<AdminDepartmentPage> {
-    const page = parsePageRequest(query);
-    const departments = await answer(this.admin.departments(idOf('cityId', cityId), page));
-    return toApiPage(departments, page.limit);
   }
 
   @Post('cities/:cityId/categories')

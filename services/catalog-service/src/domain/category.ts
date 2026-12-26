@@ -1,4 +1,5 @@
 import type { LocalizedText } from '@msrp/contracts';
+import { isSameText } from './category-texts.ts';
 
 /** What an admin decides about a category. */
 export interface CategoryContent {
@@ -16,9 +17,6 @@ export interface Category extends CategoryContent {
   /** Null for an enabled one, and for one that was disabled by hand in the database. */
   readonly disabledAt: Date | null;
 }
-
-const isSameText = (one: LocalizedText, two: LocalizedText) =>
-  one.uk === two.uk && one.en === two.en;
 
 /** The category after a change, or null when nothing is different. */
 export function changeCategory(known: Category, wanted: CategoryContent, now: Date) {

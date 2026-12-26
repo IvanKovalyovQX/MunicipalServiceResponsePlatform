@@ -36,7 +36,7 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 7a | Emails: received, closed with a link to the evidence, rejected, access decision | NOT-01, NOT-02, NOT-03, NOT-05, NOT-06, NOT-07, NOT-08 | done |
 | 7b | 14-day deadline: overdue complaints become a priority; reopening restarts it | SLA-01, SLA-02, SLA-03, SLA-04 | done |
 | 8a-1 | New admin panel: platform admin signs in, chooses a city, manages categories | ADM-06 (categories), ADM-07 | done |
-| 8a-2 | Admin manages departments; a new one gets a unit in every district | ADM-06 (departments) | in progress |
+| 8a-2 | Admin manages departments; a new one gets a unit in every district | ADM-06 (departments) | done |
 | 8a-3 | Admin chooses the unit for each category and district, and sees missing routes | ADM-06 (routes) | todo |
 | 8b | Admin changes the deadline and limits; blocks a staff member | ADM-08 (all except email templates), SLA-05, STF-06 | todo |
 | 8c | Help section for the portal and admin panel | DOC-01, DOC-02, DOC-03, DOC-04, DOC-05 | todo |
@@ -53,6 +53,8 @@ If the approved acceptance criteria of 6b differ from this table, the approved c
 8a was split into 8a-1 (`stage1-admin-categories`), 8a-2 (`stage1-admin-departments`) and 8a-3 (`stage1-admin-routes`) on 2026-12-26, agreed by the human: the admin panel does not exist yet, and one slice would exceed 12 criteria.
 
 8a-1 was accepted on 2026-12-26. Open remarks: `reviews/backlog.stage1-admin-categories.md` (B-09 and B-11 are fixed). Changing the order of categories belongs to no slice yet.
+
+8a-2 was accepted on 2026-12-26. Open remarks: `reviews/backlog.stage1-admin-departments.md` (B-12 is fixed).
 
 ## Gaps found in accepted steps
 

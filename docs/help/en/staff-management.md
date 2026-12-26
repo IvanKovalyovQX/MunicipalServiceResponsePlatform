@@ -44,11 +44,11 @@ The last active platform administrator cannot be blocked or given another role.
 
 ## Inactive units
 
-A unit is inactive when its district is no longer shown on the map or its city is switched off. It is marked **(inactive)**. If its name is no longer known, it is shown as **Unknown unit**.
+A unit is inactive when its district is no longer shown on the map, its city is switched off or its department has been deleted. It is marked **(inactive)**. If its name is no longer known, it is shown as **Unknown unit**.
 
 - People who already have an inactive unit keep it, also when you save other changes to their role.
 - An inactive unit cannot be given to anyone else. If a request names one, choose another unit before you approve it.
-- If you remove an inactive unit and save, it cannot be assigned again while it is inactive.
+- If you remove an inactive unit and save, it cannot be assigned again while it is inactive. A unit of a deleted department stays inactive for good.
 - While a city is switched off, no role can be saved in it. You can still block and unblock its staff.
 
 If you see that the units could not be loaded, refresh the page before you change anything.

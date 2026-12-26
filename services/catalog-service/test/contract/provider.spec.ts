@@ -69,6 +69,50 @@ const withAdminCategory =
     );
   };
 
+/** The agreed department of the admin routes, in its own state each time. */
+const withAdminDepartment =
+  (version: number, use?: 'category' | 'route') => async (parameters: unknown) => {
+    await wasRead(NOW)();
+    const { id } = parameters as { id: string };
+    // What an earlier interaction left behind: names must be free, and nothing may lead to it.
+    await h.rows(`DELETE FROM category WHERE department_id = $1`, [id]);
+    await h.rows(
+      `UPDATE routing_rule r SET unit_id = own.id
+       FROM category k, unit own, unit wrong
+       WHERE wrong.id = r.unit_id AND wrong.department_id = $1 AND k.id = r.category_id
+         AND own.department_id = k.department_id AND own.district_id = r.district_id`,
+      [id],
+    );
+    await h.rows(
+      `DELETE FROM unit WHERE department_id IN
+         (SELECT id FROM department WHERE id = $1 OR code LIKE 'added-%')`,
+      [id],
+    );
+    await h.rows(`DELETE FROM department WHERE id = $1 OR code LIKE 'added-%'`, [id]);
+    await h.rows(
+      `INSERT INTO department (id, city_id, code, position, name, status, version)
+       VALUES ($1, $2, 'contract', 99, $3, 'ENABLED', $4)`,
+      [id, CITY, JSON.stringify({ uk: 'Служба', en: 'Contract department' }), version],
+    );
+    if (use === 'category') {
+      await h.rows(
+        `INSERT INTO category (id, city_id, code, position, department_id, name, examples, status)
+         VALUES (gen_random_uuid(), $1, 'contract-use', 98, $2, $3, $3, 'DISABLED')`,
+        [CITY, id, JSON.stringify({ uk: 'Чия', en: 'Whose' })],
+      );
+    }
+    if (use === 'route') {
+      await h.rows(
+        `WITH made AS (INSERT INTO unit (id, department_id, district_id)
+           SELECT gen_random_uuid(), $1, id FROM district WHERE city_id = $2 LIMIT 1
+           RETURNING id, district_id)
+         UPDATE routing_rule r SET unit_id = made.id FROM made, category k
+         WHERE k.id = r.category_id AND k.code = 'repair' AND r.district_id = made.district_id`,
+        [id, CITY],
+      );
+    }
+  };
+
 test.each([
   ['api-gateway', TOKENS.gateway],
   ['identity-service', TOKENS.identity],
@@ -100,6 +144,10 @@ test.each([
       'a category was changed': withAdminCategory(2, () => null),
       'a category was disabled long ago': withAdminCategory(1, () => ago(3_600_000)),
       'a category was disabled just now': withAdminCategory(1, () => ago(0)),
+      'a department was added': withAdminDepartment(1),
+      'a department was changed': withAdminDepartment(2),
+      'a category has a department': withAdminDepartment(1, 'category'),
+      'a route leads to a department': withAdminDepartment(1, 'route'),
       'the city does not exist': wasRead(NOW),
       'the catalog is not ready': wasRead(null),
     },

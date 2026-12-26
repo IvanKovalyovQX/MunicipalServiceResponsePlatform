@@ -60,6 +60,10 @@ test.each([
   [`/\\evil.test${CITY}`, '/'],
   [`https://evil.test${CITY}`, '/'],
   ['javascript:alert(1)', '/'],
+  // stage1-admin-departments AC-01.
+  [`${CITY}/departments`, `${CITY}/departments`],
+  [`${CITY}/departments/x`, '/'],
+  [`${CITY}/other`, '/'],
 ])('AC-01(c) D-06: after sign-in %s opens %s', (asked, opened) => {
   expect(toPanelPath(asked)).toBe(opened);
 });

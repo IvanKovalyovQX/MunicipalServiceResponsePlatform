@@ -19,3 +19,10 @@
   margin: 0;
   font-size: 1.125rem;
 }
+.names {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

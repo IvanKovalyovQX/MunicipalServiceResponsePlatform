@@ -39,8 +39,8 @@ test.each(['ab\u0000', 'ab\u0007c', 'ab\u007f', 'ab\u0085c', 'ab\ud83c'])(
 );
 
 const others = [
-  { uk: 'Дорожнє покриття', en: 'Road surfacing' },
-  { uk: 'Її двір', en: 'Yards' },
+  { name: { uk: 'Дорожнє покриття', en: 'Road surfacing' } },
+  { name: { uk: 'Її двір', en: 'Yards' } },
 ];
 test.each([
   ['дорожнє   ПОКРИТТЯ', 'Curbs', ['uk']],

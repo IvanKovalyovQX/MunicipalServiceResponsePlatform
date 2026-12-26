@@ -1,8 +1,10 @@
 import type {
   AddCategory,
+  AddDepartment,
   AdminCategory,
   AdminDepartment,
   ChangeCategory,
+  ChangeDepartment,
   City,
   Locale,
   SecondFactorRequest,
@@ -49,6 +51,18 @@ export class AdminApi extends HttpClient {
 
   listDepartments(cityId: string, signal?: AbortSignal): Promise<AdminDepartment[]> {
     return this.all(`/admin/cities/${segment(cityId)}/departments`, signal);
+  }
+
+  addDepartment(cityId: string, department: AddDepartment): Promise<AdminDepartment> {
+    return this.json('POST', `/admin/cities/${segment(cityId)}/departments`, { body: department });
+  }
+
+  changeDepartment(id: string, change: ChangeDepartment): Promise<AdminDepartment> {
+    return this.json('PUT', `/admin/departments/${segment(id)}`, { body: change });
+  }
+
+  deleteDepartment(id: string, version: number): Promise<void> {
+    return this.send('DELETE', `/admin/departments/${segment(id)}?version=${version}`);
   }
 
   addCategory(cityId: string, category: AddCategory): Promise<AdminCategory> {

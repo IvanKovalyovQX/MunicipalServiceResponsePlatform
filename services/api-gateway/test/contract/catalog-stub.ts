@@ -44,7 +44,7 @@ const answerTo = (path: string) => {
 const department: AdminDepartment = {
   id: '96b15dda-cf1d-5368-86b8-0b2ae8e2912f',
   name: { uk: 'Дорожня служба', en: 'Road service' },
-  enabled: true,
+  ...{ enabled: true, version: 1 },
 };
 const adminCategory: AdminCategory = {
   id: '1e7f2f3e-52c5-4c0a-9d55-3f5a5b7a1c03',
@@ -68,6 +68,12 @@ const REFUSALS: Readonly<Record<string, UpstreamResponse>> = {
     ...([409, 'CONFLICT', 'disabledAt'] as const),
   ),
   'an admin is signed in and the category has complaints': refusal(409, 'CONFLICT', 'complaints'),
+  'an admin is signed in and the department name is used': refusal(
+    ...([409, 'CONFLICT', 'name.uk', 'REUSED'] as const),
+  ),
+  'an admin is signed in and the department has changed': refusal(409, 'VERSION_CONFLICT'),
+  'an admin is signed in and categories use the department': refusal(409, 'CONFLICT', 'categories'),
+  'an admin is signed in and routes lead to the department': refusal(409, 'CONFLICT', 'routes'),
   'an admin is signed in and complaints cannot be checked': refusal(503, 'SERVICE_UNAVAILABLE'),
 };
 export const CATALOG_STATES = ['an admin is signed in', ...Object.keys(REFUSALS)];
@@ -81,7 +87,7 @@ function adminAnswer({ method, path }: ForwardRequest): UpstreamResponse {
   const refused = REFUSALS[state];
   if (refused) return refused;
   if (method === 'DELETE') return { status: 204, contentType: 'application/json', body: '' };
-  const item = path.endsWith('/departments') ? department : adminCategory;
+  const item = path.includes('/departments') ? department : adminCategory;
   const body = method === 'GET' ? { items: [item], nextCursor: null } : item;
   return {
     ...{ status: method === 'POST' ? 201 : 200, contentType: 'application/json' },

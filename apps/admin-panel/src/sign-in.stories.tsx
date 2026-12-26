@@ -1,8 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { Route, Routes } from 'react-router';
 import { expect, fn, spyOn, userEvent, waitFor, within } from 'storybook/test';
-import { CategoriesRoute, SetupNeededRoute, SignInRoute, VerifyRoute } from './pages.tsx';
 import { SessionWarningDialog } from './screens/session-warning-dialog.tsx';
 import {
   NoAccessScreen,
@@ -11,7 +8,7 @@ import {
   VerifyScreen,
 } from './screens/sign-in-screens.tsx';
 import { api, queryClient } from './session.ts';
-import { admin, cityA, failsWith, inPanel, person, road, roads, texts } from './story-kit.tsx';
+import { answerAs, cityA, failsWith, inPanel, person, texts, WholePanel } from './story-kit.tsx';
 
 const PORTAL = 'http://localhost:5174/';
 const meta: Meta = { title: 'Admin/Sign-in', decorators: [inPanel] };
@@ -169,35 +166,10 @@ export const FinalWarning: Story = {
   ),
 };
 
-/** The real pages and session, with answers of its own. */
 const wholePanel: Partial<Story> = {
   parameters: { path: `/cities/${cityA.id}` },
-  render: () => (
-    <QueryClientProvider client={queryClient}>
-      <Routes>
-        <Route path="/cities/:cityId" element={<CategoriesRoute />} />
-        <Route path="/sign-in" element={<SignInRoute />} />
-        <Route path="/2fa" element={<VerifyRoute />} />
-        <Route path="/setup-needed" element={<SetupNeededRoute />} />
-      </Routes>
-    </QueryClientProvider>
-  ),
-  beforeEach: () => {
-    queryClient.clear();
-    sessionStorage.clear();
-    const getMe = spyOn(api, 'getMe').mockImplementation(failsWith(401, 'UNAUTHENTICATED'));
-    const mocks = [
-      getMe,
-      spyOn(api, 'verifyTwoFactor').mockImplementation(() => {
-        getMe.mockResolvedValue(admin);
-        return Promise.resolve(admin);
-      }),
-      spyOn(api, 'listCities').mockResolvedValue([cityA]),
-      spyOn(api, 'listCategories').mockResolvedValue([roads]),
-      spyOn(api, 'listDepartments').mockResolvedValue([road]),
-    ];
-    return () => mocks.forEach((mock) => mock.mockRestore());
-  },
+  render: () => <WholePanel />,
+  beforeEach: () => answerAs(null),
 };
 
 /** AC-01(c, d): from the address that was asked for through both steps, until the session ends. */

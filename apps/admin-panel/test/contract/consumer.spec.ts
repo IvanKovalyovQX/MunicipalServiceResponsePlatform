@@ -36,6 +36,9 @@ const category = {
   ...{ id: uuid(CATEGORY), name, examples: name, enabled: boolean(true) },
   ...{ departmentId: uuid(DEPARTMENT), version: integer(1) },
 };
+const department = {
+  ...{ id: uuid(DEPARTMENT), name, enabled: boolean(true), version: integer(1) },
+};
 const page = (item: object) => ({ items: eachLike(item), nextCursor: null });
 const content = {
   name: { uk: 'Нова категорія', en: 'New category' },
@@ -59,6 +62,8 @@ interface Call {
 const admin = 'an admin is signed in';
 const inCity = `/admin/cities/${CITY}`;
 const one = `/admin/categories/${CATEGORY}`;
+const oneDepartment = `/admin/departments/${DEPARTMENT}`;
+const newName = { name: content.name };
 
 const calls: Call[] = [
   {
@@ -101,7 +106,7 @@ const calls: Call[] = [
   {
     ...{ what: 'departments', state: admin, method: 'GET', path: `${inCity}/departments` },
     ...{ cookie: SESSION, status: 200, result: [{ id: DEPARTMENT }] },
-    answer: page({ id: uuid(DEPARTMENT), name, enabled: boolean(true) }),
+    answer: page(department),
     run: (api) => api.listDepartments(CITY),
   },
   {
@@ -118,6 +123,21 @@ const calls: Call[] = [
     ...{ what: 'deleting', state: admin, method: 'DELETE', path: one, cookie: SESSION },
     ...{ query: { version: '3' }, status: 204 },
     run: (api) => api.deleteCategory(CATEGORY, 3),
+  },
+  {
+    ...{ what: 'adding a department', state: admin, method: 'POST', cookie: SESSION },
+    ...{ path: `${inCity}/departments`, sent: newName, status: 201, answer: department },
+    ...{ result: { version: 1 }, run: (api) => api.addDepartment(CITY, newName) },
+  },
+  {
+    ...{ what: 'renaming a department', state: admin, method: 'PUT', path: oneDepartment },
+    ...{ cookie: SESSION, sent: { ...newName, version: 1 }, status: 200, answer: department },
+    run: (api) => api.changeDepartment(DEPARTMENT, { ...newName, version: 1 }),
+  },
+  {
+    ...{ what: 'deleting a department', state: admin, method: 'DELETE', path: oneDepartment },
+    ...{ cookie: SESSION, query: { version: '3' }, status: 204 },
+    run: (api) => api.deleteDepartment(DEPARTMENT, 3),
   },
 ];
 
@@ -180,6 +200,32 @@ test.each(REFUSALS)(
       await expect(isNew ? api.addCategory(CITY, content) : remove(api)).rejects.toMatchObject({
         ...{ status, code, errors },
       });
+    });
+  },
+);
+
+const removeDepartment = (api: AdminApi) => api.deleteDepartment(DEPARTMENT, 3);
+test.each([
+  ['the department name is used', 'CONFLICT', 'name.uk', 'REUSED'],
+  ['the department has changed', 'VERSION_CONFLICT'],
+  ['categories use the department', 'CONFLICT', 'categories', 'INVALID'],
+  ['routes lead to the department', 'CONFLICT', 'routes', 'INVALID'],
+] as const)(
+  'stage1-admin-departments ADM-06: refused because %s',
+  async (why, code, field?: string, reason?: string) => {
+    browser.cookie = SESSION;
+    const isNew = reason === 'REUSED';
+    const errors = field ? [{ field, reason }] : [];
+    const run = isNew ? (api: AdminApi) => api.addDepartment(CITY, newName) : removeDepartment;
+    expectRequest({
+      ...{ what: `refused because ${why}`, state: `${admin} and ${why}`, cookie: SESSION },
+      ...(isNew
+        ? { method: 'POST', path: `${inCity}/departments`, sent: newName }
+        : { method: 'DELETE', path: oneDepartment, query: { version: '3' } }),
+      ...{ status: 409, answer: { code, ...(field && { errors }) }, run },
+    });
+    await pact.executeTest(async ({ url }) => {
+      await expect(run(new AdminApi(url))).rejects.toMatchObject({ status: 409, code, errors });
     });
   },
 );

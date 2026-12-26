@@ -1,14 +1,21 @@
-import type { AddCategory, AdminCategory, City, LocalizedText } from '@msrp/contracts';
+import type { AddCategory, AdminCategory, LocalizedText } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import { Button, focusHeading, NoticePlace, StateMessage } from '@msrp/ui';
-import { Loaded, problemText, toLoadable, type Loadable } from '@msrp/ui/app';
+import { Loaded, problemText, toLoadable } from '@msrp/ui/app';
 import { ApiError } from '@msrp/ui/http';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
 import type { AdminApi } from './api.ts';
+import {
+  CityLinks,
+  CityPage,
+  hasStatus,
+  UnknownCity,
+  type CityPageProps,
+  type ShownCity,
+} from './city-page.tsx';
 import { isLastEnabled } from './last-enabled.ts';
-import { PanelPage, type PersonActions } from './panel-page.tsx';
+import { PanelPage } from './panel-page.tsx';
 import styles from './panel.module.css';
 import { CategoryCard, type CategoryAction } from './screens/category-card.tsx';
 import { CategoryForm } from './screens/category-form.tsx';
@@ -32,48 +39,22 @@ type Open =
   | { readonly action: 'add' }
   | { readonly action: Exclude<CategoryAction, 'enable'>; readonly category: AdminCategory };
 
-export interface CategoriesPageProps {
-  readonly person: PersonActions;
-  readonly cityId: string;
-  readonly cities: Loadable<readonly City[]>;
+export interface CategoriesPageProps extends CityPageProps {
   readonly api: CategoriesApi;
 }
 
 /** ADM-06, ADM-07. */
-export function CategoriesPage({ person, cityId, cities, api }: CategoriesPageProps) {
-  const { t, i18n } = useTranslation();
-  if (cities.status !== 'ready') {
-    return (
-      <PanelPage title={t('admin.name')} person={person}>
-        <Loaded value={cities}>{() => null}</Loaded>
-      </PanelPage>
-    );
-  }
-  const city = cities.data.find(({ id }) => id === cityId.toLowerCase());
-  if (!city) return <UnknownCity person={person} />;
-  const name = city.name[toLocale(i18n.language)];
-  return <CityCategories person={person} cityId={city.id} cityName={name} api={api} />;
-}
+export const CategoriesPage = ({ api, ...page }: CategoriesPageProps) => (
+  <CityPage {...page}>
+    {(city) => <CityCategories {...city} person={page.person} api={api} />}
+  </CityPage>
+);
 
-function UnknownCity({ person }: { person: PersonActions }) {
-  const { t } = useTranslation();
-  return (
-    <PanelPage title={t('admin.unknownCity')} person={person}>
-      <Link to="/">{t('admin.allCities')}</Link>
-    </PanelPage>
-  );
-}
-
-const hasStatus = (error: unknown, status: number) =>
-  error instanceof ApiError && error.status === status;
 const contentOf = ({ version, name, examples, departmentId, enabled }: AdminCategory) => ({
   ...{ version, name, examples, departmentId, enabled },
 });
 
-interface CityCategoriesProps extends Pick<CategoriesPageProps, 'person' | 'api'> {
-  readonly cityId: string;
-  readonly cityName: string;
-}
+type CityCategoriesProps = ShownCity & Pick<CategoriesPageProps, 'person' | 'api'>;
 
 function CityCategories({ person, cityId, cityName, api }: CityCategoriesProps) {
   const { t, i18n } = useTranslation();
@@ -165,7 +146,7 @@ function CityCategories({ person, cityId, cityName, api }: CityCategoriesProps) 
   if (hasStatus(categories.error, 404)) return <UnknownCity person={person} />;
   return (
     <PanelPage title={t('admin.title', { city: cityName })} person={person}>
-      <Link to="/">{t('admin.allCities')}</Link>
+      <CityLinks cityId={cityId} cityName={cityName} />
       <NoticePlace
         notice={
           last && {

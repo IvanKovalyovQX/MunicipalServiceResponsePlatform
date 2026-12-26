@@ -4,9 +4,11 @@ import { NestFactory } from '@nestjs/core';
 import { CallerGuard, type AccessOptions } from './api/access.ts';
 import { AdminController, CATEGORY_ADMIN } from './api/admin.controller.ts';
 import { CATALOG_READER, CatalogController } from './api/catalog.controller.ts';
+import { DEPARTMENT_ADMIN, DepartmentAdminController } from './api/department-admin.controller.ts';
 import { HealthController } from './api/health.controller.ts';
 import type { CatalogReader } from './application/catalog.ts';
 import type { CategoryAdmin } from './application/category-admin.ts';
+import type { DepartmentAdmin } from './application/department-admin.ts';
 
 @Module({})
 class CatalogModule {}
@@ -14,6 +16,7 @@ class CatalogModule {}
 export interface CatalogAppOptions {
   readonly reader: CatalogReader;
   readonly admin: CategoryAdmin;
+  readonly departments: DepartmentAdmin;
   readonly access: AccessOptions;
 }
 
@@ -21,10 +24,16 @@ export async function createCatalogApp(options: CatalogAppOptions): Promise<INes
   const app = await NestFactory.create(
     {
       module: CatalogModule,
-      controllers: [CatalogController, AdminController, HealthController],
+      controllers: [
+        CatalogController,
+        AdminController,
+        DepartmentAdminController,
+        HealthController,
+      ],
       providers: [
         { provide: CATALOG_READER, useValue: options.reader },
         { provide: CATEGORY_ADMIN, useValue: options.admin },
+        { provide: DEPARTMENT_ADMIN, useValue: options.departments },
       ],
     },
     { logger: ['error', 'warn'] },

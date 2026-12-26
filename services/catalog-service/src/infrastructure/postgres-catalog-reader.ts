@@ -23,9 +23,12 @@ interface UnitRow {
   readonly active: boolean;
 }
 
+/** A unit with new staff and new complaints. Its department is `p`, its district `d` (ADM-06). */
+const ACTIVE = 'd.active AND c.published AND p.deleted_at IS NULL';
+
 const UNITS = `
   SELECT u.id, u.district_id, p.name AS department, d.name AS district,
-         d.active AND c.published AS active
+         ${ACTIVE} AS active
   FROM unit u
   JOIN department p ON p.id = u.department_id
   JOIN district d ON d.id = u.district_id
@@ -58,8 +61,9 @@ const RULES = `
      JOIN category k ON k.id = r.category_id AND k.city_id = c.id
      JOIN district place ON place.id = r.district_id AND place.city_id = c.id
      JOIN unit u ON u.id = r.unit_id
+     JOIN department p ON p.id = u.department_id
      JOIN district d ON d.id = u.district_id AND d.city_id = c.id
-     WHERE r.category_id = $2 AND r.district_id = $3 AND d.active AND c.published) AS unit_id,
+     WHERE r.category_id = $2 AND r.district_id = $3 AND ${ACTIVE}) AS unit_id,
     (SELECT coalesce(jsonb_agg(jsonb_build_object('code', code, 'name', name)
                                ORDER BY position, code), '[]')
      FROM rejection_reason WHERE city_id = c.id AND status = 'ENABLED') AS reasons
@@ -95,7 +99,7 @@ export class PostgresCatalogReader implements CatalogReader {
       return 'UNKNOWN_CURSOR';
     }
     const { rows } = await this.pool.query<UnitRow>(
-      `${UNITS} AND d.active AND c.published
+      `${UNITS} AND ${ACTIVE}
          AND ($2::uuid IS NULL OR (u.district_id, p.position, u.id) > (
            SELECT u.district_id, p.position, u.id
            FROM unit u JOIN department p ON p.id = u.department_id WHERE u.id = $2))

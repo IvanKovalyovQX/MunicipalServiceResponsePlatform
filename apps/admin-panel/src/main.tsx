@@ -1,41 +1,16 @@
 import { I18nextProvider, startBrowserI18n } from '@msrp/i18n';
-import { useHeadingFocus } from '@msrp/ui';
 import '@msrp/ui/tokens.css';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, Outlet, useLocation } from 'react-router';
+import { createBrowserRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import {
-  CategoriesRoute,
-  CitiesRoute,
-  NotFoundRoute,
-  SetupNeededRoute,
-  SignInRoute,
-  VerifyRoute,
-} from './pages.tsx';
+import { panelRoutes } from './routes.tsx';
 import { queryClient } from './session.ts';
 
 const i18n = startBrowserI18n();
 
-function AppShell() {
-  useHeadingFocus(useLocation().pathname);
-  return <Outlet />;
-}
-
-const router = createBrowserRouter([
-  {
-    element: <AppShell />,
-    children: [
-      { path: '/', element: <CitiesRoute /> },
-      { path: '/cities/:cityId', element: <CategoriesRoute /> },
-      { path: '/sign-in', element: <SignInRoute /> },
-      { path: '/2fa', element: <VerifyRoute /> },
-      { path: '/setup-needed', element: <SetupNeededRoute /> },
-      { path: '*', element: <NotFoundRoute /> },
-    ],
-  },
-]);
+const router = createBrowserRouter(panelRoutes);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('No #root element');

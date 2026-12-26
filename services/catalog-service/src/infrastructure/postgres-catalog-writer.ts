@@ -142,7 +142,7 @@ class PostgresCatalogWriter implements CatalogWriter {
     }
   }
 
-  /** A unit of every department in every active district. */
+  /** A unit of every department that is not deleted in every active district. */
   private async addMissingUnits(cityId: string) {
     const { rows } = await this.client.query<{
       department_id: string;
@@ -151,7 +151,7 @@ class PostgresCatalogWriter implements CatalogWriter {
     }>(
       `SELECT p.id AS department_id, p.code, d.id AS district_id
        FROM department p JOIN district d ON d.city_id = p.city_id AND d.active
-       WHERE p.city_id = $1 AND NOT EXISTS (
+       WHERE p.city_id = $1 AND p.deleted_at IS NULL AND NOT EXISTS (
          SELECT 1 FROM unit u WHERE u.department_id = p.id AND u.district_id = d.id)`,
       [cityId],
     );

@@ -63,7 +63,11 @@ const shown = {
   ...{ id: uuid(), name: text, examples: text, enabled: boolean(true) },
   ...{ departmentId: uuid(), version: integer(1) },
 };
-const department = { id: uuid(), name: text, enabled: boolean(true) };
+const department = { id: uuid(), name: text, enabled: boolean(true), version: integer(1) };
+/** Not the department of the category states: a deletion must not meet its categories. */
+const OWN_DEPARTMENT = '5c1b7a1e-2f0d-4a53-8f39-6b1f0f6f0a04';
+const oneDepartment = `/admin/departments/${OWN_DEPARTMENT}`;
+const named = { name: { uk: 'Нова служба', en: 'New department' } };
 const content = {
   name: { uk: 'Нова категорія', en: 'New category' },
   examples: { uk: 'Приклад', en: 'Example' },
@@ -124,32 +128,73 @@ const cases: AdminCase[] = [
     ...{ path: one, query: '?version=1', status: 409 },
     answer: wrong('CONFLICT', 'disabledAt', 'INVALID'),
   },
+  {
+    ...{ what: 'a new department', method: 'POST', path: `${inCity}/departments`, sent: named },
+    ...{ status: 201, answer: department },
+  },
+  {
+    ...{ what: 'a used department name', state: 'a department was added', method: 'POST' },
+    ...{ path: `${inCity}/departments`, status: 409 },
+    sent: { name: { uk: 'Служба парків', en: 'Contract department' } },
+    answer: wrong('CONFLICT', 'name.en', 'REUSED'),
+  },
+  {
+    ...{ what: 'a new name of a department', state: 'a department was added', method: 'PUT' },
+    ...{ path: oneDepartment, sent: { ...named, version: 1 }, status: 200 },
+    answer: { ...department, id: OWN_DEPARTMENT },
+  },
+  {
+    ...{ what: 'an old version of a department', state: 'a department was changed' },
+    ...{ method: 'PUT', path: oneDepartment, sent: { ...named, version: 1 }, status: 409 },
+    answer: { code: 'VERSION_CONFLICT' },
+  },
+  {
+    ...{ what: 'a deletion of a department', state: 'a department was added' },
+    ...{ method: 'DELETE', path: oneDepartment, query: '?version=1', status: 204 },
+  },
+  {
+    ...{ what: 'a deletion of a used department', state: 'a category has a department' },
+    ...{ method: 'DELETE', path: oneDepartment, query: '?version=1', status: 409 },
+    answer: wrong('CONFLICT', 'categories', 'INVALID'),
+  },
+  {
+    ...{ what: 'a deletion with routes', state: 'a route leads to a department' },
+    ...{ method: 'DELETE', path: oneDepartment, query: '?version=1', status: 409 },
+    answer: wrong('CONFLICT', 'routes', 'INVALID'),
+  },
 ];
-test.each(cases)('stage1-admin-categories ADM-06 ADM-07: $what', async (known) => {
-  const { what, state = ready, method, path, query = '', sent, status, answer } = known;
-  const full = `/api/v1${path}`;
-  const sentHeaders = { ...adminHeaders, ...(sent && json) };
-  pact
-    .given(state, state === ready ? undefined : { id: CATEGORY, department: DEPARTMENT })
-    .uponReceiving(`a request about ${what}`)
-    .withRequest({
-      ...{ method, path: full, headers: sentHeaders },
-      ...(query && { query: { version: '1' } }),
-      ...(sent && { body: sent }),
-    })
-    .willRespondWith({
-      status,
-      ...(answer && { headers: status < 400 ? json : problem, body: answer }),
+const parametersOf = (state: string): Record<string, string> =>
+  / department$|^a department /.test(state)
+    ? { id: OWN_DEPARTMENT }
+    : { id: CATEGORY, department: DEPARTMENT };
+test.each(cases)(
+  'stage1-admin-categories stage1-admin-departments ADM-06 ADM-07: $what',
+  async (known) => {
+    const { what, state = ready, method, path, query = '', sent, status, answer } = known;
+    const full = `/api/v1${path}`;
+    const sentHeaders = { ...adminHeaders, ...(sent && json) };
+    pact
+      .given(state, state === ready ? undefined : parametersOf(state))
+      .uponReceiving(`a request about ${what}`)
+      .withRequest({
+        ...{ method, path: full, headers: sentHeaders },
+        ...(query && { query: { version: '1' } }),
+        ...(sent && { body: sent }),
+      })
+      .willRespondWith({
+        status,
+        ...(answer && { headers: status < 400 ? json : problem, body: answer }),
+      });
+    await pact.executeTest(async ({ url }) => {
+      const res = await new HttpUpstream(url).send({
+        ...{ method, path: full, query, correlationId },
+        headers: {
+          ...{ [SERVICE_TOKEN_HEADER]: TOKEN, [ASSERTION_HEADER]: 'signed' },
+          ...(sent && { 'content-type': 'application/json' }),
+        },
+        ...(sent && { body: JSON.stringify(sent) }),
+      });
+      expect(res.status).toBe(status);
     });
-  await pact.executeTest(async ({ url }) => {
-    const res = await new HttpUpstream(url).send({
-      ...{ method, path: full, query, correlationId },
-      headers: {
-        ...{ [SERVICE_TOKEN_HEADER]: TOKEN, [ASSERTION_HEADER]: 'signed' },
-        ...(sent && { 'content-type': 'application/json' }),
-      },
-      ...(sent && { body: JSON.stringify(sent) }),
-    });
-    expect(res.status).toBe(status);
-  });
-});
+  },
+);

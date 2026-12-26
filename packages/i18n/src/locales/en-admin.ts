@@ -62,4 +62,31 @@ export const enAdmin: typeof ukAdmin = {
   changed:
     'The category has changed in the meantime. Nothing of yours was saved. Check the current data.',
   gone: 'This category no longer exists.',
+  departments: {
+    link: 'Departments',
+    categoriesLink: 'Categories',
+    title: 'Departments: {{city}}',
+    add: 'Add department',
+    none: 'This city has no departments.',
+    noCategories: 'No categories',
+    disabledCategory: '{{name}} (disabled)',
+    newTitle: 'New department',
+    editTitle: 'Edit department',
+    newName:
+      'The new name appears everywhere, also on old complaints and in their history. For a different service, add a new department.',
+    reused: 'A department with this name already exists.',
+    added:
+      'Department added: {{name}}. Its units have no executors yet. Assign them in the staff portal before you choose this department for a category.',
+    deleteTitle: 'Delete the department?',
+    deleteWarning:
+      '{{name}} will be deleted for good. This cannot be undone. Its units become inactive: their staff keep them and finish their complaints, reopened ones too, but the units get no new staff and no new complaints. A unit without executors cannot get one any more: a portal administrator can only reject its complaints or move them by changing the category or district. If you add the department again, you have to assign its staff again.',
+    usedByCategories:
+      'This department is the main department of categories, possibly disabled ones. First choose another main department for them on the "Categories" page, then delete this one.',
+    usedByRoutes:
+      'Routes still lead to units of this department. First point these routes to another department, then delete this one.',
+    deleted: 'Department deleted: {{name}}.',
+    changed:
+      'The department has changed in the meantime. Nothing of yours was saved. Check the current data.',
+    gone: 'This department no longer exists.',
+  },
 };

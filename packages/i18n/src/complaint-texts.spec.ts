@@ -59,7 +59,15 @@ test.each([
       ([use = '', ukrainian = '', english = '']) => [use, english, ukrainian],
     ),
     atLeast: 35,
-    used: ({ admin }: Translation) => texts(admin),
+    used: ({ admin }: Translation) => texts({ ...admin, departments: {} }),
+  },
+  {
+    name: 'stage1-admin-departments AC-NFR-01 NFR-01',
+    rows: approvedTexts('stage1-admin-departments', '### 4.4', '### 4.5').map(
+      ([use = '', ukrainian = '', english = '']) => [use, english, ukrainian],
+    ),
+    atLeast: 18,
+    used: ({ admin }: Translation) => texts(admin.departments),
   },
 ])('$name: the interface has exactly the approved texts', ({ rows, atLeast, used }) => {
   const en = used(resources.en.translation);

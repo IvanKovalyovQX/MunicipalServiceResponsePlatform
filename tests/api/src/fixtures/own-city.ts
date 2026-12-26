@@ -66,3 +66,11 @@ export const unitCount = (cityId: string) =>
     (units) => units.length,
     () => 0,
   );
+
+/** What a map import does: residents see the district or not. The catalog reads it within a second. */
+export const showDistrict = (districtId: string, isShown: boolean) =>
+  inGeo((geo) =>
+    geo.query('UPDATE district SET status = $2 WHERE id = $1', [
+      ...[districtId, isShown ? 'ACTIVE' : 'HIDDEN'],
+    ]),
+  );

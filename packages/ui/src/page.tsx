@@ -22,7 +22,7 @@ export function useHeadingFocus(pathname: string): void {
     const focusNewPage = () => {
       // A dialog that opened together with the page keeps the focus.
       if (document.querySelector('dialog[open]')) return true;
-      const heading = document.querySelector('h1');
+      const heading = document.querySelector<HTMLElement>('main h1');
       if (!heading) return false;
       heading.tabIndex = -1;
       // A new page starts at its top, also where the heading stands under a map.

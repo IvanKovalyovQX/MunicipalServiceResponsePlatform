@@ -5,6 +5,7 @@ import type { INestApplication } from '@nestjs/common';
 import { requireEnv, systemClock } from '@msrp/service-kit';
 import pg from 'pg';
 import { CategoryAdmin } from '../../src/application/category-admin.ts';
+import { DepartmentAdmin } from '../../src/application/department-admin.ts';
 import { synchronise, type RunOutcome } from '../../src/application/synchronise.ts';
 import { createCatalogApp } from '../../src/app.ts';
 import { HttpCategoryUsage } from '../../src/infrastructure/http-category-usage.ts';
@@ -14,6 +15,7 @@ import { openAdminPool, openReadPool, openWritePool } from '../../src/infrastruc
 import { PostgresCatalogReader } from '../../src/infrastructure/postgres-catalog-reader.ts';
 import { PostgresWriterLock } from '../../src/infrastructure/postgres-catalog-writer.ts';
 import { PostgresCategoryStore } from '../../src/infrastructure/postgres-category-store.ts';
+import { PostgresDepartmentStore } from '../../src/infrastructure/postgres-department-store.ts';
 import { keys, TestClock } from './admin-support.ts';
 import { ComplaintStandIn } from './complaint-stand-in.ts';
 import { GeoStandIn, type GeoCity } from './geo-stand-in.ts';
@@ -82,6 +84,7 @@ export class Instance {
         new HttpCategoryUsage(complaintUrl, USAGE_TOKEN),
         clock,
       ),
+      departments: new DepartmentAdmin(new PostgresDepartmentStore(admins), clock),
       access: { tokens: TOKENS, assertionKey: keys.publicKey, clock: systemClock },
     });
     await app.listen(0, '127.0.0.1');

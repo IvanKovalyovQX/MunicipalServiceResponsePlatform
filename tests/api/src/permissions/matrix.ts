@@ -1,7 +1,7 @@
 import { CITY_A } from '../fixtures/people.ts';
 import type { Method } from '../fixtures/visitor.ts';
 
-/** Transcribed from section 5.10 of the sign-in and 4.1 of the media, complaints, queue, moderation and admin categories specifications, not from the code. */
+/** Transcribed from section 5.10 of the sign-in and 4.1 of the media, complaints, queue, moderation, admin categories and admin departments specifications, not from the code. */
 export type Actor =
   'guest' | 'resident' | 'executor' | 'controller' | 'portalAdmin' | 'platformAdmin';
 export type Target =
@@ -215,9 +215,12 @@ export const MATRIX: readonly Operation[] = [
   op('GET /admin/cities/{cityId}/categories', { any: PLATFORM_ONLY }, undefined, 200),
   op('POST /admin/cities/{cityId}/categories', { any: PLATFORM_ONLY }, {}, 400),
   op('GET /admin/cities/{cityId}/departments', { any: PLATFORM_ONLY }, undefined, 200),
+  op('POST /admin/cities/{cityId}/departments', { any: PLATFORM_ONLY }, {}, 400),
   // Without content or version nothing is changed: a 400 shows that access was not refused.
   op('PUT /admin/categories/{id}', { any: PLATFORM_ONLY }, {}, 400),
   op('DELETE /admin/categories/{id}', { any: PLATFORM_ONLY }, undefined, 400),
+  op('PUT /admin/departments/{id}', { any: PLATFORM_ONLY }, {}, 400),
+  op('DELETE /admin/departments/{id}', { any: PLATFORM_ONLY }, undefined, 400),
   op('GET /media', RESIDENT, undefined, 200),
   op('GET /staff/media', { any: EXECUTOR }, undefined, 200),
   op('POST /media/uploads', RESIDENT, { kind: 'PHOTO', size: 1000, cityId: CITY_A }),
