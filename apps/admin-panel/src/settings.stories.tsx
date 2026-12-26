@@ -180,7 +180,7 @@ export const Saved: Story = {
   parameters: PHONE,
   play: async (context) => {
     await expectPhone();
-    const { t, city, values, type, save, finished } = open(context);
+    const { t, canvas, city, field, values, type, save, finished } = open(context);
     const { getSettings, changeSettings } = context.args.api;
     await expect(await values()).toEqual(INITIAL);
     const reads = mocked(getSettings).mock.calls.length;
@@ -205,6 +205,12 @@ export const Saved: Story = {
     const [, last] = mocked(changeSettings).mock.calls[1] ?? [];
     await expect(last?.wanted).toEqual(last?.seen);
     await expect(last?.seen.resolutionHours).toBe(8760);
+    // B-04: the message of an earlier save does not stay beside an error.
+    await type('maxPhotos', '99');
+    await save();
+    await waitFor(async () => expect(await field('maxPhotos')).toBeInvalid());
+    await expect(canvas.queryByText(t('admin.settings.saved', { city }))).toBeNull();
+    await expect(changeSettings).toHaveBeenCalledTimes(2);
   },
 };
 export const Saving: Story = {
@@ -408,6 +414,10 @@ export const SavedAndNotRead: Story = {
     await expect(await retry()).toBeVisible();
     await expect(canvas.queryByRole('textbox')).toBeNull();
     await finished(t('admin.settings.saved', { city }));
+    // B-04: "Try again" does not announce the save once more.
+    await userEvent.click(await retry());
+    await waitFor(() => expect(canvas.queryByText(t('admin.settings.saved', { city }))).toBeNull());
+    await expect(await retry()).toBeVisible();
   },
 };
 /** AC-NFR-01: a save finds out that the city is no longer published. */

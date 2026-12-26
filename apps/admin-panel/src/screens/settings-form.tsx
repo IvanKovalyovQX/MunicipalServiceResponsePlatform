@@ -15,12 +15,14 @@ const GROUPS = [
 
 export interface SettingsFormProps {
   readonly stored: CitySettings;
+  /** Before every attempt, also one that the form refuses: the last message is then out of date. */
+  readonly onStart: () => void;
   /** Rejects when the form can show what is wrong. */
   readonly onSave: (seen: CitySettings, wanted: CitySettings) => Promise<void>;
 }
 
 /** The settings as they were when the form was shown. A later reading does not change it. */
-export function SettingsForm({ stored, onSave }: SettingsFormProps) {
+export function SettingsForm({ stored, onStart, onSave }: SettingsFormProps) {
   const { t } = useTranslation();
   const form = useForm(WANTED_FIELDS);
   const [seen] = useState(stored);
@@ -28,6 +30,7 @@ export function SettingsForm({ stored, onSave }: SettingsFormProps) {
   // The message above the fields must not push the used button out of the window.
   useEffect(revealFocus, [form.failure]);
   const submit = () => {
+    onStart();
     const { wanted, reasons } = readTexts(texts, seen);
     void form.submit(reasons, () => onSave(seen, wanted));
   };

@@ -172,7 +172,7 @@ Texts go to `packages/i18n`, `admin.settings`, both languages together; rows mar
 | Odd value: days | Зараз збережено {{hours}} год, це не ціла кількість днів. Значення залишиться, доки ви не введете нове. | Stored now: {{hours}} hours, not a whole number of days. It stays until you enter a new value. |
 | Odd value: size | Зараз збережено {{bytes}} байтів, це не ціла кількість МБ. Значення залишиться, доки ви не введете нове. | Stored now: {{bytes}} bytes, not a whole number of MB. It stays until you enter a new value. |
 | Saved | Налаштування збережено: {{city}}. | Settings saved: {{city}}. |
-| Changed meanwhile | Налаштування тим часом змінили. Ваші зміни не збережено. Перевірте поточні значення. | The settings have changed in the meantime. Nothing of yours was saved. Check the current values. |
+| Changed meanwhile | Налаштування тим часом змінили. Цього разу нічого не збережено. Перевірте поточні значення. | The settings have changed in the meantime. Nothing was saved this time. Check the current values. |
 | Reused: `admin.save` | Зберегти | Save |
 | Reused: `fieldError.REQUIRED` | Заповніть це поле. | Fill in this field. |
 | Reused: `common.loading` | Завантажуємо… | Loading… |
@@ -334,6 +334,6 @@ Accepted by the human on 2026-12-26 after one review round and one acceptance ro
 
 - Beyond section 2: `FieldGroup` in `packages/ui` (a group of fields with a heading and a sentence), with its story.
 - The general failure message above the form stays in the window while the page is scrolled. On a phone it would otherwise be far above "Save".
-- Decided at the sign-off: the text "Changed meanwhile" of 4.4 is not true after a save whose answer was lost, and "Settings saved" stays beside a later error. Both are corrected in a small change after the slice.
+- Decided at the sign-off: the text "Changed meanwhile" of 4.4 is not true after a save whose answer was lost, and "Settings saved" stays beside a later error. Both were corrected in a small change after the slice, approved by the human: the second sentence is now "Nothing was saved this time.", which is true in both cases, and the last message goes when the next attempt starts. AC-09 is locked and still quotes the old sentence; the text in 4.4 is the valid one.
 - Accepted with open remarks: `reviews/backlog.stage1-admin-settings.md`.
 - Tests per criterion: `traceability.md`.

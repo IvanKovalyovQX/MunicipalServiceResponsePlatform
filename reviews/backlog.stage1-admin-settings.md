@@ -8,8 +8,8 @@
 
 ## From code review round 1 (2026-12-26)
 
-- **B-04 (M-1, also TA-1).** `apps/admin-panel/src/settings.tsx`: the message of the last save stays. When a later save fails, "Settings saved" still stands above the form beside the error, and "Try again" announces it once more. Proposal: remove it when the next save starts, with a story.
-- **B-05 (M-2, also SI-1, SPEC-ISSUE).** A save that is stored but whose answer is lost: the next "Save" gets the text "Nothing of yours was saved", although it was. This follows the approved order of checks and text, so a change needs a decision of the human.
+- **B-04 (M-1, also TA-1). Done 2026-12-26.** `apps/admin-panel/src/settings.tsx`: the message of the last save stays. When a later save fails, "Settings saved" still stands above the form beside the error, and "Try again" announces it once more. Proposal: remove it when the next save starts, with a story.
+- **B-05 (M-2, also SI-1, SPEC-ISSUE). Done 2026-12-26.** A save that is stored but whose answer is lost: the next "Save" gets the text "Nothing of yours was saved", although it was. This follows the approved order of checks and text, so a change needs a decision of the human.
 - **B-06 (M-3).** `tests/api/src/admin-settings.spec.ts`, AC-07: fails when midnight in the city passes between two submissions. `complaints.spec.ts` already waits in that case.
 - **B-07 (regression).** `tests/api/src/complaint-lost-answer.spec.ts` does not notice that port 4020 is already in use: it then talks to an old gateway and fails with a misleading message. Proposal: fail at once when its own gateway ends early.
 

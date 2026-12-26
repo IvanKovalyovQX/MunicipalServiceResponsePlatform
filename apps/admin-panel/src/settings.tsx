@@ -73,6 +73,7 @@ function CitySettingsPage(props: ShownCity & Pick<SettingsPageProps, 'person' | 
   const loadable = toLoadable({
     ...{ data: settings.data, error: settings.error },
     refetch: () => {
+      setOutcome(undefined);
       setEnded((count) => count + 1);
       return settings.refetch();
     },
@@ -89,7 +90,14 @@ function CitySettingsPage(props: ShownCity & Pick<SettingsPageProps, 'person' | 
         }
       />
       <Loaded value={loadable}>
-        {(stored) => <SettingsForm key={ended} stored={stored} onSave={save} />}
+        {(stored) => (
+          <SettingsForm
+            key={ended}
+            stored={stored}
+            onStart={() => setOutcome(undefined)}
+            onSave={save}
+          />
+        )}
       </Loaded>
     </PanelPage>
   );

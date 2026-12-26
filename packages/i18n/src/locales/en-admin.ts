@@ -146,6 +146,6 @@ export const enAdmin: typeof ukAdmin = {
       'Stored now: {{bytes}} bytes, not a whole number of MB. It stays until you enter a new value.',
     saved: 'Settings saved: {{city}}.',
     changed:
-      'The settings have changed in the meantime. Nothing of yours was saved. Check the current values.',
+      'The settings have changed in the meantime. Nothing was saved this time. Check the current values.',
   },
 };
