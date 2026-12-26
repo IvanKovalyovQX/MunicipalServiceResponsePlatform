@@ -1,3 +1,4 @@
+import { queryOptions } from '@tanstack/react-query';
 import type {
   Category,
   City,
@@ -70,4 +71,12 @@ export const noneIfOff = <T>(answer: Promise<T[]>): Promise<T[]> =>
   answer.catch((error: unknown) => {
     if (isMissing(error)) return [];
     throw error;
+  });
+
+/** They may change while a form is open. */
+export const limitsOf = (port: Pick<ComplaintsPort, 'getLimits'>, cityId: string) =>
+  queryOptions({
+    queryKey: keys.limits(cityId),
+    staleTime: 0,
+    queryFn: ({ signal }) => port.getLimits(cityId, signal),
   });

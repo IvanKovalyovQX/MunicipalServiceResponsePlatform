@@ -2,7 +2,7 @@
 
 | ID | Source | Where | Remark |
 |---|---|---|---|
-| B-01 | Q-4, OI-5, accepted | `packages/ui/src/complaints/form-problem.ts`, `apps/service-portal/src/complaints/action-form.ts` | A form that was open while a file count was lowered can name the wrong file. A separate small fix after this slice |
+| B-01 | Q-4, OI-5, accepted. **Done 2026-12-26** | `packages/ui/src/complaints/form-problem.ts`, `apps/service-portal/src/complaints/action-form.ts` | A form that was open while a file count was lowered can name the wrong file. A separate small fix after this slice |
 | B-02 | OI-4, accepted | `media-service` | At the maxima only 5 spare places for files, a queued upload may outlast its 15 minutes, and one converter handles fewer videos a day than one resident may send |
 | B-03 | Business analysis | `service-portal`, block window | It does not say that the complaints of the blocked person return to the queue |
 
@@ -17,8 +17,8 @@
 
 - **B-08 (m-1).** At 200 % text size on 360 px the Ukrainian heading "Налаштування" breaks inside the word.
 - **B-09 (m-2).** At 200 % text size on 360 x 640 the message "Settings saved" is only partly in the window after a save. It is announced, and fully visible at normal text size.
-- **B-10 (U-1).** A form that was open while a limit was lowered refuses a file without naming the new limit. Belongs to the fix of B-01.
+- **B-10 (U-1). Partly done 2026-12-26:** after a refusal for too many files the form shows the present limits; after a refused size it still shows the old ones. A form that was open while a limit was lowered refuses a file without naming the new limit. Belongs to the fix of B-01.
 - **B-11 (U-2).** Older than this slice: a complaint closed before reopening existed still shows "Reopen" after its window; the author learns that it has ended only after typing a reason.
 - **B-12 (charter 3).** Unsaved values on the settings page are lost without a question when the admin follows a link. The specification does not ask for one.
 - **B-13 (charter 4).** 336 typed as the deadline (hours by mistake) is saved as 336 days. This is as specified: there is no confirmation.
-- **B-14 (sign-off).** The pages for categories, departments and routes use the same sentence as B-05 after a lost answer. The human approved the correction for the settings page only.
+- **B-14 (sign-off). Done 2026-12-26.** The pages for categories, departments and routes use the same sentence as B-05 after a lost answer. The human approved the correction for the settings page only.

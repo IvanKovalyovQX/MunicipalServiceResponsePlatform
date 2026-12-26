@@ -1,5 +1,6 @@
 import type { FieldReason, ProblemCode, StaffComplaint } from '@msrp/contracts';
 import type { DraftFile, FileState } from '@msrp/ui/complaints';
+import { limits } from '@msrp/ui/complaints/story-data';
 import { ApiError } from '@msrp/ui/http';
 import { expect, test } from 'vitest';
 import {
@@ -79,6 +80,12 @@ test('spec 4.8: a refusal stands at the field it is about', () => {
   expect(of(refused(422, 'MEDIA_LIMIT_EXCEEDED'))).toEqual({
     evidenceMediaIds: { text: 'tooMany', file: files[1] },
   });
+  const video = { ...file('c', { status: 'READY' }), kind: 'VIDEO' as const };
+  const lowered = { ...limits, maxPhotos: 1 };
+  expect(
+    refusedFields(refused(422, 'MEDIA_LIMIT_EXCEEDED'), [...files, video], lowered),
+    'stage1-admin-settings B-01: the last of the kind that is over the limit',
+  ).toEqual({ evidenceMediaIds: { text: 'tooMany', file: files[1] } });
   for (const error of [refused(404, 'NOT_FOUND'), refused(409, 'VERSION_CONFLICT'), new Error()]) {
     expect(of(error)).toBeNull();
   }

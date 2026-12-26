@@ -1,5 +1,5 @@
-import type { StaffComplaint, StaffComplaintAction } from '@msrp/contracts';
-import type { DraftFile, DraftFiles } from '@msrp/ui/complaints';
+import type { CityLimits, StaffComplaint, StaffComplaintAction } from '@msrp/contracts';
+import { fileOverLimit, type DraftFile, type DraftFiles } from '@msrp/ui/complaints';
 import { ApiError } from '@msrp/ui/http';
 import type { ActionBodies } from '../api.ts';
 
@@ -128,14 +128,21 @@ export function evidenceGap(
   return files.every(({ state }) => state.status === 'READY') ? null : 'filesNotReady';
 }
 
-/** What the server refused, at the field it is about. Null when it is about none. */
-export function refusedFields(error: unknown, files: readonly DraftFile[]): Problems | null {
+/**
+ * What the server refused, at the field it is about. Null when it is about none.
+ * `limits`: as they are after a refusal for too many files.
+ */
+export function refusedFields(
+  error: unknown,
+  files: readonly DraftFile[],
+  limits?: CityLimits,
+): Problems | null {
   if (!(error instanceof ApiError)) return null;
   const { code, errors } = error;
   if (code === 'CATEGORY_DISABLED') return { categoryId: { text: 'categoryGone' } };
-  const last = files.at(-1);
-  if (code === 'MEDIA_LIMIT_EXCEEDED' && last) {
-    return { evidenceMediaIds: { text: 'tooMany', file: last } };
+  const extra = fileOverLimit(files, limits);
+  if (code === 'MEDIA_LIMIT_EXCEEDED' && extra) {
+    return { evidenceMediaIds: { text: 'tooMany', file: extra } };
   }
   for (const { field, reason } of errors) {
     if (field === 'reason') return { reason: { text: 'reasonGone' } };

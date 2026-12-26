@@ -62,6 +62,21 @@ const FILE_REASONS: Partial<Record<FieldReason, 'uploading' | 'failed' | 'unavai
 };
 
 /**
+ * The file to remove when there are too many: the last one of the kind that is over the limit.
+ * `limits` must be read after the refusal, because they may have changed since the form was opened.
+ */
+export function fileOverLimit(
+  files: readonly DraftFile[],
+  limits: CityLimits | undefined,
+): DraftFile | undefined {
+  const photos = files.filter(({ kind }) => kind === 'PHOTO');
+  const videos = files.filter(({ kind }) => kind === 'VIDEO');
+  if (limits && photos.length > limits.maxPhotos) return photos.at(-1);
+  if (limits && videos.length > limits.maxVideos) return videos.at(-1);
+  return files.at(-1);
+}
+
+/**
  * What the server refused, at the field it is about. Undefined when the refusal is about none.
  * `files` are those that were sent, in the same order.
  */
@@ -73,9 +88,7 @@ export function refusedFields(
   if (!(error instanceof ApiError)) return undefined;
   if (error.code === 'CATEGORY_DISABLED') return { reasons: { categoryId: 'INVALID' } };
   if (error.code === 'MEDIA_LIMIT_EXCEEDED') {
-    const photos = files.filter(({ kind }) => kind === 'PHOTO');
-    const videos = files.filter(({ kind }) => kind === 'VIDEO');
-    const file = photos.length > limits.maxPhotos ? photos.at(-1) : (videos.at(-1) ?? files.at(-1));
+    const file = fileOverLimit(files, limits);
     return file && { reasons: { mediaIds: 'INVALID' }, files: { kind: 'tooMany', file } };
   }
   for (const { field, reason } of error.errors) {

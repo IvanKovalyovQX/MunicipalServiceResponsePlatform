@@ -335,5 +335,6 @@ Accepted by the human on 2026-12-26 after one review round and one acceptance ro
 - Beyond section 2: `FieldGroup` in `packages/ui` (a group of fields with a heading and a sentence), with its story.
 - The general failure message above the form stays in the window while the page is scrolled. On a phone it would otherwise be far above "Save".
 - Decided at the sign-off: the text "Changed meanwhile" of 4.4 is not true after a save whose answer was lost, and "Settings saved" stays beside a later error. Both were corrected in a small change after the slice, approved by the human: the second sentence is now "Nothing was saved this time.", which is true in both cases, and the last message goes when the next attempt starts. AC-09 is locked and still quotes the old sentence; the text in 4.4 is the valid one.
+- D-04 is done in a small change after the slice: after a refusal for too many files both forms read the limits again, show them, and name the last file of the kind that is over the limit. Point 6 of 5.7 is changed in the help accordingly.
 - Accepted with open remarks: `reviews/backlog.stage1-admin-settings.md`.
 - Tests per criterion: `traceability.md`.

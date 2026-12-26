@@ -49,6 +49,7 @@ export function Report(args: Args) {
       <ComplaintForm
         {...{ value, files, limits, onSubmit }}
         categories={args.categories}
+        onReadLimits={() => Promise.resolve(limits)}
         cityId="city"
         timeZone="Europe/Kyiv"
         onChange={(change) => setValue({ ...value, ...change })}

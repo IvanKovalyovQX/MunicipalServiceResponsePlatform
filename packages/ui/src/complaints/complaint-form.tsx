@@ -28,6 +28,8 @@ import {
 export interface ComplaintFormProps {
   readonly categories: readonly Category[];
   readonly limits: CityLimits;
+  /** Reads them again: they may have been lowered since the form was opened. */
+  readonly onReadLimits: () => Promise<CityLimits>;
   readonly cityId: string;
   readonly timeZone: string;
   readonly value: ReportValue;
@@ -76,7 +78,9 @@ export function ComplaintForm(props: ComplaintFormProps) {
       try {
         await props.onSubmit(files.flatMap(({ id }) => id ?? []));
       } catch (error) {
-        const refused = refusedFields(error, files, limits);
+        const isLimit = error instanceof ApiError && error.code === 'MEDIA_LIMIT_EXCEEDED';
+        const present = isLimit ? await props.onReadLimits().catch(() => limits) : limits;
+        const refused = refusedFields(error, files, present);
         if (!refused || !(error instanceof ApiError)) throw error;
         setFilesProblem(refused.files);
         const errors = Object.entries(refused.reasons).map(([field, reason]) => ({

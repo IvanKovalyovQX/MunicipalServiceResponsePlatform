@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { filesIn, useWork } from '../work.tsx';
 import styles from './complaints.module.css';
-import { keys, type ComplaintsPort } from './port.ts';
+import { keys, limitsOf, type ComplaintsPort } from './port.ts';
 
 export interface EvidenceFieldProps {
   readonly me: StaffMe;
@@ -26,11 +26,7 @@ export function EvidenceField({ me, port, card, files, store, error }: EvidenceF
   const place = useRef<HTMLDivElement>(null);
   const [removals, setRemovals] = useState(0);
   // Without them, as in a city that is switched off, the server decides.
-  const limits = useQuery({
-    queryKey: keys.limits(card.cityId),
-    staleTime: 0,
-    queryFn: ({ signal }) => port.getLimits(card.cityId, signal),
-  }).data;
+  const limits = useQuery(limitsOf(port, card.cityId)).data;
   const mediaKey = keys.media(me.id);
   const earlier: Loadable<readonly UnattachedMedia[]> = toLoadable(
     useQuery({

@@ -159,7 +159,7 @@ Reused keys: `cities`, `common.*`, `problem.*`, `state.retry`, `fieldError.REQUI
 | Saved, was missing | Маршрут збережено: {{category}}, {{district}}. Звернення, які вже чекають у «Нерозподілених», залишаться там, доки адміністратор порталу не надішле їх далі. | Route saved: {{category}}, {{district}}. Complaints already waiting in "Unrouted" stay there until a portal administrator sends them on. |
 | Removed | Маршрут видалено: {{category}}, {{district}}. | Route removed: {{category}}, {{district}}. |
 | Unit refused (at the field) | Цей підрозділ уже не можна обрати. Оберіть інший. | This unit can no longer be chosen. Choose another one. |
-| Changed meanwhile | Маршрут тим часом змінили. Ваші зміни не збережено. Перевірте поточні дані. | The route has changed in the meantime. Nothing of yours was saved. Check the current data. |
+| Changed meanwhile | Маршрут тим часом змінили. Цього разу нічого не збережено. Перевірте поточні дані. | The route has changed in the meantime. Nothing was saved this time. Check the current data. |
 | Shown when another department is chosen | У районах, де маршрут веде до нинішньої головної служби, нові звернення потраплятимуть до обраної. Інші маршрути, також відсутні, не зміняться: дивіться сторінку «Маршрути». Наявні звернення залишаться у своїх підрозділах. | In districts where the route leads to the present main department, new complaints will go to the chosen one. Other routes, missing ones too, stay as they are: see the "Routes" page. Existing complaints stay with their unit. |
 | Refusal: routes lead to it | До підрозділів цієї служби ще ведуть маршрути звернень. Спочатку змініть або видаліть ці маршрути на сторінці «Маршрути», також у прихованих районах і вимкнених категоріях, а потім видаліть службу. | Routes still lead to units of this department. First change or remove these routes on the "Routes" page, also those of hidden districts and disabled categories, then delete the department. |
 
@@ -320,3 +320,4 @@ Accepted by the human on 2026-12-26 after one review round and one acceptance ro
 - The page reads its lists again when a dialog opens. The unit that the admin saw is fixed at that moment, so a later change by somebody else is refused with 409.
 - Accepted with open remarks: `reviews/backlog.stage1-admin-routes.md`.
 - Tests per criterion: `traceability.md`.
+- Changed later on 2026-12-26, approved by the human: the second sentence of "Changed meanwhile" is now "Nothing was saved this time.", because the old one was not true after a save whose answer was lost. The locked criterion still quotes the old sentence; the text in this document is the valid one.

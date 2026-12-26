@@ -136,7 +136,7 @@ Reused keys: `cities`, `common.*`, `problem.*`, `state.retry`, `fieldError.REQUI
 | Refusal: categories use it | Ця служба є головною для категорій, можливо й вимкнених. Спочатку оберіть для них іншу головну службу на сторінці «Категорії», а потім видаліть цю. | This department is the main department of categories, possibly disabled ones. First choose another main department for them on the "Categories" page, then delete this one. |
 | Refusal: routes lead to it | До підрозділів цієї служби ще ведуть маршрути звернень. Спочатку спрямуйте ці маршрути до іншої служби, а потім видаліть цю. | Routes still lead to units of this department. First point these routes to another department, then delete this one. |
 | Deleted | Службу видалено: {{name}}. | Department deleted: {{name}}. |
-| Changed meanwhile | Службу тим часом змінили. Ваші зміни не збережено. Перевірте поточні дані. | The department has changed in the meantime. Nothing of yours was saved. Check the current data. |
+| Changed meanwhile | Службу тим часом змінили. Цього разу нічого не збережено. Перевірте поточні дані. | The department has changed in the meantime. Nothing was saved this time. Check the current data. |
 | Already gone | Цієї служби вже немає. | This department no longer exists. |
 
 ### 4.5. What each consumer shows after a deletion
@@ -279,3 +279,4 @@ Accepted by the human on 2026-12-26 after one review round and one acceptance ro
 - The help article first said that nobody sees the complaints of a unit without executors. The portal administrator does; corrected after acceptance (B-12).
 - Accepted with open remarks: `reviews/backlog.stage1-admin-departments.md`.
 - Tests per criterion: `traceability.md`.
+- Changed later on 2026-12-26, approved by the human: the second sentence of "Changed meanwhile" is now "Nothing was saved this time.", because the old one was not true after a save whose answer was lost. The locked criterion still quotes the old sentence; the text in this document is the valid one.

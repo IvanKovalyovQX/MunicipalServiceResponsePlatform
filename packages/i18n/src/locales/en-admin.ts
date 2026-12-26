@@ -60,7 +60,7 @@ export const enAdmin: typeof ukAdmin = {
   notChecked:
     'Could not check whether the category has complaints. Nothing was deleted. Try again later.',
   changed:
-    'The category has changed in the meantime. Nothing of yours was saved. Check the current data.',
+    'The category has changed in the meantime. Nothing was saved this time. Check the current data.',
   gone: 'This category no longer exists.',
   departments: {
     link: 'Departments',
@@ -86,7 +86,7 @@ export const enAdmin: typeof ukAdmin = {
       'Routes still lead to units of this department. First change or remove these routes on the "Routes" page, also those of hidden districts and disabled categories, then delete the department.',
     deleted: 'Department deleted: {{name}}.',
     changed:
-      'The department has changed in the meantime. Nothing of yours was saved. Check the current data.',
+      'The department has changed in the meantime. Nothing was saved this time. Check the current data.',
     gone: 'This department no longer exists.',
   },
   routes: {
@@ -117,7 +117,7 @@ export const enAdmin: typeof ukAdmin = {
     removed: 'Route removed: {{category}}, {{district}}.',
     unitRefused: 'This unit can no longer be chosen. Choose another one.',
     changed:
-      'The route has changed in the meantime. Nothing of yours was saved. Check the current data.',
+      'The route has changed in the meantime. Nothing was saved this time. Check the current data.',
   },
   settings: {
     link: 'Settings',

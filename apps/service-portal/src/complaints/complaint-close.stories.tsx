@@ -1,5 +1,5 @@
 import type { StaffComplaint, StaffMe } from '@msrp/contracts';
-import { photo, TYPED } from '@msrp/ui/complaints/story-data';
+import { limits, photo, TYPED } from '@msrp/ui/complaints/story-data';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import {
@@ -223,6 +223,25 @@ export const FileNoLongerThere: Story = {
     if (second) await userEvent.click(second);
     await expect(picker).not.toHaveAccessibleDescription();
     await expect(send()).not.toHaveAttribute('aria-disabled');
+  },
+};
+
+/** stage1-admin-settings B-01 CMP-03: the limit was lowered while the form was open. */
+export const LimitLowered: Story = {
+  beforeEach: prepare(mine),
+  play: async () => {
+    const close = await openForm('close');
+    await choose(image('a.jpg'), image('b.jpg'), new File(['abc'], 'c.mp4', { type: 'video/mp4' }));
+    await waitFor(() => expect(files().getAllByText(t('report.state.ready'))).toHaveLength(3));
+    server.port.getLimits.mockImplementation(() => Promise.resolve({ ...limits, maxPhotos: 1 }));
+    server.port.act.mockImplementationOnce(() => refuse(422, 'MEDIA_LIMIT_EXCEEDED'));
+    await confirm();
+    const picker = close.getByLabelText(t('report.choose'));
+    await waitFor(() => expect(picker).toHaveFocus());
+    const present = t('report.limits', { photos: 1, photoMb: 10, videos: 1, videoMb: 100 });
+    await expect(picker).toHaveAccessibleDescription(
+      `${present} ${t('report.tooMany', { name: 'b.jpg' })}`,
+    );
   },
 };
 

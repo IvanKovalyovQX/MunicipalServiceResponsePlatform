@@ -18,7 +18,7 @@ import {
   storeFile,
   type FilesPort,
 } from '@msrp/ui/complaints';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, useSyncExternalStore, type RefObject } from 'react';
 import {
   Link,
@@ -147,11 +147,7 @@ function OpenReport(props: OpenReportProps) {
     staleTime: 0,
     queryFn: ({ signal }) => port.listCategories(city.id, signal),
   });
-  const limits = useQuery({
-    queryKey: ['limits', city.id],
-    staleTime: 0,
-    queryFn: ({ signal }) => port.getLimits(city.id, signal),
-  });
+  const limits = useQuery(limitsOf(port, city.id));
   const rules = both(toLoadable(categories), toLoadable(limits));
 
   return (
@@ -185,6 +181,13 @@ function OpenReport(props: OpenReportProps) {
     </>
   );
 }
+
+const limitsOf = (port: ReportPort, cityId: string) =>
+  queryOptions({
+    queryKey: ['limits', cityId],
+    staleTime: 0,
+    queryFn: ({ signal }) => port.getLimits(cityId, signal),
+  });
 
 function both<A, B>(a: Loadable<A>, b: Loadable<B>): Loadable<readonly [A, B]> {
   if (a.status === 'error') return a;
@@ -253,6 +256,7 @@ function ReportForm(props: ReportFormProps) {
   return (
     <ComplaintForm
       {...{ categories, limits, value, files }}
+      onReadLimits={() => queryClient.fetchQuery(limitsOf(port, city.id))}
       cityId={city.id}
       timeZone={city.timezone}
       onChange={(change) => draft.change(change)}

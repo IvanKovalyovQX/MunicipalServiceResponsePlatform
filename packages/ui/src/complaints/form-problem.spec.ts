@@ -2,7 +2,14 @@ import type { FieldReason, ProblemCode } from '@msrp/contracts';
 import { expect, test } from 'vitest';
 import { ApiError } from '../http.ts';
 import type { DraftFile, FileState } from './draft-files.ts';
-import { failureOf, findProblems, isStillTrue, lengthOf, refusedFields } from './form-problem.ts';
+import {
+  failureOf,
+  fileOverLimit,
+  findProblems,
+  isStillTrue,
+  lengthOf,
+  refusedFields,
+} from './form-problem.ts';
 
 const file = (key: string, state: FileState, kind: DraftFile['kind'] = 'PHOTO'): DraftFile => ({
   ...{ key, id: key, name: `${key}.jpg`, kind, state },
@@ -70,6 +77,21 @@ test('AC-65: other refusals that belong to a field', () => {
   expect(refusedFields(tooMany, [ready, video, second], limits)?.files).toMatchObject({
     file: second,
   });
+});
+
+test.each([
+  ['too many photos, a video last', 1, 1, 'busy'],
+  ['too many videos, a photo last', 2, 0, 'video'],
+  ['both: photos first', 1, 0, 'busy'],
+  ['none by these limits: the last file', 2, 1, 'video'],
+])('stage1-admin-settings B-01 CMP-03: %s', (_name, maxPhotos, maxVideos, key) => {
+  const video = file('video', { status: 'READY' }, 'VIDEO');
+  const files = key === 'video' && maxVideos === 0 ? [video, ready, busy] : [ready, busy, video];
+  expect(fileOverLimit(files, { ...limits, maxPhotos, maxVideos })).toMatchObject({ key });
+});
+test('B-01: without the limits it is the last file, and without files none', () => {
+  expect(fileOverLimit([ready, busy], undefined)).toBe(busy);
+  expect(fileOverLimit([], limits)).toBeUndefined();
 });
 
 test('AC-65 AC-64 AC-67: refusals and failures that belong to no field', () => {

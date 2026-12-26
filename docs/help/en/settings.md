@@ -54,7 +54,7 @@ After you shorten the deadline, a newer complaint can become a priority before a
 
 The limits also apply to the photos and videos with which executors close complaints. An executor who has attached more files than the new number must remove some of them.
 
-A form that was open during the change may still show the old numbers, and may name the wrong file as the one to remove. Open the form again.
+A form that was open during the change may still show the old numbers. If it has too many files, it names one to remove when it is sent, and then shows the new numbers.
 
 ## Choose the sizes
 

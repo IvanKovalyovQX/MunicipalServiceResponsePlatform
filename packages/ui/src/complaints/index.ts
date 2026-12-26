@@ -40,7 +40,12 @@ export {
   type EarlierFilesProps,
   type FilesFieldProps,
 } from './files-field.tsx';
-export { problemOfFiles, type FilesProblem, type ReportValue } from './form-problem.ts';
+export {
+  fileOverLimit,
+  problemOfFiles,
+  type FilesProblem,
+  type ReportValue,
+} from './form-problem.ts';
 export {
   Joining,
   SimilarComplaints,

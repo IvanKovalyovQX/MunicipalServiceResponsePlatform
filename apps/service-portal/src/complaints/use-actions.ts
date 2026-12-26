@@ -19,7 +19,7 @@ import {
   type FormDraft,
   type Refusal,
 } from './action-form.ts';
-import { keys, type ComplaintsPort } from './port.ts';
+import { keys, limitsOf, type ComplaintsPort } from './port.ts';
 
 /** The result of the last action. Its number makes a repeated message a new one. */
 export type Notice = { readonly id: number } & (
@@ -172,7 +172,11 @@ export function useActions({ me, id, port, card }: Options): Actions {
       finish(action, { status: saved.status, version: saved.version });
       if (action === 'close') void queryClient.invalidateQueries({ queryKey: keys.media(me.id) });
     } catch (error) {
-      const problems = refusedFields(error, files);
+      const isLimit = error instanceof ApiError && error.code === 'MEDIA_LIMIT_EXCEEDED';
+      const limits = isLimit
+        ? await queryClient.fetchQuery(limitsOf(port, seen.cityId)).catch(() => undefined)
+        : undefined;
+      const problems = refusedFields(error, files, limits);
       settle(
         me.id,
         withForm(action, (known) =>

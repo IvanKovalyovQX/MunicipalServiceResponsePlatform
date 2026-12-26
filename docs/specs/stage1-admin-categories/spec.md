@@ -137,7 +137,7 @@ Existing keys are reused for sign-in (`auth.signInTitle`, `auth.signIn`, `auth.s
 | Deleted too soon | Категорію можна видалити щонайменше через 10 секунд після вимкнення. Спробуйте трохи згодом. | A category can be deleted 10 seconds after it was disabled at the earliest. Try again shortly. |
 | Has complaints | У цій категорії є звернення, тому її не можна видалити. Залиште її вимкненою. | There are complaints in this category, so it cannot be deleted. Keep it disabled. |
 | Could not check | Не вдалося перевірити, чи є в категорії звернення. Категорію не видалено. Спробуйте пізніше. | Could not check whether the category has complaints. Nothing was deleted. Try again later. |
-| Changed meanwhile | Категорію тим часом змінили. Ваші зміни не збережено. Перевірте поточні дані. | The category has changed in the meantime. Nothing of yours was saved. Check the current data. |
+| Changed meanwhile | Категорію тим часом змінили. Цього разу нічого не збережено. Перевірте поточні дані. | The category has changed in the meantime. Nothing was saved this time. Check the current data. |
 | Already gone | Цієї категорії вже немає. | This category no longer exists. |
 
 On "Changed meanwhile" and "Already gone" the dialog closes, the message is shown above the list and the list is read again. "Too soon", "Has complaints" and "Could not check" are shown in the delete dialog. The panel has no countdown; "Delete" is offered on every disabled category and the server decides.
@@ -359,3 +359,4 @@ Accepted by the human on 2026-12-26 after one review round and two acceptance ro
 - Accepted with open remarks, all in `reviews/backlog.stage1-admin-categories.md`. The two to fix first: an error can be lost after Escape is pressed twice during a request (B-11), and names of invisible characters are accepted (B-09).
 - The integration tests of `identity-service` run by themselves, also in CI, because all together used up the 100 connections of the database. The API tests that change the catalog keep each file whole.
 - Tests per criterion: `traceability.md`.
+- Changed later on 2026-12-26, approved by the human: the second sentence of "Changed meanwhile" is now "Nothing was saved this time.", because the old one was not true after a save whose answer was lost. The locked criterion still quotes the old sentence; the text in this document is the valid one.

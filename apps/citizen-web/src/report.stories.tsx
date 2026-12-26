@@ -331,6 +331,35 @@ export const FileGone = refused(
   () => problem(404, 'NOT_FOUND', 'mediaIds[1]', 'FILE_UNAVAILABLE'),
   () => t('report.error.fileUnavailable', { name: 'second.jpg' }),
 );
+/** stage1-admin-settings B-01 CMP-03: the limit was lowered while the form was open. */
+let allowed = limits;
+export const LimitLowered: Story = {
+  args: { change: { getLimits: () => Promise.resolve(allowed) } },
+  beforeEach: () => {
+    allowed = limits;
+  },
+  play: async () => {
+    submitComplaint.mockRejectedValueOnce(problem(422, 'MEDIA_LIMIT_EXCEEDED'));
+    await fillIn();
+    const picker = dialog().getByLabelText(t('report.choose'));
+    await userEvent.upload(picker, new File(['a'], 'third.mp4', { type: 'video/mp4' }));
+    await waitFor(() =>
+      expect(within(files()).getAllByText(t('report.state.ready'))).toHaveLength(3),
+    );
+    allowed = { ...limits, maxPhotos: 1 };
+    await send();
+    const present = t('report.limits', { photos: 1, photoMb: 10, videos: 1, videoMb: 100 });
+    await waitFor(() =>
+      expect(picker).toHaveAccessibleDescription(
+        `${present} ${t('report.tooMany', { name: 'second.jpg' })}`,
+      ),
+    );
+    const [, second] = within(files()).getAllByRole('button', { name: t('report.remove') });
+    await userEvent.click(second!);
+    await send();
+    await expectSuccess();
+  },
+};
 /** CMP-10: until the next midnight in the city, whatever the time zone of the browser. */
 export const DailyLimit = refused(
   () => {
