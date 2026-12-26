@@ -144,7 +144,7 @@ On "Changed meanwhile" and "Already gone" the dialog closes, the message is show
 
 ### 4.5. Adding and editing
 
-- Texts are normalised before checking and saving: trimmed, and every run of white space (also line breaks and tabs) becomes one space. Other control characters are refused. Length is counted in characters (code points) of the result: name 2 to 80, examples 2 to 200 (D-09).
+- Texts are normalised before checking and saving: trimmed, and every run of white space (also line breaks and tabs) becomes one space. Characters that nobody sees, such as zero-width spaces and direction marks, are removed (added after acceptance, B-09). Other control characters are refused. Length is counted in characters (code points) of the result: name 2 to 80, examples 2 to 200 (D-09).
 - A name is compared with the other categories of the same city, per language, ignoring case (D-12). The `uk` name is compared only with `uk` names.
 - The main department is required and is a department of this city. A new or changed one must be enabled.
 - **Add** (D-14): enabled, `version` 1, after the last one in the list, with a route in every district that has a unit of the main department, active or not. A district that appears later gets its route from the synchronisation.

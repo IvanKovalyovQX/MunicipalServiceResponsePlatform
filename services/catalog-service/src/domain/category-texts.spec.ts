@@ -5,6 +5,11 @@ test.each([
   ['  дорожнє   ПОКРИТТЯ ', 'дорожнє ПОКРИТТЯ'],
   ['one\ttwo\r\nthree\u00a0four', 'one two three four'],
   [' \n\t ', ''],
+  // B-09: nobody sees these characters, so nobody could correct them.
+  ['\u200b\u200b', ''],
+  ['\u2800 \u3164', ''],
+  ['\ufeffRo\u00adad\u200b \u200b works', 'Road works'],
+  ['\u202eRoad\u2066', 'Road'],
 ])('AC-05 D-09: %j is saved as %j', (typed, saved) => {
   expect(normaliseText(typed)).toBe(saved);
 });
@@ -43,6 +48,8 @@ test.each([
   ['Дорожнє покриття', 'YARDS', ['uk', 'en']],
   // The same letters, written with two code points each.
   ['Її двір'.normalize('NFD'), 'Curbs', ['uk']],
+  // Saved before invisible characters were removed, or typed with one.
+  ['Дорожнє\u200b покриття', 'Curbs', ['uk']],
   // Compared only within one language.
   ['Road surfacing', 'Дорожнє покриття', []],
   ['Дорожнє покриття 2', 'Road', []],

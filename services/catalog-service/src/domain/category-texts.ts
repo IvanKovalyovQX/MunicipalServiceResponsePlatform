@@ -10,7 +10,11 @@ export const TEXT_LIMITS = { name: { min: 2, max: 80 }, examples: { min: 2, max:
 /** Control characters, and halves of a character, which the database cannot store. */
 const FORBIDDEN = /[\p{Cc}\p{Cs}]/u;
 
-export const normaliseText = (text: string) => text.trim().replace(/\s+/gu, ' ');
+/** Zero-width characters, direction marks, fillers and the like: nobody sees them in a name. */
+const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\u2800]/gu;
+
+export const normaliseText = (text: string) =>
+  text.replace(INVISIBLE, '').trim().replace(/\s+/gu, ' ');
 
 /** What is wrong with a text that is already normalised. */
 export function textProblem(text: string, kind: keyof typeof TEXT_LIMITS): TextProblem | null {

@@ -123,6 +123,38 @@ const failed = (...down: ('listCategories' | 'listDepartments')[]): Story => {
 export const Failed = failed('listCategories', 'listDepartments');
 export const DepartmentsFailed = failed('listDepartments');
 
+const waiting: (() => void)[] = [];
+/** B-11: Escape twice while the answer is awaited. What went wrong is still shown. */
+export const FailedAfterEscape: Story = {
+  args: {
+    api: fakeApi([roads], {
+      changeCategory: () =>
+        new Promise((_resolve, reject) => {
+          waiting.push(() => void failsWith(502, 'UPSTREAM_UNAVAILABLE')().catch(reject));
+        }),
+    }),
+  },
+  play: async (context) => {
+    const { t, canvas, button, confirm, noDialog } = open(context);
+    waiting.length = 0;
+    await userEvent.click(await button('disable'));
+    await confirm('disable');
+    await waitFor(() => expect(waiting).toHaveLength(1));
+    const dialog = canvas.getByRole<HTMLDialogElement>('dialog');
+    // What the browser does at the second Escape, without asking.
+    dialog.close();
+    await waitFor(() => expect(dialog.matches(':modal')).toBe(true));
+    waiting[0]?.();
+    await expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      t('problem.temporary'),
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: t('common.cancel') }));
+    await noDialog();
+    await userEvent.click(await button('disable'));
+    await expect(await canvas.findByRole('dialog')).toBeVisible();
+  },
+};
+
 /** AC-07(b): with the keyboard. The button that opened the dialog is gone afterwards. */
 export const Disabled: Story = {
   args: { api: fakeApi([roads, { ...repairs, enabled: true }]) },

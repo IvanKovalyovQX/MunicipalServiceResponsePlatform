@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import styles from './form.module.css';
 
 export interface DialogProps {
@@ -8,7 +8,7 @@ export interface DialogProps {
   readonly children: ReactNode;
   /** On a wide screen it stands at the left edge and leaves the rest of the page in sight. */
   readonly beside?: boolean;
-  /** Escape was pressed. Stop rendering the dialog to close it. */
+  /** Escape was pressed. Stop rendering the dialog to close it; otherwise it stays open. */
   readonly onClose: () => void;
 }
 
@@ -17,7 +17,8 @@ export function Dialog({ title, warning, beside = false, children, onClose }: Di
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const shownTitle = useRef<string>(undefined);
-  const lastFocused = useRef<Element>(undefined);
+  const lastFocused = useRef<HTMLElement>(undefined);
+  const [closings, setClosings] = useState(0);
   const id = useId();
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -25,6 +26,14 @@ export function Dialog({ title, warning, beside = false, children, onClose }: Di
     // Closing before the element is removed is what returns the focus.
     return () => dialog?.close();
   }, []);
+  useLayoutEffect(() => {
+    // The browser has closed it, and it is still rendered: what happens in it must be seen.
+    const dialog = ref.current;
+    if (closings === 0 || !dialog || dialog.open) return;
+    const focused = lastFocused.current;
+    dialog.showModal();
+    if (focused?.isConnected) focused.focus();
+  }, [closings]);
   useLayoutEffect(() => {
     // Checked after every change. The first control may be a destructive one, so reading starts from
     // the title. It continues there when the content is new or the focused control has gone, but
@@ -55,7 +64,9 @@ export function Dialog({ title, warning, beside = false, children, onClose }: Di
       }}
       onClose={(event) => {
         // The browser may close it without asking when Escape is pressed repeatedly.
-        if (!event.currentTarget.open) onClose();
+        if (event.currentTarget.open) return;
+        onClose();
+        setClosings((count) => count + 1);
       }}
     >
       <h2 key={title} id={id} ref={heading} tabIndex={-1}>

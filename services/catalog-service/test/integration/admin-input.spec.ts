@@ -87,6 +87,17 @@ test('AC-05 D-09: the exact limits are accepted, and spaces are tidied', async (
   expect((await pl.post(limits)).body).toMatchObject(limits);
   const spaced = await content({ name: text('  Зелені \t зони ', 'Green\n areas') });
   expect((await pl.post(spaced)).body.name).toEqual(text('Зелені зони', 'Green areas'));
+  // B-09: neither a blank name nor the same one again.
+  const blank = await pl.post(await content({ name: text('\u200b\u200b', 'Blank') }));
+  expect(blank).toMatchObject({
+    status: 400,
+    body: { errors: [{ field: 'name.uk', reason: 'REQUIRED' }] },
+  });
+  const again = await pl.post(await content({ name: text('Зеле\u00adні зони\u202e', 'Other') }));
+  expect(again).toMatchObject({
+    status: 409,
+    body: { errors: [{ field: 'name.uk', reason: 'REUSED' }] },
+  });
 });
 
 test('AC-05 spec 4.5: the department is of this city, and enabled when it is chosen', async () => {

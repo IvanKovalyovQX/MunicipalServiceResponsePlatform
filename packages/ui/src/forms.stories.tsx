@@ -1,7 +1,7 @@
 import { createI18n, toLocale, useTranslation } from '@msrp/i18n';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { ApiError } from './http.ts';
 import {
   Actions,
@@ -238,6 +238,32 @@ export const DialogReturnsFocus: Story = {
     await userEvent.click(within(canvas.getByRole('dialog')).getByRole('button'));
     await expect(canvas.queryByRole('dialog')).not.toBeInTheDocument();
     await expect(opener).toHaveFocus();
+  },
+};
+
+function BusyDialog() {
+  const { t } = useTranslation();
+  return (
+    <Dialog title={t('account.deleteTitle')} onClose={onAction}>
+      <Actions>
+        <Button variant="secondary">{t('common.cancel')}</Button>
+        <Button pending>{t('account.delete')}</Button>
+      </Actions>
+    </Dialog>
+  );
+}
+/** B-11: a second Escape closes it in the browser, though the screen still needs it. */
+export const DialogStays: Story = {
+  render: () => <BusyDialog />,
+  play: async ({ canvasElement, globals }) => {
+    onAction.mockClear();
+    const dialog = within(canvasElement).getByRole<HTMLDialogElement>('dialog');
+    const button = within(dialog).getByRole('button', { name: texts(globals)('account.delete') });
+    button.focus();
+    dialog.close();
+    await waitFor(() => expect(onAction).toHaveBeenCalledOnce());
+    await waitFor(() => expect(dialog.matches(':modal')).toBe(true));
+    await expect(button).toHaveFocus();
   },
 };
 

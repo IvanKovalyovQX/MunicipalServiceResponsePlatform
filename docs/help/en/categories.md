@@ -23,7 +23,7 @@ The new category is enabled at once and stands last in the list. Its complaints 
 | Name | 2 to 80 characters. No other category of the city may have the same name, also not a disabled one |
 | Examples | 2 to 200 characters |
 
-Extra spaces are removed when you save.
+Extra spaces and invisible characters are removed when you save.
 
 ## Edit a category
 
