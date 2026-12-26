@@ -6,6 +6,7 @@ import { requireEnv, systemClock } from '@msrp/service-kit';
 import pg from 'pg';
 import { CategoryAdmin } from '../../src/application/category-admin.ts';
 import { DepartmentAdmin } from '../../src/application/department-admin.ts';
+import { RouteAdmin } from '../../src/application/route-admin.ts';
 import { synchronise, type RunOutcome } from '../../src/application/synchronise.ts';
 import { createCatalogApp } from '../../src/app.ts';
 import { HttpCategoryUsage } from '../../src/infrastructure/http-category-usage.ts';
@@ -16,6 +17,7 @@ import { PostgresCatalogReader } from '../../src/infrastructure/postgres-catalog
 import { PostgresWriterLock } from '../../src/infrastructure/postgres-catalog-writer.ts';
 import { PostgresCategoryStore } from '../../src/infrastructure/postgres-category-store.ts';
 import { PostgresDepartmentStore } from '../../src/infrastructure/postgres-department-store.ts';
+import { PostgresRouteStore } from '../../src/infrastructure/postgres-route-store.ts';
 import { keys, TestClock } from './admin-support.ts';
 import { ComplaintStandIn } from './complaint-stand-in.ts';
 import { GeoStandIn, type GeoCity } from './geo-stand-in.ts';
@@ -85,6 +87,7 @@ export class Instance {
         clock,
       ),
       departments: new DepartmentAdmin(new PostgresDepartmentStore(admins), clock),
+      routes: new RouteAdmin(new PostgresRouteStore(admins), clock),
       access: { tokens: TOKENS, assertionKey: keys.publicKey, clock: systemClock },
     });
     await app.listen(0, '127.0.0.1');

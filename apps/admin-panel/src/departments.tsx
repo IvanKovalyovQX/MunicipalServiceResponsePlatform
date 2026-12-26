@@ -1,6 +1,6 @@
 import type { AdminDepartment, LocalizedText } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Button, focusHeading, NoticePlace, StateMessage } from '@msrp/ui';
+import { Button, NoticePlace, StateMessage } from '@msrp/ui';
 import { Loaded, toLoadable } from '@msrp/ui/app';
 import { ApiError } from '@msrp/ui/http';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ import {
   type CityPageProps,
   type ShownCity,
 } from './city-page.tsx';
+import { goToHeading } from './go-to-heading.ts';
 import { PanelPage } from './panel-page.tsx';
 import styles from './panel.module.css';
 import { DeleteDepartmentDialog, isInUse } from './screens/delete-department-dialog.tsx';
@@ -51,15 +52,6 @@ export const DepartmentsPage = ({ api, ...page }: DepartmentsPageProps) => (
     {(city) => <CityDepartments {...city} person={page.person} api={api} />}
   </CityPage>
 );
-
-/** To the start of the page, where the message of a finished action stands. */
-function goToHeading(): void {
-  const heading = document.querySelector<HTMLElement>('main h1');
-  if (!heading) return;
-  heading.tabIndex = -1;
-  focusHeading(heading);
-  heading.scrollIntoView({ block: 'nearest' });
-}
 
 type CityDepartmentsProps = ShownCity & Pick<DepartmentsPageProps, 'person' | 'api'>;
 

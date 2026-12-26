@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { initialRoutes, moveRoutes } from './routes.ts';
+import { canLeadTo, initialRoutes, moveRoutes, routeChange } from './routes.ts';
 
 const unit = (departmentId: string, districtId: string) => ({
   ...{ id: `${departmentId}-${districtId}`, departmentId, districtId },
@@ -37,4 +37,26 @@ test('AC-06 D-03: other routes stay, and none appears or goes', () => {
   const routes = [route('west', 'water-west'), route('east', 'roads-east')];
   expect(moveRoutes(routes, few, departments)).toEqual(routes);
   expect(moveRoutes([], units, departments)).toEqual([]);
+});
+
+test('stage1-admin-routes AC-08 D-01 D-07: a route leads only to an open unit of its district', () => {
+  const west = { districtId: 'west', isClosed: false };
+  expect(canLeadTo(west, 'west')).toBe(true);
+  expect(canLeadTo(west, 'east')).toBe(false);
+  expect(canLeadTo({ ...west, isClosed: true }, 'west')).toBe(false);
+  expect(canLeadTo(null, 'west')).toBe(false);
+});
+
+test.each([
+  ['a', 'a', 'b', 'SET'],
+  [null, null, 'b', 'SET'],
+  ['a', 'a', null, 'REMOVE'],
+  ['a', 'a', 'a', 'SAME'],
+  [null, null, null, 'SAME'],
+  ['a', 'b', 'c', 'STALE'],
+  ['a', 'b', 'a', 'STALE'],
+  ['a', null, 'b', 'STALE'],
+  [null, 'a', null, 'STALE'],
+])('stage1-admin-routes AC-10 D-10: from %j, seen %j, wanted %j: %s', (now, seen, unitId, step) => {
+  expect(routeChange(now, { seenUnitId: seen, unitId })).toBe(step);
 });

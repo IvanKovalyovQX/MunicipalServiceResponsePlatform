@@ -2,9 +2,13 @@ import type {
   AddCategory,
   AddDepartment,
   AdminCategory,
+  AdminCategoryRouting,
   AdminDepartment,
+  AdminRoutingRule,
+  AdminUnit,
   ChangeCategory,
   ChangeDepartment,
+  ChangeRoutingRule,
   City,
   Locale,
   SecondFactorRequest,
@@ -51,6 +55,23 @@ export class AdminApi extends HttpClient {
 
   listDepartments(cityId: string, signal?: AbortSignal): Promise<AdminDepartment[]> {
     return this.all(`/admin/cities/${segment(cityId)}/departments`, signal);
+  }
+
+  listRouting(cityId: string, signal?: AbortSignal): Promise<AdminCategoryRouting[]> {
+    return this.all(`/admin/cities/${segment(cityId)}/routing-rules`, signal);
+  }
+
+  listUnits(cityId: string, signal?: AbortSignal): Promise<AdminUnit[]> {
+    return this.all(`/admin/cities/${segment(cityId)}/units`, signal);
+  }
+
+  changeRoute(
+    categoryId: string,
+    districtId: string,
+    change: ChangeRoutingRule,
+  ): Promise<AdminRoutingRule> {
+    const path = `/admin/categories/${segment(categoryId)}/routing-rules/${segment(districtId)}`;
+    return this.json('PUT', path, { body: change });
   }
 
   addDepartment(cityId: string, department: AddDepartment): Promise<AdminDepartment> {

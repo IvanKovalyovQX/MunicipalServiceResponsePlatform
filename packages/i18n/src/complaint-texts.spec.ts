@@ -26,6 +26,19 @@ const withoutTexts = (cell: string, known: readonly string[]) =>
     .reduce((rest, text) => rest.replaceAll(text, ''), cell)
     .replaceAll(/[;\s]/g, '');
 
+/** What it is used for, English and Ukrainian, where the Ukrainian text comes first. */
+const adminTexts = (slug: string, start: string, end: string) =>
+  approvedTexts(slug, start, end).map(([use = '', ukrainian = '', english = '']) => [
+    ...[use, english, ukrainian],
+  ]);
+/** Two of its texts replace those that earlier specifications approved for the same use. */
+const ROUTE_TEXTS = adminTexts('stage1-admin-routes', '### 4.4', '### 4.5');
+const REPLACED = ['Shown when another department is chosen', 'Refusal: routes lead to it'];
+const withReplaced = (rows: string[][]) =>
+  rows.map((row) =>
+    REPLACED.includes(row[0] ?? '') ? (ROUTE_TEXTS.find(([use]) => use === row[0]) ?? row) : row,
+  );
+
 type Translation = (typeof resources)[Locale]['translation'];
 
 test.each([
@@ -54,20 +67,24 @@ test.each([
   },
   {
     name: 'stage1-admin-categories AC-NFR-01 NFR-01',
-    // There the Ukrainian text comes first.
-    rows: approvedTexts('stage1-admin-categories', '### 4.4', 'On "Changed meanwhile"').map(
-      ([use = '', ukrainian = '', english = '']) => [use, english, ukrainian],
-    ),
+    rows: withReplaced(adminTexts('stage1-admin-categories', '### 4.4', 'On "Changed meanwhile"')),
     atLeast: 35,
-    used: ({ admin }: Translation) => texts({ ...admin, departments: {} }),
+    used: ({ admin }: Translation) => texts({ ...admin, departments: {}, routes: {} }),
   },
   {
     name: 'stage1-admin-departments AC-NFR-01 NFR-01',
-    rows: approvedTexts('stage1-admin-departments', '### 4.4', '### 4.5').map(
-      ([use = '', ukrainian = '', english = '']) => [use, english, ukrainian],
-    ),
+    rows: withReplaced(adminTexts('stage1-admin-departments', '### 4.4', '### 4.5')),
     atLeast: 18,
     used: ({ admin }: Translation) => texts(admin.departments),
+  },
+  {
+    name: 'stage1-admin-routes AC-NFR-01 NFR-01',
+    rows: ROUTE_TEXTS,
+    atLeast: 25,
+    used: ({ admin }: Translation) => [
+      ...texts(admin.routes),
+      ...[admin.newDepartment, admin.departments.usedByRoutes],
+    ],
   },
 ])('$name: the interface has exactly the approved texts', ({ rows, atLeast, used }) => {
   const en = used(resources.en.translation);

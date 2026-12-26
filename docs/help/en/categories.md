@@ -16,7 +16,7 @@ Set up two-step verification in the staff portal first. Then sign in to the pane
 2. Enter the name and the examples in Ukrainian and in English.
 3. Choose the main department and select **Save**.
 
-The new category is enabled at once and stands last in the list. Its complaints go to the main department in every district.
+The new category is enabled at once and stands last in the list. Its routes lead to the main department in every district. You can change them on the **Routes** page.
 
 | Field | Limits |
 | --- | --- |
@@ -28,7 +28,7 @@ Extra spaces and invisible characters are removed when you save.
 ## Edit a category
 
 - New texts apply to new complaints and transfers. Older complaints and the emails about them keep the old name. If the meaning changes, add a new category instead.
-- After you choose another main department, new complaints go to it in every district. Existing complaints stay with their unit.
+- After you choose another main department, the routes that led to the old one lead to the new one. Other routes, missing ones too, stay as they are: check the **Routes** page. Existing complaints stay with their unit.
 
 ## Disable and enable
 

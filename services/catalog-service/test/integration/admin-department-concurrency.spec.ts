@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import {
   Admin,
-  closeGate,
   expectRefused,
   GREEN,
-  refusalOf,
+  oneAfterAnother,
   text,
-  waitingOr,
   type AdminReply,
 } from './admin-support.ts';
 import { Harness, type Instance } from './harness.ts';
@@ -38,16 +36,8 @@ test('stage1-admin-departments AC-10 D-15: a stale version saves nothing, also w
   await expectRefused(h, () => pl.putDepartment(id, { name: GREEN, version: 2 }), GONE);
 });
 
-/** The first has written everything when the second arrives, and is saved before it goes on. */
-async function together(first: () => Promise<AdminReply>, second: () => Promise<AdminReply>) {
-  const open = await closeGate(h, 'catalog_audit_log');
-  const one = first();
-  await waitingOr(h, 1, open);
-  const two = second();
-  await waitingOr(h, 2, open);
-  await open();
-  return [refusalOf(await one), refusalOf(await two)];
-}
+type Send = () => Promise<AdminReply>;
+const together = (first: Send, second: Send) => oneAfterAnother(h, first, second);
 
 test('stage1-admin-departments AC-10 spec 4.2: of two equal additions, renames or deletions one succeeds', async () => {
   const add = () => pl.postDepartment({ name: GREEN });

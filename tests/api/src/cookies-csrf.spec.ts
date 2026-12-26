@@ -55,12 +55,12 @@ for (const { method, path, body } of MATRIX.filter((operation) => operation.meth
   test(`AC-NFR-07 ROLE-02: a forged ${method} ${path} is refused`, async () => {
     const visitor = await Visitor.open();
     for (const [name, headers] of forgeries) {
-      const target = path.replace(/\{\w+\}/, CITY_A);
+      const target = path.replace(/\{\w+\}/g, CITY_A);
       const response = await visitor.call(method, target, body ?? {}, 403, headers);
       expect(await response.json(), name).toMatchObject({ code: 'CSRF_REJECTED' });
     }
     // A browser context always sends its origin, so this one goes without it.
-    const bare = await fetch(`${url('gateway')}/api/v1${path.replace(/\{\w+\}/, CITY_A)}`, {
+    const bare = await fetch(`${url('gateway')}/api/v1${path.replace(/\{\w+\}/g, CITY_A)}`, {
       method,
       headers: { 'x-msrp-csrf': '1', 'content-type': 'application/json' },
       body: JSON.stringify(body ?? {}),

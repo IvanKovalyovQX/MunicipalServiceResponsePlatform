@@ -1,7 +1,9 @@
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import type {
   AdminCategory,
+  AdminCategoryRouting,
   AdminDepartment,
+  AdminRoutingRule,
   ChangeCategory,
   LocalizedText,
   Problem,
@@ -120,6 +122,26 @@ export class Admin {
     return done<AdminDepartment>(await this.postDepartment({ name }), 201);
   }
 
+  routing = (cityId = A, query = '') => this.call('GET', `/cities/${cityId}/routing-rules${query}`);
+  units = (cityId = A, query = '') => this.call('GET', `/cities/${cityId}/units${query}`);
+  putRoute = (categoryId: string, districtId: string, body: unknown) =>
+    this.call('PUT', `/categories/${categoryId}/routing-rules/${districtId}`, body);
+
+  /** The route as the admin sees it. */
+  async seeRoute(categoryId: string, districtId: string): Promise<AdminRoutingRule> {
+    const { body } = await this.routing(A, '?limit=100');
+    const category = (body.items as AdminCategoryRouting[]).find(({ id }) => id === categoryId);
+    const rule = category?.rules.find(({ district }) => district.id === districtId);
+    if (!rule) throw new Error('No such route');
+    return rule;
+  }
+  /** A change with what is seen now. A step of the preparation. */
+  async routed(categoryId: string, districtId: string, unitId: string | null) {
+    const seenUnitId = (await this.seeRoute(categoryId, districtId)).unit?.id ?? null;
+    const reply = await this.putRoute(categoryId, districtId, { seenUnitId, unitId });
+    return done<AdminRoutingRule>(reply, 200);
+  }
+
   /** A step of the preparation. */
   async added(name: LocalizedText, department = 'Road service'): Promise<AdminCategory> {
     const departmentId = await this.department(department);
@@ -233,4 +255,22 @@ export async function expectRefused(
   const before = await h.snapshot();
   expect(refusalOf(await send())).toEqual(refusal);
   expect(await h.snapshot()).toEqual(before);
+}
+
+/**
+ * The first request has written everything when the second arrives, and is saved before that goes
+ * on. Answers with what both were told.
+ */
+export async function oneAfterAnother(
+  h: Harness,
+  first: () => Promise<AdminReply>,
+  second: () => Promise<AdminReply>,
+) {
+  const open = await closeGate(h, 'catalog_audit_log');
+  const one = first();
+  await waitingOr(h, 1, open);
+  const two = second();
+  await waitingOr(h, 2, open);
+  await open();
+  return [refusalOf(await one), refusalOf(await two)];
 }

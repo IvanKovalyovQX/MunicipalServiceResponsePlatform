@@ -67,6 +67,55 @@ test('stage1-admin-departments AC-NFR-01 DOC-05: platform admins read how depart
   }
 });
 
+test('stage1-admin-routes AC-NFR-01 DOC-05: platform admins read how routes work', () => {
+  for (const [locale, parts, sentences] of [
+    [
+      'en',
+      ['Read the list', 'Change a route', 'Remove a route', 'Set a missing route', 'When the main'],
+      [
+        'Check first that the unit has executors',
+        'does not come back by itself',
+        'until a portal administrator sends them on',
+        'does not remember that it was set by hand',
+      ],
+    ],
+    [
+      'uk',
+      ['Прочитайте список', 'Змініть маршрут', 'Видаліть маршрут', 'Задайте відсутній', 'Коли змі'],
+      [
+        'Спочатку перевірте, чи є в підрозділі виконавці',
+        'не повертається сам',
+        'доки адміністратор порталу не надішле їх далі',
+        'не пам’ятає, що його задали вручну',
+      ],
+    ],
+  ]) {
+    const text = read(locale, 'routes.md');
+    assert.equal(headOf(text).roles, '[PLATFORM_ADMIN]');
+    for (const heading of parts) assert.ok(sectionOf(text, heading), `${locale}: ${heading}`);
+    for (const part of sentences) assert.ok(text.includes(part), `${locale}: ${part}`);
+  }
+  // The two other articles no longer promise every district to the main department.
+  const spec = readFileSync(
+    new URL('../docs/specs/stage1-admin-routes/spec.md', import.meta.url),
+    'utf8',
+  );
+  const changes = spec.slice(spec.indexOf('### 5.6'), spec.indexOf('### 5.7')).split('\n');
+  const rows = changes
+    .filter((line) => /^\| .*`(en|uk)` \|/.test(line))
+    .map((line) => line.slice(2, -2).split(' | '));
+  assert.equal(rows.length, 12);
+  for (const [place, old, wanted] of rows) {
+    const locale = place.includes('`en`') ? 'en' : 'uk';
+    const texts = ['categories.md', 'departments.md'].map((file) => read(locale, file));
+    assert.ok(
+      texts.some((text) => text.includes(wanted)),
+      wanted,
+    );
+    assert.ok(!texts.some((text) => text.includes(old)), old);
+  }
+});
+
 /** The section of an article with this heading, up to the next one. */
 const sectionOf = (text, heading) => text.split(/^## /m).find((part) => part.startsWith(heading));
 

@@ -63,6 +63,24 @@ const admin = 'an admin is signed in';
 const inCity = `/admin/cities/${CITY}`;
 const one = `/admin/categories/${CATEGORY}`;
 const oneDepartment = `/admin/departments/${DEPARTMENT}`;
+const DISTRICT = 'b3b8f6a2-0c57-4c36-8a53-9f6a1f0e2d11';
+const UNIT = '0d6f2f3e-52c5-4c0a-9d55-3f5a5b7a1c01';
+const oneRoute = `${one}/routing-rules/${DISTRICT}`;
+const district = { id: uuid(DISTRICT), name, active: boolean(true) };
+const rule = {
+  district,
+  unit: {
+    ...{ id: uuid(UNIT), departmentId: uuid(DEPARTMENT), departmentName: name },
+    ...{ districtId: uuid(DISTRICT), districtName: name, active: boolean(true) },
+  },
+};
+const routing = {
+  ...{ id: uuid(CATEGORY), name, enabled: boolean(true), departmentId: uuid(DEPARTMENT) },
+  rules: eachLike(rule),
+};
+const unit = { id: uuid(UNIT), districtId: uuid(DISTRICT), departmentId: uuid(DEPARTMENT) };
+const newRoute = { seenUnitId: null, unitId: UNIT };
+const noRoute = { seenUnitId: UNIT, unitId: null };
 const newName = { name: content.name };
 
 const calls: Call[] = [
@@ -138,6 +156,28 @@ const calls: Call[] = [
     ...{ what: 'deleting a department', state: admin, method: 'DELETE', path: oneDepartment },
     ...{ cookie: SESSION, query: { version: '3' }, status: 204 },
     run: (api) => api.deleteDepartment(DEPARTMENT, 3),
+  },
+  {
+    ...{ what: 'routes', state: admin, method: 'GET', path: `${inCity}/routing-rules` },
+    ...{ cookie: SESSION, status: 200, answer: page(routing) },
+    result: [{ id: CATEGORY, rules: [{ district: { id: DISTRICT }, unit: { id: UNIT } }] }],
+    run: (api) => api.listRouting(CITY),
+  },
+  {
+    ...{ what: 'units', state: admin, method: 'GET', path: `${inCity}/units`, cookie: SESSION },
+    ...{ status: 200, answer: page(unit), result: [{ id: UNIT }] },
+    run: (api) => api.listUnits(CITY),
+  },
+  {
+    ...{ what: 'setting a route', state: admin, method: 'PUT', path: oneRoute, cookie: SESSION },
+    ...{ sent: newRoute, status: 200, answer: rule, result: { unit: { id: UNIT } } },
+    run: (api) => api.changeRoute(CATEGORY, DISTRICT, newRoute),
+  },
+  {
+    ...{ what: 'removing a route', state: `${admin} and the route is removed`, method: 'PUT' },
+    ...{ path: oneRoute, cookie: SESSION, sent: noRoute, status: 200 },
+    ...{ answer: { district, unit: null }, result: { unit: null } },
+    run: (api) => api.changeRoute(CATEGORY, DISTRICT, noRoute),
   },
 ];
 
@@ -226,6 +266,27 @@ test.each([
     });
     await pact.executeTest(async ({ url }) => {
       await expect(run(new AdminApi(url))).rejects.toMatchObject({ status: 409, code, errors });
+    });
+  },
+);
+
+test.each([
+  ['the route has changed', 409, 'VERSION_CONFLICT'],
+  ['the unit cannot be chosen', 400, 'VALIDATION_FAILED', 'unitId'],
+  ['the category is gone', 404, 'NOT_FOUND'],
+] as const)(
+  'stage1-admin-routes ADM-06: refused because %s',
+  async (why, status, code, field?: string) => {
+    browser.cookie = SESSION;
+    const errors = field ? [{ field, reason: 'INVALID' }] : [];
+    const run = (api: AdminApi) => api.changeRoute(CATEGORY, DISTRICT, newRoute);
+    expectRequest({
+      ...{ what: `refused because ${why}`, state: `${admin} and ${why}`, cookie: SESSION },
+      ...{ method: 'PUT', path: oneRoute, sent: newRoute, status, run },
+      answer: { code, ...(field && { errors }) },
+    });
+    await pact.executeTest(async ({ url }) => {
+      await expect(run(new AdminApi(url))).rejects.toMatchObject({ status, code, errors });
     });
   },
 );

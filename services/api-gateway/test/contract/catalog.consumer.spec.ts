@@ -76,6 +76,23 @@ const content = {
 const changed = { ...content, name: { uk: 'Інша назва', en: 'Other name' }, version: 1 };
 const inCity = `/admin/cities/${CITY}`;
 const one = `/admin/categories/${CATEGORY}`;
+const DISTRICT = 'b3b8f6a2-0c57-4c36-8a53-9f6a1f0e2d11';
+/** The unit of the own department there. */
+const OWN_UNIT = '0d6f2f3e-52c5-4c0a-9d55-3f5a5b7a1c01';
+const oneRoute = `${one}/routing-rules/${DISTRICT}`;
+const inDistrict = { id: uuid(DISTRICT), name: text, active: boolean(true) };
+const route = {
+  district: inDistrict,
+  unit: {
+    ...{ id: uuid(OWN_UNIT), departmentId: uuid(), departmentName: text },
+    ...{ districtId: uuid(DISTRICT), districtName: text, active: boolean(true) },
+  },
+};
+const routing = {
+  ...{ id: uuid(), name: text, enabled: boolean(true), departmentId: uuid() },
+  rules: eachLike(route),
+};
+const HAS_ROUTE = 'a category has a route';
 const page = (item: object) => ({ items: eachLike(item), nextCursor: null });
 const wrong = (code: string, field: string, reason: string) => ({
   code,
@@ -162,13 +179,47 @@ const cases: AdminCase[] = [
     ...{ method: 'DELETE', path: oneDepartment, query: '?version=1', status: 409 },
     answer: wrong('CONFLICT', 'routes', 'INVALID'),
   },
+  {
+    ...{ what: 'routes for an admin', state: 'every category has its routes', method: 'GET' },
+    ...{ path: `${inCity}/routing-rules`, status: 200, answer: page(routing) },
+  },
+  {
+    ...{ what: 'units for an admin', method: 'GET', path: `${inCity}/units`, status: 200 },
+    answer: page({ id: uuid(), districtId: uuid(), departmentId: uuid() }),
+  },
+  {
+    ...{ what: 'the unit that a route has', state: HAS_ROUTE, method: 'PUT', path: oneRoute },
+    ...{ sent: { seenUnitId: OWN_UNIT, unitId: OWN_UNIT }, status: 200, answer: route },
+  },
+  {
+    ...{ what: 'the removal of a route', state: HAS_ROUTE, method: 'PUT', path: oneRoute },
+    ...{ sent: { seenUnitId: OWN_UNIT, unitId: null }, status: 200 },
+    answer: { district: inDistrict, unit: null },
+  },
+  {
+    ...{ what: 'a route that has changed', state: HAS_ROUTE, method: 'PUT', path: oneRoute },
+    ...{ sent: { seenUnitId: null, unitId: OWN_UNIT }, status: 409 },
+    answer: { code: 'VERSION_CONFLICT' },
+  },
+  {
+    ...{ what: 'a route to no known unit', state: HAS_ROUTE, method: 'PUT', path: oneRoute },
+    ...{ sent: { seenUnitId: OWN_UNIT, unitId: CATEGORY }, status: 400 },
+    answer: wrong('VALIDATION_FAILED', 'unitId', 'INVALID'),
+  },
+  {
+    ...{ what: 'a route in an unknown district', state: HAS_ROUTE, method: 'PUT', status: 404 },
+    path: `${one}/routing-rules/${CATEGORY}`,
+    ...{ sent: { seenUnitId: null, unitId: null }, answer: { code: 'NOT_FOUND' } },
+  },
 ];
-const parametersOf = (state: string): Record<string, string> =>
-  / department$|^a department /.test(state)
-    ? { id: OWN_DEPARTMENT }
-    : { id: CATEGORY, department: DEPARTMENT };
+function parametersOf(state: string): Record<string, string> {
+  if (/ department$|^a department /.test(state)) return { id: OWN_DEPARTMENT };
+  const category = { id: CATEGORY, department: DEPARTMENT };
+  if (state !== HAS_ROUTE) return category;
+  return { ...category, routedTo: OWN_DEPARTMENT, unit: OWN_UNIT, district: DISTRICT };
+}
 test.each(cases)(
-  'stage1-admin-categories stage1-admin-departments ADM-06 ADM-07: $what',
+  'stage1-admin-categories stage1-admin-departments stage1-admin-routes ADM-06 ADM-07: $what',
   async (known) => {
     const { what, state = ready, method, path, query = '', sent, status, answer } = known;
     const full = `/api/v1${path}`;

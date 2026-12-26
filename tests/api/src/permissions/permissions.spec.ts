@@ -102,6 +102,7 @@ const TARGETS: Record<
 /** The acceptance criterion that a refused cell proves. */
 function criterion(path: string, target: string, actor: Actor, verdict: unknown): string {
   if (/^\/admin\/.*departments/.test(path)) return 'stage1-admin-departments AC-01 ';
+  if (/^\/admin\/.*(routing-rules|units)/.test(path)) return 'stage1-admin-routes AC-01 ';
   if (path.startsWith('/admin/')) return 'stage1-admin-categories AC-02 ';
   if (/moderation|reopen|followed/.test(path)) return 'stage1-moderation AC-40 ';
   if (path.startsWith('/staff/complaints')) return 'stage1-queue AC-02 AC-03 ';
@@ -204,7 +205,7 @@ for (const { method, path, body, rows, success } of MATRIX) {
           : actor === 'platformAdmin' && path.endsWith('/complaints/units')
             ? `?cityId=${CITY_A}`
             : '';
-        const url = path.replace(/\{\w+\}/, id) + query;
+        const url = path.replace(/\{\w+\}/g, id) + query;
         const response =
           target === 'new complaint'
             ? await send(visitor, data ?? {})

@@ -61,6 +61,7 @@ const withAdminCategory =
     const { id, department } = parameters as { id: string; department: string };
     const texts = JSON.stringify({ uk: 'Категорія', en: 'Category' });
     const at = disabledAt();
+    await h.rows('DELETE FROM routing_rule WHERE category_id = $1', [id]);
     await h.rows('DELETE FROM category WHERE id = $1', [id]);
     await h.rows(
       `INSERT INTO category (id, city_id, code, position, department_id, name, examples, status,
@@ -113,6 +114,26 @@ const withAdminDepartment =
     }
   };
 
+/** The agreed category with a route to a unit of the agreed department. */
+async function withAdminRoute(parameters: unknown): Promise<void> {
+  const { id, routedTo, unit, district } = parameters as Record<string, string>;
+  await withAdminDepartment(1)({ id: routedTo });
+  await withAdminCategory(1, () => null)(parameters);
+  await h.rows('INSERT INTO unit (id, department_id, district_id) VALUES ($1, $2, $3)', [
+    ...[unit, routedTo, district],
+  ]);
+  await h.rows('INSERT INTO routing_rule (category_id, district_id, unit_id) VALUES ($1, $2, $3)', [
+    ...[id, district, unit],
+  ]);
+}
+/** Those that earlier interactions added have none. */
+async function withoutAddedCategories(): Promise<void> {
+  await wasRead(NOW)();
+  await h.rows(`DELETE FROM routing_rule WHERE category_id IN
+    (SELECT id FROM category WHERE code LIKE 'contract%')`);
+  await h.rows(`DELETE FROM category WHERE code LIKE 'contract%'`);
+}
+
 test.each([
   ['api-gateway', TOKENS.gateway],
   ['identity-service', TOKENS.identity],
@@ -148,6 +169,8 @@ test.each([
       'a department was changed': withAdminDepartment(2),
       'a category has a department': withAdminDepartment(1, 'category'),
       'a route leads to a department': withAdminDepartment(1, 'route'),
+      'a category has a route': withAdminRoute,
+      'every category has its routes': withoutAddedCategories,
       'the city does not exist': wasRead(NOW),
       'the catalog is not ready': wasRead(null),
     },

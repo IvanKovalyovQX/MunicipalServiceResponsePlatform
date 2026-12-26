@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.9.0
+  version: 0.10.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -166,6 +166,75 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdminDepartment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities/{cityId}/routing-rules:
+    get:
+      operationId: listAdminRoutingRules
+      summary: Where complaints of each category go in each district. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of categories, disabled ones included
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCategoryRoutingPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities/{cityId}/units:
+    get:
+      operationId: listAdminUnits
+      summary: Units that a route can lead to, also those of hidden districts. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of units, without those of deleted departments
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUnitPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/categories/{id}/routing-rules/{districtId}:
+    put:
+      operationId: changeRoutingRule
+      summary: Set, change or remove the route of a category in a district
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - { name: districtId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeRoutingRule' }
+      responses:
+        '200':
+          description: The route as it is now, also when nothing was different
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRoutingRule' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -2006,6 +2075,81 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/AdminCategory' } }
         nextCursor: { type: [string, 'null'] }
+    AdminRouteUnit:
+      type: object
+      additionalProperties: false
+      required: [id, departmentId, departmentName, districtId, districtName, active]
+      properties:
+        id: { type: string, format: uuid }
+        departmentId: { type: string, format: uuid }
+        departmentName: { $ref: '#/components/schemas/LocalizedText' }
+        districtId: { type: string, format: uuid }
+        districtName: { $ref: '#/components/schemas/LocalizedText' }
+        active: { description: New complaints reach it, type: boolean }
+    AdminRoutingRule:
+      type: object
+      additionalProperties: false
+      required: [district, unit]
+      properties:
+        district:
+          type: object
+          additionalProperties: false
+          required: [id, name, active]
+          properties:
+            id: { type: string, format: uuid }
+            name: { $ref: '#/components/schemas/LocalizedText' }
+            active: { description: Shown to residents, type: boolean }
+        unit:
+          description: Null when there is no route, so that complaints are unrouted
+          oneOf: [{ $ref: '#/components/schemas/AdminRouteUnit' }, { type: 'null' }]
+    AdminCategoryRouting:
+      type: object
+      additionalProperties: false
+      required: [id, name, enabled, departmentId, rules]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        enabled: { type: boolean }
+        departmentId: { description: The main department, type: string, format: uuid }
+        rules:
+          description: One for every district of the city, also hidden ones
+          type: array
+          items: { $ref: '#/components/schemas/AdminRoutingRule' }
+    AdminCategoryRoutingPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminCategoryRouting' } }
+        nextCursor: { type: [string, 'null'] }
+    AdminUnit:
+      type: object
+      additionalProperties: false
+      required: [id, districtId, departmentId]
+      properties:
+        id: { type: string, format: uuid }
+        districtId: { type: string, format: uuid }
+        departmentId: { type: string, format: uuid }
+    AdminUnitPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminUnit' } }
+        nextCursor: { type: [string, 'null'] }
+    ChangeRoutingRule:
+      type: object
+      additionalProperties: false
+      required: [seenUnitId, unitId]
+      properties:
+        seenUnitId:
+          description: The unit that the admin saw, or null for no route
+          type: [string, 'null']
+          format: uuid
+        unitId:
+          description: A unit of the same district, or null to remove the route
+          type: [string, 'null']
+          format: uuid
     AdminDepartment:
       type: object
       additionalProperties: false

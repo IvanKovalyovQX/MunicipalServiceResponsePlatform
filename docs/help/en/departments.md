@@ -6,7 +6,7 @@ roles: [PLATFORM_ADMIN]
 
 # Managing the departments of a city
 
-A department handles the complaints of the categories that have it as their main department. It has one unit in every district, and executors belong to units.
+A department handles the complaints that routes send to its units. Usually these are the categories that have it as their main department. It has one unit in every district, and executors belong to units.
 
 Departments are managed in the admin panel. Choose a city, then select **Departments**. Each department shows the categories that use it.
 
@@ -21,7 +21,7 @@ The new department stands last in the list. It gets a unit in every district at 
 **The new units have no executors yet**, so no executor sees their complaints or can take them. Only a portal administrator sees them. So go on in this order:
 
 1. In the staff portal, give the units to executors, or ask the portal administrator of the city to do it. Staff can also request access to the units themselves.
-2. Then choose the department for a category on the **Categories** page. From then on it gets the new complaints of this category.
+2. Then choose the department for a category on the **Categories** page. From then on it gets the new complaints of this category where the route led to the old main department. You can also send single districts to it on the **Routes** page.
 
 Extra spaces and invisible characters are removed when you save.
 
@@ -34,7 +34,7 @@ The new name appears everywhere, also on old complaints and in their history. Fo
 This cannot be undone. The panel refuses while:
 
 - a category has the department as its main department, also a disabled one: first choose another main department for it on the **Categories** page;
-- a route still leads to a unit of the department: first point it to another department.
+- a route still leads to a unit of the department, also of a hidden district or a disabled category: first change or remove it on the **Routes** page.
 
 After the deletion the units are inactive:
 
@@ -48,7 +48,7 @@ If you add the department again, it is a new one: you have to assign its staff a
 
 ## Move open complaints to another department
 
-When a category gets another main department, its open complaints stay with their old unit. To move one, a portal administrator or an executor of the unit transfers it to another category or district, and it is then transferred back. It goes to the new department.
+When a category gets another main department, its open complaints stay with their old unit. To move one, a portal administrator or an executor of the unit transfers it to another category or district, and it is then transferred back. It goes to the unit that the route names now.
 
 ## When somebody else changes the same department
 

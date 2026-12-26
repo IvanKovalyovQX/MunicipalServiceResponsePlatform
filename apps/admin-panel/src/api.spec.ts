@@ -1,0 +1,37 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { AdminApi } from './api.ts';
+import { countMissing, onlyMissing } from './route-state.ts';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const NAME = { uk: 'Назва', en: 'Name' };
+const routing = (id: string, active: boolean) => ({
+  ...{ id, name: NAME, enabled: true, departmentId: 'd' },
+  rules: [
+    {
+      district: { id: 'west', name: NAME, active: true },
+      unit: {
+        ...{ id: 'u', departmentId: 'd', departmentName: NAME, active },
+        ...{ districtId: 'west', districtName: NAME },
+      },
+    },
+  ],
+});
+
+test('stage1-admin-routes AC-02 AC-06 R-3: a gap on the second page is counted and found', async () => {
+  const pages: Record<string, object> = {
+    '/routing-rules': { items: [routing('first', true)], nextCursor: 'next' },
+    '/routing-rules?cursor=next': { items: [routing('second', false)], nextCursor: null },
+    '/units': { items: [{ id: 'u1' }], nextCursor: 'more' },
+    '/units?cursor=more': { items: [{ id: 'u2' }], nextCursor: null },
+  };
+  vi.stubGlobal('fetch', (url: string) =>
+    Promise.resolve(Response.json(pages[url.replace('/api/v1/admin/cities/a', '')])),
+  );
+  const api = new AdminApi('');
+  const all = await api.listRouting('a');
+  expect(all.map(({ id }) => id)).toEqual(['first', 'second']);
+  expect(countMissing(all)).toBe(1);
+  expect(onlyMissing(all).map(({ id }) => id)).toEqual(['second']);
+  expect((await api.listUnits('a')).map(({ id }) => id)).toEqual(['u1', 'u2']);
+});

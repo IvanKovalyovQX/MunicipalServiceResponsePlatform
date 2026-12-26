@@ -2,8 +2,12 @@ import type {
   AddCategory,
   AddDepartment,
   AdminCategory,
+  AdminCategoryRouting,
   AdminDepartment,
+  AdminRoutingRule,
+  AdminUnit,
   ChangeDepartment,
+  ChangeRoutingRule,
   City,
   ProblemCode,
   StaffMe,
@@ -19,6 +23,7 @@ import type { CategoriesApi } from './categories.tsx';
 import type { DepartmentsApi } from './departments.tsx';
 import type { PersonActions } from './panel-page.tsx';
 import { panelRoutes } from './routes.tsx';
+import type { RoutingApi } from './routing.tsx';
 import { api, queryClient } from './session.ts';
 
 /** Test data and helpers for stories only. */
@@ -127,6 +132,71 @@ export function fakeApi(
   } satisfies CategoriesApi & DepartmentsApi;
 }
 
+const named = (id: string, uk: string, en: string, active = true) => ({
+  ...{ id, name: { uk, en }, active },
+});
+/** The order of their names differs between the languages. */
+export const west = named('district-west', 'Західний район', 'West District');
+export const east = named('district-east', 'Східний район', 'East District');
+export const hill = named('district-hill', 'Іванівський район', 'Zelena District');
+export const hidden = named('district-hidden', 'Автозаводський район', 'Autumn District', false);
+const DISTRICTS = [west, east, hill, hidden];
+
+export const unitId = (department: AdminDepartment, district: { id: string }) =>
+  `${department.id}-${district.id}`;
+export const units: AdminUnit[] = DISTRICTS.flatMap((district) =>
+  [road, repair, closedDepartment].map((department) => ({
+    ...{ id: unitId(department, district) },
+    ...{ districtId: district.id, departmentId: department.id },
+  })),
+);
+/** A route of `district` to the unit that the department has there, or in another district. */
+export const route = (
+  district: typeof west,
+  department: AdminDepartment | null,
+  place = district,
+): AdminRoutingRule => ({
+  district,
+  unit: department && {
+    ...{ id: unitId(department, place), active: place.active },
+    ...{ departmentId: department.id, departmentName: department.name },
+    ...{ districtId: place.id, districtName: place.name },
+  },
+});
+export const routed = (
+  { id, name, enabled, departmentId }: AdminCategory,
+  rules: AdminRoutingRule[],
+): AdminCategoryRouting => ({ id, name, enabled, departmentId, rules });
+
+/** As `fakeApi`, for the routes. */
+export function fakeRouting(
+  start: readonly AdminCategoryRouting[],
+  over: Partial<RoutingApi> = {},
+) {
+  let list = [...start];
+  return {
+    listRouting: fn(() => Promise.resolve([...list])),
+    listUnits: fn(() => Promise.resolve([...units])),
+    listDepartments: fn(() => Promise.resolve([road, repair, closedDepartment])),
+    changeRoute: fn((categoryId: string, districtId: string, { unitId: id }: ChangeRoutingRule) => {
+      const district = DISTRICTS.find((it) => it.id === districtId) ?? west;
+      const unit = units.find((it) => it.id === id);
+      const department = [road, repair].find((it) => it.id === unit?.departmentId);
+      const next = route(district, department ?? null);
+      list = list.map((category) =>
+        category.id === categoryId
+          ? {
+              ...category,
+              rules: category.rules.map((it) => (it.district.id === districtId ? next : it)),
+            }
+          : category,
+      );
+      return Promise.resolve(next);
+    }),
+    ...over,
+  } satisfies RoutingApi;
+}
+
 /** A cache of its own for every story. */
 function OwnCache({ children }: { children: ReactNode }) {
   const [client] = useState(
@@ -163,6 +233,8 @@ export function answerAs(me: StaffMe | null) {
     spyOn(api, 'listCities').mockResolvedValue([cityA]),
     spyOn(api, 'listCategories').mockResolvedValue([roads]),
     spyOn(api, 'listDepartments').mockResolvedValue([road]),
+    spyOn(api, 'listRouting').mockResolvedValue([routed(roads, [route(west, road)])]),
+    spyOn(api, 'listUnits').mockResolvedValue(units),
   ];
   return () => mocks.forEach((mock) => mock.mockRestore());
 }

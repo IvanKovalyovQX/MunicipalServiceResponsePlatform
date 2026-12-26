@@ -38,6 +38,9 @@ const COMPLAINT_PATHS = [
 const ADMIN_PATHS = [
   '/admin/cities/{cityId}/categories',
   '/admin/cities/{cityId}/departments',
+  '/admin/cities/{cityId}/routing-rules',
+  '/admin/cities/{cityId}/units',
+  '/admin/categories/{id}/routing-rules/{districtId}',
   '/admin/categories/{id}',
   '/admin/departments/{id}',
 ];
@@ -87,7 +90,7 @@ test('AC-NFR-08 ROLE-02: invented identities open nothing at the gateway', async
     const status = await send(
       PORTS.gateway,
       method,
-      `/api/v1${path.replace(/\{\w+\}/, CITY_A)}`,
+      `/api/v1${path.replace(/\{\w+\}/g, CITY_A)}`,
       INVENTED,
     );
     expect([400, 401], `${method} ${path}`).toContain(status);
@@ -105,7 +108,7 @@ test('AC-NFR-08 ROLE-02: identity-service answers nobody but the gateway', async
   );
   expect(operations.length).toBeGreaterThan(25);
   for (const { method, path } of operations) {
-    const target = `/api/v1${path.replace(/\{\w+\}/, CITY_A)}`;
+    const target = `/api/v1${path.replace(/\{\w+\}/g, CITY_A)}`;
     for (const headers of [{}, INVENTED]) {
       const status = await send(PORTS.identity, method, target, headers);
       expect(status, `${method} ${path}`).toBe(401);
@@ -129,14 +132,14 @@ test('stage1-catalog AC-NFR-02: catalog-service answers nobody but its two calle
   }
 });
 
-test('stage1-admin-categories AC-02 stage1-admin-departments AC-01 ROLE-02: the catalog changes nothing without a signed admin', async () => {
+test('stage1-admin-categories AC-02 stage1-admin-departments stage1-admin-routes AC-01 ROLE-02: the catalog changes nothing without a signed admin', async () => {
   const env = stackEnv();
   const operations = MATRIX.filter(({ path }) => ADMIN_PATHS.includes(path));
-  expect(operations).toHaveLength(8);
+  expect(operations).toHaveLength(11);
   const as = (token: string) => ({ ...INVENTED, [TOKEN]: token });
   const unsigned = { 'content-type': 'application/json', [TOKEN]: env.CATALOG_GATEWAY_TOKEN };
   for (const { method, path } of operations) {
-    const target = `/api/v1${path.replace(/\{\w+\}/, CITY_A)}`;
+    const target = `/api/v1${path.replace(/\{\w+\}/g, CITY_A)}`;
     for (const headers of [
       ...[{}, INVENTED, as(env.CATALOG_IDENTITY_TOKEN), as(env.CATALOG_COMPLAINT_TOKEN)],
       // The right credential with an identity that nobody signed, and without any.

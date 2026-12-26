@@ -34,7 +34,7 @@ export const enAdmin: typeof ukAdmin = {
   oldNames:
     'New texts apply to new complaints and transfers. Older complaints and their emails keep the old name. If the meaning changes, add a new category instead.',
   newDepartment:
-    'New complaints will go to this department in every district. Existing complaints stay with their unit.',
+    'In districts where the route leads to the present main department, new complaints will go to the chosen one. Other routes, missing ones too, stay as they are: see the "Routes" page. Existing complaints stay with their unit.',
   departmentRequired: 'Choose a department.',
   nameShort: 'The name is too short: use at least 2 characters.',
   nameLong: 'The name is too long: use at most 80 characters.',
@@ -83,10 +83,40 @@ export const enAdmin: typeof ukAdmin = {
     usedByCategories:
       'This department is the main department of categories, possibly disabled ones. First choose another main department for them on the "Categories" page, then delete this one.',
     usedByRoutes:
-      'Routes still lead to units of this department. First point these routes to another department, then delete this one.',
+      'Routes still lead to units of this department. First change or remove these routes on the "Routes" page, also those of hidden districts and disabled categories, then delete the department.',
     deleted: 'Department deleted: {{name}}.',
     changed:
       'The department has changed in the meantime. Nothing of yours was saved. Check the current data.',
     gone: 'This department no longer exists.',
+  },
+  routes: {
+    link: 'Routes',
+    title: 'Routes: {{city}}',
+    effect:
+      'A change applies to new complaints and transfers. Complaints already submitted stay with their unit, also after reopening. Complaints in "Unrouted" wait until a portal administrator sends them on.',
+    executors:
+      'The panel does not know whether a unit has executors. Check this in the staff portal.',
+    missingCount: 'Missing routes: {{number}}',
+    onlyMissing: 'Show only missing routes',
+    noneMissing: 'There are no missing routes.',
+    noDistricts: 'This city has no districts.',
+    noUnit: 'No unit',
+    otherDistrict: '{{department}}, {{district}} (another district)',
+    missing: 'Missing route',
+    hidden: 'Hidden district',
+    differs: 'Not the main department',
+    change: 'Change',
+    dialogTitle: 'Route: {{category}}, {{district}}',
+    unit: 'Unit',
+    chooseUnit: 'Choose a unit',
+    removalWarning:
+      'Without a route, new complaints of this category in this district go to "Unrouted", and transfers to this category and district are refused. The resolution deadline of these complaints runs all the same.',
+    saved: 'Route saved: {{category}}, {{district}}.',
+    savedMissing:
+      'Route saved: {{category}}, {{district}}. Complaints already waiting in "Unrouted" stay there until a portal administrator sends them on.',
+    removed: 'Route removed: {{category}}, {{district}}.',
+    unitRefused: 'This unit can no longer be chosen. Choose another one.',
+    changed:
+      'The route has changed in the meantime. Nothing of yours was saved. Check the current data.',
   },
 };

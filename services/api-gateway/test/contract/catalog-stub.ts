@@ -1,6 +1,9 @@
 import type {
   AdminCategory,
+  AdminCategoryRouting,
   AdminDepartment,
+  AdminRoutingRule,
+  AdminUnit,
   CategoryPage,
   RejectionReasons,
   UnitPage,
@@ -52,6 +55,20 @@ const adminCategory: AdminCategory = {
   examples: { uk: 'Яма', en: 'Pothole' },
   ...{ enabled: true, departmentId: department.id, version: 1 },
 };
+const unit: AdminUnit = {
+  id: '0d6f2f3e-52c5-4c0a-9d55-3f5a5b7a1c01',
+  districtId: 'b3b8f6a2-0c57-4c36-8a53-9f6a1f0e2d11',
+  departmentId: department.id,
+};
+const districtName = { uk: 'Подільський район', en: 'Podilskyi District' };
+const rule: AdminRoutingRule = {
+  district: { id: unit.districtId, name: districtName, active: true },
+  unit: { ...unit, departmentName: department.name, districtName, active: true },
+};
+const routing: AdminCategoryRouting = {
+  ...{ id: adminCategory.id, name: adminCategory.name, enabled: true },
+  ...{ departmentId: department.id, rules: [rule] },
+};
 const refusal = (status: number, code: string, field?: string, reason = 'INVALID') => ({
   status,
   contentType: 'application/problem+json',
@@ -61,7 +78,7 @@ const refusal = (status: number, code: string, field?: string, reason = 'INVALID
   }),
 });
 /** Answers of the admin routes that depend on the provider state of the contract. */
-const REFUSALS: Readonly<Record<string, UpstreamResponse>> = {
+const ANSWERS: Readonly<Record<string, UpstreamResponse>> = {
   'an admin is signed in and the name is used': refusal(409, 'CONFLICT', 'name.en', 'REUSED'),
   'an admin is signed in and the category has changed': refusal(409, 'VERSION_CONFLICT'),
   'an admin is signed in and the category was disabled just now': refusal(
@@ -75,19 +92,35 @@ const REFUSALS: Readonly<Record<string, UpstreamResponse>> = {
   'an admin is signed in and categories use the department': refusal(409, 'CONFLICT', 'categories'),
   'an admin is signed in and routes lead to the department': refusal(409, 'CONFLICT', 'routes'),
   'an admin is signed in and complaints cannot be checked': refusal(503, 'SERVICE_UNAVAILABLE'),
+  'an admin is signed in and the route has changed': refusal(409, 'VERSION_CONFLICT'),
+  'an admin is signed in and the unit cannot be chosen': refusal(
+    ...([400, 'VALIDATION_FAILED', 'unitId'] as const),
+  ),
+  'an admin is signed in and the category is gone': refusal(404, 'NOT_FOUND'),
+  'an admin is signed in and the route is removed': {
+    ...{ status: 200, contentType: 'application/json' },
+    body: JSON.stringify({ ...rule, unit: null }),
+  },
 };
-export const CATALOG_STATES = ['an admin is signed in', ...Object.keys(REFUSALS)];
+export const CATALOG_STATES = ['an admin is signed in', ...Object.keys(ANSWERS)];
 let state = '';
 export const setCatalogState = (name: string) => () => {
   state = name;
   return Promise.resolve();
 };
 
+function itemAt(path: string) {
+  if (path.endsWith('/routing-rules')) return routing;
+  if (path.includes('/routing-rules/')) return rule;
+  if (path.endsWith('/units')) return unit;
+  return path.includes('/departments') ? department : adminCategory;
+}
+
 function adminAnswer({ method, path }: ForwardRequest): UpstreamResponse {
-  const refused = REFUSALS[state];
-  if (refused) return refused;
+  const agreed = ANSWERS[state];
+  if (agreed) return agreed;
   if (method === 'DELETE') return { status: 204, contentType: 'application/json', body: '' };
-  const item = path.includes('/departments') ? department : adminCategory;
+  const item = itemAt(path);
   const body = method === 'GET' ? { items: [item], nextCursor: null } : item;
   return {
     ...{ status: method === 'POST' ? 201 : 200, contentType: 'application/json' },

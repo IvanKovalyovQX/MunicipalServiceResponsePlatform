@@ -108,6 +108,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/cities/{cityId}/routing-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where complaints of each category go in each district. Platform admin only */
+        get: operations["listAdminRoutingRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/cities/{cityId}/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Units that a route can lead to, also those of hidden districts. Platform admin only */
+        get: operations["listAdminUnits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/categories/{id}/routing-rules/{districtId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set, change or remove the route of a category in a district */
+        put: operations["changeRoutingRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/departments/{id}": {
         parameters: {
             query?: never;
@@ -1395,6 +1446,70 @@ export interface components {
             items: components["schemas"]["AdminCategory"][];
             nextCursor: string | null;
         };
+        AdminRouteUnit: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            departmentId: string;
+            departmentName: components["schemas"]["LocalizedText"];
+            /** Format: uuid */
+            districtId: string;
+            districtName: components["schemas"]["LocalizedText"];
+            /** @description New complaints reach it */
+            active: boolean;
+        };
+        AdminRoutingRule: {
+            district: {
+                /** Format: uuid */
+                id: string;
+                name: components["schemas"]["LocalizedText"];
+                /** @description Shown to residents */
+                active: boolean;
+            };
+            /** @description Null when there is no route, so that complaints are unrouted */
+            unit: components["schemas"]["AdminRouteUnit"] | null;
+        };
+        AdminCategoryRouting: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
+            enabled: boolean;
+            /**
+             * Format: uuid
+             * @description The main department
+             */
+            departmentId: string;
+            /** @description One for every district of the city, also hidden ones */
+            rules: components["schemas"]["AdminRoutingRule"][];
+        };
+        AdminCategoryRoutingPage: {
+            items: components["schemas"]["AdminCategoryRouting"][];
+            nextCursor: string | null;
+        };
+        AdminUnit: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            districtId: string;
+            /** Format: uuid */
+            departmentId: string;
+        };
+        AdminUnitPage: {
+            items: components["schemas"]["AdminUnit"][];
+            nextCursor: string | null;
+        };
+        ChangeRoutingRule: {
+            /**
+             * Format: uuid
+             * @description The unit that the admin saw, or null for no route
+             */
+            seenUnitId: string | null;
+            /**
+             * Format: uuid
+             * @description A unit of the same district, or null to remove the route
+             */
+            unitId: string | null;
+        };
         AdminDepartment: {
             /** Format: uuid */
             id: string;
@@ -2517,6 +2632,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminDepartment"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listAdminRoutingRules: {
+        parameters: {
+            query?: {
+                /** @description Opaque value from `nextCursor` of the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of categories, disabled ones included */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCategoryRoutingPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listAdminUnits: {
+        parameters: {
+            query?: {
+                /** @description Opaque value from `nextCursor` of the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of units, without those of deleted departments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUnitPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    changeRoutingRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+                districtId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRoutingRule"];
+            };
+        };
+        responses: {
+            /** @description The route as it is now, also when nothing was different */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRoutingRule"];
                 };
             };
             400: components["responses"]["Problem"];

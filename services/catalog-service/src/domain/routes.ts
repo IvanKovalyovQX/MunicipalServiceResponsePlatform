@@ -33,3 +33,22 @@ export function moveRoutes(
     return next ? { ...route, unitId: next.id } : route;
   });
 }
+
+/** Where a route may lead (ADM-06), also in a hidden district: it works when that returns. */
+export const canLeadTo = (
+  unit: { readonly districtId: string; readonly isClosed: boolean } | null,
+  districtId: string,
+): boolean => unit !== null && !unit.isClosed && unit.districtId === districtId;
+
+/**
+ * What a change does. A route has no version: the admin names the unit that they saw, or none.
+ * Stale comes first, also when the wanted unit is the present one.
+ */
+export function routeChange(
+  current: string | null,
+  { seenUnitId, unitId }: { readonly seenUnitId: string | null; readonly unitId: string | null },
+): 'STALE' | 'SAME' | 'SET' | 'REMOVE' {
+  if (current !== seenUnitId) return 'STALE';
+  if (current === unitId) return 'SAME';
+  return unitId === null ? 'REMOVE' : 'SET';
+}

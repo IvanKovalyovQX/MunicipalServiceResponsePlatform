@@ -1,4 +1,10 @@
-import type { ChangeCategory, ChangeDepartment, FieldError, LocalizedText } from '@msrp/contracts';
+import type {
+  ChangeCategory,
+  ChangeDepartment,
+  ChangeRoutingRule,
+  FieldError,
+  LocalizedText,
+} from '@msrp/contracts';
 import { isUuid, parseUuid } from '@msrp/service-kit';
 import { badRequest, invalid, invalidFields } from '../application/problems.ts';
 import {
@@ -105,6 +111,16 @@ export function readDepartmentChange(body: unknown): ChangeDepartment {
   const checks = new Checks();
   checks.version(fields.version);
   return { name: readName(fields, checks), version: fields.version as number };
+}
+
+/** Null means no unit, so a field that is left out is refused. */
+export function readRouteChange(body: unknown): ChangeRoutingRule {
+  const { seenUnitId, unitId } = readFields(body, ['seenUnitId', 'unitId']);
+  const checks = new Checks();
+  const read = (field: string, value: unknown) => (value === null ? null : checks.id(field, value));
+  const change = { seenUnitId: read('seenUnitId', seenUnitId), unitId: read('unitId', unitId) };
+  if (checks.errors.length > 0) throw invalidFields(checks.errors);
+  return change;
 }
 
 const isVersion = (value: unknown): value is number =>
