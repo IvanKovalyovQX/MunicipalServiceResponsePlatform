@@ -248,9 +248,28 @@ export const UnroutedEmpty: Story = {
   play: async () => {
     await waitFor(() => expect(status()).toHaveTextContent(t('queue.empty')));
     await expect(page().getByRole('heading', { name: t('queue.unrouted') })).toBeVisible();
-    await expect(page().getByText(t('queue.unroutedIntro'))).toBeVisible();
+    await expect(page().getByText(t('queue.unroutedIntroView'))).toBeVisible();
+    await expect(page().queryByText(t('queue.unroutedIntro'))).toBeNull();
     await expect(page().queryByLabelText(t('queue.filter.unit'))).toBeNull();
     await expect(lastQuery()).toBe('unrouted=true');
+  },
+};
+/** Only a portal admin can send these complaints to a unit, so only they are told to. */
+export const UnroutedToSend: Story = {
+  args: { me: portalAdmin, path: '/complaints/unrouted' },
+  beforeEach: nothing,
+  play: async () => {
+    await expect(await page().findByText(t('queue.unroutedIntro'))).toBeVisible();
+    await expect(page().queryByText(t('queue.unroutedIntroView'))).toBeNull();
+  },
+};
+/** The same words as for a controller. */
+export const UnroutedAsPlatformAdmin: Story = {
+  args: { me: platformAdmin, path: '/complaints/unrouted' },
+  beforeEach: nothing,
+  play: async () => {
+    await expect(await page().findByText(t('queue.unroutedIntroView'))).toBeVisible();
+    await expect(page().queryByText(t('queue.unroutedIntro'))).toBeNull();
   },
 };
 /** AC-51 */

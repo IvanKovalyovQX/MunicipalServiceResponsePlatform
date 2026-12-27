@@ -320,7 +320,8 @@ Statuses, "Show more", "Submitted {{date}}", "Resolved {{date}}", media texts, u
 | Use | English | Українська |
 |---|---|---|
 | Sections | Complaints; Unrouted | Звернення; Нерозподілені |
-| Intro of "Unrouted" | No unit is set for these complaints. Send each one to a unit. | Для цих звернень не визначено підрозділ. Надішліть кожне в підрозділ. |
+| Intro of "Unrouted", portal admin | No unit is set for these complaints. Send each one to a unit. | Для цих звернень не визначено підрозділ. Надішліть кожне в підрозділ. |
+| Intro of "Unrouted", controller and platform admin (corrected on 2026-12-27) | No unit is set for these complaints. A portal administrator sends them to a unit. | Для цих звернень не визначено підрозділ. Їх надсилає в підрозділ адміністратор порталу. |
 | Filters | Filters; Status; Waiting and in progress; Category; District; Unit; Submitted from; Submitted to; Priority; All; Priority only; Without priority; Only mine; City; Clear filters | Фільтри; Стан; Очікують і в роботі; Категорія; Район; Підрозділ; Подано з; Подано по; Пріоритет; Усі; Лише пріоритетні; Без пріоритету; Лише мої; Місто; Скинути фільтри |
 | Filter hint, error | Choose a city to use these filters.; The first date must not be after the second. | Щоб скористатися цими фільтрами, виберіть місто.; Перша дата не може бути пізнішою за другу. |
 | List | Refresh; Shown: {{number}}; No complaints are waiting or in progress.; No complaints match the filters.; The filters in the address are not valid. | Оновити; Показано: {{number}}; Немає звернень, які очікують або в роботі.; За цими фільтрами звернень немає.; Фільтри в адресі неправильні. |

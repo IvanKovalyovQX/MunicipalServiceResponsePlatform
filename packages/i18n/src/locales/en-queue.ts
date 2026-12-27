@@ -4,6 +4,8 @@ export const enQueue: typeof ukQueue = {
   title: 'Complaints',
   unrouted: 'Unrouted',
   unroutedIntro: 'No unit is set for these complaints. Send each one to a unit.',
+  unroutedIntroView:
+    'No unit is set for these complaints. A portal administrator sends them to a unit.',
   filter: {
     title: 'Filters',
     status: 'Status',

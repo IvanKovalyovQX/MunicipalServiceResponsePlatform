@@ -267,6 +267,6 @@ Accepted by the human on 2026-12-27 after two code review rounds and one accepta
 - The articles are part of the build of the staff portal: a changed text reaches people with the next release. Syntax outside the subset of the parser fails the unit tests and names the file and the line.
 - The route table of the portal moved from `main.tsx` to `routes.tsx`, so that stories can render the real routes.
 - Found in the review: no test noticed a missing paragraph, list or bold word of an article. The stories now compare the whole text.
-- The page "Unrouted" tells controllers and platform admins to send complaints to a unit, which only the portal admin can do. The text is older than this slice; the article behind the new link is right (backlog B-08).
+- The page "Unrouted" told controllers and platform admins to send complaints to a unit, which only the portal admin can do. Corrected right after the acceptance, in a separate commit (backlog B-08).
 - Accepted with nine open remarks: `reviews/backlog.stage1-help-portal.md`.
 - Tests per criterion: `traceability.md`.

@@ -42,7 +42,9 @@ export function ComplaintList({ me, port, isUnrouted = false, onLanguage }: Comp
       help={helpFor(me.role, isUnrouted ? '/complaints/unrouted' : '/complaints')}
       title={t(isUnrouted ? 'queue.unrouted' : 'queue.title')}
     >
-      {isUnrouted && <p>{t('queue.unroutedIntro')}</p>}
+      {isUnrouted && (
+        <p>{t(me.role === 'PORTAL_ADMIN' ? 'queue.unroutedIntro' : 'queue.unroutedIntroView')}</p>
+      )}
       {filters ? (
         <FilteredList {...{ me, port, isUnrouted, filters }} onChange={change} />
       ) : (
