@@ -1,8 +1,8 @@
 /* `test:stack` with the whole platform: `up --system`, `start`, `stop` and `down`. */
 import { spawn } from 'node:child_process';
 import { openSync } from 'node:fs';
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { cp, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { docker, PREFIX, until } from './containers.ts';
@@ -115,8 +115,14 @@ async function writeSettings(
 
 const pidsOf = (folder: string) => join(folder, 'pids');
 
-/** The back-end services of this copy of the repository, with the settings in the folder. */
-export async function startServices(name: string, folder: string): Promise<void> {
+const THIS_COPY = fileURLToPath(new URL('../../../..', import.meta.url));
+
+/** The back-end services of one copy of the repository, with the settings in the folder. */
+export async function startServices(name: string, folder: string, code = THIS_COPY): Promise<void> {
+  const services = await stat(join(code, 'services')).catch(() => null);
+  if (!isAbsolute(code) || !services?.isDirectory()) {
+    throw new Error('--code has to be the absolute folder of a copy of the repository');
+  }
   const env = parseEnv(await readFile(join(folder, '.env'), 'utf8'));
   if (env.BACKUP_POSTGRES_CONTAINER !== `${PREFIX}${name}-pg`) {
     throw new Error('The folder belongs to another system');
@@ -126,7 +132,7 @@ export async function startServices(name: string, folder: string): Promise<void>
   const pids: number[] = [];
   for (const service of SERVICES) {
     const place = service === 'gateway' ? 'api-gateway' : `${service}-service`;
-    const cwd = fileURLToPath(new URL(`../../../../services/${place}`, import.meta.url));
+    const cwd = join(code, 'services', place);
     const log = openSync(join(folder, 'logs', `${service}.log`), 'a');
     const child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
       ...{ cwd, detached: true, stdio: ['ignore', log, log] },
@@ -147,7 +153,7 @@ export async function startServices(name: string, folder: string): Promise<void>
       );
     await until(`${service} to be ready`, isReady, 60_000);
   }
-  console.log(`Running. API: http://127.0.0.1:${env.API_GATEWAY_PORT}/api/v1`);
+  console.log(`Running from ${code}. API: http://127.0.0.1:${env.API_GATEWAY_PORT}/api/v1`);
 }
 
 /** Only processes that `start` has written down, and that are still those. */

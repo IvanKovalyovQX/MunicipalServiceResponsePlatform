@@ -44,7 +44,7 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 8c-2 | The same help in the admin panel | DOC-01, DOC-02, DOC-03, DOC-04, DOC-05 (panel) | done |
 | 9a | One command makes an encrypted backup, another proves that it can be restored | NFR-07 (backup) | done |
 | 9b-1 | After a loss the system works again, without deleted accounts, old sessions or lost evidence | NFR-07 (recovery), PRV-07 | done |
-| 9b-2 | Going back one version is tried and recorded | `TESTING.md` 9 (rollback) | todo |
+| 9b-2 | Going back one version is tried and recorded | `TESTING.md` 9 (rollback) | done |
 | 9c | One command shows that all reads and the district map keep their limits | NFR-04, NFR-05, NFR-06 (traced), PRT-04 (traced) | todo |
 | 9d | The checks skipped in 6b and 8b-2 are done; main journeys in Firefox and WebKit; stories used in English | NFR-01, NFR-02, NFR-03 | todo |
 | 9e | A person has tried it with a screen reader, phone, Safari, Firefox and authenticator app | NFR-01, NFR-02, NFR-03, CMP-03, AUTH-01, STF-04, STF-05 | todo |
@@ -86,7 +86,9 @@ If the approved acceptance criteria of 6b differ from this table, the approved c
 
 9b-1 (`stage1-restore`) was accepted by the human on 2026-12-27. At the sign-off the complaint numbers were changed to go on from the highest number of all readable backups. With 9a it covers NFR-07; the open remarks are in `reviews/backlog.stage1-restore.md`.
 
-**Before launch** (agreed on 2026-12-27, in no slice of stage 1): the daily backup schedule and the quarterly recovery test; a limit on recovery time; a second place for account deletions, before the first real resident; a lawyer's word on the 30 days; real Google sign-in; a remote repository with CI; an alert when the deadline job stops; metrics; a limit on followers of a complaint; a limit on admin changes.
+9b-2 (`stage1-rollback`) was accepted by the human on 2026-12-27, with one exception to AC-04: the instruction names `pnpm infra:up` for the way forward after stopped containers. The trial is recorded in [ROLLBACK.md](ROLLBACK.md).
+
+**Before launch** (agreed on 2026-12-27, in no slice of stage 1): the daily backup schedule and the quarterly recovery test; a limit on recovery time; a second place for account deletions, before the first real resident; a lawyer's word on the 30 days; real Google sign-in; a remote repository with CI; an alert when the deadline job stops; metrics; a limit on followers of a complaint; a limit on admin changes. From then on, every release with a database migration repeats the trial of [ROLLBACK.md](ROLLBACK.md).
 
 ## Gaps found in accepted steps
 

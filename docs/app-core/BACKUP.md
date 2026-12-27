@@ -112,6 +112,8 @@ A deleted account stays in older backups until they are removed: for the retenti
 
 ## 5. Restoring
 
+**Is the data right, and only the new version is faulty?** Then do not restore: go back one version, which loses nothing ([ROLLBACK.md](ROLLBACK.md)).
+
 **A restore replaces the whole platform with the state of one backup. Everything after it is lost** (section 7). It works only into an empty system, and only from a backup that has passed `backup:check`.
 
 1. Have ready: the backup folder on a local disk, this repository, Docker, and the two keys.

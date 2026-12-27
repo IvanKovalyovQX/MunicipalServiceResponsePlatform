@@ -3,12 +3,14 @@
  *   pnpm --filter backup test:stack up <name> <folder> [--ages 45,40] [--large]
  *   pnpm --filter backup test:stack up <name> <folder> --system [--variant losses] [--ages 2]
  *   pnpm --filter backup test:stack up <name> <folder> --system --from <folder of another one>
- *   pnpm --filter backup test:stack start|stop <name> <folder>
+ *   pnpm --filter backup test:stack start <name> <folder> [--code <folder of another copy>]
+ *   pnpm --filter backup test:stack stop <name> <folder>
  *   pnpm --filter backup test:stack down <name> [<folder>]
  * `up` starts PostgreSQL and MinIO of its own, fills them with invented data and writes two files
  * into the folder: `.env` for a copy of the repository, and `keys.sh` with the keys to export.
  * With `--system` it builds the whole platform, saves it, and leaves an empty target for a restore.
- * Then `people.md` tells who is in the backup, and `start` runs the services on the target.
+ * Then `people.md` tells who is in the backup, and `start` runs the services on the target: those of
+ * this copy of the repository, or with `--code` those of another one, for example an older version.
  */
 import { randomBytes } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -28,7 +30,7 @@ const { values, positionals } = parseArgs({
   options: {
     ...{ ages: { type: 'string', default: '' }, large: { type: 'boolean', default: false } },
     ...{ system: { type: 'boolean', default: false }, from: { type: 'string' } },
-    variant: { type: 'string', default: 'platform' },
+    ...{ variant: { type: 'string', default: 'platform' }, code: { type: 'string' } },
   },
   allowPositionals: true,
 });
@@ -36,9 +38,10 @@ const [action, name = '', folder = ''] = positionals;
 if (!/^[a-z][a-z0-9-]{1,20}$/.test(name)) throw new Error('A name of small letters is needed');
 
 if (action !== 'down' && !isAbsolute(folder)) throw new Error('An absolute folder is needed');
+if (action !== 'start' && values.code !== undefined) throw new Error('--code is for start only');
 if (action === 'up' && values.system) await upWhole();
 else if (action === 'up') await up();
-else if (action === 'start') await startServices(name, folder);
+else if (action === 'start') await startServices(name, folder, values.code);
 else if (action === 'stop') await stopServices(folder);
 else if (action === 'down') await down();
 else throw new Error('Use up, start, stop or down');
