@@ -135,7 +135,7 @@ Checks:
 
 - **Interaction:** `play` functions for forms and dialogs, including keyboard use.
 - **Accessibility:** axe on every story; level A and AA violations block the merge. Automation does not find everything, so a manual screen reader check is required before release.
-- **Appearance:** snapshots at 360 and 1280 px, in Ukrainian and English.
+- **Appearance:** snapshots of a chosen set of about 40 pages and key states at 360 and 1280 px, in Ukrainian and English.
 - **Network:** mocked with MSW, without a real backend.
 
 In snapshots, the map is replaced with a static background; otherwise the tests are unstable.

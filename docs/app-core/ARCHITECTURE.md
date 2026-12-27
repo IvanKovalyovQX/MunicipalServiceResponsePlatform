@@ -76,7 +76,7 @@ flowchart TB
 
 ### Rules
 
-1. Each service has its own database. Reading another service's database is forbidden.
+1. Each service has its own database. Reading another service's database is forbidden. An operator tool may read several service databases. It is not a service and it changes none of them.
 2. Only `complaint-service` owns the state of a complaint. The resident application and the portal read the same data, so no synchronisation between them is needed.
 3. Services use HTTP between themselves only when an immediate answer is needed. Everything else goes through events.
 4. Events are published through a transactional outbox: the database change and the event are saved in one transaction.
@@ -112,6 +112,7 @@ msrp/
 │   ├── api/             # Playwright API
 │   └── e2e/             # three browser journeys
 ├── tools/
+│   ├── backup/          # backup commands for the operator, see BACKUP.md
 │   ├── osm-import/
 │   └── google-double/   # stand-in for Google in development and tests
 ├── infra/

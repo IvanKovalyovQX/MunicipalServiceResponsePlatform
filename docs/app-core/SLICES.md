@@ -42,7 +42,12 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 8b-2 | Admin manages the rejection reasons of a city | ADM-08 (rejection reasons) | done |
 | 8c-1 | Staff read and search the help for their role in the staff portal | DOC-01, DOC-02, DOC-03, DOC-04, DOC-05 (portal) | done |
 | 8c-2 | The same help in the admin panel | DOC-01, DOC-02, DOC-03, DOC-04, DOC-05 (panel) | done |
-| 9 | Stage check: speed, screens, accessibility, recovery | NFR-01, NFR-02, NFR-03, NFR-04, NFR-05, NFR-06, NFR-07 | todo |
+| 9a | One command makes an encrypted backup, another proves that it can be restored | NFR-07 (backup) | done |
+| 9b | After a loss the system works again, without deleted accounts, old sessions or lost evidence; going back one version is tried | NFR-07 (recovery), PRV-07 | todo |
+| 9c | One command shows that all reads and the district map keep their limits | NFR-04, NFR-05, NFR-06 (traced), PRT-04 (traced) | todo |
+| 9d | The checks skipped in 6b and 8b-2 are done; main journeys in Firefox and WebKit; stories used in English | NFR-01, NFR-02, NFR-03 | todo |
+| 9e | A person has tried it with a screen reader, phone, Safari, Firefox and authenticator app | NFR-01, NFR-02, NFR-03, CMP-03, AUTH-01, STF-04, STF-05 | todo |
+| 9f | Snapshots of about 40 pages; every release rule is met or has a recorded exception | NFR-02 (appearance), `TESTING.md` 9 | todo |
 
 If the approved acceptance criteria of 6b differ from this table, the approved criteria win.
 
@@ -71,6 +76,12 @@ If the approved acceptance criteria of 6b differ from this table, the approved c
 8c-1 (`stage1-help-portal`) was accepted by the human on 2026-12-27. Open remarks: `reviews/backlog.stage1-help-portal.md`.
 
 8c-2 (`stage1-help-admin`) was accepted by the human on 2026-12-27; its four remarks were fixed before the commit. With it DOC-01 to DOC-05 are complete for stage 1.
+
+9 was split into 9a (`stage1-backup`), 9b (`stage1-restore`), 9c (`stage1-speed`), 9d (`stage1-missed-checks`), 9e (`stage1-human-check`) and 9f (`stage1-close`) on 2026-12-27, agreed by the human together with the 13 decisions in `reviews/reconcile.stage1-check.md`. For 9d the human allowed the checks of 6b and 8b-2 that were never run, although rule 2 closes these steps.
+
+9a (`stage1-backup`) was accepted by the human on 2026-12-27. Three of its remarks were fixed after the acceptance; the others are in `reviews/backlog.stage1-backup.md`. It covers only the backup part of NFR-07; recovery is 9b.
+
+**Before launch** (agreed on 2026-12-27, in no slice of stage 1): the daily backup schedule and the quarterly recovery test; a limit on recovery time; a second place for account deletions, before the first real resident; a lawyer's word on the 30 days; real Google sign-in; a remote repository with CI; an alert when the deadline job stops; metrics; a limit on followers of a complaint; a limit on admin changes.
 
 ## Gaps found in accepted steps
 

@@ -2,8 +2,9 @@
 name: msrp
 services:
   postgres:
-    # The official postgis/postgis image has no arm64 build.
-    image: imresamu/postgis:18-3.6
+    # The official postgis/postgis image has no arm64 build. Pinned (18-3.6): tools/backup restores
+    # with the same image, and a dump needs a server that is not older than its own.
+    image: imresamu/postgis@sha256:b5766ee720aca09c61b9a868abefbf273348a4b90ad4cf146b4f8c9ac85d48e4
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}

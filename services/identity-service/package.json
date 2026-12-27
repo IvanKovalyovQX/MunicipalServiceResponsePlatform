@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./migrate": "./src/infrastructure/migrate.ts"
+    "./migrate": "./src/infrastructure/migrate.ts",
+    "./totp-cipher": "./src/infrastructure/secrets.ts"
   },
   "scripts": {
     "dev": "tsx watch --env-file=../../.env src/main.dev.ts",

@@ -42,6 +42,10 @@
       "dependsOn": ["^test:unit"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/help/**"]
     },
+    "backup#test:unit": {
+      "dependsOn": ["^test:unit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/infra/compose/**"]
+    },
     "test:integration": {
       "cache": false
     },

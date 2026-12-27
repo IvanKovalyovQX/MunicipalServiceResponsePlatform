@@ -234,6 +234,6 @@ The figures below are targets, to be verified by load measurements before launch
 - **NFR-02.** All applications work on screens from 360 px wide.
 - **NFR-03.** Accessibility: WCAG 2.2 level AA.
 - **NFR-04.** 95% of API read requests complete in under 500 ms, excluding file downloads.
-- **NFR-05.** A district map becomes interactive within 3 seconds on a 4G connection.
+- **NFR-05.** A district map becomes interactive within 3 seconds on a 4G connection: 9 Mbit/s down, 1.5 Mbit/s up, 170 ms round trip, empty cache.
 - **NFR-06.** If analytics or email is unavailable, complaints can still be submitted and closed.
-- **NFR-07.** The database and files are backed up daily. Recovery is tested once a quarter.
+- **NFR-07.** The database and files are backed up daily. Recovery is tested once a quarter. Backups are encrypted and kept for 30 days by default (a setting; a lawyer confirms the period before launch), and at most 24 hours of data may be lost. The daily schedule and the quarterly test start with the production environment.

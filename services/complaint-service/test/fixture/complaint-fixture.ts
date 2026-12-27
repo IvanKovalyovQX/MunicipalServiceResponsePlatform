@@ -11,6 +11,10 @@ import {
 } from '../../src/infrastructure/complaint-rows.ts';
 import { inTransaction } from '../../src/infrastructure/database.ts';
 
+/** Rows of a new complaint, for tests of other packages. */
+export { complaint } from '../../src/domain/fixtures.ts';
+export { insertComplaint, insertLog } from '../../src/infrastructure/complaint-rows.ts';
+
 export interface FixtureOptions {
   readonly pool: pg.Pool;
   readonly mediaUrl: string;
