@@ -3,7 +3,7 @@ import { useTranslation } from '@msrp/i18n';
 import { Actions, Alert, Button, Dialog, StateMessage } from '@msrp/ui';
 import { Form, Loaded, useForm, type Loadable } from '@msrp/ui/app';
 import { useId } from 'react';
-import { grantableRoles } from '../access.ts';
+import { grantableRoles, helpFor } from '../access.ts';
 import type { AccountAction } from '../api.ts';
 import { AssignmentFields, type CityOption } from '../assignment-fields.tsx';
 import { ASSIGNMENT_FIELDS, assignmentOf, checkAssignment, hasCity } from '../assignment.ts';
@@ -36,7 +36,13 @@ export function StaffScreen(props: StaffScreenProps) {
   const { me, onLanguage, staff, cities, units, dialog, onDialog, notice, onConfirm } = props;
   const { t } = useTranslation();
   return (
-    <PortalPage role={me.role} onLanguage={onLanguage} title={t('portal.staff.title')} wide>
+    <PortalPage
+      role={me.role}
+      onLanguage={onLanguage}
+      help={helpFor(me.role, '/staff')}
+      title={t('portal.staff.title')}
+      wide
+    >
       {notice && (
         <Alert key={notice.id} kind={notice.kind === 'done' ? 'success' : 'error'} takeFocus>
           {t(`portal.staff.${notice.kind}`, { name: notice.name })}

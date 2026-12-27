@@ -3,6 +3,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import {
   controller,
   executor,
+  expectHelp,
   failsWith,
   inRouter,
   platformAdmin,
@@ -22,6 +23,7 @@ const meta: Meta<typeof HomeScreen> = {
   component: HomeScreen,
   decorators: [inRouter],
   args: { onLanguage: nothing, onSignOut: () => Promise.resolve() },
+  afterEach: ({ globals }) => expectHelp(globals),
 };
 export default meta;
 type Story = StoryObj<typeof HomeScreen>;
@@ -35,7 +37,7 @@ const menuOf = (canvasElement: HTMLElement) =>
 export const Executor: Story = {
   args: { me: executor },
   play: async ({ canvasElement }) => {
-    await expect(menuOf(canvasElement)).toEqual(['/', '/complaints']);
+    await expect(menuOf(canvasElement)).toEqual(['/', '/complaints', '/help']);
     await expect(within(canvasElement).getByText(/Електрослужба|Electrical service/)).toBeVisible();
   },
 };
@@ -81,14 +83,14 @@ export const ExecutorUnitsNotLoaded: Story = {
 export const Controller: Story = {
   args: { me: controller },
   play: async ({ canvasElement }) => {
-    await expect(menuOf(canvasElement)).toEqual(['/', ...LISTS]);
+    await expect(menuOf(canvasElement)).toEqual(['/', ...LISTS, '/help']);
   },
 };
 export const PortalAdmin: Story = {
   args: { me: portalAdmin },
   play: async ({ canvasElement }) => {
     await expect(menuOf(canvasElement)).toEqual([
-      ...['/', ...LISTS, '/moderation', '/requests', '/staff'],
+      ...['/', ...LISTS, '/moderation', '/requests', '/staff', '/help'],
     ]);
   },
 };
@@ -96,7 +98,7 @@ export const PortalAdmin: Story = {
 export const PlatformAdmin: Story = {
   args: { me: platformAdmin },
   play: async ({ canvasElement, globals }) => {
-    await expect(menuOf(canvasElement)).toEqual(['/', ...LISTS, '/requests', '/staff']);
+    await expect(menuOf(canvasElement)).toEqual(['/', ...LISTS, '/requests', '/staff', '/help']);
     const city = texts(globals)('portal.field.city');
     await expect(within(canvasElement).queryByText(city)).not.toBeInTheDocument();
   },

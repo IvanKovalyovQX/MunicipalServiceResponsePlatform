@@ -114,6 +114,12 @@ test.each([
       ...[problem.forbidden, problem.refresh],
     ],
   },
+  {
+    name: 'stage1-help-portal AC-NFR-01 NFR-01',
+    rows: adminTexts('stage1-help-portal', '### 4.6', '## 5.'),
+    atLeast: 14,
+    used: ({ help, auth }: Translation) => [...texts(help), auth.signIn],
+  },
 ])('$name: the interface has exactly the approved texts', ({ rows, atLeast, used }) => {
   const en = used(resources.en.translation);
   const uk = used(resources.uk.translation);

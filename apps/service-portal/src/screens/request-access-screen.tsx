@@ -11,6 +11,7 @@ import {
   useForm,
   type Loadable,
 } from '@msrp/ui/app';
+import { PUBLIC_ARTICLE } from '@msrp/ui/help';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { AssignmentFields, type CityOption } from '../assignment-fields.tsx';
@@ -55,7 +56,7 @@ export function RequestAccessScreen(props: RequestAccessScreenProps) {
 
   if (done) {
     return (
-      <PortalPage title={t('portal.access.doneTitle')} focusTitle>
+      <PortalPage title={t('portal.access.doneTitle')} help={PUBLIC_ARTICLE} focusTitle>
         <p>{t('portal.access.done')}</p>
       </PortalPage>
     );
@@ -81,7 +82,7 @@ export function RequestAccessScreen(props: RequestAccessScreenProps) {
   };
 
   return (
-    <PortalPage title={t('portal.access.title')}>
+    <PortalPage title={t('portal.access.title')} help={PUBLIC_ARTICLE}>
       <p>{t('portal.access.intro')}</p>
       <Loaded value={cities}>
         {(list) => (

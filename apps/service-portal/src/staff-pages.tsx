@@ -29,6 +29,19 @@ import { useWork } from './work.tsx';
 const hasCode = (error: unknown, ...codes: string[]) =>
   error instanceof ApiError && error.code !== undefined && codes.includes(error.code);
 
+/** Who is at the page: `null` for nobody, nothing while it is not known. */
+export function useVisitor() {
+  const me = useStaffMe();
+  const signedInId = me.data?.id;
+  const { claim } = useWork();
+  useEffect(() => {
+    if (!signedInId) return;
+    markSignedIn();
+    claim(signedInId);
+  }, [signedInId, claim]);
+  return me;
+}
+
 interface ProtectedProps {
   /** The section that decides who may open the page. */
   readonly path: PortalPath;
@@ -38,14 +51,7 @@ interface ProtectedProps {
 export function Protected({ path, children }: ProtectedProps) {
   const { t } = useTranslation();
   const { pathname, search } = useLocation();
-  const me = useStaffMe();
-  const signedInId = me.data?.id;
-  const { claim } = useWork();
-  useEffect(() => {
-    if (!signedInId) return;
-    markSignedIn();
-    claim(signedInId);
-  }, [signedInId, claim]);
+  const me = useVisitor();
   if (me.data === null) {
     const notice = wasSignedIn() ? 'expired' : undefined;
     return <Navigate replace to={stepPath('/sign-in', toPortalPath(pathname + search), notice)} />;

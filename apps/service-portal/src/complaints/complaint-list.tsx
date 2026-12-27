@@ -7,6 +7,7 @@ import { ApiError } from '@msrp/ui/http';
 import { useInfiniteQuery, useQueries } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
+import { helpFor } from '../access.ts';
 import { PortalPage, type PortalHeaderProps } from '../portal-page.tsx';
 import styles from './complaints.module.css';
 import { StateLine, useComplaintUnit } from './facts.tsx';
@@ -38,6 +39,7 @@ export function ComplaintList({ me, port, isUnrouted = false, onLanguage }: Comp
       wide
       role={me.role}
       onLanguage={onLanguage}
+      help={helpFor(me.role, isUnrouted ? '/complaints/unrouted' : '/complaints')}
       title={t(isUnrouted ? 'queue.unrouted' : 'queue.title')}
     >
       {isUnrouted && <p>{t('queue.unroutedIntro')}</p>}

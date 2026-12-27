@@ -16,6 +16,14 @@ Open **Complaints**. You see the complaints of your units that are waiting or in
 
 Open a complaint to see its description, files, place on the map and history of actions.
 
+## Deadline and priority
+
+Every complaint has a resolution deadline. It is counted from submission in days of 24 hours. Each city sets the number of days. The list and the complaint show the deadline.
+
+A complaint that is waiting or in progress when its deadline passes becomes a priority within 15 minutes. It is marked **Priority** and stands before the others in the list.
+
+A transfer changes neither the deadline nor the priority. Reopening starts a new deadline and removes the priority. A new number of days applies only to complaints submitted or reopened after it was saved.
+
 ## What you can do
 
 | Action | When | What happens |

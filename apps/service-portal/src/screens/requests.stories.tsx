@@ -5,6 +5,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import {
   cities,
   cityA,
+  expectHelp,
   failsWith,
   inRouter,
   longName,
@@ -43,6 +44,7 @@ const meta: Meta<typeof RequestsScreen> = {
   component: RequestsScreen,
   decorators: [inRouter],
   parameters: { path: '/requests' },
+  afterEach: ({ globals }) => expectHelp(globals, 'staff-management'),
   render: (args) => <Stateful {...args} />,
   args: {
     me: portalAdmin,

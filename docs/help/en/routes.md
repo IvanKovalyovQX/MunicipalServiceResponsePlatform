@@ -34,7 +34,7 @@ The change applies to new complaints and transfers. Complaints already submitted
 
 Choose **Change**, then **No unit**, and save. The panel warns you first. Without a route:
 
-- new complaints of this category in this district go to **Unrouted**, where only a portal administrator sees them;
+- new complaints of this category in this district go to **Unrouted**. Executors do not see them there. A portal administrator sends them on; controllers of the city and platform administrators can only view them;
 - transfers to this category and district are refused;
 - the resolution deadline of these complaints runs all the same.
 

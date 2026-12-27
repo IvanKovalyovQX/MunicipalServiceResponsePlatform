@@ -68,7 +68,7 @@ flowchart TB
 | `api-gateway` | Single entry point, session check. No business logic |
 | `identity-service` | Residents, staff, access requests, roles, 2FA, sessions, attempt limits |
 | `geo-service` | Cities, districts, objects, OSM import, address search |
-| `catalog-service` | Categories, departments, units, routes, settings, help articles |
+| `catalog-service` | Categories, departments, units, routes, settings; from stage 3 also help articles (DOC-06) |
 | `complaint-service` | Complaints, statuses, deadlines, log, subscriptions, moderation |
 | `media-service` | File upload, validation, processing and delivery |
 | `notification-service` | Templates, email sending, retries |
@@ -118,7 +118,7 @@ msrp/
 │   ├── compose/
 │   └── k8s/
 └── docs/
-    └── help/            # initial help articles: uk, en
+    └── help/            # help articles (uk, en), built into the staff applications
 ```
 
 Inside a service:
@@ -175,7 +175,7 @@ It stores no address, link or text of an email. Account emails (`delivery`) and 
 - `setting`: city_id, key, value, updated_by?, updated_at. Seven values for each city in hours, counts and bytes. A platform admin changes them and is then `updated_by`. The admin write checks the ranges, the database does not
 - `rejection_reason`: id, city_id, code, position, name (uk, en), status, version; the code is `[A-Z0-9_]`, 1 to 64 characters, checked by the database because `complaint.rejected.v1` carries it; an added reason gets `ADDED_` with a random UUID; an insert without an id gets one
 - `catalog_audit_log`: id, actor_id, city_id, entity_type (`CATEGORY`, `DEPARTMENT`, `SETTINGS` with the city as entity_id, `REJECTION_REASON`), entity_id, action, old_value?, new_value?, created_at; append-only
-- `help_article`: slug, role, locale, body, version (step 8)
+- `help_article`: slug, role, locale, body, version (stage 3, with the editor of DOC-06). Until then the articles are the files of `docs/help`: `packages/ui/src/help` reads them at build time, and a change is part of a release
 
 `catalog-service` learns cities and districts from the public API of `geo-service`, every 60 s. It answers reads only from its own database. The synchronisation never deletes units or routes. Each city and each district gets its initial data once; later changes are never undone.
 

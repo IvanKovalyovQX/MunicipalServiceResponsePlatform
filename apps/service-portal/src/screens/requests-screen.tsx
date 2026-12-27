@@ -3,7 +3,7 @@ import { toLocale, useTranslation } from '@msrp/i18n';
 import { Actions, Alert, Button, Dialog, StateMessage, TextField } from '@msrp/ui';
 import { collect, fieldText, Form, Loaded, useForm, type Loadable } from '@msrp/ui/app';
 import { useId } from 'react';
-import { grantableRoles } from '../access.ts';
+import { grantableRoles, helpFor } from '../access.ts';
 import { AssignmentFields, type CityOption } from '../assignment-fields.tsx';
 import {
   ASSIGNMENT_FIELDS,
@@ -49,7 +49,13 @@ export function RequestsScreen(props: RequestsScreenProps) {
   const { me, onLanguage, requests, notice, drafts, onDraft, ...card } = props;
   const { t } = useTranslation();
   return (
-    <PortalPage role={me.role} onLanguage={onLanguage} title={t('portal.requests.title')} wide>
+    <PortalPage
+      role={me.role}
+      onLanguage={onLanguage}
+      help={helpFor(me.role, '/requests')}
+      title={t('portal.requests.title')}
+      wide
+    >
       {notice && (
         <Alert key={notice.id} kind={notice.kind === 'conflict' ? 'error' : 'success'} takeFocus>
           {t(`portal.requests.${notice.kind}`, { name: notice.name })}

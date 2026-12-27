@@ -40,7 +40,8 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 8a-3 | Admin chooses the unit for each category and district, and sees missing routes | ADM-06 (routes) | done |
 | 8b-1 | Admin changes the deadline, the reopening window and the limits of a city | ADM-08 (numeric settings), SLA-05 | done |
 | 8b-2 | Admin manages the rejection reasons of a city | ADM-08 (rejection reasons) | done |
-| 8c | Help section for the portal and admin panel | DOC-01, DOC-02, DOC-03, DOC-04, DOC-05 | todo |
+| 8c-1 | Staff read and search the help for their role in the staff portal | DOC-01, DOC-02, DOC-03, DOC-04, DOC-05 (portal) | done |
+| 8c-2 | The same help in the admin panel | DOC-01, DOC-02, DOC-03, DOC-04, DOC-05 (panel) | todo |
 | 9 | Stage check: speed, screens, accessibility, recovery | NFR-01, NFR-02, NFR-03, NFR-04, NFR-05, NFR-06, NFR-07 | todo |
 
 If the approved acceptance criteria of 6b differ from this table, the approved criteria win.
@@ -64,6 +65,10 @@ If the approved acceptance criteria of 6b differ from this table, the approved c
 8b-1 was accepted on 2026-12-26. Open remarks: `reviews/backlog.stage1-admin-settings.md`.
 
 8b-2 (`stage1-admin-reasons`) was accepted by the human on 2026-12-26 after the code review, without the acceptance testing by hand. Open remarks: `reviews/backlog.stage1-admin-reasons.md`.
+
+8c was split into 8c-1 (`stage1-help-portal`) and 8c-2 (`stage1-help-admin`) on 2026-12-26, agreed by the human: one slice holds one application. The documentation editor (DOC-06) belongs to stage 3.
+
+8c-1 (`stage1-help-portal`) was accepted by the human on 2026-12-27. Open remarks: `reviews/backlog.stage1-help-portal.md`.
 
 ## Gaps found in accepted steps
 

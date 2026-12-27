@@ -1,15 +1,15 @@
 import { expect, test } from 'vitest';
-import { canOpen, grantableRoles, menuFor, PORTAL_PATHS, toPortalPath } from './access.ts';
+import { canOpen, grantableRoles, helpFor, menuFor, PORTAL_PATHS, toPortalPath } from './access.ts';
 
 const CARD = '00000000-0000-4000-8000-00000000000a';
 const LISTS = ['/complaints', '/complaints/unrouted'] as const;
 test.each([
-  ['EXECUTOR', ['/', '/complaints']],
-  ['CONTROLLER', ['/', ...LISTS]],
-  ['PORTAL_ADMIN', ['/', ...LISTS, '/moderation', '/requests', '/staff']],
-  ['PLATFORM_ADMIN', ['/', ...LISTS, '/requests', '/staff']],
+  ['EXECUTOR', ['/', '/complaints', '/help']],
+  ['CONTROLLER', ['/', ...LISTS, '/help']],
+  ['PORTAL_ADMIN', ['/', ...LISTS, '/moderation', '/requests', '/staff', '/help']],
+  ['PLATFORM_ADMIN', ['/', ...LISTS, '/requests', '/staff', '/help']],
 ] as const)(
-  'stage1-sign-in AC-63, stage1-queue AC-48, stage1-moderation AC-43 ROLE-01: %s sees and opens only its sections',
+  'stage1-sign-in AC-63, stage1-queue AC-48, stage1-moderation AC-43, stage1-help-portal AC-01 ROLE-01: %s sees and opens only its sections',
   (role, paths) => {
     expect(menuFor(role)).toEqual(paths);
     for (const path of PORTAL_PATHS) {
@@ -26,6 +26,23 @@ test.each([
 ] as const)('AC-38 STF-03: %s is offered only the roles it can grant', (role, roles) => {
   expect(grantableRoles(role)).toEqual(roles);
 });
+
+const VIEW = 'complaints-view';
+const MANAGE = 'complaints-portal-admin';
+test.each([
+  ['EXECUTOR', ['complaints-executor', undefined, undefined, undefined, undefined]],
+  ['CONTROLLER', [VIEW, VIEW, undefined, undefined, undefined]],
+  ['PORTAL_ADMIN', [MANAGE, MANAGE, MANAGE, 'staff-management', 'staff-management']],
+  ['PLATFORM_ADMIN', [VIEW, VIEW, undefined, 'staff-management', 'staff-management']],
+] as const)(
+  'stage1-help-portal AC-07 DOC-04: the article that each section opens for %s',
+  (role, articles) => {
+    const sections = [...LISTS, '/moderation', '/requests', '/staff'] as const;
+    expect(sections.map((path) => helpFor(role, path))).toEqual(articles);
+    expect(helpFor(role, '/')).toBeUndefined();
+    expect(helpFor(role, '/help')).toBeUndefined();
+  },
+);
 
 test.each([
   ['/requests', '/requests'],
@@ -47,5 +64,26 @@ test.each([
   ['/\\evil.example', '/'],
   ['https://evil.example', '/'],
 ])('returns after sign-in from %s to %s', (value, path) => {
+  expect(toPortalPath(value)).toBe(path);
+});
+
+test.each([
+  ['/help', '/help'],
+  ['/help?q=1', '/help'],
+  ['/help/complaints-executor', '/help/complaints-executor'],
+  ['/help/complaints-executor?x=1', '/help/complaints-executor'],
+  ['/help/staff-access', '/help/staff-access'],
+  // Not an article, which the page itself says.
+  ['/help/constructor', '/help/constructor'],
+  ['/help/', '/'],
+  ['/help/A', '/'],
+  ['/help/a--b', '/'],
+  ['/help/-a', '/'],
+  ['/help/a-', '/'],
+  ['/help/a/b', '/'],
+  ['/help/../2fa', '/'],
+  ['/helpx', '/'],
+  ['https://evil.example/help', '/'],
+])('stage1-help-portal AC-03: returns after sign-in from %s to %s', (value, path) => {
   expect(toPortalPath(value)).toBe(path);
 });

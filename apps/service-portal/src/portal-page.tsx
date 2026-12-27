@@ -1,6 +1,7 @@
 import type { Locale, StaffRole } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import { AppHeader, HeaderLinks, LanguageSwitch, PageLayout } from '@msrp/ui';
+import { helpArticle, type HelpSlug } from '@msrp/ui/help';
 import type { ComponentProps } from 'react';
 import { Link, NavLink } from 'react-router';
 import { menuFor, type PortalPath } from './access.ts';
@@ -12,6 +13,7 @@ const TITLES = {
   '/moderation': 'queue.label.moderation',
   '/requests': 'portal.requests.title',
   '/staff': 'portal.staff.title',
+  '/help': 'help.title',
 } as const satisfies Record<PortalPath, string>;
 
 export interface PortalHeaderProps {
@@ -47,15 +49,28 @@ export function PortalHeader({ role, onLanguage }: PortalHeaderProps) {
 }
 
 export type PortalPageProps = PortalHeaderProps &
-  Omit<ComponentProps<typeof PageLayout>, 'header' | 'appName'>;
+  Omit<ComponentProps<typeof PageLayout>, 'header' | 'appName'> & {
+    /** The article about this page. */
+    readonly help?: HelpSlug;
+  };
 
-export function PortalPage({ role, onLanguage, ...page }: PortalPageProps) {
-  const { t } = useTranslation();
+export function PortalPage({ role, onLanguage, help, children, ...page }: PortalPageProps) {
+  const { t, i18n } = useTranslation();
   return (
     <PageLayout
       {...page}
       header={<PortalHeader role={role} onLanguage={onLanguage} />}
       appName={t('portal.name')}
-    />
+    >
+      {help && (
+        // A new tab: what is typed on this page stays.
+        <p>
+          <Link to={`/help/${help}`} target="_blank">
+            {t('help.link', { title: helpArticle(toLocale(i18n.language), help).title })}
+          </Link>
+        </p>
+      )}
+      {children}
+    </PageLayout>
   );
 }

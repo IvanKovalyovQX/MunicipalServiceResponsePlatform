@@ -2,9 +2,9 @@
 
 ## Current state
 
-Stage: S9, documents · accepted by the human on 2026-12-26 · review 2/3, PASS · acceptance testing not run
-Open blocking: none known; the full regression is still running
-Next action: read the regression, record it here, then close the run
+Stage: closed · accepted by the human on 2026-12-26 · acceptance testing not run
+Open blocking: none
+Next action: none
 Waiting for human: no
 
 ## Log
@@ -22,3 +22,5 @@ Waiting for human: no
 - **S6 review round 1 (2026-12-26).** 0 blockers, 1 major (M-1: a finished "Enable" closed a dialog opened meanwhile), 1 minor (backlog B-05). Fixed with the story `EnabledUnderDialog`; without the fix exactly this story fails. All 154 panel stories pass. The same defect on the categories page: backlog B-04.
 - **S6 review round 2 (2026-12-26).** PASS, no open blocker or major.
 - **S8 (2026-12-26).** The human: "accept 8b-2, update the docs and mark it done". This came before acceptance round 1, so no tester and no accessibility pass ran. `traceability.md` lists what is therefore not verified.
+- **Full regression (2026-12-26): green.** Unit, type check, contract; Storybook 546; integration 1007; API 1099; E2E 18; build. It started before the fix of M-1: Storybook, unit and type check ran without it. For the fix, all 154 panel stories, type check and lint ran separately; API, E2E and build ran after it.
+- **S9 (2026-12-26).** Documents updated, committed locally as `2998e18` at the request of the human before the regression had ended. Run closed.

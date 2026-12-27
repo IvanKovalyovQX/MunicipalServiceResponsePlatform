@@ -2,6 +2,7 @@
 slug: platform-admin-setup
 title: Creating the first platform administrator and restoring access
 roles: [PLATFORM_ADMIN]
+see: [staff-access]
 ---
 
 # Creating the first platform administrator and restoring access

@@ -24,6 +24,14 @@ Open **Complaints**. At first it shows what is waiting and in progress. Priority
 
 **Unrouted** shows complaints for which no unit is set. A portal administrator sends them on.
 
+## Deadline and priority
+
+Every complaint has a resolution deadline. It is counted from submission in days of 24 hours. Each city sets the number of days. The list and the complaint show the deadline.
+
+A complaint that is waiting or in progress when its deadline passes becomes a priority within 15 minutes. It is marked **Priority** and stands before the others in the list.
+
+A transfer changes neither the deadline nor the priority. Reopening starts a new deadline and removes the priority. A new number of days applies only to complaints submitted or reopened after it was saved.
+
 ## One complaint
 
 Open a complaint to see its description, files, place on the map, assignee, deadline and evidence. **History of actions** shows who did what and when. The resident is never named.

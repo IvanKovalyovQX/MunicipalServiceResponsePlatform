@@ -2,6 +2,7 @@
 slug: departments
 title: Managing the departments of a city
 roles: [PLATFORM_ADMIN]
+see: [categories, routes]
 ---
 
 # Managing the departments of a city
@@ -16,9 +17,9 @@ Departments are managed in the admin panel. Choose a city, then select **Departm
 2. Enter the name in Ukrainian and in English: 2 to 80 characters, and no other department of the city may have the same name.
 3. Select **Save**.
 
-The new department stands last in the list. It gets a unit in every district at once, also in a district that is hidden at the moment. A district that is added later gets a unit within about a minute.
+The new department stands last in the list. It gets a unit in every district at once, also in a district that is hidden at the moment. A district that is added later gets a unit within 2 minutes.
 
-**The new units have no executors yet**, so no executor sees their complaints or can take them. Only a portal administrator sees them. So go on in this order:
+**The new units have no executors yet**, so no executor sees their complaints or can take them. The portal administrator and the controllers of the city, and platform administrators, see them. So go on in this order:
 
 1. In the staff portal, give the units to executors, or ask the portal administrator of the city to do it. Staff can also request access to the units themselves.
 2. Then choose the department for a category on the **Categories** page. From then on it gets the new complaints of this category where the route led to the old main department. You can also send single districts to it on the **Routes** page.

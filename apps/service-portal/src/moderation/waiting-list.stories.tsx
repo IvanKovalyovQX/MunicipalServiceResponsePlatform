@@ -14,13 +14,14 @@ import {
   text as t,
   type FakeServer,
 } from '../complaints/story-kit.tsx';
-import { portalAdmin } from '../story-kit.tsx';
+import { expectHelp, portalAdmin } from '../story-kit.tsx';
 
 let server: FakeServer;
 const meta: Meta<typeof Pages> = {
   title: 'Portal/Moderation list',
   component: Pages,
   beforeEach: ({ globals }) => void setLanguage(globals),
+  afterEach: ({ globals }) => expectHelp(globals, 'complaints-portal-admin'),
   args: { me: portalAdmin, path: '/moderation' },
   render: (args) => <Pages {...args} server={server} />,
 };

@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useLocation } from 'react-router';
-import { toPortalPath } from '../access.ts';
+import { helpFor, toPortalPath } from '../access.ts';
 import { PortalPage, type PortalHeaderProps } from '../portal-page.tsx';
 import {
   FORM_ACTIONS,
@@ -86,6 +86,7 @@ export function ComplaintCard({ me, id, port, map, onLanguage }: ComplaintCardPr
       wide
       role={me.role}
       onLanguage={onLanguage}
+      help={helpFor(me.role, '/complaints')}
       isLoading={isLoading}
       title={number === undefined ? t('complaint.page') : t('complaint.pageNumber', { number })}
     >

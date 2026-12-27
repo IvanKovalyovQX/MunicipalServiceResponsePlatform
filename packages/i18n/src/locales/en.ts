@@ -1,5 +1,6 @@
 import { enAdmin } from './en-admin.ts';
 import { enComplaint, enReport } from './en-complaint.ts';
+import { enHelp } from './en-help.ts';
 import { enObject, enSearch } from './en-map.ts';
 import { enModeration, enReopening, enVisibility } from './en-moderation.ts';
 import { enPortal } from './en-portal.ts';
@@ -22,6 +23,7 @@ export const en: typeof uk = {
   search: enSearch,
   complaint: enComplaint,
   report: enReport,
+  help: enHelp,
   state: {
     loading: 'Loading the map…',
     error: 'Could not load the data. Check your connection and try again.',

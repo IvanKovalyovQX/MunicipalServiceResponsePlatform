@@ -1,6 +1,7 @@
 import { useTranslation } from '@msrp/i18n';
 import { Alert, Stack } from '@msrp/ui';
 import { CredentialsForm, type Credentials } from '@msrp/ui/app';
+import { PUBLIC_ARTICLE } from '@msrp/ui/help';
 import { Link } from 'react-router';
 import { PortalPage } from '../portal-page.tsx';
 import type { SignInNotice } from '../session.ts';
@@ -22,7 +23,7 @@ export interface SignInScreenProps {
 export function SignInScreen({ notice, hasWork, onSubmit }: SignInScreenProps) {
   const { t } = useTranslation();
   return (
-    <PortalPage title={t('auth.signInTitle')}>
+    <PortalPage title={t('auth.signInTitle')} help={PUBLIC_ARTICLE}>
       {notice && (
         <Alert kind="info">
           {t(TEXTS[notice])}

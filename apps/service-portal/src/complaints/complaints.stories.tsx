@@ -1,6 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, screen, userEvent, waitFor, within } from 'storybook/test';
-import { cityA, controller, executor, platformAdmin, portalAdmin } from '../story-kit.tsx';
+import {
+  cityA,
+  COMPLAINT_HELP,
+  controller,
+  executor,
+  expectHelp,
+  platformAdmin,
+  portalAdmin,
+} from '../story-kit.tsx';
 import {
   address,
   day,
@@ -24,6 +32,7 @@ const meta: Meta<typeof Pages> = {
   component: Pages,
   args: { path: '/complaints' },
   beforeEach: ({ globals }) => void setLanguage(globals),
+  afterEach: ({ globals, args }) => expectHelp(globals, COMPLAINT_HELP[(args.me ?? executor).role]),
   render: (args) => <Pages {...args} server={server} />,
 };
 export default meta;

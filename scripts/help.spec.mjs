@@ -20,7 +20,7 @@ test('DOC-03: every article exists in both languages, for the same roles', () =>
     const [uk, en] = [headOf(read('uk', file)), headOf(read('en', file))];
     assert.equal(en.slug, file.replace(/\.md$/, ''));
     assert.ok(en.title && en.roles, file);
-    assert.deepEqual([uk.slug, uk.roles], [en.slug, en.roles]);
+    assert.deepEqual([uk.slug, uk.roles, uk.see], [en.slug, en.roles, en.see]);
     assert.match(uk.title, /[а-яіїєґ]/i);
   }
 });
@@ -244,4 +244,88 @@ test('stage1-emails D-08 DOC-02: staff read who gets an email, and what is not i
   ]) {
     assert.ok(sectionOf(read(locale, file), heading)?.includes(sentence), `${locale}/${file}`);
   }
+});
+
+const helpSpec = readFileSync(
+  new URL('../docs/specs/stage1-help-portal/spec.md', import.meta.url),
+  'utf8',
+);
+
+test('stage1-help-portal AC-09 DOC-05: the corrected sentences replace the old ones', () => {
+  const rows = helpSpec
+    .slice(helpSpec.indexOf('### 5.7'), helpSpec.indexOf('### 5.8'))
+    .split('\n')
+    .filter((line) => /^\| `(en|uk)\//.test(line))
+    .map((line) => line.slice(2, -2).split(' | '));
+  assert.equal(rows.length, 6);
+  for (const [place, old, wanted] of rows) {
+    const text = read(...place.replaceAll('`', '').split('/'));
+    assert.ok(text.includes(wanted), wanted);
+    assert.ok(!text.includes(old), old);
+  }
+});
+
+/** The approved text under a heading of an article: the quotation after its name. */
+const approved = (heading) => {
+  const from = helpSpec
+    .slice(helpSpec.indexOf(`heading \`## ${heading}\``))
+    .split('\n')
+    .slice(2);
+  const end = from.findIndex((line) => !line.startsWith('>'));
+  return from
+    .slice(0, end)
+    .map((line) => line.replace(/^> ?/, ''))
+    .join('\n');
+};
+
+test('stage1-help-portal AC-08 SLA-01 SLA-02 SLA-03 SLA-04 SLA-05: the approved words about deadlines and the list', () => {
+  for (const [locale, deadline, list] of [
+    ['en', 'Deadline and priority', 'The list of complaints'],
+    ['uk', 'Строк і пріоритет', 'Список звернень'],
+  ]) {
+    for (const [file, heading] of [
+      ...['complaints-executor', 'complaints-view', 'complaints-portal-admin'].map((name) => [
+        name,
+        deadline,
+      ]),
+      ['complaints-portal-admin', list],
+    ]) {
+      const words = approved(heading);
+      assert.ok(words.length > 300, heading);
+      const section = sectionOf(read(locale, `${file}.md`), heading);
+      assert.equal(section?.trim(), `${heading}\n\n${words}`, `${locale}/${file}`);
+    }
+  }
+});
+
+test('stage1-help-portal AC-10 DOC-05: a changed article is not hidden by the cache of a build or a test', () => {
+  const { tasks } = JSON.parse(readFileSync(new URL('../turbo.json', import.meta.url), 'utf8'));
+  for (const [name, general] of [
+    ['service-portal#build', 'build'],
+    ['service-portal#test:unit', 'test:unit'],
+    ['@msrp/ui#test:unit', 'test:unit'],
+  ]) {
+    const { inputs, ...rest } = tasks[name];
+    assert.deepEqual(inputs, ['$TURBO_DEFAULT$', '$TURBO_ROOT$/docs/help/**'], name);
+    assert.deepEqual(rest, tasks[general], name);
+  }
+});
+
+test('stage1-help-portal AC-10: only the staff portal carries the articles', () => {
+  const sources = (folder) =>
+    readdirSync(new URL(`../${folder}/`, import.meta.url), { recursive: true })
+      .filter((file) => /\.tsx?$/.test(file))
+      .map((file) => [
+        file,
+        readFileSync(new URL(`../${folder}/${file}`, import.meta.url), 'utf8'),
+      ]);
+  const users = (folder, words) => sources(folder).filter(([, text]) => words.test(text)).length;
+  assert.ok(users('apps/service-portal/src', /@msrp\/ui\/help/) > 0);
+  assert.equal(users('apps/citizen-web/src', /@msrp\/ui\/help/), 0);
+  assert.equal(users('apps/admin-panel/src', /@msrp\/ui\/help/), 0);
+  const others = sources('packages/ui/src').filter(([file]) => !file.startsWith('help/'));
+  assert.deepEqual(
+    others.filter(([, text]) => /from '[^']*\/help\//.test(text)).map(([file]) => file),
+    [],
+  );
 });

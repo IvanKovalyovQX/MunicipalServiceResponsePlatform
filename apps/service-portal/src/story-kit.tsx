@@ -8,9 +8,11 @@ import type {
   Unit,
 } from '@msrp/contracts';
 import { createI18n, toLocale } from '@msrp/i18n';
+import { helpArticle, type HelpSlug } from '@msrp/ui/help';
 import { ApiError, type ApiErrorDetails } from '@msrp/ui/http';
 import type { Decorator } from '@storybook/react-vite';
 import { MemoryRouter } from 'react-router';
+import { expect } from 'storybook/test';
 import type { UnitsByCity } from './unit-options.ts';
 
 /** Test data and helpers for stories only. */
@@ -142,6 +144,26 @@ export const staff = [
 /** Texts in the language that the story is shown in. */
 export const texts = (globals: Record<string, unknown>) =>
   createI18n(toLocale(String(globals.locale))).t;
+
+/** The article about complaints for each role. */
+export const COMPLAINT_HELP = {
+  EXECUTOR: 'complaints-executor',
+  CONTROLLER: 'complaints-view',
+  PORTAL_ADMIN: 'complaints-portal-admin',
+  PLATFORM_ADMIN: 'complaints-view',
+} as const satisfies Record<StaffMe['role'], HelpSlug>;
+
+/** stage1-help-portal AC-07: the page has one link to help, to this article, or none. */
+export async function expectHelp(globals: Record<string, unknown>, slug?: HelpSlug) {
+  const links = [...document.querySelectorAll('main a[href^="/help"]')];
+  await expect(links.map((link) => link.getAttribute('href'))).toEqual(
+    slug ? [`/help/${slug}`] : [],
+  );
+  if (!slug) return;
+  const { title } = helpArticle(toLocale(String(globals.locale)), slug);
+  await expect(links[0]).toHaveTextContent(texts(globals)('help.link', { title }));
+  await expect(links[0]).toHaveAttribute('target', '_blank');
+}
 
 export const failsWith =
   (status: number, code: ProblemCode, details?: ApiErrorDetails) => (): Promise<never> =>

@@ -6,6 +6,7 @@ import { Dates, StatusBadge, toPaged, useObjectName } from '@msrp/ui/complaints'
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { helpFor } from '../access.ts';
 import type { CardOrigin } from '../complaints/complaint-list.tsx';
 import styles from '../complaints/complaints.module.css';
 import { keys, type ComplaintsPort } from '../complaints/port.ts';
@@ -59,7 +60,13 @@ export function WaitingList({ me, port, onLanguage }: WaitingListProps) {
   if (page) news = count > 0 ? t('queue.shown', { number: count }) : t('moderation.empty');
   else if (paged.status === 'loading') news = t('common.loading');
   return (
-    <PortalPage wide role={me.role} onLanguage={onLanguage} title={t('queue.label.moderation')}>
+    <PortalPage
+      wide
+      role={me.role}
+      onLanguage={onLanguage}
+      help={helpFor(me.role, '/moderation')}
+      title={t('queue.label.moderation')}
+    >
       <p>{t('moderation.intro')}</p>
       <Actions>
         <Button variant="secondary" pending={refreshes.isRunning} onClick={() => void refresh()}>

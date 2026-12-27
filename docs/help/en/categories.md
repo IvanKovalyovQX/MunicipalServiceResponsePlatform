@@ -2,6 +2,7 @@
 slug: categories
 title: Managing the categories of complaints
 roles: [PLATFORM_ADMIN]
+see: [routes, staff-access]
 ---
 
 # Managing the categories of complaints

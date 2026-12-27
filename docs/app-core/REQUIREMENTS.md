@@ -224,6 +224,7 @@ If the denominator is zero, a dash is shown instead of 0%.
 - **DOC-03.** Documentation is available in Ukrainian and English and is searchable.
 - **DOC-04.** Complex screens link to the relevant article.
 - **DOC-05.** A feature is not done until its documentation is updated.
+- **DOC-06.** In stage 3 the platform admin can edit the articles in the admin panel. Until then the articles are part of a release.
 
 ## 11. Non-functional requirements
 

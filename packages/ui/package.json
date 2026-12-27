@@ -8,6 +8,7 @@
     "./objects": "./src/objects/index.ts",
     "./complaints": "./src/complaints/index.ts",
     "./complaints/story-data": "./src/complaints/story-data.ts",
+    "./help": "./src/help/index.ts",
     "./http": "./src/http.ts",
     "./tokens.css": "./src/tokens.css"
   },

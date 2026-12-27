@@ -8,6 +8,23 @@ roles: [PORTAL_ADMIN]
 
 You see every complaint of your city, and you decide what the public sees of it. You do not take complaints or mark them as resolved: executors do that.
 
+## The list of complaints
+
+Open **Complaints**. At first it shows the complaints of your city that are waiting or in progress. Priority ones come first, then the oldest.
+
+- Filter by **Status**, **Priority**, **Category**, **District**, **Unit** and the dates **Submitted from** and **Submitted to**. To see resolved or rejected complaints, change **Status**. On a phone the filters are behind the **Filters** button. **Clear filters** removes them.
+- The filters stay in the address of the page, so you can save it as a bookmark.
+- The list shows 50 complaints at first. Choose **Show more** for the next ones.
+- The list is updated when you come back to the window or choose **Refresh**. Otherwise it does not change while you look at it.
+
+## Deadline and priority
+
+Every complaint has a resolution deadline. It is counted from submission in days of 24 hours. Each city sets the number of days. The list and the complaint show the deadline.
+
+A complaint that is waiting or in progress when its deadline passes becomes a priority within 15 minutes. It is marked **Priority** and stands before the others in the list.
+
+A transfer changes neither the deadline nor the priority. Reopening starts a new deadline and removes the priority. A new number of days applies only to complaints submitted or reopened after it was saved.
+
 ## Decide what the public sees
 
 Nobody outside sees the description and files of a new complaint until you decide. Try to decide within one working day.

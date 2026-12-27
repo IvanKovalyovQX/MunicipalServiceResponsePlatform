@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Link } from 'react-router';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { PortalHeader } from '../portal-page.tsx';
-import { failsWith, inRouter, texts, unavailable } from '../story-kit.tsx';
+import { expectHelp, failsWith, inRouter, texts, unavailable } from '../story-kit.tsx';
 import { SignInScreen } from './sign-in-screen.tsx';
 import { RecoveryCodesScreen, SetupScreen, VerifyScreen } from './two-factor-screens.tsx';
 
@@ -12,6 +12,12 @@ const meta: Meta = {
   title: 'Portal/Sign in',
   decorators: [inRouter],
   parameters: { path: '/sign-in' },
+  // The pages after the password and those for a new password have no such link.
+  afterEach: ({ globals, canvasElement }) =>
+    expectHelp(
+      globals,
+      canvasElement.querySelector('main a[href="/request-access"]') ? 'staff-access' : undefined,
+    ),
 };
 export default meta;
 type Story = StoryObj;

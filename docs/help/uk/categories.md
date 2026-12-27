@@ -2,6 +2,7 @@
 slug: categories
 title: Керування категоріями звернень
 roles: [PLATFORM_ADMIN]
+see: [routes, staff-access]
 ---
 
 # Керування категоріями звернень

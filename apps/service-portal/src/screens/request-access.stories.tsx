@@ -5,6 +5,7 @@ import {
   cities,
   cityA,
   cityB,
+  expectHelp,
   failsWith,
   inRouter,
   texts,
@@ -25,6 +26,7 @@ const meta: Meta<typeof RequestAccessScreen> = {
   component: RequestAccessScreen,
   decorators: [inRouter],
   parameters: { path: '/request-access' },
+  afterEach: ({ globals }) => expectHelp(globals, 'staff-access'),
   args: { cities: { status: 'ready', data: cities }, units, onCity: () => undefined, onSubmit },
 };
 export default meta;

@@ -2,7 +2,14 @@ import type { StaffComplaint, StaffMe } from '@msrp/contracts';
 import { lights, photo, roads, TYPED, UNBROKEN, video } from '@msrp/ui/complaints/story-data';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, waitFor, within } from 'storybook/test';
-import { controller, executor, platformAdmin, portalAdmin } from '../story-kit.tsx';
+import {
+  COMPLAINT_HELP,
+  controller,
+  executor,
+  expectHelp,
+  platformAdmin,
+  portalAdmin,
+} from '../story-kit.tsx';
 import {
   day,
   east,
@@ -30,6 +37,7 @@ const meta: Meta<typeof Pages> = {
   title: 'Portal/Complaint card',
   component: Pages,
   beforeEach: ({ globals }) => void setLanguage(globals),
+  afterEach: ({ globals, args }) => expectHelp(globals, COMPLAINT_HELP[(args.me ?? executor).role]),
   render: (args) => <Pages {...args} server={server} />,
 };
 export default meta;

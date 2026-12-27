@@ -1,5 +1,6 @@
 import { ukAdmin } from './uk-admin.ts';
 import { ukComplaint, ukReport } from './uk-complaint.ts';
+import { ukHelp } from './uk-help.ts';
 import { ukObject, ukSearch } from './uk-map.ts';
 import { ukModeration, ukReopening, ukVisibility } from './uk-moderation.ts';
 import { ukPortal } from './uk-portal.ts';
@@ -21,6 +22,7 @@ export const uk = {
   search: ukSearch,
   complaint: ukComplaint,
   report: ukReport,
+  help: ukHelp,
   state: {
     loading: 'Завантажуємо карту…',
     error: 'Не вдалося завантажити дані. Перевірте з’єднання та спробуйте ще раз.',

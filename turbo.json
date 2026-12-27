@@ -12,11 +12,25 @@
       "outputs": ["dist/**"],
       "env": ["VITE_*"]
     },
+    "service-portal#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/help/**"],
+      "outputs": ["dist/**"],
+      "env": ["VITE_*"]
+    },
     "typecheck": {
       "dependsOn": ["^typecheck"]
     },
     "test:unit": {
       "dependsOn": ["^test:unit"]
+    },
+    "service-portal#test:unit": {
+      "dependsOn": ["^test:unit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/help/**"]
+    },
+    "@msrp/ui#test:unit": {
+      "dependsOn": ["^test:unit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/help/**"]
     },
     "test:integration": {
       "cache": false
