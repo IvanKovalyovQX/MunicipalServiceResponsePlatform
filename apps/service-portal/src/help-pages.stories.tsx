@@ -128,7 +128,8 @@ export const MenuPlatformAdmin = menuOf(
   platformAdmin,
   [...LISTS, '/requests', '/staff'],
   [
-    ...(['complaints-view', 'staff-management', 'categories', 'departments', 'routes'] as const),
+    ...(['complaints-view', 'staff-management', 'panel-first-steps', 'categories'] as const),
+    ...(['departments', 'routes'] as const),
     ...(['settings', 'rejection-reasons', 'staff-access', 'platform-admin-setup'] as const),
   ],
 );

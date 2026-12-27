@@ -54,7 +54,7 @@ export interface ReasonsPageProps extends CityPageProps {
 
 /** ADM-08: the rejection reasons of a city. */
 export const ReasonsPage = ({ api, ...page }: ReasonsPageProps) => (
-  <CityPage {...page}>
+  <CityPage {...page} help="rejection-reasons">
     {(city) => <CityReasons {...city} person={page.person} api={api} />}
   </CityPage>
 );
@@ -142,7 +142,11 @@ function CityReasons(props: ShownCity & Pick<ReasonsPageProps, 'person' | 'api'>
 
   if (hasStatus(error, 404)) return <UnknownCity person={person} />;
   return (
-    <PanelPage title={t('admin.reasons.title', { city: cityName })} person={person}>
+    <PanelPage
+      title={t('admin.reasons.title', { city: cityName })}
+      person={person}
+      help="rejection-reasons"
+    >
       <CityLinks cityId={cityId} cityName={cityName} />
       <NoticePlace
         notice={

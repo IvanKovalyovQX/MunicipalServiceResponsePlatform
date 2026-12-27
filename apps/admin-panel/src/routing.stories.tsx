@@ -27,6 +27,8 @@ import {
   units,
   west,
   WholePanel,
+  expectHelp,
+  unreadable,
 } from './story-kit.tsx';
 
 /** One missing route of an enabled category, one of a disabled one, and every mark. */
@@ -43,7 +45,8 @@ const meta: Meta<typeof RoutingPage> = {
   title: 'Admin/Routes',
   component: RoutingPage,
   decorators: [inPanel],
-  parameters: { path: PAGE },
+  parameters: { path: PAGE, help: 'routes' },
+  afterEach: expectHelp,
   args: { person, cityId: cityA.id, cities: ready([cityA]), api: fakeRouting(city) },
 };
 export default meta;
@@ -163,6 +166,7 @@ export const NothingMissing: Story = {
 };
 export const Loading: Story = { args: { api: fakeRouting(city, { listUnits: never }) } };
 export const CitiesLoading: Story = { args: { cities: { status: 'loading' } } };
+export const CitiesFailed: Story = { args: { cities: unreadable } };
 export const NoCategories: Story = {
   args: { api: fakeRouting([]) },
   play: async (context) => {
@@ -205,11 +209,13 @@ const expectUnknown = async (context: Context) => {
   await expect(canvas.getByRole('link', { name: t('admin.allCities') })).toBeVisible();
 };
 export const UnknownCity: Story = {
+  parameters: { help: 'header' },
   args: { cityId: '00000000-0000-4000-8000-000000000000' },
   play: expectUnknown,
 };
 /** It was published when the cities were read. */
 export const UnpublishedCity: Story = {
+  parameters: { help: 'header' },
   args: { api: fakeRouting([], { listRouting: failsWith(404, 'NOT_FOUND') }) },
   play: expectUnknown,
 };
@@ -227,6 +233,7 @@ const failed = (down: 'listRouting' | 'listUnits' | 'listDepartments'): Story =>
       isDown = true;
       const retry = await canvas.findByRole('button', { name: t('state.retry') });
       await expect(canvas.getByRole('alert')).toHaveTextContent(t('problem.temporary'));
+      await expectHelp(context);
       await expect(canvas.queryByRole('article')).toBeNull();
       isDown = false;
       await userEvent.click(retry);
@@ -522,6 +529,7 @@ export const Links: Story = {
 };
 /** AC-01: staff who are not platform admins. */
 export const NoAccess: Story = {
+  parameters: { help: 'none' },
   render: () => <WholePanel />,
   beforeEach: () => answerAs({ ...admin, role: 'PORTAL_ADMIN' }),
   play: async (context) => {

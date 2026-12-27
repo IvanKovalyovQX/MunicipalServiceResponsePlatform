@@ -1,9 +1,10 @@
 import type { Locale } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Alert, AppHeader, Button, LanguageSwitch, PageLayout, Stack } from '@msrp/ui';
+import { Alert, AppHeader, Button, HeaderLinks, LanguageSwitch, PageLayout, Stack } from '@msrp/ui';
 import { problemText } from '@msrp/ui/app';
+import { helpArticle, type HelpSlug } from '@msrp/ui/help';
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, NavLink } from 'react-router';
 
 /** What a signed-in person can do on every page. */
 export interface PersonActions {
@@ -16,10 +17,14 @@ export interface PanelPageProps {
   readonly title: string;
   /** Absent before sign-in. */
   readonly person?: PersonActions;
+  /** Whether this person may read the help: every signed-in person but those without access. */
+  readonly hasHelp?: boolean;
+  /** The article about this page. */
+  readonly help?: HelpSlug;
   readonly children: ReactNode;
 }
 
-export function PanelPage({ title, person, children }: PanelPageProps) {
+export function PanelPage({ title, person, hasHelp = !!person, help, children }: PanelPageProps) {
   const { t, i18n } = useTranslation();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>();
@@ -35,6 +40,13 @@ export function PanelPage({ title, person, children }: PanelPageProps) {
   };
   const header = (
     <AppHeader name={<Link to="/">{t('admin.name')}</Link>}>
+      {hasHelp && (
+        <HeaderLinks>
+          <NavLink to="/help" end>
+            {t('help.title')}
+          </NavLink>
+        </HeaderLinks>
+      )}
       <LanguageSwitch
         label={t('app.language')}
         value={toLocale(i18n.language)}
@@ -53,6 +65,12 @@ export function PanelPage({ title, person, children }: PanelPageProps) {
   return (
     <PageLayout title={title} header={header} appName={t('admin.name')} wide={!!person}>
       <Stack>
+        {help && (
+          // A new tab: what is typed on this page stays.
+          <Link to={`/help/${help}`} target="_blank">
+            {t('help.link', { title: helpArticle(toLocale(i18n.language), help).title })}
+          </Link>
+        )}
         {failure !== undefined && <Alert kind="error">{problemText(t, failure)}</Alert>}
         {children}
       </Stack>

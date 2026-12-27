@@ -48,7 +48,7 @@ export interface DepartmentsPageProps extends CityPageProps {
 
 /** ADM-06. */
 export const DepartmentsPage = ({ api, ...page }: DepartmentsPageProps) => (
-  <CityPage {...page}>
+  <CityPage {...page} help="departments">
     {(city) => <CityDepartments {...city} person={page.person} api={api} />}
   </CityPage>
 );
@@ -138,7 +138,11 @@ function CityDepartments({ person, cityId, cityName, api }: CityDepartmentsProps
 
   if (hasStatus(error, 404)) return <UnknownCity person={person} />;
   return (
-    <PanelPage title={t('admin.departments.title', { city: cityName })} person={person}>
+    <PanelPage
+      title={t('admin.departments.title', { city: cityName })}
+      person={person}
+      help="departments"
+    >
       <CityLinks cityId={cityId} cityName={cityName} />
       <NoticePlace
         notice={

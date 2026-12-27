@@ -1,5 +1,6 @@
-import type { ChangeCitySettings, CitySettings } from '@msrp/contracts';
+import type { ChangeCitySettings, CitySettings, Locale } from '@msrp/contracts';
 import { SETTING_FIELDS, type SettingField } from '@msrp/contracts/city-settings';
+import { helpArticle } from '@msrp/ui/help';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, mocked, userEvent, waitFor, within } from 'storybook/test';
 import { SettingsPage } from './settings.tsx';
@@ -17,6 +18,8 @@ import {
   storedForAll,
   texts,
   WholePanel,
+  expectHelp,
+  unreadable,
 } from './story-kit.tsx';
 
 const PAGE = `/cities/${cityA.id}/settings`;
@@ -24,7 +27,8 @@ const meta: Meta<typeof SettingsPage> = {
   title: 'Admin/Settings',
   component: SettingsPage,
   decorators: [inPanel],
-  parameters: { path: PAGE },
+  parameters: { path: PAGE, help: 'settings' },
+  afterEach: expectHelp,
   args: { person, cityId: cityA.id, cities: ready([cityA]), api: fakeSettings() },
 };
 export default meta;
@@ -53,7 +57,8 @@ const RANGES: Record<SettingField, { min: number; max: number }> = {
 function open({ canvasElement, globals }: Pick<Context, 'canvasElement' | 'globals'>) {
   const t = texts(globals);
   const canvas = within(canvasElement);
-  const city = cityA.name[globals.locale === 'en' ? 'en' : 'uk'];
+  const locale: Locale = globals.locale === 'en' ? 'en' : 'uk';
+  const city = cityA.name[locale];
   const field = (name: SettingField) =>
     canvas.findByRole('textbox', { name: t(`admin.settings.${name}`) });
   const range = (name: SettingField) => t('admin.settings.range', RANGES[name]);
@@ -82,7 +87,7 @@ function open({ canvasElement, globals }: Pick<Context, 'canvasElement' | 'globa
   };
   const retry = () => canvas.findByRole('button', { name: t('state.retry') });
   return {
-    ...{ t, canvas, city, field, range, values, type, saveButton, save },
+    ...{ t, canvas, locale, city, field, range, values, type, saveButton, save },
     ...{ heading, finished, retry },
   };
 }
@@ -91,7 +96,7 @@ const INITIAL = ['14', '7', '10', '5', '10', '1', '100'];
 /** AC-02: three groups, each with its sentence, and every field with its unit and range. */
 export const Shown: Story = {
   play: async (context) => {
-    const { t, canvas, city, field, range, values, heading } = open(context);
+    const { t, canvas, locale, city, field, range, values, heading } = open(context);
     await expect(heading()).toHaveTextContent(t('admin.settings.title', { city }));
     await expect(await values()).toEqual(INITIAL);
     const groups = within(canvas.getByRole('main')).getAllByRole('group');
@@ -117,12 +122,13 @@ export const Shown: Story = {
     }
     const links = within(canvas.getByRole('main')).getAllByRole('link');
     await expect(links.map(({ textContent }) => textContent)).toEqual([
+      t('help.link', { title: helpArticle(locale, 'settings').title }),
       ...[t('admin.allCities'), t('admin.departments.categoriesLink')],
       ...[t('admin.departments.link'), t('admin.routes.link'), t('admin.settings.link')],
       t('admin.reasons.link'),
     ]);
     await expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([
-      ...[null, null, null, null, 'page', null],
+      ...[null, null, null, null, null, 'page', null],
     ]);
   },
 };
@@ -130,6 +136,7 @@ export const Loading: Story = {
   args: { api: fakeSettings(initialSettings, { getSettings: never }) },
 };
 export const CitiesLoading: Story = { args: { cities: { status: 'loading' } } };
+export const CitiesFailed: Story = { args: { cities: unreadable } };
 
 const expectUnknown = async (context: Context) => {
   const { t, canvas, heading } = open(context);
@@ -138,11 +145,13 @@ const expectUnknown = async (context: Context) => {
   await expect(canvas.queryByRole('textbox')).toBeNull();
 };
 export const UnknownCity: Story = {
+  parameters: { help: 'header' },
   args: { cityId: '00000000-0000-4000-8000-000000000000' },
   play: expectUnknown,
 };
 /** It was published when the cities were read. */
 export const UnpublishedCity: Story = {
+  parameters: { help: 'header' },
   args: { api: fakeSettings(initialSettings, { getSettings: failsWith(404, 'NOT_FOUND') }) },
   play: expectUnknown,
 };
@@ -167,6 +176,7 @@ export const ReadFailed: Story = {
     const { t, canvas, retry, values, heading } = open(context);
     (await retry()).focus();
     await expect(canvas.getByRole('alert')).toHaveTextContent(t('problem.temporary'));
+    await expectHelp(context);
     await expect(canvas.queryByRole('textbox')).toBeNull();
     reading.state.isDown = false;
     await userEvent.keyboard('{Enter}');
@@ -423,6 +433,7 @@ export const SavedAndNotRead: Story = {
 };
 /** AC-NFR-01: a save finds out that the city is no longer published. */
 export const CityGone: Story = {
+  parameters: { help: 'header' },
   args: {
     api: fakeSettings(initialSettings, { changeSettings: failsWith(404, 'NOT_FOUND') }),
   },
@@ -456,6 +467,7 @@ export const Links: Story = {
 };
 /** AC-01: staff who are not platform admins. */
 export const NoAccess: Story = {
+  parameters: { help: 'none' },
   render: () => <WholePanel />,
   beforeEach: () => answerAs({ ...admin, role: 'PORTAL_ADMIN' }),
   play: async (context) => {

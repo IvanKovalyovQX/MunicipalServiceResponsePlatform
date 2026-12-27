@@ -78,6 +78,23 @@ test.each([
 });
 
 test.each([
+  ['/help', '/help'],
+  ['/help?x=1', '/help'],
+  ['/help/settings', '/help/settings'],
+  ['/help/staff-access?x=1#y', '/help/staff-access'],
+  ['/help/', '/'],
+  ['/help/A', '/'],
+  ['/help/a--b', '/'],
+  ['/help/-a', '/'],
+  ['/help/a/b', '/'],
+  ['/helpx', '/'],
+  ['/help/../2fa', '/'],
+  ['https://evil.test/help', '/'],
+])('stage1-help-admin AC-03 D-12: after sign-in %s opens %s', (asked, opened) => {
+  expect(toPanelPath(asked)).toBe(opened);
+});
+
+test.each([
   ['http://localhost:5174', 'http://localhost:5174/forgot-password'],
   ['https://portal.test/', 'https://portal.test/forgot-password'],
   [undefined, undefined],

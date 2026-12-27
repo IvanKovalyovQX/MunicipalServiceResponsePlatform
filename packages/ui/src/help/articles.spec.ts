@@ -10,6 +10,7 @@ import {
   relatedTo,
 } from './articles.ts';
 import { HELP_FILES } from './files.ts';
+import type { Block } from './markdown.ts';
 
 const ROLES: StaffRole[] = ['EXECUTOR', 'CONTROLLER', 'PORTAL_ADMIN', 'PLATFORM_ADMIN'];
 const slugs = (list: readonly { slug: string }[]) => list.map(({ slug }) => slug);
@@ -21,12 +22,13 @@ test.each([
   [
     'PLATFORM_ADMIN',
     [
-      ...['complaints-view', 'staff-management', 'categories', 'departments', 'routes'],
+      ...['complaints-view', 'staff-management', 'panel-first-steps', 'categories'],
+      ...['departments', 'routes'],
       ...['settings', 'rejection-reasons', 'staff-access', 'platform-admin-setup'],
     ],
   ],
 ] as const)(
-  'stage1-help-portal AC-01 DOC-02 ROLE-01: %s has exactly these articles in this order',
+  'stage1-help-portal AC-01, stage1-help-admin AC-01 DOC-02 ROLE-01: %s has exactly these articles in this order',
   (role, expected) => {
     for (const locale of LOCALES) expect(slugs(articlesFor(locale, role))).toEqual(expected);
   },
@@ -50,6 +52,10 @@ test('stage1-help-portal AC-02 D-15: related articles are the same in both langu
   const related = {
     categories: ['routes', 'staff-access'],
     departments: ['categories', 'routes'],
+    'panel-first-steps': [
+      ...['staff-management', 'categories', 'departments', 'routes', 'settings'],
+      ...['rejection-reasons', 'staff-access'],
+    ],
     'platform-admin-setup': ['staff-access'],
   } as Readonly<Record<string, string[]>>;
   for (const locale of LOCALES) {
@@ -74,6 +80,16 @@ test('stage1-help-portal AC-03 D-03: an article of another role is not found, an
   }
 });
 
+/** The words in bold, in the paragraphs and lists. */
+const boldIn = (blocks: readonly Block[]) =>
+  blocks
+    .flatMap((block) => {
+      if (block.kind === 'paragraph') return [block.text];
+      return block.kind === 'list' ? block.items : [];
+    })
+    .flat()
+    .flatMap(({ text, bold }) => (bold ? [text] : []));
+
 test('stage1-help-portal AC-08 DOC-05: the names in bold about the list are those of the page', () => {
   for (const [locale, heading] of [
     ['en', 'The list of complaints'],
@@ -82,14 +98,7 @@ test('stage1-help-portal AC-08 DOC-05: the names in bold about the list are thos
     const { blocks } = helpArticle(locale, 'complaints-portal-admin');
     const start = blocks.findIndex((block) => block.kind === 'heading' && block.text === heading);
     const end = blocks.findIndex((block, place) => place > start && block.kind === 'heading');
-    const names = blocks
-      .slice(start, end)
-      .flatMap((block) => {
-        if (block.kind === 'paragraph') return [block.text];
-        return block.kind === 'list' ? block.items : [];
-      })
-      .flat()
-      .flatMap(({ text, bold }) => (bold ? [text] : []));
+    const names = boldIn(blocks.slice(start, end));
     const { queue, complaint } = resources[locale].translation;
     const { filter } = queue;
     const page: string[] = [
@@ -98,5 +107,27 @@ test('stage1-help-portal AC-08 DOC-05: the names in bold about the list are thos
       complaint.more,
     ];
     expect(new Set(names)).toEqual(new Set(page));
+  }
+});
+
+test('stage1-help-admin AC-06: the names in bold of the first steps are interface texts', () => {
+  for (const locale of LOCALES) {
+    const { admin, auth, cities, field, help, portal } = resources[locale].translation;
+    const names: string[] = [
+      ...[admin.setupTitle, field.email, field.password, auth.signIn, portal.setup.code],
+      ...[portal.verify.useRecovery, auth.forgot, cities, admin.departments.categoriesLink],
+      ...[admin.departments.link, admin.routes.link, admin.settings.link, admin.reasons.link],
+      ...[
+        admin.allCities,
+        admin.routes.missing,
+        portal.staff.title,
+        portal.staff.changeRole,
+        help.title,
+        admin.save,
+        auth.signOut,
+      ],
+    ];
+    const { blocks } = helpArticle(locale, 'panel-first-steps');
+    expect(new Set(boldIn(blocks))).toEqual(new Set(names));
   }
 });

@@ -25,6 +25,15 @@ test.each([
   },
 );
 
+test('stage1-help-admin AC-05 DOC-03: the examples in the panel', () => {
+  const admin = (locale: Locale, query: string) => search(locale, 'PLATFORM_ADMIN', query);
+  expect(admin('uk', 'набір тексту')).toEqual(['panel-first-steps']);
+  expect(admin('en', 'typing in a form')).toEqual(['panel-first-steps']);
+  expect(admin('en', 'panel')[0]).toBe('panel-first-steps');
+  expect(admin('en', 'panel').length).toBeGreaterThan(1);
+  expect(admin('uk', 'zzz')).toEqual([]);
+});
+
 test('stage1-help-portal AC-06 D-03: articles of other roles are never found', () => {
   expect(search('uk', 'PORTAL_ADMIN', 'модерац')).not.toEqual([]);
   expect(search('uk', 'EXECUTOR', 'модерац')).toEqual([]);

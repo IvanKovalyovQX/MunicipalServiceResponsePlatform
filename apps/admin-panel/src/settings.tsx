@@ -26,7 +26,7 @@ export interface SettingsPageProps extends CityPageProps {
 
 /** ADM-08: the deadline, the reopening window and the limits of a city. */
 export const SettingsPage = ({ api, ...page }: SettingsPageProps) => (
-  <CityPage {...page}>
+  <CityPage {...page} help="settings">
     {(city) => <CitySettingsPage {...city} person={page.person} api={api} />}
   </CityPage>
 );
@@ -79,7 +79,11 @@ function CitySettingsPage(props: ShownCity & Pick<SettingsPageProps, 'person' | 
     },
   });
   return (
-    <PanelPage title={t('admin.settings.title', { city: cityName })} person={person}>
+    <PanelPage
+      title={t('admin.settings.title', { city: cityName })}
+      person={person}
+      help="settings"
+    >
       <CityLinks cityId={cityId} cityName={cityName} />
       <NoticePlace
         notice={

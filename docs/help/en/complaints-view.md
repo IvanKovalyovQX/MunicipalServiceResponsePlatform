@@ -6,7 +6,7 @@ roles: [CONTROLLER, PLATFORM_ADMIN]
 
 # Viewing complaints
 
-You can see complaints and their history, but you cannot change them.
+In the staff portal you can see complaints and their history, but you cannot change them.
 
 | Your role | What you see |
 | --- | --- |
@@ -15,7 +15,7 @@ You can see complaints and their history, but you cannot change them.
 
 ## The list
 
-Open **Complaints**. At first it shows what is waiting and in progress. Priority complaints come first, then the oldest.
+In the staff portal, open **Complaints**. At first it shows what is waiting and in progress. Priority complaints come first, then the oldest.
 
 - Filter by status, priority, category, district, unit and date. On a phone the filters are behind the **Filters** button.
 - A platform administrator chooses a city first. Until then, only the status and priority can be used.

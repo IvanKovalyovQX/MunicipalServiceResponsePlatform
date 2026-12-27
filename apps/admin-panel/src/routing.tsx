@@ -43,7 +43,7 @@ export interface RoutingPageProps extends CityPageProps {
 
 /** ADM-06: which unit gets the complaints of a category in a district. */
 export const RoutingPage = ({ api, ...page }: RoutingPageProps) => (
-  <CityPage {...page}>
+  <CityPage {...page} help="routes">
     {(city) => <CityRouting {...city} person={page.person} api={api} />}
   </CityPage>
 );
@@ -124,7 +124,7 @@ function CityRouting(props: ShownCity & Pick<RoutingPageProps, 'person' | 'api'>
 
   if (hasStatus(error, 404)) return <UnknownCity person={person} />;
   return (
-    <PanelPage title={t('admin.routes.title', { city: cityName })} person={person}>
+    <PanelPage title={t('admin.routes.title', { city: cityName })} person={person} help="routes">
       <CityLinks cityId={cityId} cityName={cityName} />
       <NoticePlace
         notice={

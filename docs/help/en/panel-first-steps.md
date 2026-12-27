@@ -1,0 +1,55 @@
+---
+slug: panel-first-steps
+title: First steps in the admin panel
+roles: [PLATFORM_ADMIN]
+see: [staff-management, categories, departments, routes, settings, rejection-reasons, staff-access]
+---
+
+# First steps in the admin panel
+
+The admin panel is a separate application with its own address. Only a platform administrator can use it. In the panel you set up the published cities. Access requests and staff are managed in the staff portal.
+
+## Before you sign in
+
+You need the account of a platform administrator with two-step verification set up. Set it up in the staff portal: the panel cannot do that. If it is not set up yet, the panel shows **Two-step verification is needed** after your password, with a link to the portal.
+
+## Sign in
+
+1. Open the panel and enter your **Email** and **Password**, the same as in the staff portal. Choose **Sign in**.
+2. Enter the **Code from the app** and choose **Sign in**. Without your phone, choose **Use a recovery code**.
+
+If you forgot your password, choose **Forgot your password?**. It opens the staff portal, where you set a new one.
+
+## Choose a city
+
+After sign-in you see **Cities**. Choose a city. Its pages are linked to each other:
+
+- **Categories**: what residents can report;
+- **Departments**: who does the work in the city;
+- **Routes**: which unit gets the complaints of a category in a district;
+- **Settings**: deadlines, the daily limit of complaints and the limits of files;
+- **Rejection reasons**: what can be chosen when a complaint is rejected.
+
+To return to the list of cities, choose **All cities**. Each of these pages has a link to its help article, which opens in a new tab.
+
+## Set up a city in this order
+
+This way new complaints go straight to units that have executors.
+
+1. In the panel, check **Departments** and add those that are missing. Each has a unit in every district.
+2. In the staff portal, open **Staff** and choose **Change role** to give executors the units of every department that gets complaints, not only of new ones. Or ask the portal administrator of the city to do it.
+3. In the panel, check **Categories**: choose the main department of each.
+4. Open **Routes** and check that nothing is marked **Missing route**.
+5. Check **Settings** and **Rejection reasons**.
+
+## Language and help
+
+Change the language with the buttons at the top of the page. **Help** at the top opens all help articles for your role.
+
+## Save your work and sign out
+
+What you type in a form takes effect only after you choose **Save**. The panel does not keep what you have typed but not saved: it is lost when you leave the page or when the session ends, without a question. This also happens when you choose **Help** at the top of the page. To read help while you fill in a form, use the link to the article on that page.
+
+The session ends after 30 minutes without activity, and always 12 hours after you signed in. Typing in a form does not count as activity. Five minutes before the end, a message appears.
+
+When you have finished, choose **Sign out**, above all on a shared computer.

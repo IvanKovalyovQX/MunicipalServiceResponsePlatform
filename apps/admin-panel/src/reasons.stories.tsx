@@ -1,4 +1,5 @@
 import type { AdminRejectionReason, Locale, LocalizedText } from '@msrp/contracts';
+import { helpArticle } from '@msrp/ui/help';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, mocked, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { ReasonsPage } from './reasons.tsx';
@@ -18,6 +19,8 @@ import {
   texts,
   tooLittle,
   WholePanel,
+  expectHelp,
+  unreadable,
 } from './story-kit.tsx';
 
 const PAGE = `/cities/${cityA.id}/rejection-reasons`;
@@ -25,7 +28,8 @@ const meta: Meta<typeof ReasonsPage> = {
   title: 'Admin/Rejection reasons',
   component: ReasonsPage,
   decorators: [inPanel],
-  parameters: { path: PAGE },
+  parameters: { path: PAGE, help: 'rejection-reasons' },
+  afterEach: expectHelp,
   args: { person, cityId: cityA.id, cities: ready([cityA]), api: fakeReasons() },
 };
 export default meta;
@@ -97,16 +101,19 @@ export const Shown: Story = {
     }
     const links = within(canvas.getByRole('main')).getAllByRole('link');
     await expect(links.map(({ textContent }) => textContent)).toEqual([
+      t('help.link', { title: helpArticle(locale, 'rejection-reasons').title }),
       ...[t('admin.allCities'), t('admin.departments.categoriesLink')],
       ...[t('admin.departments.link'), t('admin.routes.link'), t('admin.settings.link')],
       t('admin.reasons.link'),
     ]);
     await expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([
-      ...[null, null, null, null, null, 'page'],
+      ...[null, null, null, null, null, null, 'page'],
     ]);
   },
 };
 export const Loading: Story = { args: { api: fakeReasons([], { listReasons: never }) } };
+export const CitiesLoading: Story = { args: { cities: { status: 'loading' } } };
+export const CitiesFailed: Story = { args: { cities: unreadable } };
 export const Empty: Story = {
   args: { api: fakeReasons([]) },
   play: async (context) => {
@@ -129,6 +136,7 @@ export const Failed: Story = {
     const { t, canvas, locale, names } = open(context);
     const retry = await canvas.findByRole('button', { name: t('state.retry') });
     await expect(canvas.getByRole('alert')).toHaveTextContent(t('problem.temporary'));
+    await expectHelp(context);
     down.isDown = false;
     await userEvent.click(retry);
     await expect(await names()).toEqual([spam.name[locale]]);
@@ -140,12 +148,14 @@ const expectUnknown = async (context: Context) => {
   await expect(canvas.getByRole('link', { name: t('admin.allCities') })).toBeVisible();
 };
 export const UnknownCity: Story = {
+  parameters: { help: 'header' },
   args: { cityId: '00000000-0000-4000-8000-000000000000' },
   play: expectUnknown,
 };
 /** The city was switched off after the page was opened. */
 const switchedOff = { isOff: false };
 export const UnpublishedOnSave: Story = {
+  parameters: { help: 'header' },
   args: {
     api: fakeReasons([], {
       listReasons: () =>
@@ -588,9 +598,12 @@ export const LongNames: Story = {
   },
 };
 
-/** AC-01, AC-02: the real addresses. Each of the five pages shows the same links. */
+/**
+ * AC-01, AC-02: the real addresses. Each of the five pages shows the same links. It ends on the
+ * categories.
+ */
 export const Links: Story = {
-  parameters: { path: `/cities/${cityA.id}` },
+  parameters: { path: `/cities/${cityA.id}`, help: 'categories' },
   render: () => <WholePanel />,
   beforeEach: () => answerAs(admin),
   play: async (context) => {
@@ -621,7 +634,7 @@ export const Links: Story = {
 };
 /** AC-01: staff who are not platform admins. */
 export const NoAccess: Story = {
-  parameters: { path: PAGE },
+  parameters: { help: 'none', path: PAGE },
   render: () => <WholePanel />,
   beforeEach: () => answerAs({ ...admin, role: 'PORTAL_ADMIN' }),
   play: async (context) => {

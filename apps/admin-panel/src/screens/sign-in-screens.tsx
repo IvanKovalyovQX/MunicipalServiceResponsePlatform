@@ -118,7 +118,7 @@ export interface NoAccessScreenProps {
 export function NoAccessScreen({ person, portalUrl }: NoAccessScreenProps) {
   const { t } = useTranslation();
   return (
-    <PanelPage title={t('admin.noAccessTitle')} person={person}>
+    <PanelPage title={t('admin.noAccessTitle')} person={person} hasHelp={false}>
       <p>{t('admin.noAccessText')}</p>
       {portalUrl && <a href={portalUrl}>{t('admin.toPortal')}</a>}
     </PanelPage>

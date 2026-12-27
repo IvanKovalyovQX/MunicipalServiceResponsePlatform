@@ -2,13 +2,15 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ApiError } from '@msrp/ui/http';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { CitiesScreen } from './screens/cities-screen.tsx';
-import { cityA, cityB, inPanel, person, ready, texts } from './story-kit.tsx';
+import { cityA, cityB, expectHelp, inPanel, person, ready, texts } from './story-kit.tsx';
 
 const retry = fn();
 const meta: Meta<typeof CitiesScreen> = {
   title: 'Admin/Cities',
   component: CitiesScreen,
   decorators: [inPanel],
+  parameters: { help: 'header' },
+  afterEach: expectHelp,
   args: { person, cities: ready([cityA, cityB]) },
 };
 export default meta;

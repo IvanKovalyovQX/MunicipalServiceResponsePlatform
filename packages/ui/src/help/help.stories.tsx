@@ -72,7 +72,8 @@ const showsAll = (role: StaffRole, ...slugs: HelpSlug[]): Story => ({
 export const ListExecutor = showsAll('EXECUTOR', 'complaints-executor', 'staff-access');
 export const ListPlatformAdmin = showsAll(
   'PLATFORM_ADMIN',
-  ...(['complaints-view', 'staff-management', 'categories', 'departments', 'routes'] as const),
+  ...(['complaints-view', 'staff-management', 'panel-first-steps', 'categories'] as const),
+  ...(['departments', 'routes'] as const),
   ...(['settings', 'rejection-reasons', 'staff-access', 'platform-admin-setup'] as const),
 );
 
@@ -216,6 +217,8 @@ export const ComplaintsExecutor = shows('complaints-executor');
 export const ComplaintsView = shows('complaints-view');
 export const ComplaintsPortalAdmin = shows('complaints-portal-admin');
 export const StaffManagement = shows('staff-management');
+/** stage1-help-admin AC-06 */
+export const PanelFirstSteps = shows('panel-first-steps');
 export const Categories = shows('categories');
 export const Departments = shows('departments');
 export const Routes = shows('routes');

@@ -2,6 +2,7 @@ import type { City } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import { LinkList } from '@msrp/ui';
 import { Loaded, type Loadable } from '@msrp/ui/app';
+import type { HelpSlug } from '@msrp/ui/help';
 import { ApiError } from '@msrp/ui/http';
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
@@ -23,12 +24,18 @@ export interface CityPageProps {
 }
 
 /** A page about one published city, once it is known that there is such a city. */
-export function CityPage(props: CityPageProps & { children: (city: ShownCity) => ReactNode }) {
-  const { person, cityId, cities, children } = props;
+export function CityPage(
+  props: CityPageProps & {
+    /** The article about the page. */
+    help: HelpSlug;
+    children: (city: ShownCity) => ReactNode;
+  },
+) {
+  const { person, cityId, cities, help, children } = props;
   const { t, i18n } = useTranslation();
   if (cities.status !== 'ready') {
     return (
-      <PanelPage title={t('admin.name')} person={person}>
+      <PanelPage title={t('admin.name')} person={person} help={help}>
         <Loaded value={cities}>{() => null}</Loaded>
       </PanelPage>
     );

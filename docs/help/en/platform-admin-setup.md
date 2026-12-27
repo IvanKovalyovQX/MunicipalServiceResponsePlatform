@@ -15,7 +15,7 @@ These commands run on the server and need access to its settings.
 pnpm staff:create-admin -- --email <address> --name "<name>" --locale uk
 ```
 
-The command asks for a password and does not show it. Never pass a password as an argument: the command refuses it. The new administrator sets up two-step verification at the first sign-in.
+The command asks for a password and does not show it. Never pass a password as an argument: the command refuses it. The new administrator sets up two-step verification at the first sign-in to the staff portal.
 
 The command works only while there is no active platform administrator. Others request access in the portal, and a platform administrator approves them.
 

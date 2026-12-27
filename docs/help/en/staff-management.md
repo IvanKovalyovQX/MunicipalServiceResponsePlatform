@@ -17,7 +17,7 @@ Nobody can change their own account.
 
 ## Decide on a request
 
-1. Open **Access requests** and choose **Review**.
+1. In the staff portal, open **Access requests** and choose **Review**.
 2. Check the role, city and units. You can change them before you approve.
 3. Choose **Approve** or **Reject**. You can add a reason for a rejection, and the applicant will see it.
 
@@ -27,7 +27,7 @@ A decision is final. A person whose request was rejected can send a new one. If 
 
 ## Manage a staff member
 
-Open **Staff** and find the person.
+In the staff portal, open **Staff** and find the person.
 
 | Action | What happens |
 | --- | --- |

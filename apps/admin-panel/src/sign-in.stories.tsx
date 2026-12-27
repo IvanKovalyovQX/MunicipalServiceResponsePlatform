@@ -8,10 +8,24 @@ import {
   VerifyScreen,
 } from './screens/sign-in-screens.tsx';
 import { api, queryClient } from './session.ts';
-import { answerAs, cityA, failsWith, inPanel, person, texts, WholePanel } from './story-kit.tsx';
+import {
+  answerAs,
+  cityA,
+  expectHelp,
+  failsWith,
+  inPanel,
+  person,
+  texts,
+  WholePanel,
+} from './story-kit.tsx';
 
 const PORTAL = 'http://localhost:5174/';
-const meta: Meta = { title: 'Admin/Sign-in', decorators: [inPanel] };
+const meta: Meta = {
+  title: 'Admin/Sign-in',
+  decorators: [inPanel],
+  parameters: { help: 'none' },
+  afterEach: expectHelp,
+};
 export default meta;
 type Story = StoryObj;
 type Texts = ReturnType<typeof texts>;

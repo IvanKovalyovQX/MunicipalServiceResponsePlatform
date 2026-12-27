@@ -298,11 +298,13 @@ test('stage1-help-portal AC-08 SLA-01 SLA-02 SLA-03 SLA-04 SLA-05: the approved 
   }
 });
 
-test('stage1-help-portal AC-10 DOC-05: a changed article is not hidden by the cache of a build or a test', () => {
+test('stage1-help-portal AC-10, stage1-help-admin AC-08 DOC-05: a changed article is not hidden by the cache of a build or a test', () => {
   const { tasks } = JSON.parse(readFileSync(new URL('../turbo.json', import.meta.url), 'utf8'));
   for (const [name, general] of [
     ['service-portal#build', 'build'],
     ['service-portal#test:unit', 'test:unit'],
+    ['admin-panel#build', 'build'],
+    ['admin-panel#test:unit', 'test:unit'],
     ['@msrp/ui#test:unit', 'test:unit'],
   ]) {
     const { inputs, ...rest } = tasks[name];
@@ -311,7 +313,7 @@ test('stage1-help-portal AC-10 DOC-05: a changed article is not hidden by the ca
   }
 });
 
-test('stage1-help-portal AC-10: only the staff portal carries the articles', () => {
+test('stage1-help-portal AC-10, stage1-help-admin AC-08: the staff portal and the panel carry the articles, the site of residents does not', () => {
   const sources = (folder) =>
     readdirSync(new URL(`../${folder}/`, import.meta.url), { recursive: true })
       .filter((file) => /\.tsx?$/.test(file))
@@ -322,10 +324,62 @@ test('stage1-help-portal AC-10: only the staff portal carries the articles', () 
   const users = (folder, words) => sources(folder).filter(([, text]) => words.test(text)).length;
   assert.ok(users('apps/service-portal/src', /@msrp\/ui\/help/) > 0);
   assert.equal(users('apps/citizen-web/src', /@msrp\/ui\/help/), 0);
-  assert.equal(users('apps/admin-panel/src', /@msrp\/ui\/help/), 0);
+  assert.ok(users('apps/admin-panel/src', /@msrp\/ui\/help/) > 0);
   const others = sources('packages/ui/src').filter(([file]) => !file.startsWith('help/'));
   assert.deepEqual(
     others.filter(([, text]) => /from '[^']*\/help\//.test(text)).map(([file]) => file),
     [],
   );
+});
+
+const panelSpec = readFileSync(
+  new URL('../docs/specs/stage1-help-admin/spec.md', import.meta.url),
+  'utf8',
+);
+const between = (start, end) =>
+  panelSpec.slice(panelSpec.indexOf(start), panelSpec.indexOf(`\n${end}`));
+
+test('stage1-help-admin AC-06 DOC-01: the first steps article is the approved text', () => {
+  const articles = [
+    ...between('### 5.6', '### 5.7').matchAll(
+      /`docs\/help\/(uk|en)\/panel-first-steps\.md`:\n\n~~~markdown\n(.+?)~~~/gs,
+    ),
+  ];
+  assert.deepEqual(
+    articles.map(([, locale]) => locale),
+    ['uk', 'en'],
+  );
+  for (const [, locale, text] of articles) {
+    assert.equal(read(locale, 'panel-first-steps.md'), text, locale);
+  }
+});
+
+test('stage1-help-admin AC-07 DOC-05: the panel in the access article, and the portal where its pages are named', () => {
+  const words = [...between('### 5.7', '### 5.8').matchAll(/^- `(uk|en)`: (.+)$/gm)];
+  assert.equal(words.length, 2);
+  for (const [, locale, paragraph] of words) {
+    const before = {
+      uk: 'Незавершена робота збережеться, доки вкладка відкрита',
+      en: 'Unfinished work is kept while the tab stays open',
+    };
+    const paragraphs = read(locale, 'staff-access.md').split('\n\n');
+    const place = paragraphs.findIndex((text) => text.includes(before[locale]));
+    assert.ok(place > 0, locale);
+    assert.equal(paragraphs[place + 1], paragraph);
+  }
+  const rows = between('### 5.8', '## 6.')
+    .split('\n')
+    .filter((line) => /^\| `(en|uk)\//.test(line))
+    .map((line) =>
+      line
+        .slice(2, -2)
+        .split('|')
+        .map((cell) => cell.trim()),
+    );
+  assert.equal(rows.length, 10);
+  for (const [place, old, wanted] of rows) {
+    const text = read(...place.replaceAll('`', '').split('/'));
+    assert.ok(text.includes(wanted), wanted);
+    assert.ok(!text.includes(old), old);
+  }
 });

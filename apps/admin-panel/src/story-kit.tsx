@@ -18,12 +18,13 @@ import type {
   StaffMe,
 } from '@msrp/contracts';
 import { createI18n, toLocale } from '@msrp/i18n';
+import { helpArticle, type HelpSlug } from '@msrp/ui/help';
 import { ApiError, type ApiErrorDetails } from '@msrp/ui/http';
 import type { Decorator } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { MemoryRouter, useRoutes } from 'react-router';
-import { fn, spyOn } from 'storybook/test';
+import { expect, fn, spyOn } from 'storybook/test';
 import type { CategoriesApi } from './categories.tsx';
 import type { DepartmentsApi } from './departments.tsx';
 import type { PersonActions } from './panel-page.tsx';
@@ -86,6 +87,12 @@ export const person: PersonActions = {
   onSignOut: () => Promise.resolve(),
 };
 export const ready = <T,>(data: T) => ({ status: 'ready', data }) as const;
+/** The cities, when their service is down. */
+export const unreadable = {
+  status: 'error',
+  error: new ApiError(502, 'UPSTREAM_UNAVAILABLE'),
+  retry: () => undefined,
+} as const;
 export const never = (): Promise<never> => new Promise(() => undefined);
 export const failsWith =
   (status: number, code: ProblemCode, details?: ApiErrorDetails) => (): Promise<never> =>
@@ -94,6 +101,32 @@ export const failsWith =
 /** Texts in the language that the story is shown in. */
 export const texts = (globals: Record<string, unknown>) =>
   createI18n(toLocale(String(globals.locale))).t;
+
+/** Links to help: to an article from the page and in the header, only in the header, or none. */
+export type HelpLinks = HelpSlug | 'header' | 'none';
+interface Shown {
+  readonly globals: Record<string, unknown>;
+  readonly parameters: Record<string, unknown>;
+}
+/** stage1-help-admin AC-01 AC-03 AC-04. After every story: `parameters.help` says what is right. */
+export async function expectHelp({ globals, parameters }: Shown) {
+  const help = parameters.help as HelpLinks;
+  const t = texts(globals);
+  const inHeader = [...document.querySelectorAll('header a[href^="/help"]')];
+  await expect(inHeader.map(({ textContent }) => textContent)).toEqual(
+    help === 'none' ? [] : [t('help.title')],
+  );
+  for (const link of inHeader) await expect(link).not.toHaveAttribute('target');
+  const onPage = [...document.querySelectorAll('main a[href^="/help"]')];
+  if (help === 'none' || help === 'header') {
+    await expect(onPage).toEqual([]);
+    return;
+  }
+  await expect(onPage.map((link) => link.getAttribute('href'))).toEqual([`/help/${help}`]);
+  const { title } = helpArticle(toLocale(String(globals.locale)), help);
+  await expect(onPage[0]).toHaveTextContent(t('help.link', { title }));
+  await expect(onPage[0]).toHaveAttribute('target', '_blank');
+}
 
 /** A server that keeps what it is told. Each operation can be replaced by a refusal. */
 export function fakeApi(

@@ -14,12 +14,16 @@ import {
   road,
   roads,
   texts,
+  expectHelp,
+  unreadable,
 } from './story-kit.tsx';
 
 const meta: Meta<typeof CategoriesPage> = {
   title: 'Admin/Categories',
   component: CategoriesPage,
   decorators: [inPanel],
+  parameters: { help: 'categories' },
+  afterEach: expectHelp,
   args: { person, cityId: cityA.id, cities: ready([cityA]), api: fakeApi([roads, repairs]) },
 };
 export default meta;
@@ -74,6 +78,7 @@ export const LongTexts: Story = {
 };
 export const Loading: Story = { args: { api: fakeApi([], { listCategories: never }) } };
 export const CitiesLoading: Story = { args: { cities: { status: 'loading' } } };
+export const CitiesFailed: Story = { args: { cities: unreadable } };
 export const None: Story = {
   args: { api: fakeApi([]) },
   play: async (context) => {
@@ -83,6 +88,7 @@ export const None: Story = {
   },
 };
 export const UnknownCity: Story = {
+  parameters: { help: 'header' },
   args: { cityId: '00000000-0000-4000-8000-000000000000' },
   play: async (context) => {
     const { t, canvas, heading } = open(context);
@@ -112,6 +118,7 @@ const failed = (...down: ('listCategories' | 'listDepartments')[]): Story => {
       isDown = true;
       const retry = await canvas.findByRole('button', { name: t('state.retry') });
       await expect(canvas.getByRole('alert')).toHaveTextContent(t('problem.temporary'));
+      await expectHelp(context);
       isDown = false;
       await userEvent.click(retry);
       // With its main department, which is a request of its own.

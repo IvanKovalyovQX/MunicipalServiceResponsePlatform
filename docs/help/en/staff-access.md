@@ -37,6 +37,8 @@ The portal signs you out after 30 minutes without activity, and always 12 hours 
 
 Five minutes before that, a message appears. After a pause, choose **Stay signed in** to continue. The 12-hour limit cannot be extended: finish what you are doing and sign in again. Unfinished work is kept while the tab stays open.
 
+The admin panel has the same time limits, but what you have typed there and not saved is lost when the session ends.
+
 After 5 wrong attempts, sign-in is paused. The page shows how long to wait.
 
 ## If you lose your phone

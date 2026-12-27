@@ -45,7 +45,7 @@ export interface CategoriesPageProps extends CityPageProps {
 
 /** ADM-06, ADM-07. */
 export const CategoriesPage = ({ api, ...page }: CategoriesPageProps) => (
-  <CityPage {...page}>
+  <CityPage {...page} help="categories">
     {(city) => <CityCategories {...city} person={page.person} api={api} />}
   </CityPage>
 );
@@ -155,7 +155,7 @@ function CityCategories({ person, cityId, cityName, api }: CityCategoriesProps) 
 
   if (hasStatus(categories.error, 404)) return <UnknownCity person={person} />;
   return (
-    <PanelPage title={t('admin.title', { city: cityName })} person={person}>
+    <PanelPage title={t('admin.title', { city: cityName })} person={person} help="categories">
       <CityLinks cityId={cityId} cityName={cityName} />
       <NoticePlace
         notice={
