@@ -3,7 +3,8 @@ import { constants, type FileHandle, open } from 'node:fs/promises';
 import { decrypt, encrypt, type BackupKey } from '../domain/crypto.ts';
 import type { Sealed } from '../domain/manifest.ts';
 
-const CHUNK = 1024 * 1024;
+/** Small: the memory of a large piece is not given back soon, and a restore has 300 MB for all. */
+const CHUNK = 64 * 1024;
 
 /** Links are never followed: a link in the backup folder is not ours. */
 async function* readChunks(path: string): AsyncGenerator<Buffer> {

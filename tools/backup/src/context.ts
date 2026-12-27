@@ -10,6 +10,8 @@ export interface Host {
   readonly home: string;
   readonly repository: string;
   readonly clock: Clock;
+  /** One line that a person types. Empty when there is nobody. */
+  readonly readLine: () => Promise<string>;
   readonly print: (line: string) => void;
   /** Aborted by Ctrl+C and SIGTERM. */
   readonly signal: AbortSignal;

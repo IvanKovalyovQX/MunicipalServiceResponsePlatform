@@ -996,12 +996,30 @@ importers:
       '@aws-sdk/client-s3':
         specifier: ^3.1197.0
         version: 3.1197.0
+      '@msrp/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      amqplib:
+        specifier: ^2.4.4
+        version: 2.4.4
+      catalog-service:
+        specifier: workspace:*
+        version: link:../../services/catalog-service
+      complaint-service:
+        specifier: workspace:*
+        version: link:../../services/complaint-service
       geo-service:
         specifier: workspace:*
         version: link:../../services/geo-service
       identity-service:
         specifier: workspace:*
         version: link:../../services/identity-service
+      media-service:
+        specifier: workspace:*
+        version: link:../../services/media-service
+      notification-service:
+        specifier: workspace:*
+        version: link:../../services/notification-service
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -1018,24 +1036,15 @@ importers:
       '@msrp/test-kit':
         specifier: workspace:*
         version: link:../../packages/test-kit
+      '@types/amqplib':
+        specifier: ^2.2.1
+        version: 2.2.1
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
-      catalog-service:
-        specifier: workspace:*
-        version: link:../../services/catalog-service
-      complaint-service:
-        specifier: workspace:*
-        version: link:../../services/complaint-service
-      media-service:
-        specifier: workspace:*
-        version: link:../../services/media-service
-      notification-service:
-        specifier: workspace:*
-        version: link:../../services/notification-service
       typescript:
         specifier: ~6.0.3
         version: 6.0.3

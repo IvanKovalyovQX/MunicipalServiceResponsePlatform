@@ -89,7 +89,7 @@ jobs:
   # Starts its own databases and storage. Without `.env` and `infra:up` it cannot reach any other.
   integration-backup:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
@@ -97,6 +97,25 @@ jobs:
         with: { node-version: 26, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:integration:backup
+
+  # The whole platform, saved and restored. Also without `.env` and `infra:up`.
+  system-backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 26, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: docker build -q -t msrp-clamav infra/clamav
+      - run: docker build -q -t msrp-media-tools infra/media-tools
+      - run: docker build -q -t msrp-tippecanoe infra/tippecanoe
+      - run: pnpm test:system:backup
+        env: { BKTEST_LOGS: '${{ runner.temp }}/service-logs' }
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with: { name: system-backup-logs, path: '${{ runner.temp }}/service-logs' }
 
   api:
     runs-on: ubuntu-latest

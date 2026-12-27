@@ -15,7 +15,7 @@ import {
   type Proof,
 } from './domain/proofs.ts';
 import { isPartialName, timeOfSet } from './domain/set-name.ts';
-import { proveAll } from './prove.ts';
+import { opensFrom, proveAll, type Restored } from './prove.ts';
 
 export async function check(context: Context, wanted: string | undefined): Promise<ExitCode> {
   const { settings, print, signal, step } = context;
@@ -47,7 +47,9 @@ export async function check(context: Context, wanted: string | undefined): Promi
     try {
       step('starting the check database');
       await container.start();
-      const parts = { folder, container, manifest, key, totp: { key: totpKey, id: totpKeyId } };
+      const totp = { key: totpKey, id: totpKeyId };
+      const isGood = opensFrom(folder, key);
+      const parts = { folder, container, manifest, key, totp, isGood };
       proofs = await restoreAndProve(context, parts);
     } finally {
       await container.remove();
@@ -115,15 +117,13 @@ async function read(
   }
 }
 
-export interface Restored {
+interface Parts extends Restored {
   readonly folder: BackupFolder;
   readonly container: CheckContainer;
-  readonly manifest: Manifest;
   readonly key: BackupKey;
-  readonly totp: { readonly key: string; readonly id: string };
 }
 
-async function restoreAndProve(context: Context, parts: Restored): Promise<Proof[]> {
+async function restoreAndProve(context: Context, parts: Parts): Promise<Proof[]> {
   const { signal, step } = context;
   const { folder, container, manifest, key } = parts;
   const restored: Proof = {

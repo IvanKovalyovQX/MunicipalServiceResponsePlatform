@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./migrate": "./src/infrastructure/migrate.ts",
+    "./restore": "./src/application/restore.ts",
     "./totp-cipher": "./src/infrastructure/secrets.ts"
   },
   "scripts": {

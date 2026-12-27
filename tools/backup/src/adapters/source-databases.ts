@@ -21,10 +21,10 @@ export interface MediaObject {
   readonly key: string;
 }
 
-const nameOf = (url: string) => decodeURIComponent(new URL(url).pathname.slice(1));
-const userOf = (url: string) => decodeURIComponent(new URL(url).username);
+export const nameOf = (url: string) => decodeURIComponent(new URL(url).pathname.slice(1));
+export const userOf = (url: string) => decodeURIComponent(new URL(url).username);
 
-async function connect(url: string, signal: AbortSignal): Promise<pg.Client> {
+export async function connect(url: string, signal: AbortSignal): Promise<pg.Client> {
   signal.throwIfAborted();
   const client = new pg.Client({
     ...{ connectionString: url, application_name: APPLICATION, connectionTimeoutMillis: 10_000 },
@@ -43,7 +43,7 @@ async function rows<T extends pg.QueryResultRow>(
   return (await client.query<T>(text, values)).rows;
 }
 
-const SERVER_ID = 'SELECT system_identifier::text AS id FROM pg_control_system()';
+export const SERVER_ID = 'SELECT system_identifier::text AS id FROM pg_control_system()';
 
 /** The addresses, the container and the six services must belong together. */
 export async function verifySource(source: Source, signal: AbortSignal): Promise<void> {
@@ -72,9 +72,14 @@ export async function verifySource(source: Source, signal: AbortSignal): Promise
   }
 }
 
-async function serverOfContainer({ container, databases }: Source, signal: AbortSignal) {
-  const url = databases[DATABASES[0]];
-  const psql = ['psql', '-XAt', '-U', userOf(url), '-d', nameOf(url), '-c', SERVER_ID];
+/** Asked inside the container, so that a wrong address and a wrong container are both noticed. */
+export async function serverOfContainer(
+  { container, databases }: Source,
+  signal: AbortSignal,
+  database = nameOf(databases[DATABASES[0]]),
+): Promise<string> {
+  const user = userOf(databases[DATABASES[0]]);
+  const psql = ['psql', '-XAt', '-U', user, '-d', database, '-c', SERVER_ID];
   try {
     return (await docker(['exec', container, ...psql], { signal })).trim();
   } catch (error) {

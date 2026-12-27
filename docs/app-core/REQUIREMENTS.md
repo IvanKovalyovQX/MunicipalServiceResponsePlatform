@@ -145,7 +145,7 @@ Any transition not shown in the diagram is forbidden.
 | **NOT-05** | Decision on an access request | Staff member |
 
 - **NOT-06.** The link in an email about a complaint leads to the complaint page: the author's own page for the author, the public page for a subscriber. No link signs anybody in or contains personal data. One-time links that confirm an address or set a password are allowed.
-- **NOT-07.** An email failure does not prevent a complaint from being closed. Sending is retried, and duplicate emails are not sent.
+- **NOT-07.** An email failure does not prevent a complaint from being closed. Sending is retried, and duplicate emails are not sent. One exception, only after a restore from a backup (NFR-07): an email that was waiting in the backup and is at most 24 hours old is sent, although it may have been sent before the loss. An older one is not sent.
 - **NOT-08.** Emails are sent in the language chosen by the user.
 
 ## 7. Municipal service portal

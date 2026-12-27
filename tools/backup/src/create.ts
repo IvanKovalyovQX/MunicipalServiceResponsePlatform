@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { BackupFolder } from './adapters/backup-folder.ts';
-import { ChildError } from './adapters/docker.ts';
+import { ChildError, childEnv } from './adapters/docker.ts';
 import { measureStored, seal } from './adapters/sealed-files.ts';
 import { isStillNeeded, Snapshots, verifySource } from './adapters/source-databases.ts';
 import { ObjectStorage, type StoredObject } from './adapters/storage.ts';
@@ -263,9 +263,10 @@ class Creation {
 
 /** Which version of the code made this data. Null outside a Git repository. */
 async function gitState(cwd: string): Promise<Manifest['git']> {
+  const options = { cwd, env: childEnv() };
   try {
-    const commit = (await run('git', ['rev-parse', 'HEAD'], { cwd })).stdout.trim();
-    const changes = (await run('git', ['status', '--porcelain'], { cwd })).stdout.trim();
+    const commit = (await run('git', ['rev-parse', 'HEAD'], options)).stdout.trim();
+    const changes = (await run('git', ['status', '--porcelain'], options)).stdout.trim();
     return { commit, hasLocalChanges: changes !== '' };
   } catch {
     return null;

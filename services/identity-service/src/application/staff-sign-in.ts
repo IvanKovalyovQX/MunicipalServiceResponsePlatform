@@ -268,8 +268,19 @@ export class StaffSignIn {
   private matchStep(person: StaffRecord, code: string): number | null {
     const { totpSecret, totpKeyId, id } = person;
     if (!totpSecret || !totpKeyId) return null;
-    const secret = this.context.cipher.decrypt(totpSecret, totpKeyId, id);
-    return matchTotpStep(secret, code, this.context.clock.now());
+    const secret = this.openSecret(totpSecret, totpKeyId, id);
+    return secret === null ? null : matchTotpStep(secret, code, this.context.clock.now());
+  }
+
+  /** After the loss of the key no code is right. Recovery codes and a 2FA reset still work. */
+  private openSecret(stored: string, keyId: string, staffId: string): string | null {
+    try {
+      return this.context.cipher.decrypt(stored, keyId, staffId);
+    } catch {
+      const error = 'a stored 2FA secret does not open with TOTP_ENCRYPTION_KEY';
+      console.error(JSON.stringify({ service: 'identity-service', level: 'error', error }));
+      return null;
+    }
   }
 
   /** The update itself decides, so one code cannot be used twice in parallel (AC-47). */

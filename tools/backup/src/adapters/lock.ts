@@ -12,6 +12,10 @@ const isAlive = (pid: number): boolean => {
   }
 };
 
+/** After a crash another program can have the same number, and only a person can tell. */
+const isHeld = (path: string) =>
+  refuse(`Another backup command is running. If none is, remove the file ${path}`);
+
 const codeOf = (error: unknown) => (error as { code?: string }).code;
 
 /**
@@ -40,7 +44,7 @@ export async function takeLock(
       if (holder === null) continue;
       const pid = Number(holder.trim());
       if (Number.isInteger(pid) && pid > 0 && pid !== process.pid && isAlive(pid)) {
-        throw refuse('Another backup command is running');
+        throw isHeld(path);
       }
       // Moved away first: two commands may both see the old lock, and only one can move it.
       const old = `${path}.old.${process.pid}`;
@@ -50,7 +54,7 @@ export async function takeLock(
       else if (moved !== null) print('The last command did not end properly. Its lock is removed');
       await rm(old, { force: true });
     }
-    throw refuse('Another backup command is running');
+    throw isHeld(path);
   } finally {
     await rm(own, { force: true });
   }

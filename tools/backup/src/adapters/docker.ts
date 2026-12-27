@@ -17,7 +17,7 @@ export class ChildError extends Error {
 }
 
 /** Keys and passwords of this process are not passed on. */
-const childEnv = () =>
+export const childEnv = () =>
   Object.fromEntries(
     Object.entries(process.env).filter(
       ([name]) => ['PATH', 'HOME', 'TMPDIR', 'LANG'].includes(name) || name.startsWith('DOCKER_'),

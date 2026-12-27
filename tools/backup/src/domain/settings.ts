@@ -1,9 +1,10 @@
 import { BackupKey } from './crypto.ts';
 import { DATABASES, type Database } from './databases.ts';
 import { refuse } from './failure.ts';
+import type { TotpSettings } from './restore-keys.ts';
 
 export type Values = Readonly<Record<string, string | undefined>>;
-export type Command = 'create' | 'check' | 'prune';
+export type Command = 'create' | 'check' | 'prune' | 'restore' | 'verify';
 
 export interface Source {
   readonly databases: Readonly<Record<Database, string>>;
@@ -16,6 +17,36 @@ export interface Source {
   };
   readonly buckets: { readonly media: string; readonly tiles: string };
   readonly totpKeyId: string;
+}
+
+/** Where a restore writes. */
+export interface Target extends Source {
+  readonly uploads: string;
+  readonly broker: string;
+  readonly ports: readonly number[];
+}
+
+const PORTS = [
+  ...['API_GATEWAY_PORT', 'GEO_SERVICE_PORT', 'IDENTITY_SERVICE_PORT', 'NOTIFICATION_SERVICE_PORT'],
+  ...['CATALOG_SERVICE_PORT', 'MEDIA_SERVICE_PORT', 'COMPLAINT_SERVICE_PORT'],
+];
+
+/**
+ * A character that is not encoded in a password moves a part of it to another place of the
+ * address, and that place may be printed. So every part must look like what it should be.
+ */
+function isPlainAddress(value: string, needsDatabase: boolean): boolean {
+  if (!URL.canParse(value)) return false;
+  const { hostname, username, pathname, hash } = new URL(value);
+  const isDatabase = /^\/[A-Za-z0-9_$.-]{1,63}$/.test(pathname);
+  try {
+    decodeURIComponent(username);
+    return (
+      hostname !== '' && hash === '' && !pathname.includes('@') && (!needsDatabase || isDatabase)
+    );
+  } catch {
+    return false;
+  }
 }
 
 const KEY = /^[A-Za-z0-9+/]{43}=$/;
@@ -64,6 +95,54 @@ export class Settings {
     return this.require('TOTP_KEY_ID');
   }
 
+  /**
+   * For a restore: the services take these two from the env file, so nothing else counts. A
+   * service that is started from this terminal would take an exported value instead.
+   */
+  get servicesTotp(): TotpSettings {
+    const read = (name: string) => {
+      const value = this.file[name];
+      if (!value) throw refuse(`${name} is not set in the .env file`);
+      return value;
+    };
+    const key = read('TOTP_ENCRYPTION_KEY');
+    if (Buffer.from(key, 'base64url').length !== 32) {
+      throw refuse('TOTP_ENCRYPTION_KEY must hold 32 bytes');
+    }
+    return { key, id: read('TOTP_KEY_ID') };
+  }
+
+  requireNoOtherTotp(): void {
+    for (const name of ['TOTP_ENCRYPTION_KEY', 'TOTP_KEY_ID']) {
+      const exported = this.env[name];
+      if (exported !== undefined && exported !== this.file[name]) {
+        throw refuse(`Refused: ${name} in this terminal differs from .env. Run: unset ${name}`);
+      }
+    }
+  }
+
+  get target(): Target {
+    const names = new Set(Object.values(this.source.databases).map((it) => new URL(it).pathname));
+    if (names.size < DATABASES.length) throw refuse('Two of the six databases have the same name');
+    const { media, tiles } = this.source.buckets;
+    const uploads = this.require('MEDIA_UPLOAD_BUCKET');
+    if (new Set([media, tiles, uploads]).size < 3) {
+      throw refuse('MEDIA_UPLOAD_BUCKET, MEDIA_BUCKET and TILES_BUCKET must differ');
+    }
+    const ports = PORTS.map((name) => {
+      const port = Number(this.require(name));
+      if (!Number.isInteger(port) || port < 1 || port > 65_535)
+        throw refuse(`${name} is not a port`);
+      return port;
+    });
+    return {
+      ...this.source,
+      uploads,
+      broker: this.address('RABBITMQ_URL', ['amqp:', 'amqps:']),
+      ports,
+    };
+  }
+
   get retentionDays(): number {
     return this.wholeNumber('BACKUP_RETENTION_DAYS', 30, 1, 3650);
   }
@@ -77,24 +156,17 @@ export class Settings {
     if (!CONTAINER.test(container)) {
       throw refuse('BACKUP_POSTGRES_CONTAINER is not a name of a container');
     }
-    const url = (name: string, protocols: readonly string[]) => {
-      const value = this.require(name);
-      if (!URL.canParse(value) || !protocols.includes(new URL(value).protocol)) {
-        throw refuse(`${name} is not an address of the expected kind`);
-      }
-      return value;
-    };
     const databases = Object.fromEntries(
       DATABASES.map((name) => [
         name,
-        url(`${name.toUpperCase()}_DATABASE_URL`, ['postgres:', 'postgresql:']),
+        this.address(`${name.toUpperCase()}_DATABASE_URL`, ['postgres:', 'postgresql:'], true),
       ]),
     ) as Record<Database, string>;
     return {
       databases,
       container,
       storage: {
-        endpoint: url('S3_ENDPOINT', ['http:', 'https:']),
+        endpoint: this.address('S3_ENDPOINT', ['http:', 'https:']),
         region: this.require('S3_REGION'),
         accessKeyId: this.require('S3_ACCESS_KEY'),
         secretAccessKey: this.require('S3_SECRET_KEY'),
@@ -102,6 +174,16 @@ export class Settings {
       buckets: { media: this.require('MEDIA_BUCKET'), tiles: this.require('TILES_BUCKET') },
       totpKeyId: this.totpKeyId,
     };
+  }
+
+  private address(name: string, protocols: readonly string[], needsDatabase = false): string {
+    const value = this.require(name);
+    if (!isPlainAddress(value, needsDatabase) || !protocols.includes(new URL(value).protocol)) {
+      throw refuse(
+        `${name} is not an address of the expected kind. Is a special character of the password not encoded?`,
+      );
+    }
+    return value;
   }
 
   private find(name: string): string | undefined {

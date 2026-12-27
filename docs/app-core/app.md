@@ -46,6 +46,8 @@ For a single package: `pnpm --filter complaint-service test:unit`.
 8. Logs and events contain no email addresses, passwords, tokens or complaint text.
 9. The deadline, threshold and limits that ADM-08 lists come from settings, not from constants in code. The description length (10 to 2000 characters, CMP-02) and the accepted file formats (CMP-03) are fixed product rules and may be constants.
 
+A restore brings back states and log entries as they were saved. It changes no status and no saved log entry, and refuses a backup in which a closed complaint has no evidence. Entries from after the backup are lost.
+
 ## Code
 
 - TypeScript strict. `any` and `@ts-ignore` are forbidden; `@ts-expect-error` is allowed only with an explanation.

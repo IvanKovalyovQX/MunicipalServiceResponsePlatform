@@ -6,7 +6,7 @@ const portOf = (server: Server | TcpServer) => (server.address() as AddressInfo)
 const listen = (server: Server | TcpServer) =>
   new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 
-/** Storage behind a gate that can hold one GET. The host header stays, because it is signed. */
+/** Storage behind a gate that can hold a request. The host header stays, because it is signed. */
 export class StorageGate {
   readonly requests: string[] = [];
   readonly gate = new Gate('storage');
@@ -15,12 +15,12 @@ export class StorageGate {
     readonly port: number,
   ) {}
 
-  static async open(target: number, holds: string): Promise<StorageGate> {
+  static async open(target: number, holds: string, method = 'GET'): Promise<StorageGate> {
     const server = createHttpServer((req, res) => {
       const line = `${req.method} ${req.url}`;
       gate.requests.push(line);
       void (async () => {
-        if (req.method === 'GET' && line.includes(holds)) await gate.gate.pass();
+        if (req.method === method && line.includes(holds)) await gate.gate.pass();
         const onward = request(
           {
             host: '127.0.0.1',

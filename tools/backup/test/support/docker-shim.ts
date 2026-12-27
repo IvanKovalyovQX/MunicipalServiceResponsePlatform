@@ -6,12 +6,17 @@ import { until } from './containers.ts';
 export interface Rule {
   /** A part of the arguments, for example `--dbname=geo`. */
   readonly match: string;
-  /** `hold` waits before the command starts, once. `fail` never starts it. */
-  readonly action: 'hold' | 'fail';
+  /**
+   * `hold` waits before the command starts, once. `fail` never starts it. `stall` starts it and
+   * gives it the first kilobytes of its input only, as long as the caller lives.
+   */
+  readonly action: 'hold' | 'fail' | 'stall';
   readonly stderr?: string;
 }
 
-const real = execFileSync('which', ['docker'], { encoding: 'utf8' }).trim();
+const whereIs = (name: string) => execFileSync('which', [name], { encoding: 'utf8' }).trim();
+const real = whereIs('docker');
+const realGit = whereIs('git');
 const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
 
 /** A `docker` in front of the real one. It writes down every call and never reaches shared ones. */
@@ -28,6 +33,7 @@ export class DockerShim {
     const script = [
       '#!/bin/sh',
       `printf '%s\\n' "$*" | tr '\\n' ' ' >> ${at('calls')}; echo >> ${at('calls')}`,
+      `env >> ${at('environments')}`,
       `if printf '%s ' "$*" | grep -Eq '(^| )(msrp-[a-z]+-[0-9]+|compose|prune) '; then`,
       `  printf '%s\\n' "$*" >> ${at('refused')}; exit 97`,
       'fi',
@@ -35,16 +41,29 @@ export class DockerShim {
         `case "$*" in *${quote(match)}*)`,
         ...(action === 'fail'
           ? [`  : > ${at(`${index}.hit`)}; printf '%s' ${quote(stderr)} >&2; exit 1;;`]
-          : [
-              `  if mkdir ${at(`${index}.hit`)} 2>/dev/null; then`,
-              `    while [ ! -e ${at(`${index}.go`)} ] && kill -0 $PPID 2>/dev/null; do sleep 0.05; done`,
-              '  fi;;',
-            ]),
+          : action === 'stall'
+            ? [
+                `  if mkfifo ${at(`${index}.hit`)} 2>/dev/null; then`,
+                // The program takes the place of this script, so whoever ends it ends the program.
+                `    exec 3<&0; { head -c 4096 <&3; while kill -0 $$; do sleep 0.05; done; } >${at(`${index}.hit`)} 2>/dev/null &`,
+                `    exec ${quote(real)} "$@" <${at(`${index}.hit`)}`,
+                '  fi;;',
+              ]
+            : [
+                `  if mkdir ${at(`${index}.hit`)} 2>/dev/null; then`,
+                `    while [ ! -e ${at(`${index}.go`)} ] && kill -0 $PPID 2>/dev/null; do sleep 0.05; done`,
+                '  fi;;',
+              ]),
         'esac',
       ]),
       `exec ${quote(real)} "$@"`,
     ].join('\n');
+    // Every other program that the tool may start is seen as well.
+    const git = `#!/bin/sh\nenv >> ${at('environments')}\nexec ${quote(realGit)} "$@"`;
+    await writeFile(join(folder, 'git'), git);
+    await chmod(join(folder, 'git'), 0o755);
     await writeFile(join(folder, 'calls'), '');
+    await writeFile(join(folder, 'environments'), '');
     await writeFile(join(folder, 'docker'), script);
     await chmod(join(folder, 'docker'), 0o755);
     return shim;
@@ -64,6 +83,8 @@ export class DockerShim {
 
   calls = async () =>
     (await readFile(join(this.folder, 'calls'), 'utf8')).split('\n').filter(Boolean);
+  /** Of every `docker` and `git` that was started. */
+  environments = () => readFile(join(this.folder, 'environments'), 'utf8');
   refused = () => readFile(join(this.folder, 'refused'), 'utf8').catch(() => '');
 
   private has = (name: string) =>

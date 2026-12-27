@@ -49,6 +49,10 @@
     "test:integration": {
       "cache": false
     },
+    "test:system": {
+      "cache": false,
+      "passThroughEnv": ["BKTEST_LOGS", "DOCKER_HOST"]
+    },
     "test:contract": {
       "cache": false
     },

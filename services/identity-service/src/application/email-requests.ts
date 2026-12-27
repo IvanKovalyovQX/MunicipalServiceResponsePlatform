@@ -50,7 +50,7 @@ export async function insertEmailRequest(
 export async function publish(
   tx: Connection,
   { type, data }: Pick<DomainEvent, 'type' | 'data'>,
-  info: RequestInfo,
+  info: Pick<RequestInfo, 'correlationId'>,
   now: Date,
 ): Promise<void> {
   await tx.insert(outbox).values({

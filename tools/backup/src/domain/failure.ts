@@ -13,6 +13,13 @@ export class Failure extends Error {
 
 export const refuse = (message: string) => new Failure(message, 2);
 
+/** A restore has begun to write and did not end. The system stays closed until it is repeated. */
+export class Unfinished extends Error {
+  constructor(readonly reason: unknown) {
+    super('The restore is not finished');
+  }
+}
+
 /** The backup was looked at and cannot be trusted. Its message names the set. */
 export class RefusedSet extends Failure {
   constructor(

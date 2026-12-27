@@ -7,10 +7,11 @@ import { checkPassword } from '../domain/password-policy.ts';
 import { safeReturnPath } from '../domain/return-path.ts';
 import { isRecentSignIn } from '../domain/session-policy.ts';
 import { lockName, type Connection } from '../infrastructure/database.ts';
-import { citizen, citizenIdentity, emailRequest, session } from '../infrastructure/schema.ts';
+import { citizen, emailRequest } from '../infrastructure/schema.ts';
 import { hashPassword, verifyPassword } from '../infrastructure/secrets.ts';
 import type { Context, RequestInfo } from './context.ts';
-import { cancelLinks, findLink, publish, requestEmail, useLink } from './email-requests.ts';
+import { cancelLinks, findLink, requestEmail, useLink } from './email-requests.ts';
+import { eraseResident } from './erase-resident.ts';
 import { newId } from './ids.ts';
 import { invalidCredentials, invalidFields, unauthenticated } from './problems.ts';
 import { createSession, revokeSession, revokeSessions } from './sessions.ts';
@@ -228,21 +229,7 @@ export class ResidentAccounts {
       const now = clock.now();
       const current = await this.byId(tx, id, true);
       if (!current) throw unauthenticated();
-      await tx.delete(session).where(eq(session.accountId, id));
-      await tx.delete(citizenIdentity).where(eq(citizenIdentity.citizenId, id));
-      await tx.delete(emailRequest).where(eq(emailRequest.accountId, id));
-      const erased = {
-        email: null,
-        emailVerifiedAt: null,
-        passwordHash: null,
-        locale: null,
-        createdAt: null,
-      };
-      await tx
-        .update(citizen)
-        .set({ ...erased, deletedAt: now })
-        .where(eq(citizen.id, id));
-      await publish(tx, { type: 'citizen.deleted.v1', data: { citizenId: id } }, info, now);
+      await eraseResident(tx, { id, deletedAt: now }, info, now);
     });
   }
 

@@ -1,4 +1,5 @@
 import { TotpCipher } from 'identity-service/totp-cipher';
+import type { BackupFolder } from './adapters/backup-folder.ts';
 import { measure, unseal } from './adapters/sealed-files.ts';
 import {
   LIVE_MAP,
@@ -8,12 +9,41 @@ import {
   TABLES,
   type MapRow,
 } from './adapters/source-databases.ts';
-import type { Restored } from './check.ts';
 import type { Context } from './context.ts';
-import { CryptoError, ROLES } from './domain/crypto.ts';
-import { APPEND_ONLY, DATABASES } from './domain/databases.ts';
-import { objectName, type Migration } from './domain/manifest.ts';
+import { CryptoError, ROLES, type BackupKey } from './domain/crypto.ts';
+import { APPEND_ONLY, DATABASES, type Database } from './domain/databases.ts';
+import { objectName, type FileEntry, type Manifest, type Migration } from './domain/manifest.ts';
 import type { Proof } from './domain/proofs.ts';
+
+/** Restored databases, wherever they are, and what is known about the files. */
+export interface Restored {
+  readonly container: { query<T>(database: Database, select: string): Promise<T[]> };
+  readonly manifest: Manifest;
+  /** Null when the operator has said that the key is lost. */
+  readonly totp: { readonly key: string; readonly id: string } | null;
+  /** Whether the file has the bytes that were saved. */
+  readonly isGood: (entry: FileEntry) => Promise<boolean>;
+}
+
+/** Opens each file of the backup and compares its bytes. */
+export function opensFrom(folder: BackupFolder, key: BackupKey): Restored['isGood'] {
+  const verdicts = new Map<string, boolean>();
+  return async ({ storedName, size, sha256 }) => {
+    let isGood = verdicts.get(storedName);
+    if (isGood === undefined) {
+      const content = unseal(folder.file(storedName), key, ROLES.file(storedName));
+      isGood = await measure(content).then(
+        (found) => found.size === size && found.sha256 === sha256,
+        (error: unknown) => {
+          if (error instanceof CryptoError) return false;
+          throw error;
+        },
+      );
+      verdicts.set(storedName, isGood);
+    }
+    return isGood;
+  };
+}
 
 interface MediaRow {
   readonly id: string;
@@ -82,28 +112,15 @@ const migrations: Prove = async ({ container, manifest }) => {
 };
 
 /** Everything that the proofs need to know about files, read once. */
-async function fileFacts({ container, folder, manifest, key }: Restored, { signal }: Context) {
+async function fileFacts({ container, manifest, isGood }: Restored, { signal }: Context) {
   const media = await container.query<MediaRow>('media', READY_MEDIA);
   const { buckets } = manifest;
   const removed = new Set(manifest.removed.map(objectName));
   const good = new Set<string>();
   const damaged = new Set<string>();
-  const verdicts = new Map<string, boolean>();
   for (const entry of manifest.files) {
     signal.throwIfAborted();
-    let isGood = verdicts.get(entry.storedName);
-    if (isGood === undefined) {
-      const content = unseal(folder.file(entry.storedName), key, ROLES.file(entry.storedName));
-      isGood = await measure(content).then(
-        ({ size, sha256 }) => size === entry.size && sha256 === entry.sha256,
-        (error: unknown) => {
-          if (error instanceof CryptoError) return false;
-          throw error;
-        },
-      );
-      verdicts.set(entry.storedName, isGood);
-    }
-    (isGood ? good : damaged).add(objectName(entry));
+    ((await isGood(entry)) ? good : damaged).add(objectName(entry));
   }
   const problemOf = (object: string): string | null => {
     if (good.has(object)) return null;
@@ -183,7 +200,10 @@ const appendOnly: Prove = async ({ container }) => {
  * The key ID proves nothing: a new key can carry an old ID, as scripts/ensure-env.mjs makes it.
  * Only opening every stored secret does. Neither the secrets nor the key are printed.
  */
-const totpKey: Prove = async ({ container, totp }) => {
+async function totpKey(
+  { container }: Restored,
+  totp: NonNullable<Restored['totp']>,
+): Promise<Proof> {
   const cipher = new TotpCipher(totp.key, totp.id);
   const staff = await container.query<{ id: string; secret: string; key_id: string }>(
     'identity',
@@ -205,7 +225,7 @@ const totpKey: Prove = async ({ container, totp }) => {
         ]
       : [];
   return { name: '2FA key', checked: staff.length, unit: 'secrets opened', problems };
-};
+}
 
 /** Every proof runs, also after another one has failed. */
 export async function proveAll(parts: Restored, context: Context): Promise<Proof[]> {
@@ -219,7 +239,11 @@ export async function proveAll(parts: Restored, context: Context): Promise<Proof
   const rules = [
     await evidence(parts, facts),
     await appendOnly(parts, context),
-    await totpKey(parts, context),
+    ...(parts.totp ? [await totpKey(parts, parts.totp)] : []),
   ];
   return [...counted, ...opened, ...rules];
 }
+
+/** Invariant 1 once more, after the data was changed. */
+export const proveEvidence = async (parts: Restored, context: Context): Promise<Proof> =>
+  evidence(parts, await fileFacts(parts, context));

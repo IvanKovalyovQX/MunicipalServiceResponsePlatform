@@ -5,20 +5,20 @@ Minors of code review round 1. Details and places: `reviews/code-review.stage1-b
 | # | Remark |
 |---|---|
 | 1 | If the last flush of a folder fails after the rename, `undo` deletes stored files of a set that looks finished |
-| 2 | `git` is started with the whole environment, including `BACKUP_KEY` |
-| 3 | After a crash, a reused process ID can block the folder; `BACKUP.md` names no way out |
+| 2 | **Fixed in 9b-1.** `git` is started with the whole environment, including `BACKUP_KEY` |
+| 3 | **Fixed in 9b-1.** After a crash, a reused process ID can block the folder; `BACKUP.md` names no way out |
 | 4 | The lock needs hard links, which exFAT and FAT do not have, while `BACKUP.md` suggests an external disk |
 | 5 | **Fixed in acceptance round 1.** A copied backup folder keeps its ID, so checks of copy and original at the same time can remove each other's container |
 | 6 | An interrupted `prune` says "Nothing was finished", although some sets may be gone |
 | 7 | The first run does not flush the backup folder itself |
 | 8 | No test makes Rows or Migrations fail; the trigger of `staff_audit_log` is not covered |
 | 9 | "Never more than seven connections" is counted only while a dump is held (the new test with seven free connections covers the whole run) |
-| 10 | (Round 2) A failed test can leave the tool running: stop every started child when the `World` closes |
+| 10 | **Fixed in 9b-1.** (Round 2) A failed test can leave the tool running: stop every started child when the `World` closes |
 | 11 | (Round 2) The sample of 8 connections has a second possible cause: parallel workers of PostgreSQL during `count(*)`, which are no client connections. The cause stays unconfirmed; the wait for `pg_dump` is safe and stays |
 | 12 | (Tester A) After an interruption while rows are counted behind a table lock, the server session of the count stays until the lock is released |
 | 13 | (Tester A) When the newest checked backup was damaged later, `prune` rightly keeps everything, but says only "no newer backup has passed the check" and exits 0; it should name the damaged backup |
 | 14 | (Tester A) The message can read "older than 1 days" |
-| 15 | (Security F2) A malformed database address with an unencoded `/` in the password shows the tail of the password in the `Source:` line and as an argument of `psql` |
+| 15 | **Fixed in 9b-1.** (Security F2) A malformed database address with an unencoded `/` in the password shows the tail of the password in the `Source:` line and as an argument of `psql` |
 | 16 | (Security F3) `/System/Volumes/Data/…` as `BACKUP_DIR` (another macOS path of the same folder) passes the check "inside the repository" |
 | 17 | (Security F5) The own lock file is written through a planted link. It needs write access to the folder of the owner |
 | 18 | (Security F6) With too little memory the check sometimes says only `exit code 1`, not the advice about `BACKUP_CHECK_MEMORY_MB` that `BACKUP.md` promises |

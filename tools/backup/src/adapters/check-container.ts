@@ -2,8 +2,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
 import { POSTGRES_IMAGE, type Database } from '../domain/databases.ts';
 import { Failure } from '../domain/failure.ts';
-import { childMessage, classifyChildError } from '../domain/messages.ts';
-import { ChildError, docker, dockerInput } from './docker.ts';
+import { ChildError, docker } from './docker.ts';
+import { pgRestore } from './pg-restore.ts';
 
 const LABEL = 'msrp.backup.folder';
 const PLACE_LABEL = 'msrp.backup.place';
@@ -109,16 +109,12 @@ export class CheckContainer {
     await docker(['exec', this.name, 'createdb', '-U', 'postgres', '-T', 'template0', database], {
       signal: this.signal,
     });
-    const restore = ['pg_restore', '--exit-on-error', '--no-owner', '--no-privileges'];
-    try {
-      const target = ['-U', 'postgres', '-d', database];
-      await dockerInput(['exec', '-i', this.name, ...restore, ...target], dump, this.signal);
-    } catch (error) {
-      if (!(error instanceof ChildError)) throw error;
-      const problem = classifyChildError(error.stderr, tables);
-      throw new Failure(`${database} does not restore: ${childMessage(problem, error.exitCode)}`);
-    }
+    const into = { container: this.name, user: 'postgres', database };
+    await pgRestore(into, database, dump, tables, this.signal);
   }
+
+  drop = (database: Database) =>
+    docker(['exec', this.name, 'dropdb', '-U', 'postgres', database], { signal: this.signal });
 
   /** The rows of a SELECT. */
   async query<T>(database: Database, select: string): Promise<T[]> {

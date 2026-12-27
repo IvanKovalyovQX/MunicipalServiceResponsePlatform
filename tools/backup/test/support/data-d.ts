@@ -2,21 +2,16 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { PutObjectCommand, type S3Client } from '@aws-sdk/client-s3';
-import { migrateCatalogDatabase } from 'catalog-service/migrate';
-import { migrateComplaintDatabase } from 'complaint-service/migrate';
 import {
   complaint,
   ComplaintFixture,
   insertComplaint,
   insertLog,
 } from 'complaint-service/test-fixture';
-import { migrateGeoDatabase } from 'geo-service/migrate';
 import { cityTilesKey, districtTilesKey, MAP_DATA_VERSION } from 'geo-service/tiles';
-import { migrateIdentityDatabase } from 'identity-service/migrate';
 import { TotpCipher } from 'identity-service/totp-cipher';
-import { migrateMediaDatabase } from 'media-service/migrate';
-import { migrateNotificationDatabase } from 'notification-service/migrate';
 import pg from 'pg';
+import { MIGRATE } from '../../src/adapters/migrations.ts';
 import { DATABASES, type Database } from '../../src/domain/databases.ts';
 
 export type Urls = Readonly<Record<Database, string>>;
@@ -37,14 +32,7 @@ const STAFF = '10000000-0000-4000-8000-000000000003';
 const CITIZEN = '10000000-0000-4000-8000-000000000004';
 const OTHER = '10000000-0000-4000-8000-000000000005';
 
-export const MIGRATE: Readonly<Record<Database, (url: string) => Promise<void>>> = {
-  complaint: migrateComplaintDatabase,
-  identity: migrateIdentityDatabase,
-  catalog: migrateCatalogDatabase,
-  geo: migrateGeoDatabase,
-  media: migrateMediaDatabase,
-  notification: migrateNotificationDatabase,
-};
+export { MIGRATE };
 
 export async function withPool<T>(url: string, work: (pool: pg.Pool) => Promise<T>): Promise<T> {
   const pool = new pg.Pool({ connectionString: url, max: 3 });

@@ -5,13 +5,20 @@
   "scripts": {
     "typecheck": "tsc -p .",
     "test:unit": "vitest run src",
-    "test:integration": "vitest run test --no-file-parallelism --testTimeout=180000 --hookTimeout=120000",
-    "test:stack": "node --import tsx test/support/stack.ts"
+    "test:integration": "vitest run test --exclude 'test/system/**' --no-file-parallelism --testTimeout=180000 --hookTimeout=240000",
+    "test:system": "MEDIA_TOOLS_IMAGE=msrp-media-tools vitest run test/system --no-file-parallelism --testTimeout=180000 --hookTimeout=600000",
+    "test:stack": "MEDIA_TOOLS_IMAGE=msrp-media-tools node --import tsx test/support/stack.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1197.0",
+    "@msrp/contracts": "workspace:*",
+    "amqplib": "^2.4.4",
+    "catalog-service": "workspace:*",
+    "complaint-service": "workspace:*",
     "geo-service": "workspace:*",
     "identity-service": "workspace:*",
+    "media-service": "workspace:*",
+    "notification-service": "workspace:*",
     "pg": "^8.23.1",
     "tsx": "^4.23.16"
   },
@@ -19,12 +26,9 @@
     "@msrp/config": "workspace:*",
     "@msrp/service-kit": "workspace:*",
     "@msrp/test-kit": "workspace:*",
+    "@types/amqplib": "^2.2.1",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
-    "catalog-service": "workspace:*",
-    "complaint-service": "workspace:*",
-    "media-service": "workspace:*",
-    "notification-service": "workspace:*",
     "typescript": "~6.0.3",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
