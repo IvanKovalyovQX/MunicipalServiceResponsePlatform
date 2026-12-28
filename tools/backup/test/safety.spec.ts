@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { docker } from './support/containers.ts';
 import { assertOwnRecords, assertOwnTargets, Running } from './support/run.ts';
 import { SERVICES, type Service } from './support/services.ts';
 import { NOT_USED, systemEnv } from './support/system-env.ts';
@@ -56,6 +57,19 @@ test('AC-NFR-01: a call for a shared container is refused by the stand-in and no
   expect(await running.shim.refused()).toContain('msrp-postgres-1');
 });
 
+test('stage1-human-check-system AC-NFR-01: a failed call of Docker says why, and no setting', async () => {
+  const settings = ['-e', 'POSTGRES_PASSWORD=planted-secret-value'];
+  const call = docker('run', '--rm', ...settings, '--no-such-option', 'none');
+  const error = await call.then(
+    () => undefined,
+    (reason: unknown) => reason,
+  );
+  expect(String(error)).toContain('docker run failed');
+  expect(String(error)).toContain('no-such-option');
+  expect(String(error)).not.toContain('planted-secret-value');
+  expect(JSON.stringify(error, Object.getOwnPropertyNames(error))).not.toContain('planted-secret');
+});
+
 const shared: [string, Record<string, string>][] = [
   ...SHARED_PORTS.map((port): [string, Record<string, string>] => [
     `port ${port}`,
@@ -74,6 +88,35 @@ test.each(shared)('AC-NFR-01: these tests refuse %s before anything starts', asy
   await expect(Running.start(folder, ['restore'], { ...OWN, ...over }, ports)).rejects.toThrow(
     'Refusing to use',
   );
+});
+
+const HOSTS = ['localhost'];
+const PUBLIC = {
+  ...{
+    S3_PUBLIC_ENDPOINT: 'https://localhost:55002',
+    TILES_PUBLIC_URL: 'https://localhost:55002/t',
+  },
+  ...{ CITIZEN_WEB_URL: 'https://localhost:55001', GOOGLE_ISSUER: 'https://localhost:55001' },
+};
+test('stage1-human-check-system AC-NFR-02: what a browser opens may be https on a named host', () => {
+  const ports = new Set([55_001, 55_002]);
+  expect(() => assertOwnTargets({ ...OWN, ...PUBLIC }, ports, HOSTS)).not.toThrow();
+  // Only for a caller that names the host.
+  expect(() => assertOwnTargets({ ...OWN, ...PUBLIC }, ports)).toThrow('S3_PUBLIC_ENDPOINT');
+});
+test.each([
+  ['http', { CITIZEN_WEB_URL: 'http://localhost:55001' }],
+  ['a host that is not named', { CITIZEN_WEB_URL: 'https://city.example:55001' }],
+  ['a port of the browser tests', { S3_PUBLIC_ENDPOINT: 'https://localhost:5379' }],
+  ['a port that this run has not made', { GOOGLE_ISSUER: 'https://localhost:55999' }],
+  ['an address without a port', { CITIZEN_WEB_URL: 'https://localhost' }],
+  ['the named host for a database', { GEO_DATABASE_URL: 'postgres://u:p@localhost:55001/geo' }],
+  ['the named host for storage inside', { S3_ENDPOINT: 'https://localhost:55002' }],
+  ['the development database', { GEO_DATABASE_URL: 'postgres://u:p@127.0.0.1:5432/geo' }],
+])('stage1-human-check-system AC-NFR-02: with a named host it still refuses %s', (_, over) => {
+  const ports = new Set([55_001, 55_002]);
+  const [name = ''] = Object.keys(over);
+  expect(() => assertOwnTargets({ ...OWN, ...PUBLIC, ...over }, ports, HOSTS)).toThrow(name);
 });
 
 test('AC-NFR-01: every setting of .env.example is made by these tests or named as not used', async () => {

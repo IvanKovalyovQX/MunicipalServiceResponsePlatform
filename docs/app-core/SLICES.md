@@ -48,7 +48,9 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 9c | One command shows that all reads and the district map keep their limits | NFR-04, NFR-05, NFR-06 (traced), PRT-04 (traced) | done |
 | 9d-1 | The checks of 6b and 8b-2 that were never run are done; what they find is repaired or recorded | NFR-01, NFR-02, NFR-03; PRV-02, PRV-04, PRV-06, LIF-07, LIF-09, HIS-07, ROLE-02, ADM-08 (checked again) | done |
 | 9d-2 | Main journeys pass in WebKit (Firefox: tried by a person in 9e); all stories are used in both languages | NFR-01, NFR-02, NFR-03 | done |
-| 9e | A person has tried it with a screen reader, phone, Safari, Firefox and authenticator app | NFR-01, NFR-02, NFR-03, CMP-03, AUTH-01, STF-04, STF-05 | todo |
+| 9e-1 | One command starts a system that a person can try in Safari and Firefox on this Mac, and removes it; a checklist is ready | NFR-01, NFR-02, NFR-03 | done |
+| 9e-1b | The same system can be opened to an iPhone in the home Wi-Fi, for an hour at a time | NFR-02, CMP-03 | cancelled, not built |
+| 9e-2 | A person has tried it with a screen reader, Safari, Firefox, an authenticator app and files from a phone | NFR-01, NFR-02, NFR-03, CMP-03, AUTH-01, STF-04, STF-05 | in progress |
 | 9f | Snapshots of about 40 pages; every release rule is met or has a recorded exception | NFR-02 (appearance), `TESTING.md` 9 | todo |
 
 If the approved acceptance criteria of 6b differ from this table, the approved criteria win.
@@ -79,7 +81,7 @@ If the approved acceptance criteria of 6b differ from this table, the approved c
 
 8c-2 (`stage1-help-admin`) was accepted by the human on 2026-12-27; its four remarks were fixed before the commit. With it DOC-01 to DOC-05 are complete for stage 1.
 
-9 was split into 9a (`stage1-backup`), 9b (`stage1-restore`), 9c (`stage1-speed`), 9d (`stage1-missed-checks`), 9e (`stage1-human-check`) and 9f (`stage1-close`) on 2026-12-27, agreed by the human together with the 13 decisions in `reviews/reconcile.stage1-check.md`. For 9d the human allowed the checks of 6b and 8b-2 that were never run, although rule 2 closes these steps. 9d was split into 9d-1 (`stage1-missed-checks`) and 9d-2 (`stage1-browsers`) on 2026-12-28, agreed by the human together with the 8 decisions in `reviews/reconcile.stage1-missed-checks.md`; small repairs of blockers and majors in the closed steps are allowed there.
+9 was split into 9a (`stage1-backup`), 9b (`stage1-restore`), 9c (`stage1-speed`), 9d (`stage1-missed-checks`), 9e (`stage1-human-check`) and 9f (`stage1-close`) on 2026-12-27, agreed by the human together with the 13 decisions in `reviews/reconcile.stage1-check.md`. For 9d the human allowed the checks of 6b and 8b-2 that were never run, although rule 2 closes these steps. 9d was split into 9d-1 (`stage1-missed-checks`) and 9d-2 (`stage1-browsers`) on 2026-12-28, agreed by the human together with the 8 decisions in `reviews/reconcile.stage1-missed-checks.md`; small repairs of blockers and majors in the closed steps are allowed there. 9e was split into 9e-1 (`stage1-human-check-system`) and 9e-2 (`stage1-human-check`) on 2026-12-28, agreed by the human together with the decisions in `reviews/reconcile.stage1-human-check.md`.
 
 9a (`stage1-backup`) was accepted by the human on 2026-12-27. Three of its remarks were fixed after the acceptance; the others are in `reviews/backlog.stage1-backup.md`. It covers only the backup part of NFR-07; recovery is 9b.
 
@@ -108,3 +110,5 @@ Compared on 2026-12-25 with the traceability files and the "Not verified" lists 
 
 - **Stage 2:** ANL-01, ANL-02, ANL-03, ANL-04, ANL-05, ANL-06, ANL-07, ANL-08, NOT-04, LIF-11.
 - **Stage 3:** ADM-01, ADM-02, ADM-03, ADM-04, ADM-05, ADM-08 (email templates), ADM-09, ADM-10, ADM-11, STF-07.
+
+9e-1 (`stage1-human-check-system`) was accepted by the human on 2026-12-28, after they had tried it in real Safari and Firefox with a real authenticator app. 9e-1b (`stage1-human-check-phone`) was approved and then cancelled by the human on the same day, before it was built. A check on a real iPhone (NFR-02) stays open, to be done before the first real resident uses the product; 9f lists it.

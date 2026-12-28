@@ -1,0 +1,5 @@
+{
+  "extends": "@msrp/config/tsconfig/base.json",
+  "include": ["src"],
+  "compilerOptions": { "lib": ["ES2024", "DOM"] }
+}

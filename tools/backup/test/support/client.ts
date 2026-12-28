@@ -134,21 +134,29 @@ interface Ticket {
 type Kind = 'PHOTO' | 'VIDEO';
 type Listed<T> = { readonly items: T[]; readonly nextCursor: string | null };
 
+type Invitation = [
+  root: Person,
+  role: 'EXECUTOR' | 'CONTROLLER' | 'PORTAL_ADMIN',
+  place: { cityId: string; unitIds?: readonly string[]; email?: string; name?: string },
+];
+
 /** What people do in one running system. */
 export class People {
   constructor(
     readonly env: Env,
     readonly mail: Mailbox,
+    /** Of everybody. */
+    private readonly password = PASSWORD,
   ) {}
 
   visitor = () => new Visitor(this.env);
 
-  async resident(label = 'resident'): Promise<Person> {
-    const [email, visitor] = [newAddress(label), this.visitor()];
-    const credentials = { email, password: PASSWORD };
+  async resident(label = 'resident', email = newAddress(label)): Promise<Person> {
+    const visitor = this.visitor();
+    const credentials = { email, password: this.password };
     await visitor.do(202, 'POST', '/auth/register', { ...credentials, locale: 'uk' });
     const token = await this.mail.token(email);
-    await visitor.do(200, 'POST', '/auth/email/confirm', { token, password: PASSWORD });
+    await visitor.do(200, 'POST', '/auth/email/confirm', { token, password: this.password });
     await visitor.do(200, 'POST', '/auth/login', credentials);
     const { id } = await visitor.do<{ id: string }>(200, 'GET', '/me');
     return { email, id, visitor };
@@ -157,7 +165,7 @@ export class People {
   /** The first sign-in with the setup of the second step. */
   async enrol(email: string): Promise<StaffPerson> {
     const visitor = this.visitor();
-    await visitor.do(200, 'POST', '/staff/auth/login', { email, password: PASSWORD });
+    await visitor.do(200, 'POST', '/staff/auth/login', { email, password: this.password });
     const { secret } = await visitor.do<{ secret: string }>(
       ...([200, 'POST', '/staff/auth/2fa/setup', {}] as const),
     );
@@ -172,17 +180,22 @@ export class People {
   /** The password is right, and the second step is still open. */
   async halfSignedIn(email: string): Promise<Visitor> {
     const visitor = this.visitor();
-    await visitor.do(200, 'POST', '/staff/auth/login', { email, password: PASSWORD });
+    await visitor.do(200, 'POST', '/staff/auth/login', { email, password: this.password });
     return visitor;
   }
 
-  async staff(
-    root: Person,
-    role: 'EXECUTOR' | 'CONTROLLER' | 'PORTAL_ADMIN',
-    { cityId, unitIds }: { cityId: string; unitIds?: readonly string[] },
-  ): Promise<StaffPerson> {
-    const email = newAddress('staff');
-    const request = { name: 'Petro Koval', email, cityId, role, unitIds, locale: 'uk' };
+  staff = async (...invitation: Invitation): Promise<StaffPerson> =>
+    this.enrol(await this.invite(...invitation));
+
+  /** With a password, and without the second step. Returns the address. */
+  async invite(
+    ...[
+      root,
+      role,
+      { cityId, unitIds, email = newAddress('staff'), name = 'Petro Koval' },
+    ]: Invitation
+  ): Promise<string> {
+    const request = { name, email, cityId, role, unitIds, locale: 'uk' };
     await this.visitor().do(202, 'POST', '/staff/access-requests', request);
     const pending = await this.all<{ id: string; email: string }>(
       root.visitor,
@@ -193,9 +206,9 @@ export class People {
       decision: 'APPROVE',
     });
     const token = await this.mail.token(email);
-    const reset = { token, password: PASSWORD };
+    const reset = { token, password: this.password };
     await this.visitor().do(204, 'POST', '/staff/auth/password/reset', reset);
-    return this.enrol(email);
+    return email;
   }
 
   async all<T>(visitor: Visitor, path: string): Promise<T[]> {

@@ -13,8 +13,15 @@ export const PREFIX = 'msrp-bktest-';
 const MINIO_IMAGE =
   'cgr.dev/chainguard/minio@sha256:c993248207127cc1e7d551822093bfc1c23b11b23fa27dea9b97544de95571b7';
 
-export const docker = async (...args: string[]) =>
-  (await run('docker', args, { maxBuffer: 64 * 1024 * 1024 })).stdout.trim();
+export async function docker(...args: string[]): Promise<string> {
+  const { stdout } = await run('docker', args, { maxBuffer: 64 * 1024 * 1024 }).catch(
+    // The usual error repeats the whole command, and with it the passwords of the containers.
+    ({ stderr = '', code }: { stderr?: string; code?: unknown }) => {
+      throw new Error(`docker ${args[0]} failed (${String(code)}): ${stderr.trim()}`);
+    },
+  );
+  return stdout.trim();
+}
 export const secret = () => randomBytes(18).toString('hex');
 
 export async function until<T>(

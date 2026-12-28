@@ -45,6 +45,10 @@ export interface Surroundings {
   readonly shim: DockerShim;
   readonly dockerHost: string;
   readonly ports: ReadonlySet<number>;
+  /** Names under which browsers reach this system over https. */
+  readonly publicHosts?: readonly string[] | undefined;
+  /** What `ps` shows for each program, so that others can find those of this system. */
+  readonly title?: string | undefined;
 }
 
 /**
@@ -61,10 +65,11 @@ export class Processes {
   ) {}
 
   private spawn(cwd: string, file: string, args: readonly string[], log: string, env: Env = {}) {
-    const { folder, shim, dockerHost, ports } = this.around;
+    const { folder, shim, dockerHost, ports, publicHosts, title } = this.around;
     const all = { ...this.env, ...env };
-    assertOwnTargets(all, ports);
-    const child = spawn(process.execPath, ['--import', 'tsx', '--import', PROBE, file, ...args], {
+    assertOwnTargets(all, ports, publicHosts);
+    const options = [...(title ? [`--title=${title}`] : []), '--import', 'tsx', '--import', PROBE];
+    const child = spawn(process.execPath, [...options, file, ...args], {
       cwd,
       env: {
         ...{ PATH: `${shim.folder}:${process.env.PATH}`, DOCKER_HOST: dockerHost },

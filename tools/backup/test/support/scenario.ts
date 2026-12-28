@@ -61,7 +61,10 @@ async function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-type WorldOptions = NonNullable<Parameters<typeof SystemWorld.create>[0]>;
+type WorldOptions = NonNullable<Parameters<typeof SystemWorld.create>[0]> & {
+  /** Of everybody. */
+  readonly password?: string;
+};
 
 /** A running platform with people in it, its backups, and other systems to restore them to. */
 export class Scenario {
@@ -81,6 +84,7 @@ export class Scenario {
     readonly source: Side,
     readonly mail: Mailbox,
     readonly people: People,
+    private readonly password: string,
   ) {
     this.sql = sqlOf(source);
     this.backups = join(world.folder, 'backups');
@@ -89,7 +93,7 @@ export class Scenario {
   /** `env` changes the start of single services, for example to keep a job from running. */
   static async build(
     env: Env = {},
-    wish: WorldOptions = {},
+    { password = PASSWORD, ...wish }: WorldOptions = {},
     /** Told of the world at once, so that a stopped caller can end its processes. */
     onWorld: (world: SystemWorld) => void = () => undefined,
   ): Promise<Scenario> {
@@ -99,8 +103,8 @@ export class Scenario {
       const totp = { key: randomBytes(32).toString('base64url'), id: '1' };
       const source = await world.side('src', totp);
       const mail = new Mailbox(world.parts.mail.httpPort);
-      const people = new People(source.env, mail);
-      const scenario = new Scenario(world, totp, source, mail, people);
+      const people = new People(source.env, mail, password);
+      const scenario = new Scenario(world, totp, source, mail, people, password);
       await scenario.prepare(env);
       return scenario;
     } catch (error) {
@@ -118,7 +122,7 @@ export class Scenario {
     await oneAtATime(() => processes.command('tools/osm-import/src/seed.ts'));
     const admin = ['--email', ROOT, '--name', 'Root', '--locale', 'uk'];
     const create = 'services/identity-service/src/cli/create-admin.ts';
-    await processes.command(create, admin, `${PASSWORD}\n`);
+    await processes.command(create, admin, `${this.password}\n`);
     await processes.startAll(undefined, env);
     this.root = await this.people.enrol(ROOT);
     this.portal = await this.people.staff(this.root, 'PORTAL_ADMIN', { cityId: CITY });

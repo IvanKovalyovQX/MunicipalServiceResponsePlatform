@@ -38,12 +38,20 @@ export interface Side {
   readonly processes: Processes;
 }
 
+interface Wish {
+  /** Take the place of the settings that the tests use. */
+  readonly settings?: Env;
+  readonly publicHosts?: readonly string[];
+  readonly title?: string;
+}
+
 /** Everything that the platform needs, made for one test file and removed after it. */
 export class SystemWorld {
   readonly ports: Set<number>;
   private readonly sides: Side[] = [];
 
   private constructor(
+    private readonly wish: Wish,
     readonly id: string,
     readonly folder: string,
     readonly parts: Parts,
@@ -61,7 +69,8 @@ export class SystemWorld {
     database = [],
     /** A name by which `downSystem` finds the scanner too. */
     isScannerNamed = false,
-  }: {
+    ...wish
+  }: Wish & {
     id?: string;
     isKept?: boolean;
     database?: readonly string[];
@@ -92,7 +101,7 @@ export class SystemWorld {
       MailContainer,
       OwnScanner,
     ];
-    return new SystemWorld(id, folder, { postgres, minio, broker, redis, mail, scanner });
+    return new SystemWorld(wish, id, folder, { postgres, minio, broker, redis, mail, scanner });
   }
 
   administer = (statement: string) =>
@@ -127,12 +136,14 @@ export class SystemWorld {
     const kept = Object.entries(like?.env ?? {}).filter(([key]) =>
       /_TOKEN$|^ASSERTION_|_HMAC_KEY$/.test(key),
     );
-    const env: Env = { ...made, ...Object.fromEntries(kept) };
+    const env: Env = { ...made, ...Object.fromEntries(kept), ...this.wish.settings };
     const folder = join(this.folder, name);
     await mkdir(folder);
     await Processes.prepare(folder);
     const shim = await DockerShim.create(join(folder, 'bin'));
-    const around = { folder, shim, dockerHost: await hostOfDocker(), ports: this.ports };
+    const { publicHosts, title } = this.wish;
+    const dockerHost = await hostOfDocker();
+    const around = { folder, shim, dockerHost, ports: this.ports, publicHosts, title };
     const side = { name, env, processes: new Processes(env, around) };
     this.sides.push(side);
     return side;
