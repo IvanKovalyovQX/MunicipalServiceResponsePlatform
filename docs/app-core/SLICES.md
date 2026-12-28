@@ -45,7 +45,7 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 9a | One command makes an encrypted backup, another proves that it can be restored | NFR-07 (backup) | done |
 | 9b-1 | After a loss the system works again, without deleted accounts, old sessions or lost evidence | NFR-07 (recovery), PRV-07 | done |
 | 9b-2 | Going back one version is tried and recorded | `TESTING.md` 9 (rollback) | done |
-| 9c | One command shows that all reads and the district map keep their limits | NFR-04, NFR-05, NFR-06 (traced), PRT-04 (traced) | todo |
+| 9c | One command shows that all reads and the district map keep their limits | NFR-04, NFR-05, NFR-06 (traced), PRT-04 (traced) | done |
 | 9d | The checks skipped in 6b and 8b-2 are done; main journeys in Firefox and WebKit; stories used in English | NFR-01, NFR-02, NFR-03 | todo |
 | 9e | A person has tried it with a screen reader, phone, Safari, Firefox and authenticator app | NFR-01, NFR-02, NFR-03, CMP-03, AUTH-01, STF-04, STF-05 | todo |
 | 9f | Snapshots of about 40 pages; every release rule is met or has a recorded exception | NFR-02 (appearance), `TESTING.md` 9 | todo |
@@ -88,13 +88,15 @@ If the approved acceptance criteria of 6b differ from this table, the approved c
 
 9b-2 (`stage1-rollback`) was accepted by the human on 2026-12-27, with one exception to AC-04: the instruction names `pnpm infra:up` for the way forward after stopped containers. The trial is recorded in [ROLLBACK.md](ROLLBACK.md).
 
+9c (`stage1-speed`) was accepted by the human on 2026-12-28. `pnpm test:speed` passed; the result is in [SPEED.md](SPEED.md) and counts for that computer only. Before launch it has to be decided how the 105 connections that the services can open fit into the 100 that PostgreSQL allows. The open remarks are in `reviews/backlog.stage1-speed.md`.
+
 **Before launch** (agreed on 2026-12-27, in no slice of stage 1): the daily backup schedule and the quarterly recovery test; a limit on recovery time; a second place for account deletions, before the first real resident; a lawyer's word on the 30 days; real Google sign-in; a remote repository with CI; an alert when the deadline job stops; metrics; a limit on followers of a complaint; a limit on admin changes. From then on, every release with a database migration repeats the trial of [ROLLBACK.md](ROLLBACK.md).
 
 ## Gaps found in accepted steps
 
 | Requirement | What is missing | Goes to slice |
 |---|---|---|
-| PRT-04 | Not cited by any criterion, so no traceability file maps it to a test. The specification of 6a lists it, and related behaviour is tested under HIS-02, HIS-04, HIS-06 and HIS-07 (6a: AC-25, AC-28) | 9 (proposed) |
+| PRT-04 | Closed in 9c: `tests/api/src/status-seen.spec.ts`, see the traceability file of `stage1-speed`. Before: not cited by any criterion, so no traceability file maps it to a test. The specification of 6a lists it, and related behaviour is tested under HIS-02, HIS-04, HIS-06 and HIS-07 (6a: AC-25, AC-28) | 9 (proposed) |
 | CMP-03 | Traced, partly verified: HEIC photos, HDR video and turned shots of a real phone were not looked at by a person (step 4, AC-15) | 9 (proposed) |
 | AUTH-01 | Traced, partly verified: never tried with the real Google sign-in | 9 (proposed) |
 | STF-04, STF-05 | Traced, partly verified: never tried with a real authenticator app | 9 (proposed) |

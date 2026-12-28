@@ -87,8 +87,14 @@ export class Scenario {
   }
 
   /** `env` changes the start of single services, for example to keep a job from running. */
-  static async build(env: Env = {}, wish: WorldOptions = {}): Promise<Scenario> {
+  static async build(
+    env: Env = {},
+    wish: WorldOptions = {},
+    /** Told of the world at once, so that a stopped caller can end its processes. */
+    onWorld: (world: SystemWorld) => void = () => undefined,
+  ): Promise<Scenario> {
     const world = await SystemWorld.create(wish);
+    onWorld(world);
     try {
       const totp = { key: randomBytes(32).toString('base64url'), id: '1' };
       const source = await world.side('src', totp);

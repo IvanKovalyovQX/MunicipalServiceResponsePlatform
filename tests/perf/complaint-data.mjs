@@ -6,6 +6,7 @@ import { submitComplaint } from '../../services/complaint-service/src/domain/sub
 import { SETTINGS } from '../../services/complaint-service/src/domain/fixtures.ts';
 import { transition } from '../../services/complaint-service/src/domain/transitions.ts';
 import { toColumns } from '../../services/complaint-service/src/infrastructure/complaint-rows.ts';
+import { ownAddresses } from './own-address.mjs';
 
 const require = createRequire(
   new URL('../../services/complaint-service/package.json', import.meta.url),
@@ -18,7 +19,19 @@ export const env = (/** @type {string} */ name) => {
   return value;
 };
 
-/** The complaint log cannot be emptied, so only a database made for tests is accepted. */
+/** For a database of a disposable system: refuses every address of the shared one. */
+export async function connectOwn(/** @type {string} */ variable) {
+  const { [variable]: url } = ownAddresses(variable);
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  return client;
+}
+
+/**
+ * For the checks of submissions, emails and overdue complaints, which use the `*_api` databases of
+ * the shared server. The complaint log cannot be emptied, so only a database made for tests is
+ * accepted.
+ */
 export async function connect(/** @type {string} */ variable) {
   const url = env(variable);
   if (!/_(acc_[a-f]|api|test)$/.test(new URL(url).pathname)) {
@@ -113,10 +126,16 @@ export async function save(client, built) {
 }
 
 /** Files that media-service takes for uploaded and ready. Nothing opens them. */
-export async function readyFiles(client, cityId, /** @type {string[]} */ owners, kinds) {
+export async function readyFiles(
+  client,
+  cityId,
+  /** @type {string[]} */ owners,
+  kinds,
+  ownerType = 'RESIDENT',
+) {
   const rows = owners.flatMap((owner) =>
     kinds.map((kind) => ({
-      ...{ id: randomUUID(), owner_type: 'RESIDENT', owner_id: owner, city_id: cityId, kind },
+      ...{ id: randomUUID(), owner_type: ownerType, owner_id: owner, city_id: cityId, kind },
       ...{ status: 'READY', size: 1000, limit_bytes: 10_485_760 },
     })),
   );

@@ -2,18 +2,23 @@
 // waiting list, 200 requests each, 10 at a time, with 100,000 waiting complaints of one city. The
 // data stays, so the database must be disposable. Then, without a limit: the same with almost
 // everything decided, decisions beside reads, and pages of a complaint with many closings.
-// Needs a running stack and a signed-in portal admin:
+// `pnpm test:speed` runs the first part: JUDGED_ONLY=1 stops after it, and RESULT_FILE gets its
+// figures. Needs a running disposable system, never the shared one, and a signed-in portal admin:
 // GATEWAY_URL=… WEB_ORIGIN=… PORTAL_ORIGIN=… COMPLAINT_DATABASE_URL=… OBJECT_ID=… \
 //   STAFF_COOKIES='{"portalAdmin":"…"}' \
-//   pnpm --filter api-tests exec tsx ../perf/complaint-moderation-reads.mjs
+//   pnpm --filter perf-tests exec tsx complaint-moderation-reads.mjs
 // OBJECT_ID is any active object of the city. Search the logs for refused connections afterwards.
 import { randomUUID } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
 import { SETTINGS } from '../../services/complaint-service/src/domain/fixtures.ts';
 import { moderate } from '../../services/complaint-service/src/domain/moderation.ts';
 import { transition } from '../../services/complaint-service/src/domain/transitions.ts';
-import { build, call, connect, env, measure, save } from './complaint-data.mjs';
+import { build, call, connectOwn, env, measure, save } from './complaint-data.mjs';
+import { ownAddresses } from './own-address.mjs';
+import { judgeCount, judgeReads } from './speed/judge.ts';
+import { alone, timed } from './speed/measure.ts';
 
-const LIMIT_MS = 500;
+const { GATEWAY_URL: gateway } = ownAddresses('GATEWAY_URL', 'COMPLAINT_DATABASE_URL');
 const REQUESTS = 200;
 const TOTAL = 100_000;
 const DAY = 86_400_000;
@@ -43,7 +48,7 @@ const place = () => ({
   snapshot: { type, title, detail, districtName },
 });
 
-const db = await connect('COMPLAINT_DATABASE_URL');
+const db = await connectOwn('COMPLAINT_DATABASE_URL');
 try {
   const [{ found }] = (await db.query('SELECT count(*)::int AS found FROM complaint')).rows;
   if (found > 0) throw new Error('The database must hold no complaint yet');
@@ -77,21 +82,29 @@ try {
   ).rows;
   console.table([counted]);
   if (JSON.stringify(counted) !== JSON.stringify(PLANNED)) throw new Error('Not as planned');
-  await db.query('ANALYZE');
+  await db.query('VACUUM ANALYZE');
   console.log(`${TOTAL} complaints made in ${Math.round((performance.now() - started) / 1000)} s`);
 
-  const waiting = await pages('all waiting');
+  const waiting = await judgedPages();
   await explain('all waiting');
-  const isSlow = Object.values(waiting).some((it) => it['p95 ms'] >= LIMIT_MS || it.errors > 0);
-  process.exitCode = isSlow ? 1 : 0;
+  const names = waiting.map(({ name }) => name);
+  const reasons = [...judgeCount('waiting list', counted.all), ...judgeReads(names, waiting)];
+  for (const reason of reasons) console.error(reason);
+  if (process.env.RESULT_FILE) {
+    const result = { complaints: counted.all, figures: waiting };
+    await writeFile(process.env.RESULT_FILE, JSON.stringify(result));
+  }
+  process.exitCode = reasons.length > 0 ? 1 : 0;
 
-  // From here on measured and written down, not judged (test plan 4.3).
-  await decideAlmostAll();
-  await pages('99% decided');
-  await explain('99% decided');
-  await besideDecisions();
-  await cityIsPublic();
-  await manyRounds();
+  if (process.env.JUDGED_ONLY !== '1') {
+    // From here on measured and written down, not judged (test plan 4.3 of stage1-moderation).
+    await decideAlmostAll();
+    await pages('99% decided');
+    await explain('99% decided');
+    await besideDecisions();
+    await cityIsPublic();
+    await manyRounds();
+  }
 } finally {
   await db.end();
 }
@@ -105,7 +118,7 @@ async function nextNumbers(count) {
 }
 
 /** Proves that both pages hold what they should before they are measured. */
-async function pages(name) {
+async function tenthPage(isAllWaiting) {
   let path = PATH;
   let page = await read(path);
   const marks = new Set();
@@ -116,7 +129,25 @@ async function pages(name) {
     page = await read(path);
   }
   if (first !== 50 || page.items.length !== 50) throw new Error('A page is not full');
-  if (name === 'all waiting' && marks.size !== 2) throw new Error('No file is processing');
+  if (isAllWaiting && marks.size !== 2) throw new Error('No file is processing');
+  return path;
+}
+
+/** Every answer has to be a full page. */
+async function judgedPages() {
+  const all = { 'page 1': PATH, 'page 10': await tenthPage(true) };
+  const figures = [];
+  for (const [page, path] of Object.entries(all)) {
+    const headers = { cookie, ...portal };
+    const send = () =>
+      timed(`${gateway}/api/v1${path}`, { headers }, ({ items }) => items.length === 50);
+    figures.push({ name: `GET /staff/moderation, ${page}`, ...(await alone(send)) });
+  }
+  return figures;
+}
+
+async function pages(name) {
+  const path = await tenthPage(false);
   const result = {
     'page 1': await measure(REQUESTS, 200, () => asAdmin('GET', PATH)),
     'page 10': await measure(REQUESTS, 200, () => asAdmin('GET', path)),

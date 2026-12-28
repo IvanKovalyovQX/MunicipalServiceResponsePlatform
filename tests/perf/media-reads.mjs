@@ -2,33 +2,28 @@
 // 100 requests each, 10 at a time, with 1,000 records. It adds its records to the media database
 // and deletes exactly those at the end. Needs a running stack and five signed-in residents without
 // files (the first one owns the 30 unattached files):
-// RESIDENT_COOKIES='["<cookie header>", …]' MEDIA_COMPLAINT_TOKEN=… CITY_ID=<published city> \
-//   node tests/perf/media-reads.mjs [gateway] [media-service] [database]
-import { execFileSync } from 'node:child_process';
+// GATEWAY_URL=… MEDIA_SERVICE_URL=… MEDIA_DATABASE_URL=… WEB_ORIGIN=… MEDIA_COMPLAINT_TOKEN=… \
+//   CITY_ID=<published city> RESIDENT_COOKIES='["<cookie header>", …]' \
+//   pnpm --filter perf-tests exec tsx media-reads.mjs
+// All three addresses have to be those of a disposable system: the shared one is refused.
 import { randomUUID } from 'node:crypto';
+import { connectOwn } from './complaint-data.mjs';
+import { ownAddresses } from './own-address.mjs';
 
-const [gateway = 'http://localhost:3000', media = 'http://localhost:3006', database = 'media'] =
-  process.argv.slice(2);
-const ORIGIN = process.env.WEB_ORIGIN ?? 'http://localhost:5173';
+const { GATEWAY_URL: gateway, MEDIA_SERVICE_URL: media } = ownAddresses(
+  ...['GATEWAY_URL', 'MEDIA_SERVICE_URL', 'MEDIA_DATABASE_URL'],
+);
+const { WEB_ORIGIN: ORIGIN } = process.env;
 const { MEDIA_COMPLAINT_TOKEN: token, CITY_ID: cityId, RESIDENT_COOKIES } = process.env;
 const cookies = JSON.parse(RESIDENT_COOKIES ?? '[]');
-if (!token || !cityId || cookies.length < 5) throw new Error('Set the variables named above');
-if (!/^\w+$/.test(database) || !/^[\da-f-]{36}$/.test(cityId)) throw new Error('Bad argument');
+if (!ORIGIN || !token || !cityId || cookies.length < 5)
+  throw new Error('Set the variables named above');
+if (!/^[\da-f-]{36}$/.test(cityId)) throw new Error('Bad argument');
 const LIMIT_MS = 500;
 const REQUESTS = 100;
 const PARALLEL = 10;
 
-/** @param {string} sql */
-const psql = (sql) =>
-  execFileSync(
-    'docker',
-    [
-      ...['compose', '--env-file', '.env', '-f', 'infra/compose/docker-compose.yml'],
-      ...['exec', '-T', 'postgres', 'sh', '-c'],
-      `psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d ${database} -At`,
-    ],
-    { cwd: new URL('../../', import.meta.url), input: sql, encoding: 'utf8' },
-  ).trim();
+const db = await connectOwn('MEDIA_DATABASE_URL');
 
 /** One request as the application sends it. */
 async function call(cookie, method, path, body) {
@@ -49,8 +44,10 @@ async function internal(path, body) {
 }
 
 const owner = (await call(cookies[0], 'GET', '/me')).body.id;
-const used = psql(`SELECT count(*) FROM media WHERE owner_id = '${owner}'`);
-if (used !== '0') throw new Error('The first resident already has files');
+const [{ used }] = (
+  await db.query('SELECT count(*)::int AS used FROM media WHERE owner_id = $1', [owner])
+).rows;
+if (used !== 0) throw new Error('The first resident already has files');
 const complaintId = randomUUID();
 const ids = Array.from({ length: 1000 }, () => randomUUID());
 const unattached = ids.slice(0, 30);
@@ -80,7 +77,7 @@ const created = [...ids];
 let failed = false;
 const report = {};
 try {
-  psql(`INSERT INTO media (id, owner_type, owner_id, city_id, kind, status, size, limit_bytes,
+  await db.query(`INSERT INTO media (id, owner_type, owner_id, city_id, kind, status, size, limit_bytes,
     file_key, preview_key, created_at, upload_expires_at, completed_at, finished_at,
     complaint_id, purpose, expires_at) VALUES ${records.join(',')};`);
   for (const [name, request] of Object.entries(groups)) {
@@ -102,7 +99,8 @@ try {
     failed ||= p95 >= LIMIT_MS || errors > 0;
   }
 } finally {
-  psql(`DELETE FROM media WHERE id IN ('${created.join("','")}');`);
+  await db.query('DELETE FROM media WHERE id = ANY($1)', [created]);
+  await db.end();
 }
 console.table(report);
 process.exitCode = failed ? 1 : 0;

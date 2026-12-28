@@ -46,6 +46,16 @@
       "dependsOn": ["^test:unit"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/infra/compose/**"]
     },
+    "perf-tests#test:unit": {
+      "dependsOn": ["^test:unit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/contracts/openapi/**",
+        "$TURBO_ROOT$/infra/compose/**",
+        "$TURBO_ROOT$/apps/citizen-web/vite.config.ts",
+        "$TURBO_ROOT$/tools/backup/test/support/**"
+      ]
+    },
     "test:integration": {
       "cache": false
     },

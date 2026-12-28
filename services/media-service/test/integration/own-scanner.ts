@@ -22,28 +22,42 @@ async function freePort(): Promise<number> {
 
 /** A small scanner of one test file, which it may stop. It knows only the test signature. */
 export class OwnScanner {
-  private readonly name = `msrp-test-clamav-${randomBytes(6).toString('hex')}`;
   private folder = '';
   port = 0;
 
-  static async start(settings: readonly string[] = []): Promise<OwnScanner> {
-    const scanner = new OwnScanner();
+  private constructor(private readonly name: string) {}
+
+  /** With a name of the caller, others can remove it when this process is stopped. */
+  static async start(
+    settings: readonly string[] = [],
+    name = `msrp-test-clamav-${randomBytes(6).toString('hex')}`,
+  ): Promise<OwnScanner> {
+    const scanner = new OwnScanner(name);
     scanner.folder = await mkdtemp(join(tmpdir(), 'msrp-clamav-'));
     scanner.port = await freePort();
     const lines = ['Foreground yes', 'LogTime yes', 'TCPSocket 3310', 'TCPAddr 0.0.0.0'];
     await writeFile(join(scanner.folder, 'clamd.conf'), [...lines, ...settings, ''].join('\n'));
     const signature = Buffer.from(['MSRP-TEST-', 'SIGNATURE-7f3a'].join('')).toString('hex');
     await writeFile(join(scanner.folder, 'test.ndb'), `Test.Own:0:*:${signature}\n`);
+    try {
+      await scanner.run();
+    } catch (error) {
+      await scanner.remove();
+      throw error;
+    }
+    return scanner;
+  }
+
+  private async run(): Promise<void> {
     await docker(
-      ...['run', '-d', '--name', scanner.name, '-p', `127.0.0.1:${scanner.port}:3310`],
-      ...['-v', `${scanner.folder}:/own:ro`, '--entrypoint', 'sh', IMAGE],
+      ...['run', '-d', '--name', this.name, '-p', `127.0.0.1:${this.port}:3310`],
+      ...['-v', `${this.folder}:/own:ro`, '--entrypoint', 'sh', IMAGE],
       '-c',
       'mkdir -p /tmp/db && cp /own/test.ndb /tmp/db/ && ' +
         'cp /own/clamd.conf /tmp/clamd.conf && echo "DatabaseDirectory /tmp/db" >> /tmp/clamd.conf ' +
         '&& exec clamd --config-file=/tmp/clamd.conf',
     );
-    await scanner.waitUntilReady();
-    return scanner;
+    await this.waitUntilReady();
   }
 
   stop = () => docker('stop', '-t', '1', this.name);

@@ -54,15 +54,27 @@ export class SystemWorld {
   }
 
   /** A kept one is for people: `test:stack down` removes it. */
-  static async create({ id = randomBytes(4).toString('hex'), isKept = false } = {}) {
+  static async create({
+    id = randomBytes(4).toString('hex'),
+    isKept = false,
+    /** Settings of the database server, as after `postgres -c`. */
+    database = [],
+    /** A name by which `downSystem` finds the scanner too. */
+    isScannerNamed = false,
+  }: {
+    id?: string;
+    isKept?: boolean;
+    database?: readonly string[];
+    isScannerNamed?: boolean;
+  } = {}) {
     const folder = await realpath(await mkdtemp(join(tmpdir(), 'bktest-')));
     const started = await Promise.allSettled([
-      startPostgres(`${PREFIX}${id}-pg`, [], { isKept }),
+      startPostgres(`${PREFIX}${id}-pg`, database, { isKept }),
       startMinio(`${PREFIX}${id}-s3`, { isKept }),
       startBroker(`${PREFIX}${id}-mq`),
       startRedis(`${PREFIX}${id}-redis`),
       startMail(`${PREFIX}${id}-mail`),
-      OwnScanner.start(),
+      OwnScanner.start([], ...(isScannerNamed ? [`${PREFIX}${id}-clamav`] : [])),
     ] as const);
     const failed = started.find((it) => it.status === 'rejected');
     if (failed) {

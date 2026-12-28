@@ -1,0 +1,25 @@
+{
+  "name": "perf-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test:unit": "vitest run speed --exclude '**/*.browser.spec.ts'",
+    "test:browser": "vitest run speed/map.browser.spec.ts --testTimeout=60000"
+  },
+  "dependencies": {
+    "@playwright/test": "^1.66.1",
+    "backup": "workspace:*",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.16",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@msrp/config": "workspace:*",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

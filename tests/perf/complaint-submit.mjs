@@ -1,6 +1,7 @@
 // stage1-complaints AC-NFR-04, CMP-09: 100 submissions with 6 ready files each, 10 at a time, by
-// 100 residents. Run it after complaint-reads.mjs, which leaves its data. Needs the same variables,
-// with 100 signed-in residents without files in RESIDENT_COOKIES:
+// 100 residents. Needs a running system of its own, GATEWAY_URL, WEB_ORIGIN, PORTAL_ORIGIN, OBJECT_ID,
+// COMPLAINT_DATABASE_URL and MEDIA_DATABASE_URL (names ending in _api or _test), and 100 signed-in
+// residents without files in RESIDENT_COOKIES:
 //   pnpm --filter api-tests exec tsx ../perf/complaint-submit.mjs
 import { randomUUID } from 'node:crypto';
 import { call, connect, env, measure, readyFiles } from './complaint-data.mjs';

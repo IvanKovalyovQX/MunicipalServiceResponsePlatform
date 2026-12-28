@@ -35,6 +35,7 @@
     "test:integration:backup": "turbo run test:integration --filter=backup",
     "test:system:backup": "turbo run test:system --filter=backup",
     "test:api": "pnpm --filter api-tests test:api",
+    "test:speed": "node tests/perf/bin.mjs",
     "test:e2e": "pnpm --filter e2e-tests test:e2e",
     "storybook": "pnpm --filter @msrp/ui storybook",
     "test:storybook": "pnpm --filter @msrp/ui test:storybook"

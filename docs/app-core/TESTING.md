@@ -156,6 +156,8 @@ In snapshots, the map is replaced with a static background; otherwise the tests 
 | Nightly | Full run, OSM import, dependency check | No, creates a task |
 | Before release | `can-i-deploy`, load test for NFR-04, manual accessibility check | Yes |
 
+The person who prepares a release runs `pnpm test:speed` by hand before each release, for NFR-04 (all reads) and NFR-05 (district maps), and records the result in [SPEED.md](SPEED.md). Only `SPEED: PASSED` counts: a run of one part does not. CI does not run it, because its result depends on the computer.
+
 A flaky test is quarantined with a task and an owner, and must be fixed within 5 working days. One automatic retry is allowed in CI, and every retry appears in the report.
 
 ## 8. Traceability

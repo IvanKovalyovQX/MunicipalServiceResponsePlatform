@@ -59,11 +59,6 @@ Cities are described in `tools/osm-import/cities/`. A repeated import keeps obje
 
 API and browser tests start their own copy of the services with separate databases. Run them one after the other, and stop `pnpm dev` first: each application can have only one development server.
 
-Speed of the map, with the gateway and the Kyiv map running:
-
-```bash
-node tests/perf/map-reads.mjs                                       # NFR-04
-pnpm --filter citizen-web build && node tests/perf/map-open.mjs     # NFR-05
-```
+Speed (NFR-04, NFR-05), before each release: `pnpm test:speed`. It builds its own system with 100,000 complaints and the Kyiv map, measures it and removes it. What it needs and the latest result: [docs/app-core/SPEED.md](docs/app-core/SPEED.md).
 
 Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL.

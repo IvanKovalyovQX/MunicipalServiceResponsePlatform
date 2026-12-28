@@ -3,7 +3,7 @@ import { defineConfig, loadEnv } from 'vite';
 
 const envDir = '../..';
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, command }) => ({
   envDir,
   plugins: [react()],
   worker: { format: 'es' },
@@ -18,6 +18,9 @@ export default defineConfig(({ mode }) => ({
   server: {
     port: 5173,
     strictPort: true,
-    proxy: { '/api': loadEnv(mode, envDir, 'VITE_').VITE_API_PROXY_TARGET ?? '' },
+    // Only the development server needs it, so a build can do without the .env file.
+    ...(command === 'serve' && {
+      proxy: { '/api': loadEnv(mode, envDir, 'VITE_').VITE_API_PROXY_TARGET ?? '' },
+    }),
   },
 }));
