@@ -3,6 +3,8 @@
   max-width: 16rem;
   background: #fff;
   fill: #000;
+  /* A camera needs it dark on light, whatever colours the system has. */
+  forced-color-adjust: none;
 }
 .codes {
   display: grid;
@@ -14,7 +16,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  font-size: 1.125rem;
+  font-size: var(--text-subheading);
 }
 .cards {
   display: grid;
@@ -34,5 +36,5 @@
 }
 .card h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-subheading);
 }

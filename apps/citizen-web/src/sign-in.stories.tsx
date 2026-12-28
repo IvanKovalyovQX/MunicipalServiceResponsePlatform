@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { SignInScreen } from './sign-in-screen.tsx';
 import { failsWith, inRouter, texts } from './story-kit.tsx';
@@ -9,6 +10,7 @@ const meta: Meta<typeof SignInScreen> = {
   title: 'Citizen/Sign in',
   component: SignInScreen,
   decorators: [inRouter],
+  parameters: { card: true, header: true },
   args: { returnTo: '/cities/a/districts/b', googleEnabled: true, onSubmit },
 };
 export default meta;
@@ -39,6 +41,48 @@ export const WithGoogle: Story = {
   },
 };
 
+/** What can be used or tells the ways apart, from the top of the page. */
+const inOrder = (page: HTMLElement) =>
+  [...page.querySelectorAll('main :is(a, button, input, p)')].map((element) =>
+    element instanceof HTMLInputElement ? element.name : element.textContent,
+  );
+
+/** stage1-look-base AC-06: Google first, then by email, Diia last of the ways. */
+export const OrderOfTheWays: Story = {
+  play: async ({ canvasElement, globals }) => {
+    const t = texts(globals);
+    await expect(inOrder(canvasElement)).toEqual([
+      ...[t('auth.google'), t('auth.orByEmail'), 'email', 'password', t('auth.signIn')],
+      ...[t('auth.diia'), t('auth.noAccount'), t('auth.forgot')],
+    ]);
+    const status = within(canvasElement).getByRole('status');
+    await expect(status.previousElementSibling).toHaveTextContent(t('auth.diia'));
+  },
+};
+
+/** stage1-look-base AC-06: whether Google is there is known only after the page has opened. */
+export const GoogleArrivesLate: Story = {
+  render: function Render(args) {
+    const [googleEnabled, setEnabled] = useState(false);
+    return (
+      <div onKeyUp={({ key }) => key === '@' && setEnabled(true)}>
+        <SignInScreen {...args} googleEnabled={googleEnabled} />
+      </div>
+    );
+  },
+  play: async ({ canvasElement, globals }) => {
+    const t = texts(globals);
+    const canvas = within(canvasElement);
+    const email = canvas.getByLabelText(t('field.email'));
+    await expect(canvas.queryByRole('link', { name: t('auth.google') })).toBeNull();
+    await userEvent.type(email, 'olena@example.test');
+    await expect(canvas.getByRole('link', { name: t('auth.google') })).toBeVisible();
+    await expect(email).toBeInTheDocument();
+    await expect(email).toHaveFocus();
+    await expect(email).toHaveValue('olena@example.test');
+  },
+};
+
 /** AC-22: the provider is not configured. */
 export const WithoutGoogle: Story = {
   args: { googleEnabled: false },
@@ -47,6 +91,11 @@ export const WithoutGoogle: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('link', { name: t('auth.google') })).not.toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: t('auth.diia') })).toBeVisible();
+    // stage1-look-base AC-06: nothing to divide, and the page starts with the email.
+    await expect(inOrder(canvasElement)).toEqual([
+      ...['email', 'password', t('auth.signIn')],
+      ...[t('auth.diia'), t('auth.noAccount'), t('auth.forgot')],
+    ]);
   },
 };
 

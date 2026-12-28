@@ -1,5 +1,6 @@
 import { useId, type ReactNode, type Ref } from 'react';
 import styles from './form.module.css';
+import { Icon } from './icon.tsx';
 
 interface FieldProps {
   readonly label: string;
@@ -115,25 +116,28 @@ export function SelectField(props: SelectFieldProps) {
   return (
     <div className={styles.field}>
       <label htmlFor={id}>{label}</label>
-      <select
-        {...control}
-        className={styles.input}
-        name={name}
-        value={value}
-        required={placeholder !== undefined}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {placeholder !== undefined && (
-          <option value="" disabled>
-            {placeholder}
-          </option>
-        )}
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      <div className={styles.select}>
+        <select
+          {...control}
+          className={styles.input}
+          name={name}
+          value={value}
+          required={placeholder !== undefined}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          {placeholder !== undefined && (
+            <option value="" disabled>
+              {placeholder}
+            </option>
+          )}
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <Icon name="chevron" />
+      </div>
       <Notes id={id} hint={hint} error={error} />
     </div>
   );

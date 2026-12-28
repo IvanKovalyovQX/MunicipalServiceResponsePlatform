@@ -23,7 +23,7 @@ const PORTAL = 'http://localhost:5174/';
 const meta: Meta = {
   title: 'Admin/Sign-in',
   decorators: [inPanel],
-  parameters: { help: 'none' },
+  parameters: { help: 'none', card: true },
   afterEach: expectHelp,
 };
 export default meta;
@@ -125,6 +125,7 @@ export const SetupNeeded: Story = {
 };
 const onSignOut = fn(() => Promise.resolve());
 export const NoAccess: Story = {
+  parameters: { card: false },
   render: () => <NoAccessScreen person={{ ...person, onSignOut }} portalUrl={PORTAL} />,
   play: async ({ canvasElement, globals }) => {
     const t = texts(globals);
@@ -137,6 +138,7 @@ export const NoAccess: Story = {
   },
 };
 export const SignOutFailed: Story = {
+  parameters: { card: false },
   render: () => (
     <NoAccessScreen
       person={{ ...person, onSignOut: failsWith(502, 'UPSTREAM_UNAVAILABLE') }}
@@ -155,6 +157,7 @@ export const SignOutFailed: Story = {
 
 const onStay = fn(() => Promise.resolve());
 export const IdleWarning: Story = {
+  parameters: { card: false },
   render: () => (
     <SessionWarningDialog kind="idle" minutes={5} onStay={onStay} onDismiss={() => undefined} />
   ),
@@ -170,6 +173,7 @@ export const IdleWarning: Story = {
   },
 };
 export const FinalWarning: Story = {
+  parameters: { card: false },
   render: () => (
     <SessionWarningDialog
       kind="final"

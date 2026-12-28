@@ -1,13 +1,19 @@
 import type { ComplaintObject, ComplaintStatus, FailedFiles } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
+import { Badge, type BadgeProps } from '../badge.tsx';
 import styles from './complaints.module.css';
 import { formatDay } from './dates.ts';
 
+const LOOKS = {
+  OPEN: { tone: 'waiting', icon: 'clock' },
+  IN_PROGRESS: { tone: 'progress', icon: 'tool' },
+  CLOSED: { tone: 'resolved', icon: 'check' },
+  REJECTED: { tone: 'rejected', icon: 'cross' },
+} as const satisfies Record<ComplaintStatus, Omit<BadgeProps, 'children'>>;
+
 export const StatusBadge = ({ status }: { status: ComplaintStatus }) => {
   const { t } = useTranslation();
-  return (
-    <span className={`${styles.status} ${styles[status]}`}>{t(`complaint.status.${status}`)}</span>
-  );
+  return <Badge {...LOOKS[status]}>{t(`complaint.status.${status}`)}</Badge>;
 };
 
 export interface Dated {

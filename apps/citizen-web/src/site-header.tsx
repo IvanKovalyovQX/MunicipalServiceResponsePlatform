@@ -1,5 +1,5 @@
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { AppHeader, HeaderLinks, LanguageSwitch, PageLayout } from '@msrp/ui';
+import { AppHeader, AppName, HeaderLinks, Icon, LanguageSwitch, PageLayout } from '@msrp/ui';
 import type { ComponentProps } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { returnPathFrom, withReturnPath } from './return-path.ts';
@@ -10,15 +10,30 @@ export function SiteHeader() {
   const { me, saveLocale } = useSession();
   const signIn = withReturnPath('/sign-in', returnPathFrom(useLocation()));
   return (
-    <AppHeader name={<Link to="/">{t('app.name')}</Link>}>
+    <AppHeader
+      name={
+        <Link to="/">
+          <AppName>{t('app.name')}</AppName>
+        </Link>
+      }
+    >
       <HeaderLinks>
         {me ? (
           <>
-            <NavLink to="/my-complaints">{t('complaint.mine')}</NavLink>
-            <NavLink to="/account">{t('auth.account')}</NavLink>
+            <NavLink to="/my-complaints">
+              <Icon name="list" />
+              {t('complaint.mine')}
+            </NavLink>
+            <NavLink to="/account">
+              <Icon name="person" />
+              {t('auth.account')}
+            </NavLink>
           </>
         ) : (
-          <NavLink to={signIn}>{t('auth.signIn')}</NavLink>
+          <NavLink to={signIn}>
+            <Icon name="person" />
+            {t('auth.signIn')}
+          </NavLink>
         )}
       </HeaderLinks>
       <LanguageSwitch

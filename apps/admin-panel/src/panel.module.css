@@ -17,7 +17,7 @@
 }
 .card h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-subheading);
 }
 .names {
   display: grid;
@@ -40,7 +40,7 @@
   padding: 0 0.5rem;
   border: 1px solid var(--ink-soft);
   border-radius: var(--radius);
-  font-size: 0.9375rem;
+  font-size: var(--text-note);
 }
 .missing {
   border-color: var(--danger);
@@ -72,7 +72,7 @@
 }
 .route h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-body);
 }
 
 /* The form is longer than a phone. Its general message stands above it and stays in the window. */

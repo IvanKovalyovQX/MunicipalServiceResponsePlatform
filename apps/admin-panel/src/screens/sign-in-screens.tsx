@@ -31,7 +31,7 @@ export interface SignInScreenProps {
 export function SignInScreen({ notice, forgotUrl, onSubmit }: SignInScreenProps) {
   const { t } = useTranslation();
   return (
-    <PanelPage title={t('auth.signInTitle')}>
+    <PanelPage card title={t('auth.signInTitle')}>
       {notice && <Alert kind="info">{t(NOTICES[notice])}</Alert>}
       <CredentialsForm submitLabel={t('auth.signIn')} onSubmit={onSubmit} />
       {forgotUrl && <a href={forgotUrl}>{t('auth.forgot')}</a>}
@@ -47,7 +47,7 @@ export function VerifyScreen({ onSubmit }: VerifyScreenProps) {
   const { t } = useTranslation();
   const [recovery, setRecovery] = useState(false);
   return (
-    <PanelPage title={t('portal.verify.title')}>
+    <PanelPage card title={t('portal.verify.title')}>
       {/* A new form for each kind of code: an error about one says nothing about the other. */}
       <VerifyForm key={String(recovery)} recovery={recovery} onSubmit={onSubmit} />
       <Button variant="secondary" onClick={() => setRecovery(!recovery)}>
@@ -101,7 +101,7 @@ function VerifyForm({ recovery, onSubmit }: VerifyScreenProps & { recovery: bool
 export function SetupNeededScreen({ portalUrl }: { portalUrl?: string }) {
   const { t } = useTranslation();
   return (
-    <PanelPage title={t('admin.setupTitle')}>
+    <PanelPage card title={t('admin.setupTitle')}>
       <p>{t('admin.setupText')}</p>
       {portalUrl && <a href={portalUrl}>{t('admin.toPortal')}</a>}
       <Link to="/sign-in">{t('portal.signIn.again')}</Link>

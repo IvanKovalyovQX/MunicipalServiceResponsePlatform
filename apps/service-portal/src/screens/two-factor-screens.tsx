@@ -24,7 +24,7 @@ export interface SetupScreenProps {
 export function SetupScreen({ setup, onSubmit }: SetupScreenProps) {
   const { t } = useTranslation();
   return (
-    <PortalPage title={t('portal.setup.title')}>
+    <PortalPage card title={t('portal.setup.title')}>
       <Loaded value={setup}>
         {({ secret, otpauthUri }) => (
           <Stack>
@@ -91,7 +91,7 @@ export function RecoveryCodesScreen({ codes, onSaved }: RecoveryCodesScreenProps
   const form = useForm(SAVED_FIELDS);
   const [saved, setSaved] = useState(false);
   return (
-    <PortalPage title={t('portal.codes.title')}>
+    <PortalPage card title={t('portal.codes.title')}>
       <p>{t('portal.codes.intro')}</p>
       <ul className={styles.codes} aria-label={t('portal.codes.list')}>
         {codes.map((code) => (
@@ -135,7 +135,7 @@ export function VerifyScreen({ onSubmit }: VerifyScreenProps) {
   const { t } = useTranslation();
   const [recovery, setRecovery] = useState(false);
   return (
-    <PortalPage title={t('portal.verify.title')}>
+    <PortalPage card title={t('portal.verify.title')}>
       {/* A new form for each kind of code: an error about one says nothing about the other. */}
       <VerifyForm key={String(recovery)} recovery={recovery} onSubmit={onSubmit} />
       <Button variant="secondary" onClick={() => setRecovery(!recovery)}>

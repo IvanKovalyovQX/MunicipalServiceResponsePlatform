@@ -113,5 +113,6 @@ export const SignOutFailed: Story = {
 };
 /** AC-63: the address was typed by hand. */
 export const NoAccess: Story = {
+  parameters: { card: false },
   render: () => <NoAccessScreen me={controller} onLanguage={nothing} />,
 };

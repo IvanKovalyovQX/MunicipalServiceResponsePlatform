@@ -1,5 +1,6 @@
 export { Alert, Announcement, NoticePlace, type AlertProps, type NoticeProps } from './alert.tsx';
-export { AppHeader, HeaderLinks, type AppHeaderProps } from './app-header.tsx';
+export { AppHeader, AppName, HeaderLinks, type AppHeaderProps } from './app-header.tsx';
+export { Badge, type BadgeProps, type BadgeTone } from './badge.tsx';
 export { Button, buttonClass, type ButtonProps, type ButtonVariant } from './button.tsx';
 export { CopyButton, type CopyTextProps } from './copy-text.tsx';
 export { Dialog, type DialogProps } from './dialog.tsx';
@@ -18,8 +19,9 @@ export {
   type TextFieldProps,
 } from './fields.tsx';
 export { FieldGroup, type FieldGroupProps } from './field-group.tsx';
+export { Icon, type IconName } from './icon.tsx';
 export { LanguageSwitch, type LanguageCode, type LanguageSwitchProps } from './language-switch.tsx';
-export { Actions, Details, Stack, type DetailsProps } from './layout.tsx';
+export { Actions, Details, Divider, Stack, type DetailsProps } from './layout.tsx';
 export { LinkList, type LinkListProps } from './link-list.tsx';
 export { MapLegend, type MapLegendProps } from './map-legend.tsx';
 export { focusHeading, revealFocus } from './reveal-focus.ts';

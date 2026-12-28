@@ -11,6 +11,11 @@ export const Actions = ({ children }: { children: ReactNode }) => (
   <div className={styles.actions}>{children}</div>
 );
 
+/** Between two ways to do the same. The text is read, the lines are not. */
+export const Divider = ({ children }: { children: ReactNode }) => (
+  <p className={styles.divider}>{children}</p>
+);
+
 export interface DetailsProps {
   readonly items: readonly { readonly term: string; readonly value: ReactNode }[];
 }

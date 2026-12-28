@@ -50,6 +50,7 @@ function open({ canvasElement, globals }: Pick<Context, 'canvasElement' | 'globa
 
 /** AC-03(a): the disabled one too, with its state as text. */
 export const List: Story = {
+  parameters: { forced: true },
   play: async (context) => {
     const { t, canvas, locale } = open(context);
     const cards = await canvas.findAllByRole('article');

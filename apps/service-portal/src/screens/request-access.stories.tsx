@@ -25,7 +25,7 @@ const meta: Meta<typeof RequestAccessScreen> = {
   title: 'Portal/Request access',
   component: RequestAccessScreen,
   decorators: [inRouter],
-  parameters: { path: '/request-access' },
+  parameters: { path: '/request-access', card: true },
   afterEach: ({ globals }) => expectHelp(globals, 'staff-access'),
   args: { cities: { status: 'ready', data: cities }, units, onCity: () => undefined, onSubmit },
 };

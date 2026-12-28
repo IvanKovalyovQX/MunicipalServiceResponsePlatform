@@ -65,7 +65,8 @@ export const SixtyEntries: Story = {
     ]) {
       await expect(within(first).getByText(text)).toBeVisible();
     }
-    await expect(first.querySelector('svg')).toBeVisible();
+    const priority = within(first).getByText(t('queue.label.priority'));
+    await expect(priority.querySelector('svg')).toBeVisible();
     // The dates of the city, where it is already the next day.
     for (const text of [
       t('complaint.submittedOn', { date: day('2026-12-21T12:00:00Z') }),

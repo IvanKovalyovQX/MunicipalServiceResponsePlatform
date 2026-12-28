@@ -56,7 +56,7 @@ export function RequestAccessScreen(props: RequestAccessScreenProps) {
 
   if (done) {
     return (
-      <PortalPage title={t('portal.access.doneTitle')} help={PUBLIC_ARTICLE} focusTitle>
+      <PortalPage card title={t('portal.access.doneTitle')} help={PUBLIC_ARTICLE} focusTitle>
         <p>{t('portal.access.done')}</p>
       </PortalPage>
     );
@@ -82,7 +82,7 @@ export function RequestAccessScreen(props: RequestAccessScreenProps) {
   };
 
   return (
-    <PortalPage title={t('portal.access.title')} help={PUBLIC_ARTICLE}>
+    <PortalPage card title={t('portal.access.title')} help={PUBLIC_ARTICLE}>
       <p>{t('portal.access.intro')}</p>
       <Loaded value={cities}>
         {(list) => (

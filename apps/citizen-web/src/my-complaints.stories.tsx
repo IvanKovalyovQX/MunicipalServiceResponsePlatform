@@ -82,6 +82,7 @@ export const ListFailed: Story = {
 };
 /** AC-70 AUTH-05: signing in leads back to this very page. */
 export const Guest: Story = {
+  parameters: { card: false },
   decorators: [withSession({ me: null })],
   render: () => <SignInFirstScreen />,
   play: async () => {

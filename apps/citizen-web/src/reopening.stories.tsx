@@ -46,7 +46,12 @@ function Page() {
   };
   return (
     <>
-      <button type="button" data-testid="session" onClick={() => setMe(me ? null : resident)}>
+      <button
+        type="button"
+        data-helper
+        data-testid="session"
+        onClick={() => setMe(me ? null : resident)}
+      >
         {'1'}
       </button>
       {me && (

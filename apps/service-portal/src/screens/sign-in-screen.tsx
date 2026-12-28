@@ -23,7 +23,7 @@ export interface SignInScreenProps {
 export function SignInScreen({ notice, hasWork, onSubmit }: SignInScreenProps) {
   const { t } = useTranslation();
   return (
-    <PortalPage title={t('auth.signInTitle')} help={PUBLIC_ARTICLE}>
+    <PortalPage card title={t('auth.signInTitle')} help={PUBLIC_ARTICLE}>
       {notice && (
         <Alert kind="info">
           {t(TEXTS[notice])}

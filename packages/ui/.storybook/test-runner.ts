@@ -1,6 +1,7 @@
 import { getStoryContext, type TestRunnerConfig } from '@storybook/test-runner';
 import { checkA11y, injectAxe } from 'axe-playwright';
 import type { Page } from 'playwright';
+import { checkLook, checkNarrow } from './look-checks.ts';
 
 const WIDTHS = [360, 1280];
 const LOCALES = ['uk', 'en'];
@@ -43,8 +44,13 @@ async function setLocale(page: Page, locale: string): Promise<void> {
     channel.emit('updateGlobals', { globals: { locale: value } });
   }, locale);
 }
-const inLocale = (page: Page, locale: string) =>
-  page.waitForFunction((value) => document.documentElement.lang === value, locale);
+async function inLocale(page: Page, locale: string): Promise<void> {
+  await page.waitForFunction((value) => document.documentElement.lang === value, locale);
+  // The title changes in an effect after that, which in Safari may still be to come.
+  await page.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done))),
+  );
+}
 
 /**
  * Plays every story in the language of the run. The run in Ukrainian then checks each story at
@@ -59,7 +65,8 @@ const config: TestRunnerConfig = {
     await setLocale(page, PLAYED);
     await injectAxe(page);
   },
-  async postVisit(page) {
+  async postVisit(page, context) {
+    const { parameters } = await getStoryContext(page, context);
     const played = await page.evaluate(() => document.documentElement.lang);
     if (played !== PLAYED) throw new Error(`Played in ${played}, not in ${PLAYED}`);
     // The checks below look at both languages, so one run of them is enough.
@@ -90,12 +97,14 @@ const config: TestRunnerConfig = {
         if (clipped.length > 0) {
           throw new Error(`Content is wider than ${clipped.join(', ')} at ${width}px (${locale})`);
         }
+        await checkLook(page, parameters, `${width}px (${locale})`);
         await checkA11y(page, '#storybook-root', {
           detailedReport: true,
           verbose: false,
           axeOptions: { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
         });
       }
+      await checkNarrow(page, parameters, locale);
     }
     // The story that is still on the page has finished changing before the next one starts.
     await setLocale(page, PLAYED);

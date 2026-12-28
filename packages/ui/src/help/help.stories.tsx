@@ -120,7 +120,12 @@ function TwoLanguages(props: Props) {
   const other = i18n.language === 'en' ? 'uk' : 'en';
   return (
     <>
-      <button type="button" aria-pressed="false" onClick={() => void i18n.changeLanguage(other)}>
+      <button
+        type="button"
+        data-helper
+        aria-pressed="false"
+        onClick={() => void i18n.changeLanguage(other)}
+      >
         {other}
       </button>
       <Help {...props} />

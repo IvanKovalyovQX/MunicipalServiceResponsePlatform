@@ -11,8 +11,58 @@
 .page > * {
   min-width: 0;
 }
+.page h1 {
+  font-size: var(--text-title);
+}
 .wide {
   max-width: 60rem;
+}
+/* A page before sign-in: one centred card. */
+.card {
+  width: calc(100% - 2rem);
+  max-width: 27.5rem;
+  margin: 1.5rem auto 3rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.card a:not([class]) {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+}
+/* Each is high enough to press, so links under each other need no space between them. */
+.card a:not([class]) + a:not([class]) {
+  margin-top: -1rem;
+}
+/* Out of the layout, but not hidden: screen readers watch it before it has a text. */
+.card > [role='status']:empty {
+  position: absolute;
+}
+@media (min-width: 768px) {
+  .page h1 {
+    font-size: var(--text-title-wide);
+  }
+  .card {
+    margin-top: 3rem;
+    padding: 2rem;
+  }
+}
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--ink-soft);
+  font-size: var(--text-note);
+}
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--line);
 }
 .page p,
 .dialog p {
@@ -42,11 +92,33 @@
   min-width: 0;
   min-height: 44px;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--ink-soft);
+  border: 1px solid var(--field);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
+}
+/* Without the own look of the browser, which gives some lists another height. */
+.select {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-width: 0;
+}
+.select select {
+  padding-right: 2.75rem;
+  appearance: none;
+  text-overflow: ellipsis;
+}
+.select svg {
+  position: absolute;
+  right: 0.75rem;
+  pointer-events: none;
+}
+/* In Safari the focus is on a part of the date, and the field itself does not count as focused. */
+.input[type='date']:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 .input[aria-invalid='true'] {
   border-color: var(--danger);
@@ -54,7 +126,7 @@
 }
 .hint {
   color: var(--ink-soft);
-  font-size: 0.9375rem;
+  font-size: var(--text-note);
 }
 .fieldError {
   color: var(--danger);
@@ -81,7 +153,7 @@
 }
 .fieldGroup h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--text-heading);
 }
 .options {
   grid-auto-rows: max-content;
@@ -99,6 +171,10 @@
   gap: 0.75rem;
   min-height: 44px;
   cursor: pointer;
+}
+.options input {
+  /* Room for the frame of the focus at the edges of the list. */
+  scroll-margin: 1rem;
 }
 .options .check {
   padding: 0.375rem 0;
@@ -119,7 +195,7 @@
 .note {
   display: block;
   color: var(--ink-soft);
-  font-size: 0.9375rem;
+  font-size: var(--text-note);
 }
 .check input {
   flex: none;
@@ -151,25 +227,26 @@
 }
 .primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
-.primary:hover {
-  background: var(--ink);
+.primary:hover:not([aria-disabled='true']) {
+  background: var(--accent-strong);
 }
 .secondary {
+  border-color: var(--field);
   background: var(--surface);
-  color: var(--accent);
+  color: var(--ink);
 }
-.secondary:hover {
+.secondary:hover:not([aria-disabled='true']) {
   background: var(--accent-soft);
 }
 .danger {
   border-color: var(--danger);
   background: var(--danger);
-  color: #fff;
+  color: var(--on-accent);
 }
-.danger:hover {
-  background: var(--ink);
+.danger:hover:not([aria-disabled='true']) {
+  background: var(--danger-strong);
 }
 .actions {
   display: flex;
@@ -204,7 +281,7 @@
   overflow-y: auto;
   overflow-wrap: anywhere;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--ink);
 }
@@ -213,11 +290,11 @@
   gap: 1rem;
 }
 .dialog::backdrop {
-  background: rgb(23 48 58 / 60%);
+  background: var(--backdrop);
 }
 .dialog h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--text-heading);
   line-height: 1.3;
 }
 .sections {
@@ -227,7 +304,7 @@
 }
 .sections h3 {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--text-subheading);
 }
 @media (min-width: 768px) {
   .beside {
@@ -251,7 +328,7 @@
 }
 .details dt {
   color: var(--ink-soft);
-  font-size: 0.9375rem;
+  font-size: var(--text-note);
 }
 .details dd {
   margin: 0;

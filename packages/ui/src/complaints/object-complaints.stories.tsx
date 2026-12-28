@@ -103,9 +103,15 @@ const tab = (name: 'history' | 'mine') =>
 
 /** stage1-complaints AC-58 HIS-02 HIS-04: resolved first, nothing private, evidence on demand. */
 export const BothGroups: Story = {
+  parameters: { forced: true },
   play: async () => {
     await expect(dialog().getByRole('link', { name: t('complaint.submit') })).toBeVisible();
     await expect(tab('history')).toHaveAttribute('aria-selected', 'true');
+    // The chosen tab is bold, and still both stand on one line, whichever is chosen.
+    for (const chosen of ['mine', 'history'] as const) {
+      await userEvent.click(tab(chosen));
+      await expect(tab('mine').offsetTop).toBe(tab('history').offsetTop);
+    }
     const lists = dialog()
       .getAllByRole('list')
       .map((list) => list.getAttribute('aria-label'));
@@ -261,7 +267,7 @@ export const RenewedVideo: Story = {
     const file = { url: `data:video/mp4,${number}`, expiresAt: '2026-12-25T12:00:00Z' };
     return (
       <main>
-        <button type="button" onClick={() => setNumber(number + 1)}>
+        <button type="button" data-helper onClick={() => setNumber(number + 1)}>
           {number}
         </button>
         <MediaGallery label={String(number)} files={[{ kind: 'VIDEO', file }]} />

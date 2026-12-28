@@ -21,7 +21,7 @@ export interface RegisterScreenProps {
 export function RegisterScreen({ returnTo, onSubmit }: RegisterScreenProps) {
   const { t } = useTranslation();
   return (
-    <SitePage title={t('register.title')}>
+    <SitePage card title={t('register.title')}>
       <CredentialsForm newPassword submitLabel={t('register.submit')} onSubmit={onSubmit} />
       <p>
         <Link to={withReturnPath('/sign-in', returnTo)}>{t('auth.haveAccount')}</Link>
@@ -54,7 +54,7 @@ export function CheckEmailScreen({ returnTo, email, onResend }: CheckEmailScreen
     }
   };
   return (
-    <SitePage title={t('confirm.checkTitle')}>
+    <SitePage card title={t('confirm.checkTitle')}>
       {result === 'sent' && <Alert kind="success">{t('confirm.sentAgain')}</Alert>}
       {typeof result === 'object' && <Alert kind="error">{problemText(t, result.error)}</Alert>}
       {email ? (
@@ -100,7 +100,7 @@ export function ConfirmEmailScreen({ token, onSubmit }: ConfirmEmailScreenProps)
 
   if (returnTo !== undefined) {
     return (
-      <SitePage title={t('confirm.doneTitle')} focusTitle>
+      <SitePage card title={t('confirm.doneTitle')} focusTitle>
         <p>{t('confirm.done')}</p>
         <Link className={buttonClass()} to={withReturnPath('/sign-in', returnTo)}>
           {t('auth.signIn')}
@@ -110,7 +110,7 @@ export function ConfirmEmailScreen({ token, onSubmit }: ConfirmEmailScreenProps)
   }
   if (!token) {
     return (
-      <SitePage title={t('confirm.title')}>
+      <SitePage card title={t('confirm.title')}>
         <Alert kind="info">{t('link.missing')}</Alert>
         <p>{newLink}</p>
       </SitePage>
@@ -118,14 +118,14 @@ export function ConfirmEmailScreen({ token, onSubmit }: ConfirmEmailScreenProps)
   }
   if (refused === token) {
     return (
-      <SitePage title={t('link.invalidTitle')} focusTitle>
+      <SitePage card title={t('link.invalidTitle')} focusTitle>
         <p>{t('link.invalid')}</p>
         <p>{newLink}</p>
       </SitePage>
     );
   }
   return (
-    <SitePage title={t('confirm.title')}>
+    <SitePage card title={t('confirm.title')}>
       <p>{t('confirm.intro')}</p>
       <PasswordForm
         submitLabel={t('confirm.submit')}

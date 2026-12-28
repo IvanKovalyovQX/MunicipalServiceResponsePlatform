@@ -3,7 +3,11 @@ import { expect, fn, userEvent, within, waitFor } from 'storybook/test';
 import { CheckEmailScreen, ConfirmEmailScreen, RegisterScreen } from './register-screens.tsx';
 import { failsWith, inRouter, texts } from './story-kit.tsx';
 
-const meta: Meta = { title: 'Citizen/Registration', decorators: [inRouter] };
+const meta: Meta = {
+  title: 'Citizen/Registration',
+  decorators: [inRouter],
+  parameters: { card: true },
+};
 export default meta;
 type Story = StoryObj;
 type Play = NonNullable<Story['play']>;
@@ -24,6 +28,15 @@ export const Register: Story = {
   play: async ({ canvasElement, globals }) => {
     const password = within(canvasElement).getByLabelText(texts(globals)('field.password'));
     await expect(password).toHaveAttribute('autocomplete', 'new-password');
+  },
+};
+
+export const Registering: Story = {
+  render: () => <RegisterScreen returnTo="/" onSubmit={() => new Promise(() => undefined)} />,
+  play: async (context) => {
+    await register('Quiet-Meadow-2026')(context);
+    const form = within(context.canvasElement.querySelector('form')!);
+    await expect(form.getByRole('button')).toHaveAttribute('aria-disabled', 'true');
   },
 };
 

@@ -91,7 +91,14 @@ export const Everything: Story = {
   }),
   play: async () => {
     await heading();
-    await expect(page().getByText(t('queue.label.priority'))).toBeVisible();
+    // stage1-look-base AC-03: a flag and a word, without the pill of a status.
+    const priority = page().getByText(t('queue.label.priority'));
+    await expect(priority).toBeVisible();
+    await expect(priority.querySelector('svg')).toBeVisible();
+    await expect(getComputedStyle(priority)).toMatchObject({
+      backgroundColor: 'rgba(0, 0, 0, 0)',
+      borderTopWidth: '0px',
+    });
     const state = document.querySelector<HTMLElement>('[data-state]');
     for (const text of [
       t('complaint.status.CLOSED'),

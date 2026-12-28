@@ -1,6 +1,15 @@
 import type { Locale } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Alert, AppHeader, Button, HeaderLinks, LanguageSwitch, PageLayout, Stack } from '@msrp/ui';
+import {
+  Alert,
+  AppHeader,
+  AppName,
+  Button,
+  HeaderLinks,
+  LanguageSwitch,
+  PageLayout,
+  Stack,
+} from '@msrp/ui';
 import { problemText } from '@msrp/ui/app';
 import { helpArticle, type HelpSlug } from '@msrp/ui/help';
 import { useState, type ReactNode } from 'react';
@@ -15,6 +24,8 @@ export interface PersonActions {
 
 export interface PanelPageProps {
   readonly title: string;
+  /** For a page before sign-in. */
+  readonly card?: boolean;
   /** Absent before sign-in. */
   readonly person?: PersonActions;
   /** Whether this person may read the help: every signed-in person but those without access. */
@@ -24,7 +35,8 @@ export interface PanelPageProps {
   readonly children: ReactNode;
 }
 
-export function PanelPage({ title, person, hasHelp = !!person, help, children }: PanelPageProps) {
+export function PanelPage(props: PanelPageProps) {
+  const { title, card, person, hasHelp = !!person, help, children } = props;
   const { t, i18n } = useTranslation();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>();
@@ -39,7 +51,13 @@ export function PanelPage({ title, person, hasHelp = !!person, help, children }:
     }
   };
   const header = (
-    <AppHeader name={<Link to="/">{t('admin.name')}</Link>}>
+    <AppHeader
+      name={
+        <Link to="/">
+          <AppName>{t('admin.name')}</AppName>
+        </Link>
+      }
+    >
       {hasHelp && (
         <HeaderLinks>
           <NavLink to="/help" end>
@@ -63,7 +81,7 @@ export function PanelPage({ title, person, hasHelp = !!person, help, children }:
     </AppHeader>
   );
   return (
-    <PageLayout title={title} header={header} appName={t('admin.name')} wide={!!person}>
+    <PageLayout title={title} header={header} appName={t('admin.name')} wide={!!person} card={card}>
       <Stack>
         {help && (
           // A new tab: what is typed on this page stays.

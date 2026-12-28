@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Icon } from './icon.tsx';
 import styles from './ui.module.css';
 
 export interface AppHeaderProps {
@@ -15,6 +16,16 @@ export function AppHeader({ name, children }: AppHeaderProps) {
     </header>
   );
 }
+
+/** The name with the mark, for the link to the first page. */
+export const AppName = ({ children }: { children: ReactNode }) => (
+  <>
+    <span className={styles.mark}>
+      <Icon name="pin" />
+    </span>
+    {children}
+  </>
+);
 
 /** Links in the header: a navigation landmark when it has a label. */
 export function HeaderLinks({ label, children }: { label?: string; children: ReactNode }) {

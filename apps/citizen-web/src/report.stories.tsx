@@ -100,7 +100,7 @@ function Place({ fake }: { fake: ReportPort }) {
   });
   return (
     <SitePage title={t('city.heading')}>
-      <input ref={searchField} type="search" aria-label={t('search.label')} />
+      <input data-helper ref={searchField} type="search" aria-label={t('search.label')} />
       {query.get('view') === 'report' && canReport(object) && (
         <ReportDialog
           place={{ ...place, isReport: true }}
@@ -126,6 +126,7 @@ function SignInStub({ onSignIn }: { onSignIn: () => void }) {
   return (
     <SitePage title={t('auth.signIn')}>
       <button
+        data-helper
         type="button"
         onClick={() => {
           onSignIn();

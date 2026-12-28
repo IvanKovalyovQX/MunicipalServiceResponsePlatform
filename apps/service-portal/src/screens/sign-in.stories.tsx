@@ -11,7 +11,7 @@ import { RecoveryCodesScreen, SetupScreen, VerifyScreen } from './two-factor-scr
 const meta: Meta = {
   title: 'Portal/Sign in',
   decorators: [inRouter],
-  parameters: { path: '/sign-in' },
+  parameters: { path: '/sign-in', card: true },
   // The pages after the password and those for a new password have no such link.
   afterEach: ({ globals, canvasElement }) =>
     expectHelp(
@@ -48,6 +48,18 @@ export const WrongPassword: Story = {
   },
 };
 
+export const SigningIn: Story = {
+  render: () => <SignInScreen onSubmit={() => new Promise(() => undefined)} />,
+  play: async ({ canvasElement, globals }) => {
+    const t = texts(globals);
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByLabelText(t('field.email')), 'ex-a@example.test');
+    await userEvent.type(canvas.getByLabelText(t('field.password')), 'waiting{Enter}');
+    const form = within(canvasElement.querySelector('form')!);
+    await expect(form.getByRole('button')).toHaveAttribute('aria-disabled', 'true');
+  },
+};
+
 const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 const setup = {
   status: 'ready',
@@ -59,6 +71,7 @@ const setup = {
 
 /** AC-44: QR code and the same key as text. */
 export const Setup: Story = {
+  parameters: { forced: true },
   render: () => <SetupScreen setup={setup} onSubmit={onCode} />,
   play: async ({ canvasElement, globals }) => {
     const t = texts(globals);

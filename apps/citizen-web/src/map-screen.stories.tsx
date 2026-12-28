@@ -48,6 +48,7 @@ const districts = [
 const placeholder = <div style={{ height: '100%', background: '#d5e0dc' }} />;
 
 export const CityDistricts: Story = {
+  parameters: { header: true },
   render: () => (
     <MapScreen map={placeholder}>
       <CityPanel city={city} />

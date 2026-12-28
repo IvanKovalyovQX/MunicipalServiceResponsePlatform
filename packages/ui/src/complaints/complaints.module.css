@@ -42,17 +42,7 @@
 }
 .note {
   color: var(--ink-soft);
-  font-size: 0.9375rem;
-}
-.status {
-  justify-self: start;
-  padding: 0 0.5rem;
-  border: 1px solid var(--ink-soft);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 0.9375rem;
-  font-weight: 600;
+  font-size: var(--text-note);
 }
 /* In words, so that it does not depend on the colour. */
 .mark {
@@ -60,7 +50,7 @@
   padding: 0 0.5rem;
   border-left: 3px solid var(--ink-soft);
   color: var(--ink);
-  font-size: 0.9375rem;
+  font-size: var(--text-note);
   font-weight: 600;
 }
 .round {
@@ -81,14 +71,6 @@
 }
 .form p {
   margin: 0;
-}
-.CLOSED {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-.REJECTED {
-  border-color: var(--danger);
-  color: var(--danger);
 }
 .text {
   white-space: pre-wrap;

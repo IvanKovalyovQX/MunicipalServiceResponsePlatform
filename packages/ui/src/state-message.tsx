@@ -1,3 +1,4 @@
+import { Button } from './button.tsx';
 import styles from './ui.module.css';
 
 export interface StateMessageProps {
@@ -11,11 +12,7 @@ export function StateMessage({ kind, text, action }: StateMessageProps) {
   return (
     <div className={styles.message} role={kind === 'error' ? 'alert' : 'status'}>
       <p className={kind === 'error' ? styles.error : undefined}>{text}</p>
-      {action && (
-        <button type="button" className={styles.button} onClick={action.onClick}>
-          {action.label}
-        </button>
-      )}
+      {action && <Button onClick={action.onClick}>{action.label}</Button>}
     </div>
   );
 }

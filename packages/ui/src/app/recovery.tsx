@@ -22,14 +22,14 @@ export function ForgotPasswordScreen({ onSubmit, signIn, ...frame }: ForgotPassw
   const [sent, setSent] = useState(false);
   if (sent) {
     return (
-      <PageLayout {...frame} title={t('recovery.sentTitle')} focusTitle>
+      <PageLayout {...frame} card title={t('recovery.sentTitle')} focusTitle>
         <p>{t('recovery.sent')}</p>
         <p>{signIn}</p>
       </PageLayout>
     );
   }
   return (
-    <PageLayout {...frame} title={t('recovery.title')}>
+    <PageLayout {...frame} card title={t('recovery.title')}>
       <p>{t('recovery.intro')}</p>
       <EmailForm
         submitLabel={t('recovery.submit')}
@@ -60,7 +60,7 @@ export function SetPasswordScreen(props: SetPasswordScreenProps) {
   const [refused, setRefused] = useState<string>();
   if (done) {
     return (
-      <PageLayout {...frame} title={t('recovery.doneTitle')} focusTitle>
+      <PageLayout {...frame} card title={t('recovery.doneTitle')} focusTitle>
         <p>{t('recovery.done')}</p>
         <p>{signIn}</p>
       </PageLayout>
@@ -68,7 +68,7 @@ export function SetPasswordScreen(props: SetPasswordScreenProps) {
   }
   if (!token) {
     return (
-      <PageLayout {...frame} title={title}>
+      <PageLayout {...frame} card title={title}>
         <Alert kind="info">{t('link.missing')}</Alert>
         <p>{newLink}</p>
       </PageLayout>
@@ -76,14 +76,14 @@ export function SetPasswordScreen(props: SetPasswordScreenProps) {
   }
   if (refused === token) {
     return (
-      <PageLayout {...frame} title={t('link.invalidTitle')} focusTitle>
+      <PageLayout {...frame} card title={t('link.invalidTitle')} focusTitle>
         <p>{t('link.invalid')}</p>
         <p>{newLink}</p>
       </PageLayout>
     );
   }
   return (
-    <PageLayout {...frame} title={title}>
+    <PageLayout {...frame} card title={title}>
       <PasswordForm
         newPassword
         submitLabel={t('recovery.save')}

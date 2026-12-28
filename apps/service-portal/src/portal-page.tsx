@@ -1,6 +1,6 @@
 import type { Locale, StaffRole } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { AppHeader, HeaderLinks, LanguageSwitch, PageLayout } from '@msrp/ui';
+import { AppHeader, AppName, HeaderLinks, LanguageSwitch, PageLayout } from '@msrp/ui';
 import { helpArticle, type HelpSlug } from '@msrp/ui/help';
 import type { ComponentProps } from 'react';
 import { Link, NavLink } from 'react-router';
@@ -26,7 +26,13 @@ export interface PortalHeaderProps {
 export function PortalHeader({ role, onLanguage }: PortalHeaderProps) {
   const { t, i18n } = useTranslation();
   return (
-    <AppHeader name={<Link to="/">{t('portal.name')}</Link>}>
+    <AppHeader
+      name={
+        <Link to="/">
+          <AppName>{t('portal.name')}</AppName>
+        </Link>
+      }
+    >
       {role && (
         <HeaderLinks label={t('portal.menu')}>
           {menuFor(role).map((path) => (

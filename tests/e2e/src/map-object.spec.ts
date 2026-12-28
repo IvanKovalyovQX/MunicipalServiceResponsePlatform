@@ -163,10 +163,13 @@ test('AC-08 AC-49 MAP-02 MAP-06: on a phone, what was chosen in a list is in sig
   // On this low screen the field is below the map.
   await page.setViewportSize({ width: 360, height: 400 });
   await page.goto((await linkTo(request, 'вулиця Центральна, 4')).object);
-  await inSightAndHighlighted(page);
+  await expect(window(page)).toHaveAccessibleName('Tsentralna Street, 4');
   await press(page, 'Close');
+  await closed(page);
   await expect(page.getByLabel('Search by address or name')).toBeFocused();
   await inView();
+  // Only now: on a phone the open window dims the map, and with it the colour of the outline.
+  await inSightAndHighlighted(page);
   // The sections arrive after the page has moved to the map, and must not move it away.
   await page.goto(`${url('citizenWeb')}/cities/${TEST_CITY}`);
   await search('центральна', 'Tsentralna Street Street · West District');

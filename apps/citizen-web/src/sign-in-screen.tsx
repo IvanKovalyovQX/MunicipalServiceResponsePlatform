@@ -1,5 +1,5 @@
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Actions, Alert, Button, buttonClass, Stack } from '@msrp/ui';
+import { Alert, Button, buttonClass, Divider, Stack } from '@msrp/ui';
 import { CredentialsForm, type Credentials } from '@msrp/ui/app';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -26,8 +26,20 @@ export function SignInScreen({ returnTo, googleEnabled, notice, onSubmit }: Sign
   const { t, i18n } = useTranslation();
   const [diia, setDiia] = useState(false);
   return (
-    <SitePage title={t('auth.signInTitle')}>
+    <SitePage card title={t('auth.signInTitle')}>
       {notice && <Alert kind={notice === 'reauth' ? 'info' : 'error'}>{t(NOTICES[notice])}</Alert>}
+      {/* It may arrive after the form is in use, so the form keeps its place below it. */}
+      {googleEnabled && (
+        <>
+          <a
+            className={buttonClass('secondary')}
+            href={googlePath(returnTo, toLocale(i18n.language))}
+          >
+            {t('auth.google')}
+          </a>
+          <Divider>{t('auth.orByEmail')}</Divider>
+        </>
+      )}
       <CredentialsForm
         submitLabel={t('auth.signIn')}
         // The same for everybody, so it does not tell which accounts exist (DF-05).
@@ -39,19 +51,9 @@ export function SignInScreen({ returnTo, googleEnabled, notice, onSubmit }: Sign
         }
         onSubmit={onSubmit}
       />
-      <Actions>
-        {googleEnabled && (
-          <a
-            className={buttonClass('secondary')}
-            href={googlePath(returnTo, toLocale(i18n.language))}
-          >
-            {t('auth.google')}
-          </a>
-        )}
-        <Button variant="secondary" onClick={() => setDiia(true)}>
-          {t('auth.diia')}
-        </Button>
-      </Actions>
+      <Button variant="secondary" onClick={() => setDiia(true)}>
+        {t('auth.diia')}
+      </Button>
       <div role="status">{diia && t('auth.diiaSoon')}</div>
       <Stack>
         <Link to={withReturnPath('/register', returnTo)}>{t('auth.noAccount')}</Link>

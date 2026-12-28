@@ -100,6 +100,7 @@ export const en: typeof uk = {
     signOut: 'Sign out',
     account: 'Account',
     google: 'Sign in with Google',
+    orByEmail: 'or by email',
     diia: 'Sign in with Diia',
     diiaSoon: 'Coming soon: sign-in with Diia is not available yet.',
     googleFailed: 'Google sign-in did not work. Try again or use your password.',

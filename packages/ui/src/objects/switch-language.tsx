@@ -5,7 +5,7 @@ export function SwitchLanguage() {
   const { i18n } = useTranslation();
   const other = i18n.language === 'uk' ? 'en' : 'uk';
   return (
-    <button type="button" onClick={() => void i18n.changeLanguage(other)}>
+    <button type="button" data-helper onClick={() => void i18n.changeLanguage(other)}>
       {other}
     </button>
   );

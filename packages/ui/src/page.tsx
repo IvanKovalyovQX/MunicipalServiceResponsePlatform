@@ -51,6 +51,8 @@ export interface PageLayoutProps {
   readonly appName: string;
   readonly children: ReactNode;
   readonly wide?: boolean;
+  /** For a page before sign-in: the content stands in one centred card. */
+  readonly card?: boolean;
   /** For a result that replaces a form on the same address: its heading takes the focus. */
   readonly focusTitle?: boolean;
   /** The heading comes together with the content, and only then takes the focus. */
@@ -64,6 +66,7 @@ export function PageLayout(props: PageLayoutProps) {
     appName,
     children,
     wide = false,
+    card = false,
     focusTitle = false,
     isLoading = false,
   } = props;
@@ -75,7 +78,7 @@ export function PageLayout(props: PageLayoutProps) {
   return (
     <>
       {header}
-      <main className={`${styles.page} ${wide ? styles.wide : ''}`}>
+      <main className={`${styles.page} ${wide ? styles.wide : ''} ${card ? styles.card : ''}`}>
         {!isLoading && (
           <h1 ref={heading} tabIndex={-1}>
             {title}

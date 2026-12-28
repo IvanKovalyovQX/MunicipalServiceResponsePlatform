@@ -17,6 +17,7 @@ const done = () => Promise.resolve();
 const onDelete = fn(done);
 
 export const Account: Story = {
+  parameters: { card: false },
   render: () => <AccountScreen me={resident} onSignOut={done} onDelete={onDelete} />,
 };
 
@@ -87,6 +88,7 @@ export const DeleteFailed: Story = {
   },
 };
 export const Deleted: Story = {
+  parameters: { card: false },
   decorators: [withSession({ me: null })],
   render: () => <AccountDeletedScreen />,
 };
@@ -99,8 +101,12 @@ function Waiting({ value }: { value: Loadable<never> }) {
     </SitePage>
   );
 }
-export const AccountLoading: Story = { render: () => <Waiting value={{ status: 'loading' }} /> };
+export const AccountLoading: Story = {
+  parameters: { card: false },
+  render: () => <Waiting value={{ status: 'loading' }} />,
+};
 export const AccountUnavailable: Story = {
+  parameters: { card: false },
   render: () => (
     <Waiting
       value={{ status: 'error', error: new ApiError(502, undefined), retry: () => undefined }}
@@ -130,9 +136,14 @@ function Recovery({ onSubmit, token }: { onSubmit?: SetPassword; token?: string 
 }
 const asGuest = [withSession({ me: null })];
 
-export const ForgotPassword: Story = { decorators: asGuest, render: () => <Recovery /> };
+export const ForgotPassword: Story = {
+  parameters: { card: true },
+  decorators: asGuest,
+  render: () => <Recovery />,
+};
 /** AC-12: the message does not say whether the account exists. */
 export const RecoveryRequested: Story = {
+  parameters: { card: true },
   ...ForgotPassword,
   play: async ({ canvasElement, globals }) => {
     const t = texts(globals);
@@ -149,10 +160,12 @@ const setPassword: Play = async ({ canvasElement, globals }) => {
   await userEvent.type(field, 'New-Harbor-2026!{Enter}');
 };
 export const NewPassword: Story = {
+  parameters: { card: true },
   decorators: asGuest,
   render: () => <Recovery token="token" onSubmit={done} />,
 };
 export const NewPasswordSaved: Story = {
+  parameters: { card: true },
   ...NewPassword,
   play: async (context) => {
     await setPassword(context);
@@ -162,6 +175,7 @@ export const NewPasswordSaved: Story = {
 };
 /** AC-14 */
 export const RecoveryLinkInvalid: Story = {
+  parameters: { card: true },
   decorators: asGuest,
   render: () => <Recovery token="token" onSubmit={failsWith(400, 'TOKEN_INVALID')} />,
   play: async (context) => {
@@ -171,6 +185,7 @@ export const RecoveryLinkInvalid: Story = {
   },
 };
 export const NewPasswordWithoutLink: Story = {
+  parameters: { card: true },
   decorators: asGuest,
   render: () => <Recovery onSubmit={done} />,
 };
