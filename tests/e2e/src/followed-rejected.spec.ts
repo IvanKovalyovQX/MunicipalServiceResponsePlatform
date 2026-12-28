@@ -39,39 +39,41 @@ async function findOwn(page: Page, { author, unit, place, id, number }: Submitte
 }
 
 /** E2E-9: what a subscriber of a rejected complaint sees, and how an author finds the own one. */
-test('stage1-moderation AC-52 AC-53 HIS-05 HIS-07: the own complaint, and a followed one that is rejected', async ({
-  browser,
-}) => {
-  const [unit, author, follower, root] = await Promise.all([
-    unitNamed('Road'),
-    signedInResident(),
-    signedInResident(),
-    rootVisitor(),
-  ]);
-  const place = await placeOf(unit, 2);
-  const { id, number } = await submitted(author.visitor, place);
-  await findOwn(await newBrowser(browser), { author, unit, place, id, number });
-  await follower.visitor.call('PUT', `/complaints/${id}/subscription`, undefined, 204);
-  const executor = await member(root, 'EXECUTOR', { units: [unit] });
-  await done(executor, id, 'reject', { reason: 'SPAM', comment: 'Only for the author' });
+test(
+  'stage1-moderation AC-52 AC-53 HIS-05 HIS-07: the own complaint, and a followed one that is rejected',
+  { tag: '@main' },
+  async ({ browser }) => {
+    const [unit, author, follower, root] = await Promise.all([
+      unitNamed('Road'),
+      signedInResident(),
+      signedInResident(),
+      rootVisitor(),
+    ]);
+    const place = await placeOf(unit, 2);
+    const { id, number } = await submitted(author.visitor, place);
+    await findOwn(await newBrowser(browser), { author, unit, place, id, number });
+    await follower.visitor.call('PUT', `/complaints/${id}/subscription`, undefined, 204);
+    const executor = await member(root, 'EXECUTOR', { units: [unit] });
+    await done(executor, id, 'reject', { reason: 'SPAM', comment: 'Only for the author' });
 
-  const page = await newBrowser(browser);
-  const address = `${url('citizenWeb')}/complaints/${id}`;
-  const missing = 'This complaint does not exist or is not public.';
-  await page.goto(address);
-  await expect(page.getByText(missing)).toBeVisible();
-  await page.getByRole('link', { name: 'If you follow this complaint, sign in.' }).click();
-  await signIn(page, follower.email, PASSWORD);
-  await expect(page).toHaveURL(address);
-  await expect(page.getByText('Rejected', { exact: true })).toBeVisible();
-  await expect(page.getByText('Reason for rejection: Spam')).toBeVisible();
-  const main = page.getByRole('main');
-  await expect(main).not.toContainText(TEXT);
-  await expect(main).not.toContainText('Only for the author');
-  await press(page, 'Unsubscribe');
-  await expect(page.getByText(missing)).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-  await page.reload();
-  await expect(page.getByText(missing)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Unsubscribe' })).toHaveCount(0);
-});
+    const page = await newBrowser(browser);
+    const address = `${url('citizenWeb')}/complaints/${id}`;
+    const missing = 'This complaint does not exist or is not public.';
+    await page.goto(address);
+    await expect(page.getByText(missing)).toBeVisible();
+    await page.getByRole('link', { name: 'If you follow this complaint, sign in.' }).click();
+    await signIn(page, follower.email, PASSWORD);
+    await expect(page).toHaveURL(address);
+    await expect(page.getByText('Rejected', { exact: true })).toBeVisible();
+    await expect(page.getByText('Reason for rejection: Spam')).toBeVisible();
+    const main = page.getByRole('main');
+    await expect(main).not.toContainText(TEXT);
+    await expect(main).not.toContainText('Only for the author');
+    await press(page, 'Unsubscribe');
+    await expect(page.getByText(missing)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    await page.reload();
+    await expect(page.getByText(missing)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Unsubscribe' })).toHaveCount(0);
+  },
+);

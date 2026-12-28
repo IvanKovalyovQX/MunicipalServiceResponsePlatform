@@ -7,12 +7,16 @@ import { newBrowser, onScreen } from './fixtures/browser.ts';
 const HOUSE = 'Tsentralna Street, 6';
 const NEIGHBOUR = 'Building without an address (near Tsentralna Street, 6)';
 
-/** Presses Tab until the element has the focus, as a person would. */
+/**
+ * Presses Tab until the element has the focus, as a person would. Safari and WebKit on a Mac pass
+ * over links and buttons then, unless Option is held or a setting is changed.
+ */
 async function tabTo(page: Page, target: Locator): Promise<void> {
   await expect(target).toBeVisible();
+  const isWebKit = page.context().browser()?.browserType().name() === 'webkit';
   for (let presses = 0; presses < 60; presses++) {
     if (await target.evaluate((element) => element === document.activeElement)) return;
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(isWebKit ? 'Alt+Tab' : 'Tab');
   }
   throw new Error(`Not reached with Tab: ${target.toString()}`);
 }

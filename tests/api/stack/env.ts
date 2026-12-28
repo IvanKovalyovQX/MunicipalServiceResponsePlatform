@@ -20,7 +20,27 @@ export const PORTS = {
   servicePortal: 5274,
   adminPanel: 5275,
 } as const;
-export const url = (name: keyof typeof PORTS) => `http://localhost:${PORTS[name]}`;
+/**
+ * Where `pnpm test:webkit` shows the applications and the file storage: WebKit keeps the session
+ * cookies only over https. Its proxy passes everything on to the usual addresses.
+ */
+export const HTTPS_PORTS = {
+  citizenWeb: 5373,
+  servicePortal: 5374,
+  adminPanel: 5375,
+  storage: 5379,
+} as const;
+/** Set by `pnpm test:webkit` only. */
+export const HTTPS_SWITCH = 'MSRP_TEST_HTTPS';
+const isHttps = () => process.env[HTTPS_SWITCH] === 'true';
+
+/** Where a server of the stack listens. */
+export const innerUrl = (name: keyof typeof PORTS) => `http://localhost:${PORTS[name]}`;
+/** Where a person or a service finds it. */
+export const url = (name: keyof typeof PORTS) =>
+  isHttps() && name in HTTPS_PORTS
+    ? `https://localhost:${HTTPS_PORTS[name as keyof typeof HTTPS_PORTS]}`
+    : innerUrl(name);
 export const LOGS = new URL('../test-results/logs/', import.meta.url);
 /** The first platform admin of the test stack. The value protects nothing. */
 export const ROOT = { email: 'root@example.test', password: 'Root-Harbor-2026' };
@@ -36,8 +56,16 @@ const withPath = (name: string, path: string) => {
   return changed.href;
 };
 
+/** An https page may not load or send files over http. */
+function httpsStorage() {
+  const storage = `https://localhost:${HTTPS_PORTS.storage}`;
+  const { pathname } = new URL(required('TILES_PUBLIC_URL'));
+  return { S3_PUBLIC_ENDPOINT: storage, TILES_PUBLIC_URL: `${storage}${pathname}` };
+}
+
 export function stackEnv() {
   return {
+    ...(isHttps() && httpsStorage()),
     GEO_DATABASE_URL: withPath('GEO_DATABASE_URL', '/geo_api'),
     IDENTITY_DATABASE_URL: withPath('IDENTITY_DATABASE_URL', '/identity_api'),
     CATALOG_DATABASE_URL: withPath('CATALOG_DATABASE_URL', '/catalog_api'),

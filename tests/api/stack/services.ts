@@ -1,4 +1,4 @@
-import { stackEnv, url } from './env.ts';
+import { innerUrl, stackEnv, url } from './env.ts';
 
 const start = (command: string, name: string, ready: string) => ({
   // The output goes to files, which `log-scan.spec.ts` searches for personal data and secrets.
@@ -30,7 +30,7 @@ export const services = () => [
   service('api-gateway', 'start', `${url('gateway')}/health/ready`),
 ];
 export const webApps = () => [
-  web('citizen-web', url('citizenWeb')),
-  web('service-portal', url('servicePortal')),
-  web('admin-panel', url('adminPanel')),
+  web('citizen-web', innerUrl('citizenWeb')),
+  web('service-portal', innerUrl('servicePortal')),
+  web('admin-panel', innerUrl('adminPanel')),
 ];

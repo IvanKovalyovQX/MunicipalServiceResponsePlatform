@@ -59,6 +59,8 @@ Cities are described in `tools/osm-import/cities/`. A repeated import keeps obje
 
 API and browser tests start their own copy of the services with separate databases. Run them one after the other, and stop `pnpm dev` first: each application can have only one development server.
 
+WebKit, the engine of Safari, before each release and after changes to the map, sign-in or dialogs: `pnpm test:webkit`. It runs the browser journeys over https on this computer and needs `pnpm infra:up`, `openssl` and `pnpm --filter e2e-tests exec playwright install webkit`. Only `PASSED` counts. It does not replace a try in real Safari.
+
 Speed (NFR-04, NFR-05), before each release: `pnpm test:speed`. It builds its own system with 100,000 complaints and the Kyiv map, measures it and removes it. What it needs and the latest result: [docs/app-core/SPEED.md](docs/app-core/SPEED.md).
 
 Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL.

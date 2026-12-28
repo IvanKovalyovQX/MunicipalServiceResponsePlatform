@@ -1,8 +1,11 @@
 import { getStoryContext, type TestRunnerConfig } from '@storybook/test-runner';
 import { checkA11y, injectAxe } from 'axe-playwright';
+import type { Page } from 'playwright';
 
 const WIDTHS = [360, 1280];
 const LOCALES = ['uk', 'en'];
+/** The language in which this run plays the stories. `run-tests.mjs` starts one run for each. */
+const PLAYED = process.env.STORY_LOCALE ?? 'uk';
 
 /** `parameters.windowSize`: for a story that checks what is in the window during its play. */
 interface WindowSize {
@@ -32,23 +35,38 @@ function readTexts(): string[] {
   return [document.title, ...texts];
 }
 
-/** After the play function, checks every story at both widths and in both languages. */
+async function setLocale(page: Page, locale: string): Promise<void> {
+  await page.evaluate((value) => {
+    const { __STORYBOOK_ADDONS_CHANNEL__: channel } = window as unknown as {
+      __STORYBOOK_ADDONS_CHANNEL__: { emit(event: string, payload: unknown): void };
+    };
+    channel.emit('updateGlobals', { globals: { locale: value } });
+  }, locale);
+}
+const inLocale = (page: Page, locale: string) =>
+  page.waitForFunction((value) => document.documentElement.lang === value, locale);
+
+/**
+ * Plays every story in the language of the run. The run in Ukrainian then checks each story at
+ * both widths and in both languages.
+ */
 const config: TestRunnerConfig = {
   async preVisit(page, context) {
     const { parameters } = await getStoryContext(page, context);
     const size = parameters.windowSize as WindowSize | undefined;
     if (size) await page.setViewportSize(size);
+    // No story inherits the language of the one before it.
+    await setLocale(page, PLAYED);
     await injectAxe(page);
   },
   async postVisit(page) {
+    const played = await page.evaluate(() => document.documentElement.lang);
+    if (played !== PLAYED) throw new Error(`Played in ${played}, not in ${PLAYED}`);
+    // The checks below look at both languages, so one run of them is enough.
+    if (PLAYED !== 'uk') return;
     for (const locale of LOCALES) {
-      await page.evaluate((value) => {
-        const { __STORYBOOK_ADDONS_CHANNEL__: channel } = window as unknown as {
-          __STORYBOOK_ADDONS_CHANNEL__: { emit(event: string, payload: unknown): void };
-        };
-        channel.emit('updateGlobals', { globals: { locale: value } });
-      }, locale);
-      await page.waitForFunction((value) => document.documentElement.lang === value, locale);
+      await setLocale(page, locale);
+      await inLocale(page, locale);
       // AC-NFR-01: no text of the other language, whether from a wrong key or written in the code.
       const wrong = (await page.evaluate(readTexts))
         .map((text) => text.replaceAll(TYPED_DATA, ''))
@@ -79,6 +97,9 @@ const config: TestRunnerConfig = {
         });
       }
     }
+    // The story that is still on the page has finished changing before the next one starts.
+    await setLocale(page, PLAYED);
+    await inLocale(page, PLAYED);
   },
 };
 export default config;

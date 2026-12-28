@@ -165,6 +165,35 @@ export const DatesTheWrongWay: Story = {
   },
 };
 
+/** PRT-01: a browser gives the year of a date digit by digit: 0002, 0020, 0202, 2026. */
+export const DateTyped: Story = {
+  args: { path: '/complaints?status=CLOSED' },
+  beforeEach: prepare(),
+  play: async () => {
+    await list();
+    const to = page().getByLabelText(t('queue.filter.to'));
+    to.focus();
+    for (const value of ['0002-12-31', '0020-12-31', '0202-12-31']) {
+      await fireEvent.change(to, { target: { value } });
+      // Written anew, the field would forget what was typed so far.
+      await expect(to).toHaveValue(value);
+      await expect(address.current).toBe('/complaints?status=CLOSED');
+    }
+    await fireEvent.change(to, { target: { value: '2026-12-31' } });
+    await waitFor(() => expect(lastQuery()).toBe('status=CLOSED&to=2026-12-31'));
+    await expect(to).toHaveValue('2026-12-31');
+
+    // Left with a short year, the field does not show a date that is not used.
+    await fireEvent.change(to, { target: { value: '0026-12-31' } });
+    await expect(lastQuery()).toBe('status=CLOSED&to=2026-12-31');
+    to.blur();
+    await waitFor(() => expect(lastQuery()).toBe('status=CLOSED&to=0026-12-31'));
+
+    await press(t('queue.filter.clear'));
+    await waitFor(() => expect(to).toHaveValue(''));
+  },
+};
+
 /** DF-05: a platform admin chooses a city first. */
 export const PlatformAdmin: Story = {
   args: { me: platformAdmin },

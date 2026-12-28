@@ -34,54 +34,55 @@ async function clickMiddle(page: Page, title: string): Promise<void> {
   }).toPass({ timeout: 20_000 });
 }
 
-test('AC-01 AC-02 AC-29 MAP-04 MAP-05: a click opens the object that is drawn on top', async ({
-  browser,
-  request,
-}) => {
-  const page = await newBrowser(browser);
-  // Nothing is highlighted before something is chosen, so the checks below can fail.
-  await page.goto((await linkTo(request, 'Тестовий парк')).district);
-  await expect.poll(async () => (await highlighted(page)).drawn).toBe(true);
-  expect((await highlighted(page)).width).toBe(0);
-  for (const [uk, en, type] of [
-    ['вулиця Центральна, 4', 'Tsentralna Street, 4', 'Building'],
-    // Stands inside the park.
-    ['вулиця Центральна, 7', 'Tsentralna Street, 7', 'Building'],
-    ['Тестовий парк', 'Testovyi park', 'Park, square or stop'],
-  ] as const) {
-    const link = await linkTo(request, uk);
-    await page.goto(link.object);
-    await expect(window(page)).toHaveAccessibleName(en);
-    await inSightAndHighlighted(page);
-    await page.keyboard.press('Escape');
-    await closed(page);
-    await expect(page).toHaveURL(link.district);
-    await clickMiddle(page, en);
-    await expect(page).toHaveURL(link.object);
-    await expect(window(page).getByRole('definition').first()).toHaveText(type);
-    await expect(window(page).getByText('West District')).toBeVisible();
-    await inSightAndHighlighted(page);
-  }
+test(
+  'AC-01 AC-02 AC-29 MAP-04 MAP-05: a click opens the object that is drawn on top',
+  { tag: '@main' },
+  async ({ browser, request }) => {
+    const page = await newBrowser(browser);
+    // Nothing is highlighted before something is chosen, so the checks below can fail.
+    await page.goto((await linkTo(request, 'Тестовий парк')).district);
+    await expect.poll(async () => (await highlighted(page)).drawn).toBe(true);
+    expect((await highlighted(page)).width).toBe(0);
+    for (const [uk, en, type] of [
+      ['вулиця Центральна, 4', 'Tsentralna Street, 4', 'Building'],
+      // Stands inside the park.
+      ['вулиця Центральна, 7', 'Tsentralna Street, 7', 'Building'],
+      ['Тестовий парк', 'Testovyi park', 'Park, square or stop'],
+    ] as const) {
+      const link = await linkTo(request, uk);
+      await page.goto(link.object);
+      await expect(window(page)).toHaveAccessibleName(en);
+      await inSightAndHighlighted(page);
+      await page.keyboard.press('Escape');
+      await closed(page);
+      await expect(page).toHaveURL(link.district);
+      await clickMiddle(page, en);
+      await expect(page).toHaveURL(link.object);
+      await expect(window(page).getByRole('definition').first()).toHaveText(type);
+      await expect(window(page).getByText('West District')).toBeVisible();
+      await inSightAndHighlighted(page);
+    }
 
-  // The western section of a street, chosen from the list of its sections.
-  const street = await linkTo(request, 'вулиця Центральна');
-  await page.goto(street.object.replace('object=', 'street='));
-  // AC-29: the map shows the whole street, and one section alone would be much shorter.
-  const canvas = await page.locator('canvas').boundingBox();
-  await expect
-    .poll(async () => (await highlighted(page)).width, { timeout: 10_000 })
-    .toBeGreaterThan(canvas!.width * 0.8);
-  const sections = page.getByRole('list', { name: 'Street sections' });
-  await sections.getByRole('link').first().click();
-  const detail = 'between vulytsia Zakhidna and provulok Tykhyi';
-  await expect(window(page)).toContainText(detail);
-  await inSightAndHighlighted(page);
-  await press(page, 'Close');
-  await closed(page);
-  await clickMiddle(page, 'Tsentralna Street');
-  await expect(window(page)).toContainText(detail);
-  await expect(window(page).getByRole('definition').first()).toHaveText('Street section');
-});
+    // The western section of a street, chosen from the list of its sections.
+    const street = await linkTo(request, 'вулиця Центральна');
+    await page.goto(street.object.replace('object=', 'street='));
+    // AC-29: the map shows the whole street, and one section alone would be much shorter.
+    const canvas = await page.locator('canvas').boundingBox();
+    await expect
+      .poll(async () => (await highlighted(page)).width, { timeout: 10_000 })
+      .toBeGreaterThan(canvas!.width * 0.8);
+    const sections = page.getByRole('list', { name: 'Street sections' });
+    await sections.getByRole('link').first().click();
+    const detail = 'between vulytsia Zakhidna and provulok Tykhyi';
+    await expect(window(page)).toContainText(detail);
+    await inSightAndHighlighted(page);
+    await press(page, 'Close');
+    await closed(page);
+    await clickMiddle(page, 'Tsentralna Street');
+    await expect(window(page)).toContainText(detail);
+    await expect(window(page).getByRole('definition').first()).toHaveText('Street section');
+  },
+);
 
 test('AC-10 AC-11 AC-37 MAP-04: the link of an object, and three ways to close it', async ({
   browser,

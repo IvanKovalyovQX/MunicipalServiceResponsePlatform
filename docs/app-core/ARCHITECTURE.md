@@ -110,7 +110,7 @@ msrp/
 │   └── config/          # eslint, tsconfig, prettier
 ├── tests/
 │   ├── api/             # Playwright API
-│   └── e2e/             # three browser journeys
+│   └── e2e/             # browser journeys
 ├── tools/
 │   ├── backup/          # backup commands for the operator, see BACKUP.md
 │   ├── osm-import/

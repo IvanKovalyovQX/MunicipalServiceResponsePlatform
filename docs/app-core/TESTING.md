@@ -133,7 +133,7 @@ Every component in `packages/ui` and every composite block in the applications h
 
 Checks:
 
-- **Interaction:** `play` functions for forms and dialogs, including keyboard use.
+- **Interaction:** `play` functions for forms and dialogs, including keyboard use. `pnpm test:storybook` plays every story once in Ukrainian and once in English, so a `play` takes the expected text from the language of the story.
 - **Accessibility:** axe on every story; level A and AA violations block the merge. Automation does not find everything, so a manual screen reader check is required before release.
 - **Appearance:** snapshots of a chosen set of about 40 pages and key states at 360 and 1280 px, in Ukrainian and English.
 - **Network:** mocked with MSW, without a real backend.
@@ -157,6 +157,8 @@ In snapshots, the map is replaced with a static background; otherwise the tests 
 | Before release | `can-i-deploy`, load test for NFR-04, manual accessibility check | Yes |
 
 The person who prepares a release runs `pnpm test:speed` by hand before each release, for NFR-04 (all reads) and NFR-05 (district maps), and records the result in [SPEED.md](SPEED.md). Only `SPEED: PASSED` counts: a run of one part does not. CI does not run it, because its result depends on the computer.
+
+That person also runs `pnpm test:webkit` before each release, and it is run after changes to the map, sign-in or dialogs. It runs the browser journeys in WebKit; the nine tagged `@main` have to pass. `NOT RUN` is not a pass. CI and `pnpm test:e2e` use Chromium only.
 
 A flaky test is quarantined with a task and an owner, and must be fixed within 5 working days. One automatic retry is allowed in CI, and every retry appears in the report.
 

@@ -47,7 +47,7 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 9b-2 | Going back one version is tried and recorded | `TESTING.md` 9 (rollback) | done |
 | 9c | One command shows that all reads and the district map keep their limits | NFR-04, NFR-05, NFR-06 (traced), PRT-04 (traced) | done |
 | 9d-1 | The checks of 6b and 8b-2 that were never run are done; what they find is repaired or recorded | NFR-01, NFR-02, NFR-03; PRV-02, PRV-04, PRV-06, LIF-07, LIF-09, HIS-07, ROLE-02, ADM-08 (checked again) | done |
-| 9d-2 | Main journeys pass in Firefox and WebKit; all stories are used in both languages | NFR-01, NFR-02, NFR-03 | in progress |
+| 9d-2 | Main journeys pass in WebKit (Firefox: tried by a person in 9e); all stories are used in both languages | NFR-01, NFR-02, NFR-03 | done |
 | 9e | A person has tried it with a screen reader, phone, Safari, Firefox and authenticator app | NFR-01, NFR-02, NFR-03, CMP-03, AUTH-01, STF-04, STF-05 | todo |
 | 9f | Snapshots of about 40 pages; every release rule is met or has a recorded exception | NFR-02 (appearance), `TESTING.md` 9 | todo |
 

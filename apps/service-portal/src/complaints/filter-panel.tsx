@@ -1,10 +1,11 @@
 import type { StaffMe } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Alert, Button, Checkbox, SelectField, TextField, type Option } from '@msrp/ui';
+import { Alert, Button, Checkbox, SelectField, type Option } from '@msrp/ui';
 import { problemText } from '@msrp/ui/app';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import styles from './complaints.module.css';
+import { DayField } from './day-field.tsx';
 import {
   areDaysWrong,
   isOffered,
@@ -140,18 +141,14 @@ export function FilterPanel({ me, port, isUnrouted, filters, onChange }: FilterP
               })),
               units.isPending,
             )}
-          <TextField
-            optional
-            type="date"
+          <DayField
             name="from"
             label={t('queue.filter.from')}
             value={filters.from ?? ''}
             onChange={set('from')}
             error={areDaysWrong(filters) ? t('queue.filter.dates') : undefined}
           />
-          <TextField
-            optional
-            type="date"
+          <DayField
             name="to"
             label={t('queue.filter.to')}
             value={filters.to ?? ''}

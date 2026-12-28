@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p .",
+    "test:unit": "node --test 'browsers/*.spec.ts'",
     "test:e2e": "pnpm --filter api-tests prepare:stack && playwright test"
   },
   "devDependencies": {

@@ -1,5 +1,5 @@
 {
   "extends": "@msrp/config/tsconfig/base.json",
-  "include": ["src", "playwright.config.ts"],
+  "include": ["src", "browsers", "playwright.config.ts", "webkit.config.ts"],
   "compilerOptions": { "lib": ["ES2024", "DOM"] }
 }

@@ -30,89 +30,91 @@ async function register(page: Page): Promise<void> {
   await signIn(page, email, PASSWORD);
 }
 
-for (const [who, title, enter] of [
+for (const [who, title, enter, tagged] of [
   [
     'with an account',
     'вулиця Центральна, 3',
     async (page: Page) => signIn(page, (await signedInResident()).email, PASSWORD),
+    {},
   ],
-  ['who registers first', 'вулиця Центральна, 5', register],
+  ['who registers first', 'вулиця Центральна, 5', register, { tag: '@main' }],
 ] as const) {
-  test(`stage1-complaints AC-60 AUTH-05 CMP-07 CMP-08: a guest ${who} submits a complaint`, async ({
-    browser,
-    request,
-  }) => {
-    const { id, districtId } = await findOne(request, title, WEST);
-    const district = `${url('citizenWeb')}/cities/${TEST_CITY}/districts/${districtId}`;
-    const page = await newBrowser(browser);
-    await page.goto(district);
-    await page.goto(`${district}?object=${id}`);
-    const report = window(page).getByRole('link', { name: 'Submit a complaint' });
-    await report.click();
-    await onScreen(page, 'Sign in');
-    await enter(page);
+  test(
+    `stage1-complaints AC-60 AUTH-05 CMP-07 CMP-08: a guest ${who} submits a complaint`,
+    tagged,
+    async ({ browser, request }) => {
+      const { id, districtId } = await findOne(request, title, WEST);
+      const district = `${url('citizenWeb')}/cities/${TEST_CITY}/districts/${districtId}`;
+      const page = await newBrowser(browser);
+      await page.goto(district);
+      await page.goto(`${district}?object=${id}`);
+      const report = window(page).getByRole('link', { name: 'Submit a complaint' });
+      await report.click();
+      await onScreen(page, 'Sign in');
+      await enter(page);
 
-    await onForm(page);
-    await expect(page).toHaveURL(`${district}?object=${id}&view=report`);
-    await window(page)
-      .getByRole('radio', { name: /Road surfacing/ })
-      .check();
-    const text = 'A deep hole at the entrance, 30 cm';
-    await window(page).getByLabel('Description').fill(text);
+      await onForm(page);
+      await expect(page).toHaveURL(`${district}?object=${id}&view=report`);
+      await window(page)
+        .getByRole('radio', { name: /Road surfacing/ })
+        .check();
+      const text = 'A deep hole at the entrance, 30 cm';
+      await window(page).getByLabel('Description').fill(text);
 
-    // Leaving with Back asks first, and keeps everything.
-    await page.goBack();
-    const question = page.getByRole('alertdialog', { name: 'Discard this complaint?' });
-    await question.getByRole('button', { name: 'Keep editing' }).click();
-    await expect(question).toHaveCount(0);
-    await expect(window(page).getByLabel('Description')).toHaveValue(text);
+      // Leaving with Back asks first, and keeps everything.
+      await page.goBack();
+      const question = page.getByRole('alertdialog', { name: 'Discard this complaint?' });
+      await question.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(question).toHaveCount(0);
+      await expect(window(page).getByLabel('Description')).toHaveValue(text);
 
-    await window(page)
-      .getByLabel('Choose files')
-      .setInputFiles({
-        ...{ name: 'hole.jpg', mimeType: 'image/jpeg', buffer: await photoBytes() },
-      });
-    const files = window(page).getByRole('list', { name: 'Photos and video' });
-    await expect(files).toContainText('hole.jpg');
-    await expect(files).toContainText(/Processing|Ready/);
-    await press(page, 'Send');
+      await window(page)
+        .getByLabel('Choose files')
+        .setInputFiles({
+          ...{ name: 'hole.jpg', mimeType: 'image/jpeg', buffer: await photoBytes() },
+        });
+      const files = window(page).getByRole('list', { name: 'Photos and video' });
+      await expect(files).toContainText('hole.jpg');
+      await expect(files).toContainText(/Processing|Ready/);
+      await press(page, 'Send');
 
-    const done = window(page).getByRole('status');
-    await expect(done).toContainText(
-      'Your complaint has been submitted. We will email you about the outcome.',
-    );
-    const number = /Complaint number: (\d+)/.exec(await done.innerText())?.[1] ?? '';
-    expect(number).not.toBe('');
-    await press(page, 'Close');
-    await expect(window(page)).toHaveCount(0);
-    await expect(page).toHaveURL(district);
-    await page.goBack();
-    await expect(page).not.toHaveURL(/view=report/);
-    await expect(page.getByRole('dialog', { name: 'New complaint' })).toHaveCount(0);
+      const done = window(page).getByRole('status');
+      await expect(done).toContainText(
+        'Your complaint has been submitted. We will email you about the outcome.',
+      );
+      const number = /Complaint number: (\d+)/.exec(await done.innerText())?.[1] ?? '';
+      expect(number).not.toBe('');
+      await press(page, 'Close');
+      await expect(window(page)).toHaveCount(0);
+      await expect(page).toHaveURL(district);
+      await page.goBack();
+      await expect(page).not.toHaveURL(/view=report/);
+      await expect(page.getByRole('dialog', { name: 'New complaint' })).toHaveCount(0);
 
-    // What only a real browser shows: the photo from storage on the own page.
-    await page.goto(`${district}?object=${id}`);
-    await window(page).getByRole('tab', { name: 'My complaints' }).click();
-    await window(page)
-      .getByRole('link', { name: `Complaint No. ${number}` })
-      .click();
-    await onScreen(page, `Complaint No. ${number}`);
-    // AC-NFR-05, also when the page had to load first.
-    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-    await expect(page.getByText(text)).toBeVisible();
-    await expect(async () => {
-      await page.reload();
-      const photo = page.getByRole('img', { name: 'Photo 1 of 1' });
-      expect(
-        await photo.evaluate((image: HTMLImageElement) => image.naturalWidth, null, {
-          timeout: 1000,
-        }),
-      ).toBeGreaterThan(0);
-    }).toPass({ timeout: 30_000 });
-    await page.getByRole('banner').getByRole('link', { name: 'My complaints' }).click();
-    await onScreen(page, 'My complaints');
-    await expect(page.getByRole('link', { name: `Complaint No. ${number}` })).toBeVisible();
-  });
+      // What only a real browser shows: the photo from storage on the own page.
+      await page.goto(`${district}?object=${id}`);
+      await window(page).getByRole('tab', { name: 'My complaints' }).click();
+      await window(page)
+        .getByRole('link', { name: `Complaint No. ${number}` })
+        .click();
+      await onScreen(page, `Complaint No. ${number}`);
+      // AC-NFR-05, also when the page had to load first.
+      await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+      await expect(page.getByText(text)).toBeVisible();
+      await expect(async () => {
+        await page.reload();
+        const photo = page.getByRole('img', { name: 'Photo 1 of 1' });
+        expect(
+          await photo.evaluate((image: HTMLImageElement) => image.naturalWidth, null, {
+            timeout: 1000,
+          }),
+        ).toBeGreaterThan(0);
+      }).toPass({ timeout: 30_000 });
+      await page.getByRole('banner').getByRole('link', { name: 'My complaints' }).click();
+      await onScreen(page, 'My complaints');
+      await expect(page.getByRole('link', { name: `Complaint No. ${number}` })).toBeVisible();
+    },
+  );
 }
 
 test('stage1-complaints AC-66 CMP-04: discarding with Back leaves nothing behind', async ({
