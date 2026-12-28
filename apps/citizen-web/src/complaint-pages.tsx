@@ -1,8 +1,9 @@
 import type { ComplaintSubscription, Me } from '@msrp/contracts';
 import { useTranslation } from '@msrp/i18n';
+import { focusHeading } from '@msrp/ui';
 import { Loaded, toLoadable } from '@msrp/ui/app';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { ApiError } from './api.ts';
 import { keys, usePaged, WITH_LINKS } from './complaint-data.ts';
@@ -19,6 +20,15 @@ import { SitePage } from './site-header.tsx';
 function ForResident({ children }: { children: (me: Me) => ReactNode }) {
   const { t } = useTranslation();
   const me = useMe();
+  const wasSignedIn = useRef(false);
+  useEffect(() => {
+    if (me.data === undefined) return;
+    // What had the focus is gone together with the page of the resident (AC-NFR-03).
+    const isLost = wasSignedIn.current && document.activeElement === document.body;
+    wasSignedIn.current = me.data !== null;
+    const heading = document.querySelector<HTMLElement>('main h1');
+    if (me.data === null && isLost && heading) focusHeading(heading);
+  }, [me.data]);
   if (me.data === null) return <SignInFirstScreen />;
   if (me.data) return children(me.data);
   return (

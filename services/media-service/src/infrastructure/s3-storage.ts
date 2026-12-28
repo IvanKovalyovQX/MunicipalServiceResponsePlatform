@@ -169,7 +169,13 @@ export class S3Storage implements Storage {
   resultKeys = () => this.keys(this.options.resultBucket);
 
   link(key: string, now: Date): Promise<string> {
-    const command = new GetObjectCommand({ Bucket: this.options.resultBucket, Key: key });
+    const command = new GetObjectCommand({
+      Bucket: this.options.resultBucket,
+      Key: key,
+      // Signed into the link, so it also covers files that are already stored. Without it a
+      // browser could show its own copy after the link has ended (PRV-06).
+      ResponseCacheControl: 'no-store',
+    });
     return getSignedUrl(this.signer, command, { expiresIn: LINK_SECONDS, signingDate: now });
   }
 

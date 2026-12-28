@@ -82,6 +82,33 @@ describe('AC-55 DF-08: a link opens one object for ten minutes', () => {
     expect((await fetch(first.url.replace(firstKey, other))).status).toBe(403);
   });
 
+  test('stage1-missed-checks AC-06 D-09 PRV-06: a browser is told to keep no copy, also of older files', async () => {
+    const actor = resident();
+    // Stored without any cache header, like every file from before the header was added.
+    const older = await h.seed(actor);
+    const picture = (await service.process(actor, 'PHOTO', await photo('jpg'))).id;
+    const film = (await service.process(actor, 'VIDEO', await video({ name: 'small.mp4' }))).id;
+    const own = (await service.get(actor, picture)).body.preview;
+    const c1 = randomUUID();
+    const ids = [older, picture, film];
+    await service.attach(actor, ids, c1);
+    const { items } = (await service.links(c1, ids)).body;
+    const links = [...items.flatMap(({ file, preview }) => [file, preview]), own];
+    expect(links).toHaveLength(7);
+
+    for (const it of links) {
+      const answer = await fetch(it?.url ?? '');
+      expect(answer.status).toBe(200);
+      expect(answer.headers.get('cache-control')).toBe('no-store');
+    }
+    // A player asks for parts of a video.
+    const [file = { url: '' }] = items.flatMap(({ id, file }) =>
+      id === film && file ? [file] : [],
+    );
+    const part = await fetch(file.url, { headers: { range: 'bytes=0-9' } });
+    expect([part.status, part.headers.get('cache-control')]).toEqual([206, 'no-store']);
+  });
+
   test('without a signature storage shows and takes nothing', async () => {
     const id = await h.seed(resident());
     const { endpoint, uploadBucket, resultBucket } = h.settings.storage;

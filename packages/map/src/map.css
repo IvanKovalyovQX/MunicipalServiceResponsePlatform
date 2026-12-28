@@ -1,0 +1,4 @@
+/* The map cuts off what lies outside it, so the frame of the focus is drawn inside. */
+.maplibregl-canvas:focus-visible {
+  outline-offset: -3px;
+}

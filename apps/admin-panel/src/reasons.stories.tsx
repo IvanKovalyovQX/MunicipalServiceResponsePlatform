@@ -537,6 +537,50 @@ export const FocusWhenButtonGone: Story = {
     await waitFor(() => expect(heading()).toHaveFocus());
   },
 };
+/** AC-NFR-01: the list cannot be read any more, so the button that opened the dialog is gone. */
+const leftWithoutList = (whenRead: 'under the dialog' | 'after it'): Story => {
+  let answer: PromiseWithResolvers<void>;
+  return {
+    args: {
+      api: fakeReasons([], {
+        listReasons: async () => {
+          if (down.isDown) {
+            await answer.promise;
+            return DOWN();
+          }
+          return [spam];
+        },
+      }),
+    },
+    beforeEach: () => {
+      down.isDown = false;
+      answer = Promise.withResolvers();
+    },
+    play: async (context) => {
+      const { t, canvas, button, inDialog, heading } = open(context);
+      const edit = await button('edit');
+      edit.focus();
+      down.isDown = true;
+      await userEvent.keyboard('{Enter}');
+      await inDialog();
+      const failed = () => canvas.findByRole('button', { name: t('state.retry'), hidden: true });
+      if (whenRead === 'under the dialog') {
+        answer.resolve();
+        await failed();
+      }
+      await userEvent.click((await inDialog()).getByRole('button', { name: t('common.cancel') }));
+      await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+      if (whenRead === 'after it') {
+        await expect(edit).toHaveFocus();
+        answer.resolve();
+        await failed();
+      }
+      await waitFor(() => expect(heading()).toHaveFocus());
+    },
+  };
+};
+export const ListFailsUnderDialog = leftWithoutList('under the dialog');
+export const ListFailsAfterDialog = leftWithoutList('after it');
 /** AC-NFR-01: a reason is added, renamed and its dialog left without a pointer. */
 export const KeyboardOnly: Story = {
   args: { api: fakeReasons() },

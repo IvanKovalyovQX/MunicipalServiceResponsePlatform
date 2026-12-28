@@ -4,7 +4,7 @@ import { Button, NoticePlace, StateMessage } from '@msrp/ui';
 import { Loaded, problemText, toLoadable } from '@msrp/ui/app';
 import { ApiError } from '@msrp/ui/http';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AdminApi } from './api.ts';
 import {
   CityLinks,
@@ -80,6 +80,12 @@ function CityReasons(props: ShownCity & Pick<ReasonsPageProps, 'person' | 'api'>
     // The button that was used may be gone together with the state of its reason.
     if (ended > 0 && (document.activeElement ?? document.body) === document.body) goToHeading();
   }, [ended]);
+  const wasOpened = useRef(false);
+  useEffect(() => {
+    // The button that opened the dialog goes with a list that can no longer be read.
+    if (dialog) wasOpened.current = true;
+    else if (error && wasOpened.current && document.activeElement === document.body) goToHeading();
+  }, [dialog, error]);
 
   const readAgain = () => client.invalidateQueries({ queryKey });
   const end = (next: Outcome) => {

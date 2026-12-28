@@ -117,6 +117,8 @@ test('stage1-admin-reasons AC-03 ADM-08 LIF-07 NOT-03 HIS-07: a rejection with a
   const code = last?.code ?? '';
   expect(code).toMatch(/^[A-Z0-9_]{1,64}$/);
 
+  // Emails are sent side by side: without this the receipt can arrive after the rejection.
+  await newestEmail(author.email, 2);
   const comment = note('Not our land');
   await done(portalAdmin, id, 'reject', { reason: code, comment });
   const own = await newestEmail(author.email, 3);

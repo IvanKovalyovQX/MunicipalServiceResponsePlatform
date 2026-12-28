@@ -1,0 +1,157 @@
+# Tester B: stage1-missed-checks (slice 9d-1)
+
+Round 1, part B1. Disposable copy, base 83 (residents 8373, staff portal 8374, control page 8390). Repository at `c2acb78` with an uncommitted `media-service` change; the copy's file links ask for `no-store`, so it appears to include it. Headless Chromium, 1280 x 900, system time zone Europe/Kyiv unless stated.
+
+## B1
+
+| Check | Result | Date | What was done and seen |
+| --- | --- | --- | --- |
+| 6b AC-43 | passed | 2026-12-28 | EX1, CO-A, PA-A, PL and PA-B signed in with 2FA and opened `/moderation`. Only the portal admins have the menu item "Модерація". EX1, CO-A and PL see "Розділ недоступний. Ваша роль не дає доступу до цього розділу." PA-A: oldest first, each entry with number link, status, submitted date, waiting time, category and object. The complaint submitted 72 h ago shows "Очікує: 3 дн.", the one 3 h ago "Очікує: 3 год", the one with a file in processing "Файли ще обробляються". `en`: "Waiting: 3 d", "Waiting: 3 h", "Files are still being processed". PA-B (City B, empty queue): "Немає звернень, які очікують на модерацію." / "No complaints are waiting for moderation." Screenshot `ac43-list-uk.png`. |
+| 6b AC-44 | passed | 2026-12-28 | Card of W (100003, two ready photos), PA-A. Nothing preselected. "Зберегти рішення" with nothing chosen: "Виберіть «Показувати» або «Приховати» для опису та кожного файлу." at the text and both photos, no request sent. Only the text chosen: the same error at both photos, no request. "Показувати все" selected all three and sent nothing. Photo 1 set to "Приховати", saved: one POST, 200, no comment field or comment; "Рішення збережено." in a status region that takes focus; photo 1 marked "Приховано"; history "Рішення модератора" with three changes; the complaint left the waiting list. `ac44-nothing.png`, `ac44-saved.png`. |
+| 6b AC-45 | passed | 2026-12-28 | 100007: closed with one evidence photo while the resident photo was held in processing. "Рішення щодо опису та файлів можливе, коли всі файли оброблено."; text radios disabled; the processing resident photo has no choice; evidence available. "Приховати" on the evidence: field "Коментар щодо приховування доказів" with the hint (staff only, cannot be deleted, no personal data) and the 10 minutes hint. Saved empty and with spaces only: "Напишіть, чому ви приховуєте докази." at the field, focus in the field, nothing sent. With a comment: 200, evidence marked "Приховано", history entry with the comment, complaint still "Очікує модерації". `en` texts match 4.10. `ac45-card.png`, `ac45-nocomment.png`, `ac45-saved.png`. |
+| 6b AC-46 | passed | 2026-12-28 | Two admins: PA-A2 chose (text and photo 1 hide, photo 2 show), PA-A saved "Показувати все", PA-A2 saved: 409, "Хтось інший змінив рішення. Перевірте його та за потреби збережіть ще раз.", present state "Показано", own choices still selected; a second save gave 200. Same conflict seen in `en`. Lost answer (POST carried out, page got 502): "Не вдалося підтвердити, що зміни збережено. ...", choices kept; sent again: 200, "Рішення збережено.", exactly one history entry after reload. `media-service` stopped: "Зараз неможливо показати файли." / "Files cannot be shown right now.", no decision form; service started again. Session ended with four choices and a comment typed: save led to sign-in with "Ваш сеанс завершено... Незавершену роботу збережено, доки відкрита ця вкладка."; signed in again in the same tab: same card, all four choices and the comment still there; saving worked, one entry. `ac46-conflict.png`, `ac46-lost.png`, `ac46-nomedia.png`, `ac46-signin.png`. |
+
+Screenshots are in `reviews/acceptance-state/stage1-missed-checks/b1/`.
+
+How data was prepared (control page): complaint-service clock for the 72 h and 3 h complaints; paused processing for the processing states. For 100007 the evidence photo was uploaded by EX1 on screen before the pause and then picked from "previously uploaded files", so no database write was used.
+
+## Findings (B1)
+
+No blocker, major or minor defect found in AC-43 to AC-46. No SPEC-ISSUE.
+
+## Text notes for later parts (6b AC-NFR-06)
+
+- Screens seen in `uk` and `en`: waiting list (entries, empty, processing), decision form (errors, hiding evidence, processing, saved, conflict, files unavailable), card history. No key, untranslated interface text or other-language interface text seen.
+- Not viewed in `en`: the lost-answer message, the session-expired sign-in notice, the "Section not available" page for EX1 and PL (seen for CO-A). Viewed in B2.
+- Dates: with the browser set to America/New_York the card and history kept Kyiv dates and times (12:00 for a submission at 10:00 UTC).
+- Remark, not classed as a defect: the lost-answer message on the decision form says "Ваш текст і файли збережено у формі" / "Your text and files are kept" although this form holds choices and perhaps a comment, not text and files. It is an existing staff queue string.
+
+## Left changed on the copy (B1)
+
+- New complaints 100003 to 100010 (100003 submitted with the clock 72 h back, 100004 3 h back). A moderation decision was saved on 100003, 100007, 100008, 100009 and 100010. 100004 and 100006 are taken by EX1 and in progress; 100005, 100007 and 100010 are resolved.
+- New resident r4 (`uk`). Unattached evidence uploads of EX1 remain in "previously uploaded files" (the product deletes them after a day).
+- All sessions of PA-A were ended once (including the control page's); PA-A signed in again in the browser.
+- `media-service` started again, processing resumed, clock at real time, the one lost answer used up. No settings, city or object changed.
+- The throwaway browser driver `b1/repl.mjs` has been stopped; its file and the screenshots remain.
+
+## B2
+
+Same copy and build. Headless Chromium; 1280 x 900, AC-49 at 360 px with time zone America/New_York. O1 is "вулиця Центральна, 3". Screenshots are in `reviews/acceptance-state/stage1-missed-checks/b2/`. Cross-check table: the eight checks below. Verdict for B2: **ACCEPTED**, 0 blockers, 0 majors, 1 minor.
+
+| Check | Result | Date | What was done and seen |
+| --- | --- | --- | --- |
+| 6b AC-47 | passed | 2026-12-28 | Guest read the history of O1 and each complaint page in `uk` and `en`: the five states of AC-05, one waiting, one closed with some and one with all evidence hidden. (1) "The description is not shown."; (2) text and "Some files are not shown."; (3) both short notes; (4) "The description and files are not shown, or are waiting for moderation.", no text, no image; (5) text and "The files are not shown."; waiting: "The description and files are shown after moderation."; "Some evidence is not shown."; "The evidence is not shown.". `uk` in the words of 4.10. Image counts matched the decisions. No reason or comment; the B-19 sentence stood only where no text and no resident file is shown. `ac47-history-uk.png`, `ac47-history-en.png`, `ac47-page-ca-en.png`. |
+| 6b AC-48 | passed | 2026-12-28 | R1's closed complaint with text, f1 and e1 hidden. Own page `en` and `uk`: all shown, "Not shown to the public" / "Не показується публічно" at the text, f1 and e1, not at f2. R1 then reopened on screen and EX-W rejected: page shows "Відхилено" / "Rejected", everything, and no mark. `ac48-en.png`, `ac48-uk.png`, `ac48-rejected-uk.png`. |
+| 6b AC-49 | passed | 2026-12-28 | Closed at test clock 2027-05-03T08:15:42Z; 360 px, America/New_York, `en`. "You can reopen this until 10 May 2027 at 11:15". Form with the staff and personal data hint and counter. Empty send: "Write why you are reopening the complaint.", focus in the invalid field. 30 characters: "Your complaint has been reopened." with focus, status "Waiting", no button, "Earlier evidence" with the comment, the own reason and the e1 photo. No horizontal scroll. Another complaint past its end: no button, "The time for reopening ended on 8 April 2027.". `ac49-closed.png`, `ac49-empty.png`, `ac49-reopened.png`, `ac49-ended.png`. |
+| 6b AC-50 | passed | 2026-12-28 | Double-click on "Send": one POST, 200, one reopening on the card. Answer lost (POST carried out, 502) with the page able to read back: the page read the complaint itself and showed the success message without a second press. Answer lost and the read-back blocked too: "We could not confirm that this was saved. Your text is kept. Try again.", text kept; "Send" again: 200, success message, one reopening. `catalog-service` stopped: "The complaint was not reopened. Your text is kept. Try again a little later.", text kept (`uk` also). Session ended before "Send": page says "Увійдіть, щоб побачити свої звернення."; after signing in through its button the same page has the form with the typed text. Form left open, clock moved past the end, "Send": "The time for reopening this complaint has ended.", text kept (`uk` also). `ac50-lost.png`, `ac50-catalog-en.png`, `ac50-after-end.png`, `ac50-after-signin.png`, `ac50-ended-uk.png`. |
+| 6b AC-51 | passed | 2026-12-28 | Complaint closed three times (test clock 29, 30, 31 December), reopened twice. Guest page: "Earlier evidence" lists 30 and 29 December with photos, no comment or reason. R1: both dates with closing comment and own reason. EX1 card: earlier evidence with dates and comments. After PA-A hid the first round's photo: guest sees only 30 December and "Some evidence is not shown."; R1 still sees both, with "Not shown to the public"; the card marks it "Приховано". `ac51-guest-en.png`, `ac51-own-en.png`, `ac51-card.png`, `ac51-guest-hidden-en.png`. |
+| 6b AC-52 | passed | 2026-12-28 | R2 followed on screen; rejected `DUPLICATE` with comment `MARKER-7777`. R2 (`uk`, `en`): status, category, submitted and rejected dates, reason, the warning and "Unsubscribe"; no comment, text, photo or object. Guest: not-found text and "If you follow this complaint, sign in." (same for an unknown address); the link led to sign-in and back to the view as R2. R3: not-found text only. After "Unsubscribe": not-found text, focus on the heading, also after reload. `ac52-r2-en.png`, `ac52-guest-uk.png`. |
+| 6b AC-54 | passed | 2026-12-28 | A reopened complaint, then decided by PA-A. EX1 list and card: "Очікує" + "Відкрито повторно"; after "Взяти в роботу" on screen "У роботі" + "Відкрито повторно" (`en` "In progress", "Reopened"). History: "Reopened by the resident" with the reason and "Moderation decision" with the changes. `ac54-list-waiting.png`, `ac54-card-waiting.png`, `ac54-list-progress.png`, `ac54-card-progress.png`. |
+| 6b AC-NFR-06 | passed, with minor B2-1 | 2026-12-28 | B1 screens plus: public notes, history window, similar list, subscriber view, guest not-found, reopening window, form, errors (empty, too long), results, failures and ended, own marks, earlier evidence, reopened marks on list and card. `uk` and `en`, except the empty-reason error (viewed in both across two runs: `en` in AC-49, `uk` afterwards). The three items B1 missed in `en`: lost-answer message "We could not confirm that this was saved. Your text and files are kept. Check the complaint and try again.", notice "Your session has ended, so you need to sign in again. Your unfinished work is kept while this tab stays open.", "Section not available. Your role has no access to this section." for EX1 and PL. No key or other-language interface text seen; with America/New_York dates and times stayed in Kyiv time. `nfr06-*.png`. |
+| 6b AC-53 (run last) | passed | 2026-12-28 | New resident r6 as R1, R2 as the other. R1's history of O1: "Ваше звернення" on the own complaint only, leading to the own page; guest: no mark, no link to an own page. The object link opened the object. O1 hidden: the window says "Цього об’єкта більше немає на карті.". City A `DISABLED`: the own page has no object link. Separate run before the deletion: with a typed reopening text and a subscriber view visited, R1 signed out, R2 signed in in the same tab and went back through the whole history: no R1 mark, own page (not-found), subscriber view (not-found) or typed text; the one mark seen led to R2's own complaint. R1 then deleted the account on screen and read the history as a guest: no mark. `ac53-history-r6.png`, `ac53-object-hidden-uk.png`, `ac53-city-off-uk.png`, `ac53-after-back.png`, `ac53-after-delete.png`. |
+
+Not run in B2: nothing of the listed checks. No SPEC-ISSUE.
+
+### Findings (B2)
+
+| ID | Class | Criterion | Steps | Expected | Actual |
+| --- | --- | --- | --- | --- | --- |
+| B2-1 | minor | 6b AC-49, AC-50, AC-NFR-06 | In `uk`, open the own page of a closed complaint past its window (seen: form left open, clock moved past the end, "Надіслати") | One full stop: "... минув 4 січня 2027 р." | "Строк для повторного відкриття минув 4 січня 2027 р.." (two full stops). The `uk` date ends with "р." and the 4.10 sentence adds "."; the words are those of the table, so AC-NFR-06 is not failed. `ac50-ended-uk.png` |
+
+Remarks, not defects:
+
+- A resident whose session ends at "Send" sees only "Увійдіть, щоб побачити свої звернення.", with nothing saying that the typed text is kept (it is). The staff portal does say so.
+- After "The time for reopening this complaint has ended." the form keeps "Send" and "Cancel"; this is how the typed text stays visible.
+- Test tool, not the product: the control action "city" with `HIDDEN`, as HOWTO says, fails on a database check; `DISABLED` works.
+
+### How data was prepared
+
+Control page: files, submissions, closings, rejections, the clock, stop of `catalog-service`, lost answers, ended sessions, object and city status. After AC-46 had ended PA-A's control session, preparatory moderation decisions were sent from PA-A's signed-in browser page to the same API. To get the "could not confirm" message in AC-50 and `en`, the browser also blocked the page's read of that one complaint.
+
+### Left changed on the copy (B2)
+
+- Complaints 100011 to 100030. Reopened and waiting or in progress: several of R1 (100022, 100024 to 100027; 100026 is taken by EX1). Rejected: three (R1's AC-48 one, the AC-52 one, one of r5 on O1). Moderation decisions saved on about a dozen, including the AC-47 waiting one (saved by the lost-answer view).
+- Some closings carry dates of 29 to 31 December 2026, April 2027 and May 2027. While the clock was ahead, the system marked open complaints as priority; these marks and log entries remain.
+- New residents r5 and r6; r6's account is deleted (its complaint stays). R2 no longer follows the AC-52 complaint; r6 had followed one before the deletion.
+- Control sessions of PA-A, R1 and R3 are ended, so "decide", "showAndFollow" and control calls as these people no longer work on this copy.
+- Clock at real time, `catalog-service` started, object O1 and city A `ACTIVE`, no lost answer pending, no setting changed. The browser driver `b2/repl.mjs` has been stopped.
+
+## B3
+
+Counted as round 2 of the pass, but these checks had not been run before. A freshly built copy, base 83 (admin panel 8375, email stub 8326); it held only complaints 100001 and 100002 at the start, so the numbers below are not those of B1 and B2. Headless Chromium, 1280 x 900; charter 4 at 360 x 740. Screenshots are in `reviews/acceptance-state/stage1-missed-checks/b3/`. Verdict for B3: **ACCEPTED**, 0 blockers, 0 majors, 2 minors. No SPEC-ISSUE.
+
+### AC-04: help steps about moderation and reopening
+
+Each role opened "Довідка" / "Help" in the portal, read its article and did the steps on the running screens.
+
+| Check | Result | Date | What was done and seen |
+| --- | --- | --- | --- |
+| `complaints-portal-admin`, `uk`, PA-A | passed | 2026-12-28 | "Модерація", a complaint, "Що бачать усі"; "Показувати все", then the video "Приховати", "Зберегти рішення": "Рішення збережено.". Changed and saved again. PA-A2 with a stale page: "Хтось інший змінив рішення. ...", present state shown, own choices kept, second save worked. File in processing: the notice, decision controls disabled. Rejected complaint: no decision form. Evidence "Приховати": comment required, saved; history shows it to staff. R1's public page says what is not shown, not why. Reopened complaint waited in the same unit; after the unit became inactive it was transferred to another district ("Звернення передано."). `ac04-pa-uk-form.png`, `ac04-pa-uk-conflict.png`, `ac04-pa-uk-transfer.png`. |
+| `complaints-portal-admin`, `en`, PA-A | passed | 2026-12-28 | The same steps: "Moderation", "What the public sees", "Show everything", "Save decision", "Decision saved.", "Somebody else has changed the decision. ..." with choices kept, processing notice, rejected complaint without the form, "Comment on hiding evidence", transfer of a reopened complaint of an inactive unit ("Complaint transferred."). `ac04-pa-en-conflict.png`. |
+| `complaints-executor`, `uk`, EX1 | passed | 2026-12-28 | Reopened complaint in the unit, "Очікує" + "Відкрито повторно", "Ще ніхто". Reason under "Історія дій" at "Повторно відкрито мешканцем"; "Попередні докази виконання" with the hidden photo marked "Приховано". Taken, then resolved with a new photo; the form offered no earlier evidence. `ac04-ex-uk-reopened.png`. |
+| `complaints-executor`, `en`, EX1 | passed | 2026-12-28 | The same: "Reopened", "Reopened by the resident", "Earlier evidence", "Hidden", "Take", "Mark as resolved" with a new file, "Complaint resolved.". |
+| `complaints-view`, `uk`, CO-A | passed | 2026-12-28 | "Звернення": "Відкрито повторно" on waiting reopened complaints, not on a resolved one. Cards: "Очікує модерації" where nothing is decided, "Приховано" at hidden parts, each "Рішення модератора" with its changes, the reopening with time and reason, "Попередні докази виконання". No action buttons. `ac04-co-uk-100005.png`, `ac04-co-uk-100007.png`. |
+| `complaints-view`, `en`, CO-A | passed | 2026-12-28 | The same with "Reopened", "Waiting for moderation", "Hidden", "Moderation decision", "Reopened by the resident", "Earlier evidence". `ac04-co-en-100006.png`. |
+
+The inactive unit was made on screen by PL in the admin panel. Deleting "Дорожня служба" was refused while it was the main department of a category, so the main department of "Дорожнє покриття" was changed first, then the department deleted. RESET afterwards.
+
+### S-EXPLORE (AC-03)
+
+| Charter | Result | Date | What was tried and seen |
+| --- | --- | --- | --- |
+| 6b charter 1: hide and show with pages left open | passed, with minor B3-1 | 2026-12-28 | One complaint with two photos and a video; guest, author R1 and follower R2 in separate contexts; decisions changed by PA-A on screen six or more times. Pages left open keep what they had loaded until reload (also after a focus event). After reload, guest and follower see only what is shown, with true notes: some files hidden; all hidden; text only; files only; in `uk`, one state also in `en`. No photo or video left, numbering follows the shown files. Author keeps everything, with one "Не показується публічно" per hidden item, updated after each change. Back inside the app and back after a full load elsewhere ended in the present state. The object's history window showed the new state after being left and reopened or reloaded. Video played before hiding. See B3-1 for the moment of going back. |
+| 6b charter 2: close and reopen several times, transfer, reject | passed | 2026-12-28 | Complaint 100011 with a resident video, followed by R2. Closed on screen three times with different files (photo and video; two photos; one photo), reopened three times; PA-A hid one photo of round 2 and the only photo of round 3; then transferred to East and rejected. Pages read: R1, guest, R2, R3, EX1, CO-A, PA-A, PL, EX3, PA-B. Each comment and reason stood in its own round. Guest, R2 and R3 saw no comment or reason, only the shown evidence, "Частина доказів виконання не показується.", and no round 3. After the transfer EX1 had no access, EX3 saw everything. After the rejection: guest and R3 not-found (guest also the sign-in line), R2 only status, dates, reason, warning and "Не стежити"; R1 all files, the rejection comment and all reopening reasons, no transfer comment; PA-B not-found. `ch2-card-two-rounds.png`, `ch2-r2-rejected.png`. |
+| 8b-2 charter 4: odd reason names at 360 px | passed, with minor B3-2 | 2026-12-28 | PL added names of exactly 80 characters with and without spaces, 81 (refused at both fields), 80 emoji, a web address, markup and `{{reason}}`, both apostrophe forms, look-alikes. Refused as duplicates: other letter case with extra spaces, zero-width space, non-breaking space, and renaming a reason to an existing name. No horizontal scroll on the reasons page, the edit and disable dialogs, the staff rejection form and card, R7's own page and R2's followed view (`uk`; `en` for the 80 "W" name). Three rejections made on screen by EX1; the reason was the same on card, history, pages and in both emails. Markup stayed literal text; the web address was not a link in the product or in the HTML of the email (a mail client may still make one: known 8b-2 B-03). `ch4-*.png`. |
+
+### Findings (B3)
+
+| ID | Class | Criterion | Steps | Expected | Actual |
+| --- | --- | --- | --- | --- | --- |
+| B3-1 | minor | S-EXPLORE, 6b charter 1; no criterion found broken | As guest open a complaint page with everything shown. Follow the building link to the map. PA-A hides text, both photos and video. Press Back with the read of the complaint slowed by 6 s, or failing (requests to `/api/` for that complaint blocked; file storage reachable) | The hidden content is not shown again, or the page says that it could not be refreshed | The earlier page returns at once with text, both photos and video. Slow read: it changes to "Опис і файли не показуються або очікують на модерацію." when the answer arrives. Failing read: the old content was still there 14 s later, with no message. The same first moment showed on an ordinary Back for guest and R2. It is only what this tab had already received while public; a reload or a fresh visit does not show it. `ch1-back-slow.png`, `ch1-back-offline.png` |
+| B3-2 | minor | S-EXPLORE, 8b-2 charter 4; uniqueness follows the category name rules (8b-2 spec 4.5) | PL adds "Дублiкат" / "Duplicatе" (one Latin or Cyrillic look-alike letter), "Дублікат." / "Duplicate.", and "Об’єкт приватний" next to "Об'єкт приватний" | Two reasons that a person cannot tell apart are not both accepted | All accepted and offered to the executor side by side; the pairs with the look-alike letter and with the two apostrophes cannot or can hardly be told apart |
+
+Remarks, not defects:
+
+- "Show everything" also selects "Show" for evidence that is already hidden, so saving after it makes that evidence public again. The help says "everywhere", which is accurate; the history records the change.
+- A composite emoji in a reason name is stored as its parts ("👷‍♀️" became two signs), because invisible characters are removed as specified.
+- A reason name ending in a full stop gives two full stops in the success message.
+- On the staff rejection form a long reason is cut to one line in the closed list. The open list of a real phone could not be observed.
+
+Not checked in B3: nothing of the listed checks. A real phone was not used. The language of the follower's email after switching the interface language was not examined.
+
+### Left changed on the copy (B3)
+
+- Complaints 100003 to 100014. 100003 to 100010 carry moderation decisions or closings and reopenings for these checks (100007 transferred to the West repair service and 100008 to the East one; 100009 had a held file, since processed). 100011 and 100012 to 100014 are rejected. R2 follows 100010 to 100014.
+- New resident r7. R1 reached many complaints of the day.
+- RESET was run twice: categories, departments, routes, settings and rejection reasons are as at the start (the reasons added in charter 4 are gone; rejected complaints keep their names).
+- Clock at real time, all services running, processing resumed, no lost answer pending. The interface language was switched several times in the testers' browser sessions.
+- The browser driver `b3/repl.mjs` has been stopped. The scripts, test images, a test video and screenshots remain in `b3/`.
+
+## B4
+
+Last part of the pass (counted as round 2; these checks had not been run before). A freshly built copy, base 83 (residents 8373, staff portal 8374, admin panel 8375, email stub 8326); only complaints 100001 and 100002 at the start. Headless Chromium, 1280 x 900. PL used the panel in `en`, the staff portal and resident pages were in `uk`; R1's language is `uk`, R2's is `en`. The on-screen part of each check was run; the parts marked "by an automated test" were not repeated. Screenshots are in `reviews/acceptance-state/stage1-missed-checks/b4/`. Verdict for B4: **ACCEPTED**, 0 blockers, 0 majors, 0 minors. No SPEC-ISSUE.
+
+| Check | Result | Date | What was done and seen |
+| --- | --- | --- | --- |
+| 8b-2 AC-01 (AC-07 of this slice) | passed | 2026-12-28 | Signed-out PL opened the reasons address of City A: sign-in page, and after 2FA the reasons page itself. EX-W, CTRL-A and PA-A signed in from the same address and opened it again: "Немає доступу. Панель адміністратора доступна лише адміністратору платформи.", no reasons (PA-A also `en`: "No access"). `ac01-ex-w.png`, `ac01-ctrl-a.png`, `ac01-pa-a.png`. |
+| 8b-2 AC-02 (AC-08) | passed | 2026-12-28 | "Duplicate" disabled on screen. From the categories page "Rejection reasons": title "Rejection reasons: Test City", both notes, "Add reason", four reasons in order with "Enabled" or "Disabled" ("Увімкнена" / "Вимкнена"), "Enable" on "Duplicate", "Edit" and "Disable" on the others, accessible names with the reason, no code, no delete or ordering control. Each of the five city pages shows Categories, Departments, Routes, Settings, Rejection reasons with itself marked current. Reload stayed; `en`, `uk`, `en`; "Settings" and back. Unknown city: "This city does not exist." and "All cities". `catalog-service` stopped: "The service is temporarily unavailable. Try again a little later." with "Try again", which showed the list after the start. `ac02-page-en.png`, `ac02-page-uk.png`, `ac02-unknown.png`, `ac02-stopped.png`. |
+| 8b-2 AC-03 (AC-07) | passed | 2026-12-28 | 100003 of R1, `OPEN`, made visible and followed by R2. PL added "Приватна територія" / "Private property": "Reason added: Private property.", last and enabled. EX-W's form offered it after the four ("Duplicate" enabled again first); chosen, comment, confirmed: "Відхилено". About 20 s later R1 had the email "Причина: Приватна територія" and R2 "Reason: Private property", neither with the comment. R1's page, R2's followed view, the staff card and its history show the name. `ac03-form.png`, `ac03-card.png`, `ac03-r1.png`, `ac03-r2.png`. |
+| 8b-2 AC-04 (AC-08) | passed | 2026-12-28 | "Duplicate" disabled. Empty English name "Fill in this field."; 1 character "The name is too short: use at least 2 characters."; 81 characters in either language "The name is too long: use at most 80 characters."; "  СПАМ " / "Other", "Інше" / "duplicate" and renaming "Spam" to "not a MUNICIPAL problem": "A reason with this name already exists. If it is disabled, enable it.". Each at its field, field focused and invalid, everything typed kept, stored reasons unchanged (fingerprint). Exactly 2 and 80 characters accepted in City A and in City B; the names with extra spaces stored as "Приватна ділянка" / "Private plot". `ac04-empty.png`, `ac04-one.png`, `ac04-81.png`, `ac04-dup-uk.png`, `ac04-dup-en.png`, `ac04-rename.png`. |
+| 8b-2 AC-05, open form (AC-08) | passed | 2026-12-28 | `notification-service` stopped; C1 (100004, followed by R2) rejected with "Дублікат"; EX-W's form of C2 (100005) open with "Дублікат" chosen. PL renamed it to "Повтор" / "Repeated report" (dialog with the rename note; "Changes saved: Repeated report."). The open form still showed "Дублікат"; sent: rejected, and card, history and R1's page say "Повтор". C1 keeps "Дублікат" on R1's page, R2's view, the card and its history. A newly opened form offers "Повтор". `ac05-edit.png`, `ac05-openform.png`, `ac05-c2card.png`, `ac05-r1-c1.png`, `ac05-r2-c1.png`. |
+| 8b-2 AC-05, email (AC-08) | passed | 2026-12-28 | `notification-service` started after both rejections and the rename. For C1: R1 "Причина: Дублікат", R2 "Reason: Duplicate". For C2: R1 "Причина: Повтор". All sent after the start; no email caused by the rename (only the receipts and these rejections arrived). |
+| 8b-2 AC-06, open form (AC-08) | passed | 2026-12-28 | C0 (100007) rejected with "Spam" beforehand. EX-W's form of 100006 open, "Спам" chosen, comment "реклама". "Disable" on "Spam": "Disable the reason?" with the name and text; "Cancel" changed nothing. Confirmed: "Reason disabled: Spam.", card "Disabled", public list without `SPAM`. The open form sent: "Ця причина більше недоступна. Виберіть іншу." under the list, comment kept, "Спам" no longer offered, complaint still "Очікує". Rejection by API with `SPAM`: 400 `VALIDATION_FAILED`, `reason`. C0 still "Спам" on R1's page and the card. "Enable" without a dialog: "Reason enabled: Spam.", offered again in first place. `ac06-dialog.png`, `ac06-refused.png`. |
+| 8b-2 AC-07 (AC-07) | passed | 2026-12-28 | After RESET PL disabled three reasons. "Disable" on "Spam" confirmed: the open dialog shows "This is the last enabled reason, so it cannot be disabled: ..." (PUT 409 `CONFLICT`, `enabled` `INVALID`), nothing changed. EX-W then rejected 100008 with "Спам" (the only one offered). "Duplicate" enabled: two enabled. "disableAll", reload: four "Disabled"; "Enable" on "Spam": "Reason enabled: Spam.". `ac07-last.png`, `ac07-alloff.png`. |
+| 8b-2 AC-08 (AC-08) | passed | 2026-12-28 | Two PL contexts; B's edit dialog of "Spam" open. A renamed it to "Unsolicited advertising". B taken offline and online: B read the list again (GET 200), the dialog kept the old values. B saved "Junk": PUT 409, dialog closed, "The reason has changed in the meantime. Nothing was saved this time. Check the current data." above the list with "Unsolicited advertising". Opened again and saved unchanged: "Changes saved: Unsolicited advertising.", stored row and `version` unchanged. Next save with `catalog-service` stopped: that message gone, dialog open with both typed names and "The service is temporarily unavailable. Try again a little later.". `ac08-conflict.png`, `ac08-unchanged.png`, `ac08-stopped.png`. |
+
+Nothing not run among the nine results. No new finding. Seen and already known, so not reported again: after a disabling, the open rejection form shows "Виберіть причину" (8b-2 B-01).
+
+### How data was prepared (B4)
+
+Control page: files and submissions, "showAndFollow", the rejection of C0, the stops and starts, the API rejection with `SPAM`, "disableAll", RESET. Everything a criterion tests was done on the screen. Emails were read from the stub's API with links removed.
+
+### Left changed on the copy (B4)
+
+- Complaints 100003 to 100008: all rejected except 100006, which is open and waiting for moderation. R2 follows 100003 and 100004.
+- RESET run twice (before AC-07 and at the end): the added and renamed reasons of both cities are gone and the stored reasons equal those at the start; rejected complaints keep their names.
+- `catalog-service` and `notification-service` started again; nothing stopped. No setting, city, object or clock changed.
+- The browser driver `b4/repl.mjs` has been stopped; its scripts and screenshots remain in `b4/`.

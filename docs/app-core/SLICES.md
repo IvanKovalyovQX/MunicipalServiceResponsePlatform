@@ -46,7 +46,8 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 9b-1 | After a loss the system works again, without deleted accounts, old sessions or lost evidence | NFR-07 (recovery), PRV-07 | done |
 | 9b-2 | Going back one version is tried and recorded | `TESTING.md` 9 (rollback) | done |
 | 9c | One command shows that all reads and the district map keep their limits | NFR-04, NFR-05, NFR-06 (traced), PRT-04 (traced) | done |
-| 9d | The checks skipped in 6b and 8b-2 are done; main journeys in Firefox and WebKit; stories used in English | NFR-01, NFR-02, NFR-03 | todo |
+| 9d-1 | The checks of 6b and 8b-2 that were never run are done; what they find is repaired or recorded | NFR-01, NFR-02, NFR-03; PRV-02, PRV-04, PRV-06, LIF-07, LIF-09, HIS-07, ROLE-02, ADM-08 (checked again) | done |
+| 9d-2 | Main journeys pass in Firefox and WebKit; all stories are used in both languages | NFR-01, NFR-02, NFR-03 | in progress |
 | 9e | A person has tried it with a screen reader, phone, Safari, Firefox and authenticator app | NFR-01, NFR-02, NFR-03, CMP-03, AUTH-01, STF-04, STF-05 | todo |
 | 9f | Snapshots of about 40 pages; every release rule is met or has a recorded exception | NFR-02 (appearance), `TESTING.md` 9 | todo |
 
@@ -78,7 +79,7 @@ If the approved acceptance criteria of 6b differ from this table, the approved c
 
 8c-2 (`stage1-help-admin`) was accepted by the human on 2026-12-27; its four remarks were fixed before the commit. With it DOC-01 to DOC-05 are complete for stage 1.
 
-9 was split into 9a (`stage1-backup`), 9b (`stage1-restore`), 9c (`stage1-speed`), 9d (`stage1-missed-checks`), 9e (`stage1-human-check`) and 9f (`stage1-close`) on 2026-12-27, agreed by the human together with the 13 decisions in `reviews/reconcile.stage1-check.md`. For 9d the human allowed the checks of 6b and 8b-2 that were never run, although rule 2 closes these steps.
+9 was split into 9a (`stage1-backup`), 9b (`stage1-restore`), 9c (`stage1-speed`), 9d (`stage1-missed-checks`), 9e (`stage1-human-check`) and 9f (`stage1-close`) on 2026-12-27, agreed by the human together with the 13 decisions in `reviews/reconcile.stage1-check.md`. For 9d the human allowed the checks of 6b and 8b-2 that were never run, although rule 2 closes these steps. 9d was split into 9d-1 (`stage1-missed-checks`) and 9d-2 (`stage1-browsers`) on 2026-12-28, agreed by the human together with the 8 decisions in `reviews/reconcile.stage1-missed-checks.md`; small repairs of blockers and majors in the closed steps are allowed there.
 
 9a (`stage1-backup`) was accepted by the human on 2026-12-27. Three of its remarks were fixed after the acceptance; the others are in `reviews/backlog.stage1-backup.md`. It covers only the backup part of NFR-07; recovery is 9b.
 

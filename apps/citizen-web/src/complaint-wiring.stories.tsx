@@ -331,3 +331,20 @@ export const ReopeningWithoutAnyAnswer: Story = {
     await expect(fake.reopen.mock.calls[1]).toEqual(fake.reopen.mock.calls[0]);
   },
 };
+
+/** stage1-moderation AC-NFR-03 AC-50: the form goes with the session, and the focus stays on the page. */
+export const SessionEndsAtReopening: Story = {
+  args: { path: `/my-complaints/${resolvedPage.id}` },
+  play: async () => {
+    fake.reopen.mockImplementation(() => Promise.reject(new ApiError(401, 'UNAUTHENTICATED')));
+    await userEvent.click(await screen.findByRole('button', { name: t('reopening.open') }));
+    await userEvent.type(screen.getByLabelText(t('reopening.reason')), TYPED);
+    screen.getByRole('button', { name: t('report.send') }).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(t('complaint.mine')),
+    );
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
+    await expect(reopenDrafts.find(resident.id, resolvedPage.id)?.reason).toBe(TYPED);
+  },
+};
