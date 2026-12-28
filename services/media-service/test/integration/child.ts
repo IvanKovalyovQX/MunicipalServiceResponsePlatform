@@ -1,6 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { createWriteStream } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,6 +37,8 @@ const toEnvironment = (settings: Settings) => ({
 /** The real program in a process of its own, which a test can kill or suspend. */
 export class ChildService extends Client {
   private process: ChildProcess | undefined;
+  /** The end of what it has written, for the message when it does not start. */
+  private output = '';
 
   constructor(
     readonly settings: Settings,
@@ -53,15 +54,17 @@ export class ChildService extends Client {
       env: { ...process.env, ...toEnvironment(this.settings) },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    const log = createWriteStream('/dev/null');
-    this.process.stdout?.pipe(log);
-    this.process.stderr?.pipe(log);
-    for (let round = 0; round < 100; round++) {
-      const answer = await fetch(`${this.url}/health/ready`).catch(() => null);
+    const keep = (chunk: Buffer) => (this.output = (this.output + chunk.toString()).slice(-1000));
+    this.process.stdout?.on('data', keep);
+    this.process.stderr?.on('data', keep);
+    for (let round = 0; round < 100 && this.process.exitCode === null; round++) {
+      // Whoever else listens on the port may never answer.
+      const signal = AbortSignal.timeout(5000);
+      const answer = await fetch(`${this.url}/health/ready`, { signal }).catch(() => null);
       if (answer?.ok) return;
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
-    throw new Error('The service did not start');
+    throw new Error(`The service did not start (port ${this.settings.port}): ${this.output}`);
   }
 
   signal = (name: 'SIGSTOP' | 'SIGCONT') => this.process?.kill(name);

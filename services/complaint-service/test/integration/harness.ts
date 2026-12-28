@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { setTimeout as pause } from 'node:timers/promises';
 import { EVENT_EXCHANGE, type EventData, type EventType } from '@msrp/contracts/events';
 import { requireEnv, type Actor, type Clock } from '@msrp/service-kit';
+import { freePort } from '@msrp/test-kit';
 import { connect, type Channel, type ChannelModel } from 'amqplib';
 import { ChildService as MediaChild } from 'media-service/test-child';
 import {
@@ -142,7 +143,7 @@ export class Harness {
     const pool = new pg.Pool({ connectionString: url.href, max: 3 });
     pool.on('error', () => undefined);
     const settings: Settings = {
-      port: 30_000 + (parseInt(id.slice(0, 6), 16) % 10_000),
+      port: await freePort(30_000, 39_000),
       databaseUrl: url.href,
       rabbitUrl: media.vhost.url(),
       ...{ geoUrl: '', catalogUrl: '', catalogToken: 'catalog-complaint-token' },

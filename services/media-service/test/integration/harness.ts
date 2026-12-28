@@ -12,7 +12,7 @@ import {
 } from '@aws-sdk/client-s3';
 import type { MediaItem, MediaKind } from '@msrp/contracts';
 import { requireEnv, type Actor } from '@msrp/service-kit';
-import { createVirtualHost, type VirtualHost } from '@msrp/test-kit';
+import { createVirtualHost, freePort, type VirtualHost } from '@msrp/test-kit';
 import pg from 'pg';
 import { migrateMediaDatabase } from '../../src/infrastructure/migrate.ts';
 import type { S3StorageOptions } from '../../src/infrastructure/s3-storage.ts';
@@ -114,7 +114,7 @@ export class Harness {
     sql.on('error', () => undefined);
     const settings: Settings = {
       // Names the containers and work files of this run only.
-      port: 40_000 + (parseInt(id.slice(0, 6), 16) % 20_000),
+      port: await freePort(40_000, 49_000),
       databaseUrl: url.href,
       rabbitUrl: vhost.url(),
       catalogUrl: '',
