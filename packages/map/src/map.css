@@ -2,3 +2,36 @@
 .maplibregl-canvas:focus-visible {
   outline-offset: -3px;
 }
+/* This link stands at the lower edge of the map, where a wider frame would be cut off. */
+.maplibregl-ctrl-attrib a:focus-visible {
+  outline-offset: -1px;
+}
+/* The same frame as everywhere. The library draws a pale shadow, and none in forced colours. */
+.maplibregl-ctrl-group button:focus:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  .maplibregl-ctrl-group button,
+  .maplibregl-ctrl-group button + button {
+    border: 1px solid ButtonBorder;
+  }
+  /* The map stays pale, and the frame may be pale too: a ring in the other colour beside it. */
+  .maplibregl-ctrl-group button:focus-visible::after,
+  .maplibregl-map:has(.maplibregl-canvas:focus-visible)::after {
+    content: '';
+    position: absolute;
+    border: 3px solid Canvas;
+    pointer-events: none;
+  }
+  .maplibregl-ctrl-group button:focus-visible::after {
+    inset: -9px;
+    border-radius: 8px;
+  }
+  .maplibregl-map:has(.maplibregl-canvas:focus-visible)::after {
+    inset: 3px;
+  }
+}

@@ -57,12 +57,9 @@ export function showArea(map: MapLibreMap, area: BoundingBox, covered: number): 
   map.fitBounds(area, { padding, absolutePadding: true, maxZoom: 18, animate: false });
 }
 
-/** After a change of the page: the same view, but the middle for zooming in the free part. */
-function keepView(map: MapLibreMap, covered: number): void {
-  const { width, height } = sizeOf(map.getContainer());
-  const padding = framing({ width, height }, covered, 0);
-  const center = map.unproject([(padding.left + width - padding.right) / 2, height / 2]);
-  map.jumpTo({ center, padding });
+/** After the page has turned or changed its width: the same middle, now in the free part. */
+function keepMiddle(map: MapLibreMap, covered: number): void {
+  map.jumpTo({ padding: framing(sizeOf(map.getContainer()), covered, 0) });
 }
 
 /** Creates a MapLibre map in the returned container and removes it on unmount. */
@@ -113,7 +110,7 @@ export function useMap(options: MapOptions): MapHandle {
     let covered = latest.current.coveredLeft?.() ?? 0;
     map.on('resize', () => {
       const now = latest.current.coveredLeft?.() ?? 0;
-      if (now !== covered) keepView(map, now);
+      if (now !== covered) keepMiddle(map, now);
       covered = now;
     });
     latest.current.onCreate?.(map);

@@ -1,6 +1,7 @@
 import type { BoundingBox } from '@msrp/contracts';
 import type { MapLibreMap, PointLike } from 'maplibre-gl';
 import { useEffect, useMemo, useRef } from 'react';
+import { slideClear } from './framing.ts';
 import { highlight } from './highlight.ts';
 import { clickAction, OBJECT_LAYERS, SELECT_ZOOM, type MapFeature } from './pick-object.ts';
 import { nextSelection, NOTHING_SELECTED } from './selection.ts';
@@ -17,6 +18,8 @@ export interface DistrictMapProps {
   readonly sectionIds: readonly string[] | null;
   /** The map moves to show all of it whenever this changes. Must be stable. */
   readonly view: BoundingBox | null;
+  /** A clicked object: the map slides only as far as it is covered. Must be stable. */
+  readonly keepClear?: BoundingBox | null;
   /** Width of the column on the left that the page covers. Areas are shown beside it. */
   readonly coveredLeft?: () => number;
   readonly onObjectSelect: (id: string) => void;
@@ -35,7 +38,7 @@ function featuresAt(map: MapLibreMap, point: PointLike): MapFeature[] {
 
 /** Buildings, street sections and other areas of one district. */
 export function DistrictMap(props: DistrictMapProps) {
-  const { tilesUrl, objectId, sectionIds, view, onObjectSelect, ...options } = props;
+  const { tilesUrl, objectId, sectionIds, view, keepClear, onObjectSelect, ...options } = props;
   const style = useMemo(() => districtStyle(tilesUrl), [tilesUrl]);
   const select = useRef(onObjectSelect);
   const covered = useRef(options.coveredLeft);
@@ -66,6 +69,13 @@ export function DistrictMap(props: DistrictMapProps) {
   useEffect(() => {
     if (map && view) showArea(map, view, covered.current?.() ?? 0);
   }, [map, view]);
+
+  useEffect(() => {
+    if (!map || !keepClear) return;
+    const [west, south] = keepClear;
+    const slide = slideClear(map.project([west, south]).x, covered.current?.() ?? 0);
+    if (slide > 0) map.panBy([-slide, 0], { animate: false });
+  }, [map, keepClear]);
 
   return <div ref={container} style={{ height: '100%' }} />;
 }

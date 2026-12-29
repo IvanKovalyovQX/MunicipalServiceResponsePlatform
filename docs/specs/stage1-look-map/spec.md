@@ -171,4 +171,10 @@ None.
 
 ## 10. As built
 
-Filled in at Stage 9 (spec sync).
+Accepted by the human on 2026-12-29. Results: `reviews/acceptance.stage1-look-map.md`.
+
+- **Parts:** `map-panel.tsx` in `citizen-web`; `framing.ts` in `packages/map` (which part of the map is free, how far to slide); `compact` of `AppHeader`; `heading` of `StateMessage`; search field and button in one row.
+- **Turning or resizing:** when the covered width changes, only the padding of the map changes, so the middle of the free part and the scale stay (review finding CR-1). This refines decision 6 of section 8.
+- **Not in the plan:** the map buttons have the same focus frame as the rest, with a second ring and an edge in forced colours; the legend keeps its colours in forced colours. Both faults were older than this slice.
+- **Checks in every story** also look at the legend's colours and at the frame of the map buttons (`look-checks.ts`).
+- **Known:** on a small phone the results of a search are below the first view (T-B-1, next slice).

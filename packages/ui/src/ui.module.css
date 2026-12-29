@@ -204,7 +204,7 @@
   padding: 1rem;
   text-align: center;
 }
-.message p {
+.message :is(h1, p) {
   margin: 0;
   max-width: 28rem;
 }
@@ -228,4 +228,11 @@
   height: 1.25rem;
   border: 1px solid var(--ink-soft);
   border-radius: 3px;
+}
+@media (forced-colors: active) {
+  /* The map keeps its colours, so their explanation does too. */
+  .swatch {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+  }
 }

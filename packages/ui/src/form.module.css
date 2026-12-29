@@ -310,7 +310,8 @@
   .beside {
     inset: 0 auto 0 0;
     align-content: start;
-    width: 320px;
+    /* As far as the panel of the map reaches, so that nothing of it is seen beside the window. */
+    width: 408px;
     height: 100dvh;
     max-height: none;
     margin: 0;

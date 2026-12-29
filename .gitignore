@@ -10,3 +10,6 @@ pacts/
 .env
 .DS_Store
 *.log
+
+# Pictures and notes of the acceptance testers: only on this computer
+/reviews/acceptance-state/

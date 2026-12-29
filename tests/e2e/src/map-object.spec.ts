@@ -2,7 +2,15 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { findOne, TEST_CITY, WEST } from 'api-tests/fixtures/map';
 import { PASSWORD, signedInResident } from 'api-tests/fixtures/people';
 import { url } from 'api-tests/stack';
-import { highlighted } from './fixtures/canvas.ts';
+import {
+  drawn,
+  freePart,
+  highlighted,
+  middleOf,
+  picture,
+  type Area,
+  type MapColour,
+} from './fixtures/canvas.ts';
 import { newBrowser, onScreen, press, signIn } from './fixtures/browser.ts';
 
 /** E2E-4: a guest looks at objects of a district, shares one, and signs in from its window. */
@@ -21,15 +29,67 @@ async function linkTo(request: APIRequestContext, title: string) {
 const inSightAndHighlighted = (page: Page) =>
   expect.poll(async () => (await highlighted(page)).width, { timeout: 10_000 }).toBeGreaterThan(60);
 
+/** The outline is drawn 4 px wide, half of it outside the object. */
+const OUTLINE = 2;
+
 /**
- * Clicks the middle of the map, where an object opened by its link is drawn. The first tiles may
+ * AC-04: wholly in the part of the map that nothing covers, and what is framed alone is in its
+ * middle. Without the second check a small object could be there by chance.
+ */
+async function inFreePart(page: Page, colour: MapColour, isFramed = true): Promise<Area> {
+  let area: Area | null = null;
+  await expect(async () => {
+    const free = await freePart(page);
+    area = (await drawn(page, colour))[colour];
+    expect(area, `${colour} on the map`).not.toBeNull();
+    const { left, right, top, bottom } = area!;
+    expect(left).toBeGreaterThanOrEqual(free.left);
+    expect(right).toBeLessThanOrEqual(free.right);
+    expect(top).toBeGreaterThanOrEqual(free.top);
+    expect(bottom).toBeLessThanOrEqual(free.bottom);
+    if (!isFramed) return;
+    expect(Math.abs(middleOf(area!).x - middleOf(free).x)).toBeLessThan(24);
+    expect(Math.abs(middleOf(area!).y - middleOf(free).y)).toBeLessThan(24);
+  }).toPass({ timeout: 15_000 });
+  return area!;
+}
+
+/** Drags the map, and rests at the end, so that it does not go on moving. */
+async function drag(page: Page, from: { x: number; y: number }, by: { x: number; y: number }) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + by.x / 2, from.y + by.y / 2, { steps: 5 });
+  await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 5 });
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+}
+
+/** Two pictures one after the other are the same: all tiles are there, and nothing moves. */
+async function still(page: Page, area?: Area): Promise<Buffer> {
+  let last = await picture(page, area);
+  await expect(async () => {
+    const next = await picture(page, area);
+    const isSame = next.equals(last);
+    last = next;
+    expect(isSame).toBe(true);
+  }).toPass({ timeout: 10_000 });
+  return last;
+}
+
+const searchFor = async (page: Page, query: string, result: string) => {
+  await page.getByLabel('Search by address or name').fill(query);
+  await press(page, 'Search');
+  await page.getByRole('link', { name: result }).first().click();
+};
+
+/**
+ * Clicks the middle of the free part of the map, where an object opened by its link is drawn. The first tiles may
  * still be loading, so the click is repeated. A click beside an open window changes nothing.
  */
 async function clickMiddle(page: Page, title: string): Promise<void> {
-  const box = await page.locator('canvas').boundingBox();
-  if (!box) throw new Error('The map has no size');
+  const { x, y } = middleOf(await freePart(page));
   await expect(async () => {
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.click(x, y);
     await expect(window(page)).toHaveAccessibleName(title, { timeout: 1000 });
   }).toPass({ timeout: 20_000 });
 }
@@ -67,10 +127,9 @@ test(
     const street = await linkTo(request, 'вулиця Центральна');
     await page.goto(street.object.replace('object=', 'street='));
     // AC-29: the map shows the whole street, and one section alone would be much shorter.
-    const canvas = await page.locator('canvas').boundingBox();
-    await expect
-      .poll(async () => (await highlighted(page)).width, { timeout: 10_000 })
-      .toBeGreaterThan(canvas!.width * 0.8);
+    const { left, right } = await inFreePart(page, 'selected');
+    const free = await freePart(page);
+    expect(right - left).toBeGreaterThan((free.right - free.left) * 0.8);
     const sections = page.getByRole('list', { name: 'Street sections' });
     await sections.getByRole('link').first().click();
     const detail = 'between vulytsia Zakhidna and provulok Tykhyi';
@@ -83,6 +142,159 @@ test(
     await expect(window(page).getByRole('definition').first()).toHaveText('Street section');
   },
 );
+
+/** stage1-look-map AC-04, AC-05, AC-07: at both widths of a floating panel. */
+async function framedBesidePanel(
+  page: Page,
+  links: { district: string; object: string; street: string },
+) {
+  const { district, object, street } = links;
+  await page.goto(`${url('citizenWeb')}/cities/${TEST_CITY}`);
+  for (const [width, height] of [
+    [1280, 800],
+    [768, 1024],
+  ] as const) {
+    // The second width is reached by resizing the page, not by opening it again.
+    await page.setViewportSize({ width, height });
+    await page.getByRole('link', { name: 'West District', exact: true }).click();
+    await onScreen(page, 'West District');
+    for (const colour of ['building', 'area'] as const) await inFreePart(page, colour, false);
+    await searchFor(page, 'центральна 4', 'Tsentralna Street, 4 Building');
+    await expect(window(page)).toHaveAccessibleName('Tsentralna Street, 4');
+    const house = await inFreePart(page, 'selected');
+    const box = await window(page).boundingBox();
+    expect([box!.x, box!.width]).toEqual([0, 408]);
+    expect(house.left).toBeGreaterThan(408);
+    await press(page, 'Close');
+    await closed(page);
+    await inFreePart(page, 'selected');
+
+    // G-1: the buttons and the keys zoom around the middle of the free part.
+    await press(page, 'Zoom in');
+    await still(page);
+    // The map is at its largest scale then, and the second press changes nothing.
+    await page.getByRole('button', { name: 'Zoom in' }).click({ force: true });
+    await still(page);
+    const larger = await inFreePart(page, 'selected');
+    expect(larger.right - larger.left).toBeGreaterThan((house.right - house.left) * 1.5);
+    await page.locator('canvas').press('-');
+    await still(page);
+    await inFreePart(page, 'selected');
+
+    await searchFor(page, 'центральна', 'Tsentralna Street Street · West District');
+    await expect(page.getByRole('list', { name: 'Street sections' })).toBeVisible();
+    await inFreePart(page, 'selected');
+    await page.getByRole('link', { name: 'Back to the city map' }).click();
+    await onScreen(page, 'Test City: districts');
+    await inFreePart(page, 'district');
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // The names of the city change, and the view of the person stays.
+  await page.reload();
+  await onScreen(page, 'Test City: districts');
+  await inFreePart(page, 'district');
+  await still(page);
+  await drag(page, middleOf(await freePart(page)), { x: 60, y: 80 });
+  await page.mouse.move(700, 30);
+  await still(page);
+  const { district: moved } = await drawn(page, 'district');
+  await press(page, 'УК – Українська');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Тестове місто: райони');
+  await still(page);
+  expect((await drawn(page, 'district')).district).toEqual(moved);
+  await press(page, 'EN – English');
+
+  // The same on a district, and also with a window that covers nothing of what was clicked.
+  await page.goto(district);
+  await inFreePart(page, 'building', false);
+  await still(page);
+  await drag(page, middleOf(await freePart(page)), { x: 40, y: -60 });
+  const before = await still(page);
+  await page.getByLabel('Search by address or name').fill('центральна');
+  await press(page, 'УК – Українська');
+  await press(page, 'EN – English');
+  expect((await still(page)).equals(before)).toBe(true);
+  const { building, area: park } = await drawn(page, 'building', 'area');
+  // The house in the corner that is the farthest from the panel.
+  await page.mouse.click(building!.right - 10, building!.bottom - 10);
+  await expect(window(page)).toBeVisible();
+  await press(page, 'Close');
+  await closed(page);
+  // The house stays outlined, so the place of another object is compared.
+  await still(page);
+  expect((await drawn(page, 'area')).area).toEqual(park);
+
+  // AC-05: a house under the coming window slides beside it, and nothing else changes.
+  await page.goto(object);
+  await expect(window(page)).toBeVisible();
+  await press(page, 'Close');
+  await closed(page);
+  const framed = await inFreePart(page, 'selected');
+  await still(page);
+  await drag(page, middleOf(framed), { x: 200 - middleOf(framed).x, y: 700 - middleOf(framed).y });
+  await still(page);
+  const { selected: covered } = await drawn(page, 'selected');
+  const panel = await page.getByTestId('map-panel').boundingBox();
+  expect(covered!.left).toBeLessThan(408);
+  expect(covered!.top).toBeGreaterThan(panel!.y + panel!.height);
+  await page.mouse.click(middleOf(covered!).x, middleOf(covered!).y);
+  await expect(window(page)).toHaveAccessibleName('Tsentralna Street, 4');
+  await expect
+    .poll(async () => (await drawn(page, 'selected')).selected?.left)
+    .toBeGreaterThan(covered!.left + 10);
+  await still(page);
+  const { selected: slid } = await drawn(page, 'selected');
+  expect(Math.abs(slid!.left + OUTLINE - (408 + 16))).toBeLessThanOrEqual(3);
+  expect(Math.abs(slid!.right - slid!.left - (covered!.right - covered!.left))).toBeLessThan(2);
+  expect(Math.abs(slid!.top - covered!.top)).toBeLessThan(2);
+  await press(page, 'Close');
+  await closed(page);
+  await still(page);
+  expect((await drawn(page, 'selected')).selected).toEqual(slid);
+
+  // The page is turned or resized between a phone and a computer: the house stays in the middle.
+  await page.goto(object);
+  await expect(window(page)).toBeVisible();
+  await press(page, 'Close');
+  await closed(page);
+  await inFreePart(page, 'selected');
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [360, 640],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => scrollTo(0, 0));
+    await inFreePart(page, 'selected');
+  }
+
+  // With a street chosen, closing the window of one of its sections shows the whole street again.
+  await page.goto(street);
+  const whole = await inFreePart(page, 'selected');
+  await still(page);
+  await drag(page, middleOf(whole), { x: 90, y: 120 });
+  await still(page);
+  const { selected: dragged } = await drawn(page, 'selected');
+  expect(dragged!.left).toBeGreaterThan(whole.left + 60);
+  await page.mouse.click(dragged!.left + 100, middleOf(dragged!).y);
+  await expect(window(page)).toHaveAccessibleName('Tsentralna Street');
+  await press(page, 'Close');
+  await closed(page);
+  await still(page);
+  expect(await inFreePart(page, 'selected')).toEqual(whole);
+
+  // AC-07: without the map everything in the panel works.
+  await page.route('**/*.pmtiles*', (route) => route.abort());
+  await page.goto(district);
+  const message = page.getByText('Could not load the map');
+  await expect(message).toBeVisible();
+  expect((await message.boundingBox())!.x).toBeGreaterThan(408);
+  await searchFor(page, 'центральна 4', 'Tsentralna Street, 4 Building');
+  await expect(window(page)).toHaveAccessibleName('Tsentralna Street, 4');
+  await page.unroute('**/*.pmtiles*');
+}
 
 test('AC-10 AC-11 AC-37 MAP-04: the link of an object, and three ways to close it', async ({
   browser,
@@ -115,6 +327,8 @@ test('AC-10 AC-11 AC-37 MAP-04: the link of an object, and three ways to close i
     await closed(page);
     await expect(page).toHaveURL(district);
   }
+  const street = (await linkTo(request, 'вулиця Центральна')).object.replace('object=', 'street=');
+  await framedBesidePanel(page, { district, object, street });
 });
 
 test('AC-08 AC-49 MAP-02 MAP-06: on a phone, what was chosen in a list is in sight', async ({
@@ -129,12 +343,24 @@ test('AC-08 AC-49 MAP-02 MAP-06: on a phone, what was chosen in a list is in sig
   await onScreen(page, 'West District');
   await expect(page).toHaveTitle('West District – City complaints');
   await inView();
+  // stage1-look-map AC-02: the first sight, and nothing over the controls of the map.
+  for (const target of [
+    page.getByRole('button', { name: 'Zoom in' }),
+    page.getByRole('button', { name: 'Zoom out' }),
+    page.getByRole('link', { name: 'OpenStreetMap' }),
+    page.getByLabel('Search by address or name'),
+    page.getByRole('button', { name: 'Search' }),
+  ]) {
+    await expect(target).toBeInViewport({ ratio: 1 });
+    const isOnTop = await target.evaluate((element) => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+      return element.contains(hit);
+    });
+    expect(isOnTop).toBe(true);
+  }
 
-  const search = async (query: string, result: string) => {
-    await page.getByLabel('Search by address or name').fill(query);
-    await press(page, 'Search');
-    await page.getByRole('link', { name: result }).first().click();
-  };
+  const search = (query: string, result: string) => searchFor(page, query, result);
   await search('центральна 4', 'Tsentralna Street, 4 Building');
   await expect(window(page)).toHaveAccessibleName('Tsentralna Street, 4');
   await expect(page).toHaveTitle('Tsentralna Street, 4 – City complaints');
@@ -142,6 +368,7 @@ test('AC-08 AC-49 MAP-02 MAP-06: on a phone, what was chosen in a list is in sig
   await closed(page);
   await inView();
   await inSightAndHighlighted(page);
+  await inFreePart(page, 'selected');
 
   const street = 'Tsentralna Street Street · East District';
   await search('центральна', street);
@@ -212,4 +439,8 @@ test('AC-12 AUTH-05: a guest signs in from the window and is back at the object'
   await expect(window(page)).toHaveAccessibleName('Tsentralna Street, 4');
   await inSightAndHighlighted(page);
   await expect(window(page).getByRole('link', { name: 'Sign in' })).toHaveCount(0);
+  // stage1-look-map AC-06: in sight also after closing.
+  await press(page, 'Close');
+  await closed(page);
+  await inFreePart(page, 'selected');
 });

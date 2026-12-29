@@ -48,6 +48,10 @@
     position: absolute;
     inset: 0;
   }
+  /* A message instead of the map stands beside the place of the panel. */
+  .map > :is([role='alert'], [role='status']) {
+    padding-left: calc(408px + 1rem);
+  }
   /* The same place as in `coveredLeft`. */
   .panel {
     position: absolute;

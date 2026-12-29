@@ -1,7 +1,7 @@
 import type { BoundingBox } from '@msrp/contracts';
 import type { MapLibreMap } from 'maplibre-gl';
-import { useMemo } from 'react';
-import { cityStyle } from './style.ts';
+import { useEffect, useMemo, useState } from 'react';
+import { cityStyle, districtName } from './style.ts';
 import { useMap, type MapLabels } from './use-map.ts';
 
 export interface CityMapProps {
@@ -17,7 +17,9 @@ export interface CityMapProps {
 
 /** The city divided into districts. Keyboard users need a list of the same districts beside it. */
 export function CityMap({ tilesUrl, locale, onDistrictSelect, ...options }: CityMapProps) {
-  const style = useMemo(() => cityStyle(tilesUrl, locale), [tilesUrl, locale]);
+  // Another language changes the names only: a new style would lose the view of the person.
+  const [firstLocale] = useState(locale);
+  const style = useMemo(() => cityStyle(tilesUrl, firstLocale), [tilesUrl, firstLocale]);
 
   const onCreate = (map: MapLibreMap) => {
     let hovered: string | number | undefined;
@@ -37,6 +39,10 @@ export function CityMap({ tilesUrl, locale, onDistrictSelect, ...options }: City
     });
   };
 
-  const { container } = useMap({ ...options, style, onCreate });
+  const { container, map } = useMap({ ...options, style, onCreate });
+  useEffect(() => {
+    map?.setLayoutProperty('district-labels', 'text-field', districtName(locale));
+  }, [map, locale]);
+
   return <div ref={container} style={{ height: '100%' }} />;
 }

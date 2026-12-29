@@ -16,6 +16,11 @@ const background = {
   paint: { 'background-color': MAP_COLOURS.land },
 };
 
+export const districtName = (locale: 'uk' | 'en'): ExpressionSpecification => [
+  'get',
+  `name_${locale}`,
+];
+
 /** No `glyphs` URL: labels use fonts of the device, so no external font server is needed. */
 export function cityStyle(tilesUrl: string, locale: 'uk' | 'en'): StyleSpecification {
   return {
@@ -50,7 +55,7 @@ export function cityStyle(tilesUrl: string, locale: 'uk' | 'en'): StyleSpecifica
         source: 'city',
         'source-layer': 'district_labels',
         layout: {
-          'text-field': ['get', `name_${locale}`],
+          'text-field': districtName(locale),
           'text-size': 13,
           'text-max-width': 7,
         },

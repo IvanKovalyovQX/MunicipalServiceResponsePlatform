@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { framing } from './framing.ts';
+import { framing, slideClear } from './framing.ts';
 
 describe('AC-04 framing in the part of the map that nothing covers', () => {
   it('keeps the margins of today where nothing covers the map', () => {
@@ -32,5 +32,23 @@ describe('AC-04 framing in the part of the map that nothing covers', () => {
   it('keeps the middle of what is framed in the middle of the free part', () => {
     const { left, right } = framing({ width: 768, height: 959 }, 408, 48);
     expect((left + 768 - right) / 2).toBe((408 + 768) / 2);
+  });
+});
+
+describe('AC-05 a clicked object is moved clear of the window', () => {
+  it.each([
+    ['wholly under it', 100, 324],
+    ['partly under it', 400, 24],
+    ['beyond the edge of the map', -50, 474],
+    ['at its edge', 408, 0],
+    ['beside it', 420, 0],
+    ['far from it', 900, 0],
+  ])('%s', (_name, left, slide) => {
+    expect(slideClear(left, 408)).toBe(slide);
+  });
+
+  it('never moves where nothing covers the map', () => {
+    expect(slideClear(100, 0)).toBe(0);
+    expect(slideClear(-100, 0)).toBe(0);
   });
 });

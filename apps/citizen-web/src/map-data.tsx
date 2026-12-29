@@ -67,5 +67,5 @@ export function DataState({ value }: { value: Loadable<unknown> }): ReactNode {
 
 export function NotFound() {
   const { t } = useTranslation();
-  return <StateMessage kind="error" text={t('state.notFound')} />;
+  return <StateMessage heading kind="error" text={t('state.notFound')} />;
 }

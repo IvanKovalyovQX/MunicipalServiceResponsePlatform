@@ -22,3 +22,10 @@ export function framing({ width, height }: MapSize, covered: number, margin: num
     bottom: down,
   } satisfies PaddingOptions;
 }
+
+/**
+ * How far to the right the map slides, so that an object that starts at `left` is not under what
+ * covers the map. Nothing moves while the object is in sight.
+ */
+export const slideClear = (left: number, covered: number): number =>
+  covered > 0 && left < covered ? covered + 16 - left : 0;

@@ -386,10 +386,38 @@ function forcedProblems(): string[] {
       arrow && getComputedStyle(arrow).stroke !== getComputedStyle(select).backgroundColor;
     if (!isSeen) problems.push('a list has no arrow');
   }
+  const swatches = all('[class*="_swatch_"]').map((it) => getComputedStyle(it).backgroundColor);
+  if (new Set(swatches).size !== swatches.length)
+    problems.push('the colours of the legend are the same');
   for (const code of all('svg[role="img"]')) {
     const { fill, backgroundColor } = getComputedStyle(code);
     if (fill !== 'rgb(0, 0, 0)' || backgroundColor !== 'rgb(255, 255, 255)')
       problems.push('the QR code is not dark on light');
+  }
+  return problems;
+}
+
+/**
+ * The map stays pale in forced colours, and the frame of the focus can be pale too. So a second
+ * ring stands beside the frame, and the two differ enough.
+ */
+function mapFrameProblems(): string[] {
+  const light = (colour: string) => {
+    const [r = 0, g = 0, b = 0] = (colour.match(/[\d.]+/g) ?? []).map((value) => {
+      const part = Number(value) / 255;
+      return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const problems: string[] = [];
+  for (const button of document.querySelectorAll<HTMLElement>('.maplibregl-ctrl-group button')) {
+    button.focus();
+    const ring = getComputedStyle(button, '::after');
+    const lights = [getComputedStyle(button).outlineColor, ring.borderTopColor].map(light);
+    const contrast = (Math.max(...lights) + 0.05) / (Math.min(...lights) + 0.05);
+    if (ring.content === 'none' || ring.borderTopWidth !== '3px' || contrast < 3)
+      problems.push(`${button.ariaLabel} has no second ring around its frame`);
+    button.blur();
   }
   return problems;
 }
@@ -457,6 +485,7 @@ export async function checkNarrow(page: Page, look: LookParameters, locale: stri
         await page.emulateMedia({ forcedColors: 'active', colorScheme });
         const where = `forced colours, ${colorScheme}, ${width}px (${locale})`;
         fail(where, await page.evaluate(forcedProblems));
+        fail(where, await page.evaluate(mapFrameProblems));
         if ((look.card || look.header) && width === 320) await checkFocus(page, where);
       }
     }

@@ -191,12 +191,12 @@ function DistrictView({ district, object, objectId, streetId, sections }: Distri
   const sectionIds = useMemo(() => street?.map(({ id }) => id) ?? null, [street]);
   const streetBox = useMemo(() => unionBox(street?.map(({ bbox }) => bbox) ?? []), [street]);
 
+  const shown = objectId && object.status === 'ready' ? object.data : null;
+  const objectBox = shown?.status === 'ACTIVE' ? shown.bbox : null;
+  // A clicked object is in sight already, and moving the map more than needed would be confusing.
+  const isClicked = clickedIn === thisMap;
   let view: BoundingBox | null = streetBox;
-  if (objectId) {
-    // A clicked object is in sight already, and moving the map would be confusing.
-    const chosen = object.status === 'ready' && clickedIn !== thisMap ? object.data : null;
-    view = chosen?.status === 'ACTIVE' ? chosen.bbox : null;
-  }
+  if (objectId) view = isClicked ? null : objectBox;
   const place = { cityId: district.cityId, districtId: district.id, streetId };
   return (
     <MapOrError>
@@ -209,6 +209,7 @@ function DistrictView({ district, object, objectId, streetId, sections }: Distri
           objectId={isObjectId(objectId) ? objectId : null}
           sectionIds={sectionIds}
           view={view}
+          keepClear={isClicked ? objectBox : null}
           onObjectSelect={(id) => {
             const state: WindowOrigin = { closesWithBack: true, clickedIn: thisMap };
             void navigate(mapPath({ ...place, objectId: id }), { state });

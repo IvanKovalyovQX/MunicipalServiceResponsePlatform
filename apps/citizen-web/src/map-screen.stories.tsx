@@ -1,13 +1,15 @@
 import type { City, District, ObjectSearchPage } from '@msrp/contracts';
 import { useTranslation } from '@msrp/i18n';
+import '@msrp/map';
 import { StateMessage } from '@msrp/ui';
-import { ObjectSearch } from '@msrp/ui/objects';
+import { ObjectSearch, ObjectWindow } from '@msrp/ui/objects';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { MemoryRouter } from 'react-router';
 import { expect, userEvent, within } from 'storybook/test';
 import { MapPanel, type MapPanelProps } from './map-panel.tsx';
 import { resident, texts, withSession } from './story-kit.tsx';
 import { MapScreen } from './map-screen.tsx';
+import { NotFoundPage } from './pages.tsx';
 
 const meta: Meta = {
   title: 'Citizen/Map screen',
@@ -260,17 +262,134 @@ const narrow = (width: number, height: number): Story => ({
 export const Zoomed: Story = narrow(640, 400);
 export const LastWidthOfPhone: Story = narrow(767, 800);
 
-function State({ kind }: { kind: 'loading' | 'error' }) {
+/**
+ * AC-NFR-01: the real buttons of the map library with our styles. The runner looks at their edge
+ * and at the frame of the focus, also in forced colours, where the library draws neither.
+ */
+export const MapButtons: Story = {
+  parameters: { header: true, forced: true },
+  render: () => <MapScreen map={<LibraryButtons />} />,
+  play: async ({ canvasElement, globals }) => {
+    const button = within(canvasElement).getByRole('button', {
+      name: texts(globals)('map.zoomIn'),
+    });
+    await userEvent.tab();
+    button.focus();
+    const { outlineStyle, outlineColor, boxShadow } = getComputedStyle(button);
+    await expect([outlineStyle, outlineColor]).toEqual(['solid', 'rgb(11, 92, 102)']);
+    await expect(boxShadow).toBe('none');
+  },
+};
+function LibraryButtons() {
   const { t } = useTranslation();
+  return (
+    <div className="maplibregl-map" style={{ height: '100%', background: '#edf0ea' }}>
+      <div className="maplibregl-ctrl-top-right">
+        <div className="maplibregl-ctrl maplibregl-ctrl-group">
+          <button type="button" className="maplibregl-ctrl-zoom-in" aria-label={t('map.zoomIn')}>
+            <span className="maplibregl-ctrl-icon" aria-hidden />
+          </button>
+          <button type="button" className="maplibregl-ctrl-zoom-out" aria-label={t('map.zoomOut')}>
+            <span className="maplibregl-ctrl-icon" aria-hidden />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** G-6: the window covers the panel completely and ends where it ends; on a phone it is as before. */
+const withWindow = (width: number, height: number): Story => ({
+  parameters: { windowSize: { width, height } },
+  render: () => (
+    <>
+      {districtPage()}
+      <ObjectWindow
+        object={{ status: 'loading' }}
+        nearby={{ status: 'loading' }}
+        nearbyLink={(_item, content) => <a href="#near">{content}</a>}
+        onClose={() => undefined}
+      />
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    const window = boxOf(within(canvasElement).getByRole('dialog'));
+    const panel = panelOf(canvasElement);
+    if (width < 768) {
+      await expect([window.left, window.width]).toEqual([(width - 512) / 2, 512]);
+      return;
+    }
+    await expect([window.left, window.top, window.right]).toEqual([0, 0, 408]);
+    await expect(window.height).toBe(height);
+    await expect(panel.right).toBe(window.right);
+    await expect(panel.bottom).toBeLessThanOrEqual(window.bottom);
+  },
+});
+export const WindowOnComputer = withWindow(1280, 800);
+export const WindowOnTablet = withWindow(768, 1024);
+export const WindowOnLowWindow = withWindow(960, 450);
+export const WindowBelowTablet = withWindow(767, 800);
+
+type Message = 'loading' | 'error' | 'empty' | 'mapError' | 'notFound';
+function State({ kind }: { kind: Message }) {
+  const { t } = useTranslation();
+  if (kind === 'notFound') return <NotFoundPage />;
   const action = { label: t('state.retry'), onClick: () => undefined };
   const message = (
     <StateMessage
-      kind={kind}
+      kind={kind === 'mapError' ? 'error' : kind}
       text={t(`state.${kind}`)}
       action={kind === 'error' ? action : undefined}
     />
   );
-  return <MapScreen map={message} />;
+  // Only the map is missing then. Everything in the panel works.
+  if (kind === 'mapError') {
+    return (
+      <MapScreen map={message}>
+        <MapPanel cityId={city.id} cities={[city]} district={districts[0]} search={search} />
+      </MapScreen>
+    );
+  }
+  return (
+    <MapScreen map={message}>
+      <MapPanel cityId={city.id} cities={kind === 'loading' ? undefined : [city]} />
+    </MapScreen>
+  );
 }
-export const Loading: Story = { render: () => <State kind="loading" /> };
-export const LoadingFailed: Story = { render: () => <State kind="error" /> };
+
+/** AC-07: the message stands in the free part of the map, and an empty panel is not drawn. */
+const state = (kind: Message, width: number): Story => ({
+  parameters: { windowSize: { width, height: 800 } },
+  render: () => <State kind={kind} />,
+  play: async ({ canvasElement, globals }) => {
+    const canvas = within(canvasElement);
+    const text = canvas.getByText(texts(globals)(`state.${kind}`));
+    const { left, right, top, bottom } = boxOf(text);
+    const free = width >= 768 ? 408 : 0;
+    await expect(Math.abs((left + right) / 2 - (free + width) / 2)).toBeLessThan(2);
+    const button = canvas.queryByRole('button', { name: texts(globals)('state.retry') });
+    await expect(button !== null).toBe(kind === 'error');
+    const header = boxOf(canvasElement.querySelector('header')).bottom;
+    const lowest = width >= 768 ? 800 : header + 400;
+    await expect(top).toBeGreaterThan(header);
+    await expect(bottom).toBeLessThan(lowest);
+    const headings = canvas.queryAllByRole('heading', { level: 1 });
+    if (kind === 'notFound') {
+      await expect(headings).toEqual([text]);
+      await expect(getComputedStyle(text).fontSize).toBe('22px');
+    } else await expect(headings).toHaveLength(kind === 'mapError' ? 1 : 0);
+    const panel = canvas.getByTestId('map-panel');
+    await expect(panel.checkVisibility()).toBe(kind === 'mapError');
+    if (kind === 'mapError') await searchFor(canvasElement, texts(globals));
+  },
+});
+export const Loading: Story = state('loading', 1280);
+export const LoadingOnPhone: Story = state('loading', 360);
+export const LoadingFailed: Story = state('error', 1280);
+export const LoadingFailedOnPhone: Story = state('error', 360);
+export const NoCity: Story = state('empty', 1280);
+export const NoCityOnPhone: Story = state('empty', 360);
+export const NoMap: Story = state('mapError', 1280);
+export const NoMapOnPhone: Story = state('mapError', 360);
+export const UnknownAddress: Story = state('notFound', 1280);
+export const UnknownAddressOnPhone: Story = state('notFound', 360);
