@@ -1,8 +1,8 @@
-import type { StaffRole } from '@msrp/contracts';
+import type { StaffMe } from '@msrp/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { PortalPage } from './portal-page.tsx';
-import { inRouter, texts } from './story-kit.tsx';
+import { controller, executor, inRouter, platformAdmin, portalAdmin, texts } from './story-kit.tsx';
 
 /** stage1-look-base AC-04: what every person has in the header. */
 const meta: Meta = {
@@ -23,10 +23,10 @@ const LABELS = {
   '/help': 'help.title',
 } as const;
 
-function headerOf(role: StaffRole | undefined, paths: readonly (keyof typeof LABELS)[]): Story {
+function headerOf(me: StaffMe | undefined, paths: readonly (keyof typeof LABELS)[]): Story {
   return {
     render: (_args, { globals }) => (
-      <PortalPage role={role} title={texts(globals)('portal.home.title')}>
+      <PortalPage me={me} title={texts(globals)('portal.home.title')}>
         {null}
       </PortalPage>
     ),
@@ -43,9 +43,10 @@ function headerOf(role: StaffRole | undefined, paths: readonly (keyof typeof LAB
       );
       for (const link of links) {
         await expect(link).toBeVisible();
-        await expect(link.querySelector('svg')).toBeNull();
+        // stage1-look-frame AC-01: decoration, and the name is the text alone.
+        await expect(link.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
       }
-      if (role) {
+      if (me) {
         await expect(links[0]).toHaveAttribute('aria-current', 'page');
         await expect(getComputedStyle(links[0]!)).toMatchObject({
           fontWeight: '700',
@@ -60,14 +61,14 @@ function headerOf(role: StaffRole | undefined, paths: readonly (keyof typeof LAB
 }
 
 export const BeforeSignIn = headerOf(undefined, []);
-export const Executor = headerOf('EXECUTOR', ['/', '/complaints', '/help']);
-export const Controller = headerOf('CONTROLLER', [
+export const Executor = headerOf(executor, ['/', '/complaints', '/help']);
+export const Controller = headerOf(controller, [
   '/',
   '/complaints',
   '/complaints/unrouted',
   '/help',
 ]);
-export const PortalAdmin = headerOf('PORTAL_ADMIN', [
+export const PortalAdmin = headerOf(portalAdmin, [
   '/',
   '/complaints',
   '/complaints/unrouted',
@@ -76,7 +77,7 @@ export const PortalAdmin = headerOf('PORTAL_ADMIN', [
   '/staff',
   '/help',
 ]);
-export const PlatformAdmin = headerOf('PLATFORM_ADMIN', [
+export const PlatformAdmin = headerOf(platformAdmin, [
   '/',
   '/complaints',
   '/complaints/unrouted',

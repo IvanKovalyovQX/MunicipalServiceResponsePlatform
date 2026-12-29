@@ -1,6 +1,7 @@
 export const ukPortal = {
   name: 'Портал працівників',
   menu: 'Розділи порталу',
+  menuButton: 'Меню',
   roles: {
     EXECUTOR: 'Виконавець',
     CONTROLLER: 'Контролер (лише перегляд)',

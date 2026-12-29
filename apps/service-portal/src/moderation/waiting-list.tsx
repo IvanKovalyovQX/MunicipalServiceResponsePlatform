@@ -62,7 +62,7 @@ export function WaitingList({ me, port, onLanguage }: WaitingListProps) {
   return (
     <PortalPage
       wide
-      role={me.role}
+      me={me}
       onLanguage={onLanguage}
       help={helpFor(me.role, '/moderation')}
       title={t('queue.label.moderation')}

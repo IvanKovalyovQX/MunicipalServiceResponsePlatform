@@ -24,6 +24,7 @@ let server: FakeServer;
 const meta: Meta<typeof Pages> = {
   title: 'Portal/Unfinished actions',
   component: Pages,
+  parameters: { windows: [[1024, 768]] },
   beforeEach: ({ globals }) => void setLanguage(globals),
   render: (args) => <Pages {...args} server={server} />,
 };
@@ -79,6 +80,36 @@ export const AfterTheList: Story = {
     await userEvent.click(form('close').getByRole('button', { name: t('common.cancel') }));
     await expect(isWarned()).toBe(false);
     // Cancelling is not removing: the file is offered again as an earlier one.
+    await expect(server.port.deleteMedia).not.toHaveBeenCalled();
+  },
+};
+
+/** stage1-look-frame AC-08: the menu of a phone, and a window that crosses 1024 px. */
+export const BesideTheMenu: Story = {
+  parameters: {
+    windowSize: { width: 360, height: 640 },
+    turns: [
+      [1024, 768],
+      [360, 640],
+      [1280, 800],
+    ],
+  },
+  beforeEach: prepare(mine),
+  play: async () => {
+    await heading();
+    await begin();
+    const field = comment('close');
+    const toggle = () => screen.getByRole('button', { name: t('portal.menuButton') });
+    await userEvent.click(toggle());
+    await userEvent.click(toggle());
+    await expect(comment('close')).toBe(field);
+    await expectAsLeft();
+    await userEvent.click(toggle());
+    const menu = within(screen.getByRole('navigation', { name: t('portal.menu') }));
+    await userEvent.click(menu.getByRole('link', { name: t('queue.title') }));
+    const list = await page().findByRole('list', { name: t('queue.title') });
+    await userEvent.click(within(list).getByRole('link'));
+    await expectAsLeft();
     await expect(server.port.deleteMedia).not.toHaveBeenCalled();
   },
 };

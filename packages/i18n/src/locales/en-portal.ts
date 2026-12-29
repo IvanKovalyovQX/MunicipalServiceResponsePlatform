@@ -3,6 +3,7 @@ import type { ukPortal } from './uk-portal.ts';
 export const enPortal: typeof ukPortal = {
   name: 'Staff portal',
   menu: 'Portal sections',
+  menuButton: 'Menu',
   roles: {
     EXECUTOR: 'Executor',
     CONTROLLER: 'Controller (view only)',

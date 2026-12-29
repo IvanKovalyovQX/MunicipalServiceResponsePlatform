@@ -20,6 +20,7 @@ let server: FakeServer;
 const meta: Meta<typeof Pages> = {
   title: 'Portal/Moderation list',
   component: Pages,
+  parameters: { windows: [[1024, 768]] },
   beforeEach: ({ globals }) => void setLanguage(globals),
   afterEach: ({ globals }) => expectHelp(globals, 'complaints-portal-admin'),
   args: { me: portalAdmin, path: '/moderation' },

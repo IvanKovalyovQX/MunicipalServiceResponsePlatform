@@ -55,7 +55,11 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 10b-1 | New look, residents: a header of two lines on a phone, the map with its panel and search | MAP, NFR-01, NFR-02, NFR-03 | done |
 | 10b-2 | New look, residents: object window and complaint form | MAP-04, MAP-07, CMP, HIS, NFR-02, NFR-03 | done |
 | 10b-3 | New look, residents: complaint pages, reopening and the account page | HIS, LIF-09, PRV-07, NFR-02, NFR-03 | done |
-| 10c | New look, staff portal: side menu, table with the complaint beside it, actions, moderation | PRT, LIF, NFR-02, NFR-03 | todo |
+| 10c-1 | New look, staff portal: side menu, menu on a phone, "My profile", help | PRT, DOC, ROLE, NFR-02, NFR-03 | done |
+| 10c-2 | New look, staff portal: lists of complaints, unrouted and waiting for moderation, filters | PRT-01, PRT-02, NFR-02, NFR-03 | todo |
+| 10c-3 | New look, staff portal: the complaint and its actions | PRT-03, LIF, NFR-02, NFR-03 | todo |
+| 10c-4 | New look, staff portal: moderation decision, access requests, staff | LIF, STF, NFR-02, NFR-03 | todo |
+| 10c-5 | Staff portal on a wide window: the complaint beside the list | PRT, NFR-02, NFR-03 | todo |
 | 10d | New look, admin panel: tabs, tables, forms | ADM, NFR-02, NFR-03 | todo |
 | 9f | Snapshots of about 40 pages; every release rule is met or has a recorded exception | NFR-02 (appearance), `TESTING.md` 9 | todo |
 
@@ -119,4 +123,4 @@ Compared on 2026-12-25 with the traceability files and the "Not verified" lists 
 
 9e-1 (`stage1-human-check-system`) was accepted by the human on 2026-12-28, after they had tried it in real Safari and Firefox with a real authenticator app. 9e-1b (`stage1-human-check-phone`) was approved and then cancelled by the human on the same day, before it was built. A check on a real iPhone (NFR-02) stays open, to be done before the first real resident uses the product; 9f lists it.
 
-10a to 10d were added on 2026-12-28. While trying the product (9e-2) the human found the look of all applications unfinished, saw a clickable proposal (`docs/specs/stage1-look-base/proposal.html`) and agreed to the direction. They come before the rest of 9e-2 and before 9f, so that nothing is tried or photographed twice. 10b was cut into three slices on 2026-12-29 with the agreement of the human (`reviews/reconcile.stage1-look-residents.md`). The help pages get their layout in 10c (portal) and 10d (panel).
+10a to 10d were added on 2026-12-28. While trying the product (9e-2) the human found the look of all applications unfinished, saw a clickable proposal (`docs/specs/stage1-look-base/proposal.html`) and agreed to the direction. They come before the rest of 9e-2 and before 9f, so that nothing is tried or photographed twice. 10b was cut into three slices on 2026-12-29 with the agreement of the human (`reviews/reconcile.stage1-look-residents.md`). The help pages get their layout in 10c (portal) and 10d (panel). 10c was cut into five slices on 2026-12-29 with the agreement of the human (`reviews/reconcile.stage1-look-portal.md`); 10c-5 can be left out.

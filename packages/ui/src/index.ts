@@ -38,4 +38,5 @@ export { focusHeading, revealFocus } from './reveal-focus.ts';
 export { PageLayout, useDocumentTitle, useHeadingFocus, type PageLayoutProps } from './page.tsx';
 export { Tabs, type Tab, type TabsProps } from './tabs.tsx';
 export { useFocusAfterWindow } from './use-focus-after-window.ts';
+export { SideFrame, type SideFrameProps } from './side-frame.tsx';
 export { StateMessage, type StateMessageProps } from './state-message.tsx';

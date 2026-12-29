@@ -1,7 +1,15 @@
 import { getStoryContext, type TestRunnerConfig } from '@storybook/test-runner';
 import { checkA11y, injectAxe } from 'axe-playwright';
 import type { Page } from 'playwright';
-import { checkLook, checkNarrow, checkTurns } from './look-checks.ts';
+import {
+  checkAcross,
+  checkEscape,
+  checkLook,
+  checkNarrow,
+  checkTurns,
+  setSize,
+} from './look-checks.ts';
+import { checkMouse } from './mouse-check.ts';
 
 const WIDTHS = [360, 1280];
 const LOCALES = ['uk', 'en'];
@@ -16,7 +24,7 @@ interface WindowSize {
 
 /** Data typed by people in the stories. It stays as it was written in both languages. */
 const TYPED_DATA =
-  /Petro Koval|Unknown person|Андрій Бондар|Ірина Мельник|Олена Шевчук|Олександра-Вікторія|Подільський район|Печерський район/g;
+  /Petro Koval|Unknown person|Андрій Бондар|Ірина Мельник|Олена Шевчук|Олександра-Вікторія|Довге-ім’я|Подільський район|Печерський район/g;
 
 /** Everything a person reads or hears, except the language switch, which names both languages. */
 function readTexts(): string[] {
@@ -72,7 +80,10 @@ const config: TestRunnerConfig = {
     if (played !== PLAYED) throw new Error(`Played in ${played}, not in ${PLAYED}`);
     // The checks below look at both languages, so one run of them is enough.
     if (PLAYED !== 'uk') return;
+    await checkEscape(page, parameters);
     await checkTurns(page, parameters);
+    await checkAcross(page, parameters);
+    await checkMouse(page, parameters);
     for (const locale of LOCALES) {
       await setLocale(page, locale);
       await inLocale(page, locale);
@@ -85,14 +96,14 @@ const config: TestRunnerConfig = {
       if (wrong.length > 0) throw new Error(`Not in ${locale}: ${wrong.join(' | ')}`);
       // AC-NFR-03, AC-NFR-05: width and axe.
       for (const width of WIDTHS) {
-        await page.setViewportSize({ width, height: 800 });
+        await setSize(page, parameters, [width, 800]);
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,
         );
         if (overflow > 0) throw new Error(`Overflows by ${overflow}px at ${width}px (${locale})`);
         // The page does not grow when the content of a dialog or a card is too wide for it.
         const clipped = await page.evaluate(() =>
-          [...document.querySelectorAll('dialog[open], main, article, fieldset')]
+          [...document.querySelectorAll('dialog[open], main, nav, article, fieldset')]
             .filter((element) => element.scrollWidth > element.clientWidth + 1)
             .map((element) => element.tagName.toLowerCase()),
         );

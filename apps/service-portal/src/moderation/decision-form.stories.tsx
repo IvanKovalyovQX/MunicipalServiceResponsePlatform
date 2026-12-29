@@ -25,6 +25,7 @@ let server: FakeServer;
 const meta: Meta<typeof Pages> = {
   title: 'Portal/Moderation decision',
   component: Pages,
+  parameters: { windows: [[1024, 768]] },
   beforeEach: ({ globals }) => void setLanguage(globals),
   args: { me: portalAdmin },
   render: (args) => <Pages {...args} server={server} />,
@@ -86,6 +87,25 @@ export const NothingChosen: Story = {
     await expect(first).toHaveFocus();
     await expect(first).toHaveAccessibleDescription(t('moderation.choiceMissing'));
     await expect(server.port.moderate).not.toHaveBeenCalled();
+  },
+};
+
+/** stage1-look-frame AC-08: the menu of a phone opens and closes over a comment that is not saved. */
+export const BesideTheMenu: Story = {
+  parameters: { windowSize: { width: 360, height: 640 } },
+  beforeEach: prepare(resolved),
+  play: async () => {
+    await choose(evidenceName(), 'HIDE');
+    const field = await reason();
+    await userEvent.type(field, 'x y');
+    const toggle = screen.getByRole('button', { name: t('portal.menuButton') });
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(await reason()).toBe(field);
+    await expect(field).toHaveValue('x y');
+    await expect(await radio(evidenceName(), 'HIDE')).toBeChecked();
   },
 };
 

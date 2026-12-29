@@ -1,6 +1,6 @@
 import type { Locale, StaffMe } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Actions, Button, Details } from '@msrp/ui';
+import { Actions, Block, Button, Details } from '@msrp/ui';
 import { Form, useForm } from '@msrp/ui/app';
 import { PortalPage } from '../portal-page.tsx';
 import { UnitLines } from '../unit-lines.tsx';
@@ -16,17 +16,19 @@ export function HomeScreen({ me, onLanguage, onSignOut }: HomeScreenProps) {
   const locale = toLocale(i18n.language);
   const form = useForm<never>([]);
   return (
-    <PortalPage role={me.role} onLanguage={onLanguage} title={t('portal.home.title')}>
-      <Details
-        items={[
-          { term: t('portal.field.name'), value: me.name },
-          { term: t('portal.field.role'), value: t(`portal.roles.${me.role}`) },
-          ...(me.city ? [{ term: t('portal.field.city'), value: me.city.name[locale] }] : []),
-          ...(me.units.length > 0
-            ? [{ term: t('portal.field.units'), value: <UnitLines units={me.units} /> }]
-            : []),
-        ]}
-      />
+    <PortalPage me={me} onLanguage={onLanguage} title={t('portal.home.title')}>
+      <Block>
+        <Details
+          items={[
+            { term: t('portal.field.name'), value: me.name },
+            { term: t('portal.field.role'), value: t(`portal.roles.${me.role}`) },
+            ...(me.city ? [{ term: t('portal.field.city'), value: me.city.name[locale] }] : []),
+            ...(me.units.length > 0
+              ? [{ term: t('portal.field.units'), value: <UnitLines units={me.units} /> }]
+              : []),
+          ]}
+        />
+      </Block>
       <Form form={form} onSubmit={() => void form.submit({}, onSignOut)}>
         <Actions>
           <Button type="submit" variant="secondary" pending={form.pending}>
@@ -42,7 +44,7 @@ export function HomeScreen({ me, onLanguage, onSignOut }: HomeScreenProps) {
 export function NoAccessScreen({ me, onLanguage }: Omit<HomeScreenProps, 'onSignOut'>) {
   const { t } = useTranslation();
   return (
-    <PortalPage role={me.role} onLanguage={onLanguage} title={t('portal.noAccess.title')}>
+    <PortalPage me={me} onLanguage={onLanguage} title={t('portal.noAccess.title')}>
       <p>{t('portal.noAccess.text')}</p>
     </PortalPage>
   );

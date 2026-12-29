@@ -34,7 +34,7 @@ const meta: Meta<typeof StaffScreen> = {
   title: 'Portal/Staff',
   component: StaffScreen,
   decorators: [inRouter],
-  parameters: { path: '/staff' },
+  parameters: { path: '/staff', windows: [[1024, 768]] },
   afterEach: ({ globals }) => expectHelp(globals, 'staff-management'),
   render: (args) => <Stateful {...args} />,
   args: {

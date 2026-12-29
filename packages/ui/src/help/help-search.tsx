@@ -11,10 +11,12 @@ export interface HelpSearchProps {
   readonly role: StaffRole;
   /** A link to the article, with its title. */
   readonly link: (article: HelpArticle) => ReactNode;
+  /** The list stands in a block with its own edge. */
+  readonly framed?: boolean;
 }
 
 /** The articles of a role, filtered while the person types. Nothing is sent anywhere. */
-export function HelpSearch({ role, link }: HelpSearchProps) {
+export function HelpSearch({ role, link, framed = false }: HelpSearchProps) {
   const { t, i18n } = useTranslation();
   const [query, setQuery] = useState('');
   const isSearching = isQuery(query);
@@ -36,10 +38,12 @@ export function HelpSearch({ role, link }: HelpSearchProps) {
         {/* Always here: a region that appears together with its text may not be read out. */}
         <p role="status">{news}</p>
         {found.length > 0 && (
-          <LinkList
-            label={t('help.list')}
-            items={found.map((article) => ({ id: article.slug, link: link(article) }))}
-          />
+          <div className={framed ? `${styles.box} ${styles.links}` : undefined}>
+            <LinkList
+              label={t('help.list')}
+              items={found.map((article) => ({ id: article.slug, link: link(article) }))}
+            />
+          </div>
         )}
       </div>
     </>

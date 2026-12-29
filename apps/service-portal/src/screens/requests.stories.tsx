@@ -43,7 +43,7 @@ const meta: Meta<typeof RequestsScreen> = {
   title: 'Portal/Requests',
   component: RequestsScreen,
   decorators: [inRouter],
-  parameters: { path: '/requests' },
+  parameters: { path: '/requests', windows: [[1024, 768]] },
   afterEach: ({ globals }) => expectHelp(globals, 'staff-management'),
   render: (args) => <Stateful {...args} />,
   args: {

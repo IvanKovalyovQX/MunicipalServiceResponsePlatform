@@ -37,7 +37,7 @@ export function StaffScreen(props: StaffScreenProps) {
   const { t } = useTranslation();
   return (
     <PortalPage
-      role={me.role}
+      me={me}
       onLanguage={onLanguage}
       help={helpFor(me.role, '/staff')}
       title={t('portal.staff.title')}

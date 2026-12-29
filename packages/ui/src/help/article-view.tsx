@@ -83,15 +83,17 @@ export interface ArticleViewProps {
   readonly article: HelpArticle;
   /** A link to a related article, with its title. */
   readonly link: (article: HelpArticle) => ReactNode;
+  /** The text stands in a block with its own edge. */
+  readonly framed?: boolean;
 }
 
 /** The text of an article and the articles that it names. The title is the heading of the page. */
-export function ArticleView({ article, link }: ArticleViewProps) {
+export function ArticleView({ article, link, framed = false }: ArticleViewProps) {
   const { t, i18n } = useTranslation();
   const related = relatedTo(toLocale(i18n.language), article);
   return (
     <>
-      <div className={styles.article}>
+      <div className={`${styles.article} ${framed ? styles.box : ''}`}>
         {article.blocks.map((block, place) => (
           <BlockView key={place} block={block} heading={headingAbove(article, place)} />
         ))}

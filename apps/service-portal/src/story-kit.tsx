@@ -99,6 +99,16 @@ export const executor: StaffMe = {
   role: 'EXECUTOR',
   units: electrical,
 };
+/** A name and a city of 100 characters without a space. */
+export const LONG_NAME = 'Довге-ім’я'.repeat(10);
+export const withLongNames = (me: StaffMe): StaffMe => ({
+  ...me,
+  name: LONG_NAME,
+  city: me.city && {
+    ...me.city,
+    name: { uk: 'Довге-село'.repeat(10), en: 'Long-town-'.repeat(10) },
+  },
+});
 
 export const petro: AccessRequest = {
   id: 'request-1',

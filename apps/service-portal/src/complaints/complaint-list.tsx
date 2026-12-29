@@ -37,7 +37,7 @@ export function ComplaintList({ me, port, isUnrouted = false, onLanguage }: Comp
   return (
     <PortalPage
       wide
-      role={me.role}
+      me={me}
       onLanguage={onLanguage}
       help={helpFor(me.role, isUnrouted ? '/complaints/unrouted' : '/complaints')}
       title={t(isUnrouted ? 'queue.unrouted' : 'queue.title')}

@@ -30,6 +30,7 @@ let server: FakeServer;
 const meta: Meta<typeof Pages> = {
   title: 'Portal/Complaints',
   component: Pages,
+  parameters: { windows: [[1024, 768]] },
   args: { path: '/complaints' },
   beforeEach: ({ globals }) => void setLanguage(globals),
   afterEach: ({ globals, args }) => expectHelp(globals, COMPLAINT_HELP[(args.me ?? executor).role]),

@@ -18,6 +18,40 @@ export interface LookParameters {
   readonly windows?: readonly (readonly [width: number, height: number])[];
   /** More sizes for the walk with the Tab key. */
   readonly focusAt?: readonly (readonly [width: number, height: number])[];
+  /** Below 1024 px the menu of the header is open, and stays open at every size. */
+  readonly menu?: 'open';
+  /** Where the focus is before the window gets another width, and where it is after that. */
+  readonly across?: readonly {
+    readonly focus: string;
+    readonly from: readonly [width: number, height: number];
+    readonly to: readonly [width: number, height: number];
+    readonly then: string;
+  }[];
+  /** A window lies over the open menu of the header. Escape closes the window only. */
+  readonly escape?: boolean;
+}
+
+/** From this width a menu is a column beside the page. */
+const WIDE = 1024;
+const MENU = 'header:not(main *) button[aria-expanded]';
+
+/** Another size, at which the open menu is open again: a wide window has closed it. */
+export async function setSize(
+  page: Page,
+  look: LookParameters,
+  [width, height]: readonly [number, number],
+): Promise<void> {
+  await page.setViewportSize({ width, height });
+  if (look.menu !== 'open' || width >= WIDE) return;
+  const isOpen = await page.evaluate(async (menu) => {
+    const next = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+    await next();
+    const button = document.querySelector<HTMLElement>(menu);
+    if (button?.ariaExpanded === 'false') button.click();
+    await next();
+    return button?.checkVisibility() === true && button.ariaExpanded === 'true';
+  }, MENU);
+  if (!isOpen) throw new Error(`Look at ${width} x ${height}: the menu does not open`);
 }
 
 /** More stops than any page has. */
@@ -118,6 +152,9 @@ interface Stop {
   readonly isPanel: boolean;
   /** The list that scrolls, which stands for its content when the focus enters or leaves it. */
   readonly list?: { readonly id: string; readonly box: Box };
+  readonly part: 'header' | 'main' | 'other';
+  /** The header is a column, and the page stands to its right. */
+  readonly isColumn: boolean;
 }
 
 /** The element with the focus: its place on the page, and whether its frame is whole. */
@@ -179,7 +216,11 @@ function focusStop(seen: number): Stop | 'same' | undefined {
   }
   // Backwards the focus comes first to a button inside the player, which the browser draws.
   const isInPlayer = element.matches('video') && !element.matches(':focus-visible');
-  const scroller = [...document.querySelectorAll('main *, dialog:modal, dialog:modal *')].findLast(
+  const scroller = [
+    ...document.querySelectorAll(
+      'header:not(main *), header:not(main *) *, main *, dialog:modal, dialog:modal *',
+    ),
+  ].findLast(
     (at) =>
       at !== element &&
       at.contains(element) &&
@@ -193,10 +234,18 @@ function focusStop(seen: number): Stop | 'same' | undefined {
     bottom: bottom + down,
   });
   if (scroller && !scroller.id) scroller.id = `list-${seen}`;
+  const header = document.querySelector('header:not(main *)');
+  const main = document.querySelector('main');
+  const isColumn =
+    !!header &&
+    !!main &&
+    header.getBoundingClientRect().right <= main.getBoundingClientRect().left + 1;
   return {
     name: `${element.tagName} "${(element.textContent || element.getAttribute('name') || '').slice(0, 30)}"`,
     problems: isInPlayer ? [] : problems,
     isPanel: element.matches('[role="tabpanel"]'),
+    part: header?.contains(element) ? 'header' : main?.contains(element) ? 'main' : 'other',
+    isColumn,
     box: onPage(box, scrollY + (scroller?.scrollTop ?? 0)),
     list: scroller && { id: scroller.id, box: onPage(scroller.getBoundingClientRect(), scrollY) },
   };
@@ -296,6 +345,11 @@ async function checkFocus(page: Page, where: string, isBack = false): Promise<vo
   if (isBack) return;
   const jumps = stops.slice(1).filter((stop, index) => {
     const last = stops[index]!;
+    // From the end of the column to the top of the page beside it, and never back.
+    if (stop.isColumn && last.part !== stop.part) {
+      if (last.part === 'header' && stop.part === 'main') return false;
+      if (last.part === 'main' && stop.part === 'header') return true;
+    }
     const isSameList = stop.list?.id === last.list?.id;
     const box = isSameList ? stop.box : (stop.list?.box ?? stop.box);
     const before = isSameList ? last.box : (last.list?.box ?? last.box);
@@ -319,11 +373,22 @@ function squeezed(): string[] {
   const open = [...document.querySelectorAll<HTMLElement>('dialog:modal')].at(-1);
   const all = open
     ? [open, ...open.querySelectorAll<HTMLElement>('*')]
-    : [...document.querySelectorAll<HTMLElement>('header *, main, main *')];
+    : [...document.querySelectorAll<HTMLElement>('header, header *, main, main *')];
+  // Text for screen readers only takes one pixel, together with everything in it.
+  const unseen = new Set(all.filter((element) => getComputedStyle(element).clipPath !== 'none'));
+  const isUnseen = (element: Element | null): boolean =>
+    !!element && (unseen.has(element as HTMLElement) || isUnseen(element.parentElement));
+  // stage1-look-frame AC-07: a wide table or command scrolls in a frame that the keyboard reaches.
+  const isFrame = (element: Element) =>
+    element.matches('main [role="group"][tabindex="0"]') &&
+    getComputedStyle(element).overflowX === 'auto';
+  const isInFrame = (element: Element | null): boolean =>
+    !!element && (isFrame(element) || isInFrame(element.parentElement));
   const parts = all.filter(
     (element) =>
       element.checkVisibility() &&
-      getComputedStyle(element).clipPath === 'none' &&
+      !isUnseen(element) &&
+      !isInFrame(element.parentElement) &&
       !element.closest('svg, option'),
   );
   for (const element of parts) {
@@ -331,6 +396,7 @@ function squeezed(): string[] {
     if (left < -1 || right > innerWidth + 1) problems.push(`${element.tagName} leaves the window`);
     if (
       !element.matches('input, select, textarea') &&
+      !isFrame(element) &&
       element.scrollWidth > element.clientWidth + 1 &&
       element.clientWidth > 0
     ) {
@@ -349,6 +415,18 @@ function squeezed(): string[] {
     }
   }
   const controls = parts.filter((element) => element.matches('a, button, input, select, textarea'));
+  // Whatever lies over a control of the header, it cannot be pressed.
+  for (const control of open ? [] : controls) {
+    const header = control.closest('header:not(main *)');
+    if (!header) continue;
+    const { left, right, top, bottom } = control.getBoundingClientRect();
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+    const place = header.getBoundingClientRect();
+    if (y < Math.max(0, place.top) || y > Math.min(innerHeight, place.bottom)) continue;
+    const hit = document.elementFromPoint(x, y);
+    if (hit && !control.contains(hit))
+      problems.push(`"${control.textContent}" is covered by ${hit.tagName}`);
+  }
   // Of a row in a list that scrolls, only the part that is in sight.
   const seen = (element: HTMLElement) => {
     const { left, right, top, bottom } = element.getBoundingClientRect();
@@ -404,6 +482,11 @@ function forcedProblems(): string[] {
     const isSolid = style.getPropertyValue(`border-${side}-style`) === 'solid';
     return isSolid ? Number.parseFloat(style.getPropertyValue(`border-${side}-width`)) : 0;
   };
+  const column = document.querySelector('header:not(main *)');
+  const beside = document.querySelector('main')?.getBoundingClientRect();
+  if (column && beside && column.getBoundingClientRect().right <= beside.left + 1) {
+    if (edge(column, 'right') < 1) problems.push('the column of the menu has no edge');
+  }
   const isPhone = innerWidth < 768;
   for (const open of all('dialog[class*="_beside_"]')) {
     // A form fills the screen of a phone, so nothing stands beside it.
@@ -524,10 +607,11 @@ export async function checkLook(page: Page, look: LookParameters, where: string)
 /** In the window of this size, with the usual and with larger text spacing. */
 async function checkSqueezed(
   page: Page,
+  look: LookParameters,
   [width, height]: readonly [number, number],
   locale: string,
 ) {
-  await page.setViewportSize({ width, height });
+  await setSize(page, look, [width, height]);
   const where = `${width} x ${height}`;
   fail(`${where} (${locale})`, await page.evaluate(squeezed));
   const spacing = await page.addStyleTag({ content: SPACING });
@@ -568,6 +652,59 @@ function contentOfWindow(isFirst: boolean): string {
   return JSON.stringify([values, open.textContent]);
 }
 
+/** Where the header has a menu: one set of links and one language switch, and closed on a phone. */
+function menuProblems({ menu, wide }: { menu: string; wide: number }): string[] {
+  const button = document.querySelector<HTMLElement>(menu);
+  if (!button) return [];
+  const problems: string[] = [];
+  const shown = (selector: string) =>
+    [...document.querySelectorAll(selector)].filter((element) => element.checkVisibility()).length;
+  const links = shown('header:not(main *) nav');
+  if (document.querySelectorAll('header:not(main *) nav').length !== 1)
+    problems.push('not one menu');
+  if (shown('header:not(main *) fieldset') !== 1) problems.push('not one language switch');
+  if (links !== (innerWidth >= wide ? 1 : 0)) problems.push(`${links} menus are shown`);
+  if (button.ariaExpanded !== 'false') problems.push('the menu says that it is open');
+  return problems;
+}
+
+/** The focus over the width at which the menu changes its form. */
+export async function checkAcross(page: Page, look: LookParameters): Promise<void> {
+  const before = page.viewportSize();
+  for (const { focus, from, to, then } of look.across ?? []) {
+    await setSize(page, look, from);
+    await page.locator(focus).first().focus();
+    await page.setViewportSize({ width: to[0], height: to[1] });
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 100))),
+    );
+    const where = `${from.join(' x ')} to ${to.join(' x ')}`;
+    const found = await page.evaluate((selector) => {
+      const element = document.activeElement;
+      const isThere = element !== null && element === document.querySelector(selector);
+      return isThere && element.checkVisibility() ? '' : (element?.outerHTML.slice(0, 80) ?? '');
+    }, then);
+    if (found) fail(where, [`the focus is on ${found}, not on ${then}`]);
+    fail(where, await page.evaluate(menuProblems, { menu: MENU, wide: WIDE }));
+  }
+  if (look.across && before) await page.setViewportSize(before);
+}
+
+/** The key itself, because a key that a story sends does not close a window. */
+export async function checkEscape(page: Page, look: LookParameters): Promise<void> {
+  if (!look.escape) return;
+  if (!(await page.locator('dialog:modal').count())) fail('Escape', ['no window is open']);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('dialog:modal'));
+  const found = await page.evaluate((menu) => {
+    const isOpen = document.querySelector(menu)?.ariaExpanded === 'true';
+    const element = document.activeElement;
+    const hasFocus = !!element?.closest('header, main') && element.checkVisibility();
+    return [...(isOpen ? [] : ['the menu closed too']), ...(hasFocus ? [] : ['the focus is lost'])];
+  }, MENU);
+  fail('Escape', found);
+}
+
 /** Turning a phone, or another size of the window, changes nothing in what has been filled in. */
 export async function checkTurns(page: Page, { turns = [] }: LookParameters): Promise<void> {
   const before = page.viewportSize();
@@ -580,6 +717,7 @@ export async function checkTurns(page: Page, { turns = [] }: LookParameters): Pr
     );
     const found = await page.evaluate(contentOfWindow, false);
     if (found !== wanted) fail(`${width} x ${height}`, [`after turning: ${found}, not ${wanted}`]);
+    fail(`${width} x ${height}`, await page.evaluate(menuProblems, { menu: MENU, wide: WIDE }));
   }
   if (turns.length > 0 && before) await page.setViewportSize(before);
 }
@@ -588,10 +726,11 @@ export async function checkTurns(page: Page, { turns = [] }: LookParameters): Pr
 export async function checkNarrow(page: Page, look: LookParameters, locale: string): Promise<void> {
   const before = page.viewportSize();
   try {
-    if (look.card || look.header || look.window) await checkSqueezed(page, [320, 800], locale);
-    for (const size of look.windows ?? []) await checkSqueezed(page, size, locale);
+    if (look.card || look.header || look.window)
+      await checkSqueezed(page, look, [320, 800], locale);
+    for (const size of look.windows ?? []) await checkSqueezed(page, look, size, locale);
     for (const [width, height] of look.focusAt ?? []) {
-      await page.setViewportSize({ width, height });
+      await setSize(page, look, [width, height]);
       await checkFocus(page, `${width} x ${height} (${locale})`);
       // The way back is the same in both languages.
       if (locale === 'uk') await checkFocus(page, `${width} x ${height}, backwards`, true);
@@ -599,7 +738,7 @@ export async function checkNarrow(page: Page, look: LookParameters, locale: stri
     // Safari never replaces the colours of a page.
     if (!look.forced || isSafari(page)) return;
     for (const width of [320, 360, 1280]) {
-      await page.setViewportSize({ width, height: 800 });
+      await setSize(page, look, [width, 800]);
       for (const colorScheme of ['dark', 'light'] as const) {
         await page.emulateMedia({ forcedColors: 'active', colorScheme });
         const where = `forced colours, ${colorScheme}, ${width}px (${locale})`;

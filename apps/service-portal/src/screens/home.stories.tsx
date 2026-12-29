@@ -21,6 +21,7 @@ const nothing = () => undefined;
 const meta: Meta<typeof HomeScreen> = {
   title: 'Portal/Home',
   component: HomeScreen,
+  parameters: { windows: [[1024, 768]] },
   decorators: [inRouter],
   args: { onLanguage: nothing, onSignOut: () => Promise.resolve() },
   afterEach: ({ globals }) => expectHelp(globals),

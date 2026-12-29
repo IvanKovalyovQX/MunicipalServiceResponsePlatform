@@ -84,7 +84,7 @@ export function ComplaintCard({ me, id, port, map, onLanguage }: ComplaintCardPr
   return (
     <PortalPage
       wide
-      role={me.role}
+      me={me}
       onLanguage={onLanguage}
       help={helpFor(me.role, '/complaints')}
       isLoading={isLoading}

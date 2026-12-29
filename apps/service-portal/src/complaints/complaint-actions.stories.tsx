@@ -31,6 +31,7 @@ let server: FakeServer;
 const meta: Meta<typeof Pages> = {
   title: 'Portal/Complaint actions',
   component: Pages,
+  parameters: { windows: [[1024, 768]] },
   beforeEach: ({ globals }) => void setLanguage(globals),
   render: (args) => <Pages {...args} server={server} />,
 };

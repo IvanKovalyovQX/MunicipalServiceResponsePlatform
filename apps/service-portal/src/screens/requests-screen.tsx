@@ -50,7 +50,7 @@ export function RequestsScreen(props: RequestsScreenProps) {
   const { t } = useTranslation();
   return (
     <PortalPage
-      role={me.role}
+      me={me}
       onLanguage={onLanguage}
       help={helpFor(me.role, '/requests')}
       title={t('portal.requests.title')}

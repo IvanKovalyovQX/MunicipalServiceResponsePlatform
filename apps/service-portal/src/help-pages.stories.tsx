@@ -2,100 +2,42 @@ import type { StaffMe } from '@msrp/contracts';
 import { toLocale } from '@msrp/i18n';
 import { helpArticle, type HelpSlug } from '@msrp/ui/help';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { useState } from 'react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
-import { expect, screen, spyOn, userEvent, waitFor, within } from 'storybook/test';
-import { portalRoutes } from './routes.tsx';
-import { queryClient } from './session.ts';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import {
-  cities,
-  controller,
-  executor,
-  petro,
-  platformAdmin,
-  portalAdmin,
-  staff,
-  texts,
-  unitsA,
-} from './story-kit.tsx';
+  askedWho,
+  becomes,
+  follow,
+  heading,
+  hrefs,
+  main,
+  menu,
+  now,
+  Portal,
+  requested,
+  router,
+  titleOf,
+  visitedBy,
+  withActivePerson,
+  type Globals,
+  type Visitor,
+} from './portal-story-kit.tsx';
+import { controller, executor, platformAdmin, portalAdmin, texts } from './story-kit.tsx';
 
-type Router = ReturnType<typeof createMemoryRouter>;
-let router: Router;
-
-/** The whole portal as it is started, at one address. */
-function Portal({ path }: { path: string }) {
-  const [own] = useState(
-    () => (router = createMemoryRouter(portalRoutes, { initialEntries: [path] })),
-  );
-  return (
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={own} />
-    </QueryClientProvider>
-  );
-}
 const meta: Meta<typeof Portal> = {
   title: 'Portal/Help',
   component: Portal,
+  parameters: {
+    header: true,
+    windows: [
+      [1024, 768],
+      [768, 900],
+      [640, 400],
+    ],
+  },
   args: { path: '/help' },
 };
 export default meta;
 type Story = StoryObj<typeof Portal>;
-type Globals = Record<string, unknown>;
-
-const requested: string[] = [];
-const askedWho = () => requested.filter((path) => path.endsWith('/staff/me')).length;
-type Visitor = StaffMe | 'nobody' | 'never' | 'failure';
-let visitor: Visitor;
-
-/** What the server answers. A problem has no more than its code. */
-function answer(path: string): Promise<Response> {
-  const refusal = (status: number, code: string) =>
-    Promise.resolve(Response.json({ code, status }, { status }));
-  if (path.endsWith('/staff/me')) {
-    if (visitor === 'never') return new Promise(() => undefined);
-    if (visitor === 'failure') return refusal(502, 'UPSTREAM_UNAVAILABLE');
-    if (visitor === 'nobody') return refusal(401, 'UNAUTHENTICATED');
-    return Promise.resolve(Response.json(visitor));
-  }
-  const list = [
-    ['/staff/access-requests', [petro]],
-    ['/staff/accounts', staff],
-    ['/units', unitsA],
-    ['/cities', cities],
-  ] as const;
-  const items = list.find(([end]) => path.endsWith(end))?.[1] ?? [];
-  return Promise.resolve(Response.json({ items, nextCursor: null }));
-}
-const visitedBy = (who: Visitor) => () => {
-  visitor = who;
-  requested.length = 0;
-  queryClient.clear();
-  sessionStorage.clear();
-  const fetching = spyOn(globalThis, 'fetch').mockImplementation((input) => {
-    const { pathname } = new URL(input instanceof Request ? input.url : input, location.href);
-    requested.push(pathname);
-    return answer(pathname);
-  });
-  return () => {
-    fetching.mockRestore();
-    queryClient.clear();
-    sessionStorage.clear();
-  };
-};
-
-const titleOf = (globals: Globals, slug: HelpSlug) =>
-  helpArticle(toLocale(String(globals.locale)), slug).title;
-const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
-const main = () => within(screen.getByRole('main'));
-/** Before sign-in the page has no navigation at all. */
-const menu = () => screen.queryByRole('navigation');
-const hrefs = (element: HTMLElement) =>
-  within(element)
-    .getAllByRole('link')
-    .map((link) => link.getAttribute('href'));
-const now = () => router.state.location.pathname + router.state.location.search;
-const follow = async (name: string) => userEvent.click(await main().findByRole('link', { name }));
 
 const menuOf = (me: StaffMe, sections: string[], articles: HelpSlug[]): Story => ({
   beforeEach: visitedBy(me),
@@ -222,7 +164,7 @@ export const PublicSignedIn: Story = {
 
 /** The person comes back to the tab, and the server no longer knows them. */
 const endSession = () => {
-  visitor = 'nobody';
+  becomes('nobody');
   window.dispatchEvent(new Event('visibilitychange'));
 };
 /** stage1-help-portal AC-04 */
@@ -254,18 +196,7 @@ export const ArticleSessionEnds: Story = {
 /** stage1-help-portal AC-02 AC-NFR-01 D-15: related articles, the list, and the focus on the new page. */
 export const RelatedAndBack: Story = {
   args: { path: '/help/departments' },
-  beforeEach: () => {
-    const restore = visitedBy(platformAdmin)();
-    // The browser counts only real clicks, and the focus follows a person, not a redirect.
-    Object.defineProperty(navigator, 'userActivation', {
-      configurable: true,
-      value: { hasBeenActive: true, isActive: true },
-    });
-    return () => {
-      Reflect.deleteProperty(navigator, 'userActivation');
-      restore();
-    };
-  },
+  beforeEach: withActivePerson(platformAdmin),
   play: async ({ globals }) => {
     const t = texts(globals);
     await heading(titleOf(globals, 'departments'));

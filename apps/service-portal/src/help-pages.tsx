@@ -35,8 +35,8 @@ export const HelpPage = () => (
 function Help({ me }: { me: StaffMe }) {
   const { t } = useTranslation();
   return (
-    <PortalPage wide role={me.role} onLanguage={saveLocale} title={t('help.title')}>
-      <HelpSearch role={me.role} link={linkTo} />
+    <PortalPage reading me={me} onLanguage={saveLocale} title={t('help.title')}>
+      <HelpSearch framed role={me.role} link={linkTo} />
     </PortalPage>
   );
 }
@@ -56,14 +56,14 @@ function Article({ me, slug }: { me: StaffMe; slug: string }) {
   const article = findArticle(toLocale(i18n.language), me.role, slug);
   return (
     <PortalPage
-      wide
-      role={me.role}
+      reading
+      me={me}
       onLanguage={saveLocale}
       title={article?.title ?? t('help.notFoundTitle')}
     >
       {!article && <p>{t('help.notFound')}</p>}
       <AllArticles />
-      {article && <ArticleView article={article} link={linkTo} />}
+      {article && <ArticleView framed article={article} link={linkTo} />}
     </PortalPage>
   );
 }
@@ -79,8 +79,9 @@ function PublicArticle() {
   return (
     <>
       <PortalPage
-        wide
-        role={me?.role}
+        wide={!me}
+        reading={!!me}
+        me={me ?? undefined}
         onLanguage={me ? saveLocale : undefined}
         title={article.title}
       >
@@ -91,7 +92,7 @@ function PublicArticle() {
             <Link to="/sign-in">{t('auth.signIn')}</Link>
           </p>
         )}
-        <ArticleView article={article} link={linkTo} />
+        <ArticleView framed={!!me} article={article} link={linkTo} />
       </PortalPage>
       {me && <SessionWarning staffId={me.id} />}
     </>
