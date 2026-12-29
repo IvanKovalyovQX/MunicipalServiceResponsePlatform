@@ -1,5 +1,0 @@
-# Backlog: stage1-human-check (slice 9e-2)
-
-| ID   | Severity | Remark                                                                                                                                                               | Proposed                                                                                                                                                    |
-| ---- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| HC-1 | minor    | Staff portal, second step: more than one recovery code in the field ends in "Something went wrong. Try again." (400). "Copy" on the page of the codes copies all ten | Say "Enter only one of the codes" when the value is too long: `VerifyForm` in `two-factor-screens.tsx` does not know the field `recoveryCode` of the answer |
