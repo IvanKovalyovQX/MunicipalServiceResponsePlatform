@@ -1,0 +1,25 @@
+{
+  "cookies": [
+    {
+      "name": "__Host-msrp_staff",
+      "value": "D4xywaRT4zoJItxyPteEj1QC60u-7mnL_9GOn7DMijo",
+      "domain": "localhost",
+      "path": "/",
+      "expires": 1798539239.147791,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": [
+    {
+      "origin": "http://localhost:8774",
+      "localStorage": [
+        {
+          "name": "msrp.locale",
+          "value": "en"
+        }
+      ]
+    }
+  ]
+}

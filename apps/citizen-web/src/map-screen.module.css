@@ -5,18 +5,25 @@
 }
 .body {
   display: grid;
-  grid-template-rows: 60dvh auto;
+  grid-template-rows: 50dvh auto;
+  /* The ground of the map. It is seen beside the round corners of the panel. */
+  background: #edf0ea;
 }
 .map {
   min-width: 0;
-  background: #edf0ea;
+  /* The buttons of the map stay under the panel. */
+  isolation: isolate;
 }
 .panel {
   display: grid;
   align-content: start;
   gap: 1rem;
   padding: 1rem;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: var(--surface);
+}
+.panel:empty {
+  display: none;
 }
 .panel > p {
   margin: 0;
@@ -33,12 +40,25 @@
     height: 100dvh;
   }
   .body {
-    grid-template: 1fr / 320px 1fr;
+    position: relative;
+    display: block;
     min-height: 0;
   }
+  .map {
+    position: absolute;
+    inset: 0;
+  }
+  /* The same place as in `coveredLeft`. */
   .panel {
-    grid-area: 1 / 1;
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    width: 392px;
+    max-height: calc(100% - 32px);
     overflow-y: auto;
-    border-right: 1px solid var(--line);
+    scroll-padding-block: 0.5rem;
+    border: 1px solid var(--field);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow);
   }
 }

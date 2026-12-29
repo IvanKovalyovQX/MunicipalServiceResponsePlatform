@@ -39,6 +39,10 @@
 *::after {
   box-sizing: border-box;
 }
+/* Moved to with the keyboard, an element is in sight together with the frame around it. */
+html {
+  scroll-padding-block: 0.5rem;
+}
 body {
   margin: 0;
   background: var(--ground);

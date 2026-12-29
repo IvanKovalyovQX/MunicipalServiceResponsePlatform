@@ -4,6 +4,9 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import styles from './map-screen.module.css';
 import { SiteHeader } from './site-header.tsx';
 
+/** On a computer the panel lies on the map: 16 px from the edge and 392 px wide. */
+export const coveredLeft = () => (matchMedia('(min-width: 768px)').matches ? 16 + 392 : 0);
+
 export interface MapScreenProps {
   readonly map: ReactNode;
   /** What the map shows: a city, a district or an object. */
@@ -37,7 +40,9 @@ export function MapScreen({ map, title, choice, children }: MapScreenProps) {
         <div ref={mapArea} className={styles.map}>
           {map}
         </div>
-        <div className={styles.panel}>{children}</div>
+        <div className={styles.panel} data-testid="map-panel">
+          {children}
+        </div>
       </main>
     </div>
   );

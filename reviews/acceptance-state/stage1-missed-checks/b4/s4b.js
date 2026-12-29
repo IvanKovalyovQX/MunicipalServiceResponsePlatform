@@ -1,0 +1,25 @@
+const p=S.pl; p.setDefaultTimeout(8000); S.d='/Users/ivn/Documents/github/mspr/reviews/acceptance-state/stage1-missed-checks/b4/';
+S.txt=async(pg=S.pl)=>(await pg.locator('body').innerText()).replace(/\n+/g,' | ');
+S.nav=async()=>S.pl.locator('nav a').evaluateAll(a=>a.map(x=>x.innerText+(x.getAttribute('aria-current')?'*':'')));
+const out={};
+await p.goto(S.url); await p.waitForTimeout(1200); await p.locator('nav a',{hasText:'Categories'}).click(); await p.waitForTimeout(1500); out.cat=[p.url(), await S.nav(), (await S.txt()).slice(0,100)];
+await p.getByRole('link',{name:'Rejection reasons'}).click(); await p.waitForTimeout(1500);
+out.page=await S.txt(); out.nav=await S.nav(); out.buttons=await p.locator('main button').evaluateAll(b=>b.map(x=>x.getAttribute('aria-label')||x.innerText));
+await p.screenshot({path:S.d+'ac02-page-en.png',fullPage:true});
+await p.reload(); await p.waitForTimeout(1500); out.reload=[p.url(), await S.txt()];
+await p.getByRole('button',{name:/UA|УК/}).click(); await p.waitForTimeout(600); out.uk=await S.txt(); out.navuk=await S.nav();
+await p.screenshot({path:S.d+'ac02-page-uk.png',fullPage:true});
+await p.getByRole('button',{name:/^EN/}).click(); await p.waitForTimeout(600); out.enAgain=(await S.txt()).slice(0,120);
+await p.getByRole('button',{name:/UA|УК/}).click(); await p.waitForTimeout(600); out.ukAgain=(await S.txt()).slice(0,120);
+await p.locator('nav a',{hasText:'Налаштування'}).click(); await p.waitForTimeout(1200); out.settings=[p.url(), await S.nav()];
+await p.goBack(); await p.waitForTimeout(800);
+const back1=p.url(); await p.goForward(); await p.waitForTimeout(800);
+await p.locator('nav a',{hasText:'Причини відхилення'}).click(); await p.waitForTimeout(1200); out.fromSettings=[back1,p.url(), await S.nav()];
+for(const path of ['departments','routes']){ await p.locator('nav a',{hasText:path==='departments'?'Departments':'Routes'}).click(); await p.waitForTimeout(1000); out[path]=await S.nav(); }
+await p.goto('http://localhost:8375/cities/00000000-0000-4000-8000-000000000000/rejection-reasons'); await p.waitForTimeout(1500); out.unknown=await S.txt(); out.unknownLinks=await p.locator('main a').evaluateAll(a=>a.map(x=>x.innerText+' '+x.getAttribute('href')));
+await p.screenshot({path:S.d+'ac02-unknown.png'});
+out.stop=await S.ctl('stop',{service:'catalog-service'});
+await p.goto(S.url); await p.waitForTimeout(6000); out.stopped=await S.txt(); await p.screenshot({path:S.d+'ac02-stopped.png'});
+out.start=await S.ctl('start',{service:'catalog-service'}); await p.waitForTimeout(3000);
+await p.getByRole('button',{name:/Try again|Спробувати/}).click(); await p.waitForTimeout(2500); out.retry=await S.txt();
+return out;

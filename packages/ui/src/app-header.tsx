@@ -6,11 +6,16 @@ export interface AppHeaderProps {
   /** The application name, as text or a link to the first page. */
   readonly name: ReactNode;
   readonly children?: ReactNode;
+  /**
+   * For a header with the language first and few links: on a phone the language stands beside the
+   * name, and the links are words without icons.
+   */
+  readonly compact?: boolean;
 }
 
-export function AppHeader({ name, children }: AppHeaderProps) {
+export function AppHeader({ name, compact = false, children }: AppHeaderProps) {
   return (
-    <header className={styles.header}>
+    <header className={`${styles.header} ${compact ? styles.compact : ''}`}>
       <span className={styles.brand}>{name}</span>
       {children}
     </header>

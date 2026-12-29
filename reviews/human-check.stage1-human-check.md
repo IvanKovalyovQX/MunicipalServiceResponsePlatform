@@ -2,7 +2,7 @@
 
 Written down from what the person said. An agent fills in no answer itself. Steps: `tests/human/checklist.md`.
 
-Built: 2026-12-28T15:49:11.371Z, commit 3090a51, with changes that are not committed
+Built: 2026-12-28T17:45:59.032Z, commit bc5cff7, no other changes
 
 | What              | Version                    |
 | ----------------- | -------------------------- |
@@ -29,20 +29,20 @@ Never here: names, the name of the Mac or of a network, passwords, keys, codes, 
 | 0.4  | as expected | Safari: "no certificate warnings"                                                                                                                                |
 | 0.5  | as expected | "everything good for FF"                                                                                                                                         |
 | 0.6  |             |                                                                                                                                                                  |
-| A1   | as expected | Picture code scanned, code accepted                                                                                                                              |
-| A2   | as expected | Signed out and in again with a new code; both are in the system                                                                                                  |
-| A3   | not done    | The refused second step at 16:17 UTC was a six-digit code, says the person                                                                                       |
-| A4   | not done    | As A3                                                                                                                                                            |
+| A1   | as expected | Again on this system: scanned, code accepted                                                                                                                     |
+| A2   | as expected | "everything is checked"; in the first system signed in with a new code                                                                                           |
+| A3   | as expected | A recovery code signed in at 18:19 UTC, after five refused tries: see HC-1                                                                                       |
+| A4   | as expected | A used code was refused, another one worked                                                                                                                      |
 | E1   |             |                                                                                                                                                                  |
 | E2   |             |                                                                                                                                                                  |
 | E3   |             |                                                                                                                                                                  |
 | E4   |             |                                                                                                                                                                  |
-| B1   | not done    | Left for 9e-2                                                                                                                                                    |
+| B1   | as expected | "everything ok"; in the system: registered, confirmed, signed in                                                                                                 |
 | B2   | as expected | "safari also": map drawn, video played. Two complaints: one with a picture (PNG), one with a video (MP4, h264). Sent as the Google resident, not as the resident |
-| B3   | not done    | Left for 9e-2                                                                                                                                                    |
-| B4   | not done    | Left for 9e-2                                                                                                                                                    |
-| B5   | not done    | Left for 9e-2                                                                                                                                                    |
-| B6   | not done    | Left for 9e-2                                                                                                                                                    |
+| B3   | as expected | "everything else is working properly"; in the system: taken and resolved with a video as evidence. No photo was used as evidence; no request of a filter is seen |
+| B4   | not done    | The complaint was not opened                                                                                                                                     |
+| B5   | as expected | "everything ok"; in the system: platform admin signed in with 2FA                                                                                                |
+| B6   | not done    | The complaint form was not opened                                                                                                                                |
 | B7   | as expected | The sign-in through the stand-in is in the system, 15:58 UTC                                                                                                     |
 | C1   |             |                                                                                                                                                                  |
 | C2   | as expected | "everything good for FF"; photo (HEIC) and video (MP4, h264) ready in the system                                                                                 |
@@ -84,3 +84,10 @@ From `pnpm try:system files`.
 | ID  | Remark                                                                                                     | State                                                                                                                                                |
 | --- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | P-1 | Who is signed in to the staff portal also gets into the residents' site; the applications must be separate | Withdrawn by the person: another account was still signed in. The gateway test of the rule passes; a try in a real browser follows on a fresh system |
+
+## Findings of 9e-2
+
+| ID   | Step | What                                                                                                                                                                                                                            | Proposed severity | Decision of the person                  |
+| ---- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | --------------------------------------- |
+| HC-1 | A3   | Five tries with a recovery code ended with status 400. The person had put in two codes at once; the field takes one, and by the code the page says only "Something went wrong. Try again." "Copy" copies all ten codes together | minor             | backlog: "we can skip recovery testing" |
+| HC-2 | all  | "ui is terrible right now": all three applications look unfinished                                                                                                                                                              | to be decided     | slices of its own proposed              |

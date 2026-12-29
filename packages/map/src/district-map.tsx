@@ -5,7 +5,7 @@ import { highlight } from './highlight.ts';
 import { clickAction, OBJECT_LAYERS, SELECT_ZOOM, type MapFeature } from './pick-object.ts';
 import { nextSelection, NOTHING_SELECTED } from './selection.ts';
 import { districtStyle } from './style.ts';
-import { useMap, type MapLabels } from './use-map.ts';
+import { showArea, useMap, type MapLabels } from './use-map.ts';
 
 export interface DistrictMapProps {
   readonly tilesUrl: string;
@@ -17,6 +17,8 @@ export interface DistrictMapProps {
   readonly sectionIds: readonly string[] | null;
   /** The map moves to show all of it whenever this changes. Must be stable. */
   readonly view: BoundingBox | null;
+  /** Width of the column on the left that the page covers. Areas are shown beside it. */
+  readonly coveredLeft?: () => number;
   readonly onObjectSelect: (id: string) => void;
   readonly onError: () => void;
 }
@@ -36,8 +38,10 @@ export function DistrictMap(props: DistrictMapProps) {
   const { tilesUrl, objectId, sectionIds, view, onObjectSelect, ...options } = props;
   const style = useMemo(() => districtStyle(tilesUrl), [tilesUrl]);
   const select = useRef(onObjectSelect);
+  const covered = useRef(options.coveredLeft);
   useEffect(() => {
     select.current = onObjectSelect;
+    covered.current = options.coveredLeft;
   });
 
   const onCreate = (created: MapLibreMap) => {
@@ -60,7 +64,7 @@ export function DistrictMap(props: DistrictMapProps) {
   }, [map, objectId, sectionIds]);
 
   useEffect(() => {
-    if (map && view) map.fitBounds(view, { padding: 48, maxZoom: 18, animate: false });
+    if (map && view) showArea(map, view, covered.current?.() ?? 0);
   }, [map, view]);
 
   return <div ref={container} style={{ height: '100%' }} />;

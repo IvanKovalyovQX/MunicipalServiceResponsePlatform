@@ -1,0 +1,151 @@
+== J7
+[J7] REQFAILED GET https://localhost:5374/api/v1/staff/me :: cancelled
+[J7] HTTP 401 GET https://localhost:5374/api/v1/staff/me
+[J7] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5374/api/v1/staff/me
+SNAP w360-staff-verify over=0 clipped=[] focus=BODY "Портал працівниківУКENПідтверд" outline=none 3px fv=false
+[J7] REQFAILED GET https://localhost:5374/api/v1/staff/me :: cancelled
+[J7] REQFAILED GET https://localhost:5374/api/v1/staff/complaints?… :: cancelled
+[J7] REQFAILED GET https://localhost:5374/api/v1/cities/<id>/categories :: cancelled
+[J7] REQFAILED GET https://localhost:5374/api/v1/cities/<id>/districts :: cancelled
+[J7] REQFAILED GET https://localhost:5374/api/v1/staff/complaints/units :: cancelled
+COOKIES staff after UI sign-in: __Host-msrp_staff secure=true httpOnly=true sameSite=Lax path=/ domain=localhost
+SNAP w360-j7-1-queue over=0 clipped=[] focus=H1 "Звернення" outline=none 3px fv=false
+SNAP w360-j7-2-filters over=0 clipped=[] focus=H1 "Звернення" outline=none 3px fv=false
+date inputs 2 selects 5
+== J7 STOPPED locator.click: Timeout 15000ms exceeded. / Call log: / [2m  - waiting for locator('input[type=date]').first()[22m / [2m    - locator resolved to <input value="" id="_r_a_" type="date" name="from" max="9999-12-31" autocomplete="off" spellcheck="false" autocapitalize="none" class="_input_1pefb_40"/>[22m
+SNAP w360-J7-STOP over=0 clipped=[] focus=H1 "Звернення" outline=none 3px fv=false
+== J8
+[J8] REQFAILED GET https://localhost:5374/api/v1/staff/me :: cancelled
+[J8] HTTP 401 GET https://localhost:5374/api/v1/staff/me
+[J8] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5374/api/v1/staff/me
+SNAP w360-staff-verify over=0 clipped=[] focus=BODY "Портал працівниківУКENПідтверд" outline=none 3px fv=false
+[J8] REQFAILED GET https://localhost:5374/api/v1/staff/me :: cancelled
+[J8] REQFAILED GET https://localhost:5374/api/v1/staff/moderation :: cancelled
+SNAP w360-j8-1-moderation over=0 clipped=[] focus=H1 "Модерація" outline=none 3px fv=false
+[J8] REQFAILED GET https://localhost:5374/api/v1/staff/me :: cancelled
+[J8] REQFAILED GET https://localhost:5374/api/v1/staff/complaints/<id> :: cancelled
+[J8] REQFAILED GET https://localhost:5374/api/v1/objects/<id> :: cancelled
+SNAP w360-j8-2-form over=0 clipped=[] focus=H1 "Звернення № 100007" outline=none 3px fv=false
+SNAP w360-j8-3-nochoice over=0 clipped=[] focus=INPUT "" outline=none 3px fv=false
+SNAP w360-j8-4-chosen over=0 clipped=[] focus=TEXTAREA "На фото видно обличчя" outline=solid 3px fv=true
+SNAP w360-j8-5-saved over=0 clipped=[] focus=DIV "Рішення збережено." outline=none 3px fv=false
+[J8] REQFAILED GET https://localhost:5373/api/v1/me :: cancelled
+[J8] HTTP 401 GET https://localhost:5373/api/v1/me
+[J8] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5373/api/v1/me
+[J8] REQFAILED GET https://localhost:5373/api/v1/auth/providers :: cancelled
+[J8] REQFAILED GET https://localhost:5373/api/v1/me/complaints/<id> :: cancelled
+SNAP w360-j8-6-reopen-form over=0 clipped=[] focus=TEXTAREA "" outline=solid 3px fv=true
+SNAP w360-j8-7-reopened over=0 clipped=[] focus=DIV "Ваше звернення відкрито повтор" outline=none 3px fv=false
+[J8] REQFAILED GET https://localhost:5374/api/v1/staff/me :: cancelled
+[J8] HTTP 401 GET https://localhost:5374/api/v1/staff/me
+[J8] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5374/api/v1/staff/me
+SNAP w360-staff-verify over=0 clipped=[] focus=BODY "Портал працівниківУКENПідтверд" outline=none 3px fv=false
+[J8] REQFAILED GET https://localhost:5374/api/v1/staff/me :: cancelled
+[J8] REQFAILED GET https://localhost:5374/api/v1/staff/complaints/<id> :: cancelled
+[J8] REQFAILED GET https://localhost:5374/api/v1/objects/<id> :: cancelled
+SNAP w360-j8-8-staff-reopened over=0 clipped=[] focus=DIV "Ви взяли звернення в роботу." outline=none 3px fv=false
+[J8] REQFAILED GET https://localhost:5374/api/v1/cities/<id>/limits :: cancelled
+[J8] REQFAILED GET https://localhost:5374/api/v1/staff/media :: cancelled
+[J8] REQFAILED GET https://localhost:5374/api/v1/staff/media :: cancelled
+[J8] REQFAILED GET https://localhost:5373/api/v1/me :: cancelled
+[J8] REQFAILED GET https://localhost:5373/api/v1/complaints/<id> :: cancelled
+[J8] HTTP 401 GET https://localhost:5373/api/v1/me
+[J8] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5373/api/v1/me
+J8 public {"imgs":[80,320,80],"videos":[]} hidden comment visible 0
+SNAP w360-j8-9-public over=0 clipped=[] focus=BODY "Міські зверненняУвійтиУКENЗвер" outline=none 3px fv=false
+== J8 OK
+== J5
+[J5] REQFAILED GET https://localhost:5373/api/v1/me :: cancelled
+[J5] REQFAILED GET https://localhost:5373/api/v1/cities :: cancelled
+[J5] REQFAILED GET https://localhost:5373/api/v1/cities/<id>/districts :: cancelled
+[J5] REQFAILED GET https://localhost:5373/api/v1/objects/<id> :: cancelled
+[J5] HTTP 401 GET https://localhost:5373/api/v1/me
+[J5] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5373/api/v1/me
+[J5] REQFAILED GET https://localhost:5373/api/v1/objects/<id>/complaints :: cancelled
+SNAP w360-j5-1-history over=0 clipped=[] focus=H2 "Будівля без адреси (поруч: вул" outline=solid 3px fv=true
+[J5] REQFAILED GET https://localhost:5373/api/v1/auth/providers :: cancelled
+[J5] REQFAILED GET https://localhost:5373/api/v1/objects/<id>/complaints :: cancelled
+[J5] REQFAILED GET https://localhost:5373/api/v1/me/complaints?… :: cancelled
+[J5] REQFAILED GET https://localhost:5373/api/v1/me/complaints/<id> :: cancelled
+SNAP w360-j5-2-own over=0 clipped=[] focus=H1 "Звернення № 100008" outline=none 3px fv=false
+[J5] REQFAILED GET https://localhost:5373/api/v1/objects/<id>/complaints :: cancelled
+[J5] REQFAILED GET https://localhost:5373/api/v1/me/complaints?… :: cancelled
+J5 back to object true
+[J5] REQFAILED GET https://localhost:5373/api/v1/me :: cancelled
+[J5] REQFAILED GET https://localhost:5373/api/v1/complaints/<id> :: cancelled
+[J5] HTTP 401 GET https://localhost:5373/api/v1/me
+[J5] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5373/api/v1/me
+[J5] HTTP 404 GET https://localhost:5373/api/v1/complaints/<id>
+[J5] CONSOLE error Failed to load resource: the server responded with a status of 404 (Not Found) @ https://localhost:5373/api/v1/complaints/<id>
+[J5] REQFAILED GET https://localhost:5373/api/v1/auth/providers :: cancelled
+[J5] REQFAILED GET https://localhost:5373/api/v1/complaints/<id> :: cancelled
+[J5] HTTP 404 GET https://localhost:5373/api/v1/complaints/<id>
+[J5] CONSOLE error Failed to load resource: the server responded with a status of 404 (Not Found) @ https://localhost:5373/api/v1/complaints/<id>
+J5 author comment visible to follower 0
+SNAP w360-j5-3-follower over=0 clipped=[] focus=H1 "Звернення" outline=none 3px fv=false
+[J5] HTTP 404 GET https://localhost:5373/api/v1/me/followed-complaints/<id>
+[J5] CONSOLE error Failed to load resource: the server responded with a status of 404 (Not Found) @ https://localhost:5373/api/v1/me/followed-complaints/<id>
+SNAP w360-j5-4-left over=0 clipped=[] focus=H1 "Звернення" outline=none 3px fv=false
+== J5 OK
+== J6
+[J6] REQFAILED GET https://localhost:5374/api/v1/cities :: cancelled
+SNAP w360-j6-1-form over=0 clipped=[] focus=BODY "Портал працівниківУКENЗапит на" outline=none 3px fv=false
+SNAP w360-j6-2-errors over=0 clipped=[] focus=INPUT "" outline=solid 3px fv=true
+SNAP w360-j6-3-filled over=0 clipped=[] focus=INPUT "" outline=solid 3px fv=true
+SNAP w360-j6-4-received over=0 clipped=[] focus=H1 "Запит отримано" outline=none 3px fv=false
+[J6] REQFAILED GET https://localhost:5374/api/v1/staff/me :: cancelled
+[J6] HTTP 401 GET https://localhost:5374/api/v1/staff/me
+[J6] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5374/api/v1/staff/me
+SNAP w360-staff-verify over=0 clipped=[] focus=BODY "Портал працівниківУКENПідтверд" outline=none 3px fv=false
+[J6] REQFAILED GET https://localhost:5374/api/v1/staff/me :: cancelled
+[J6] REQFAILED GET https://localhost:5374/api/v1/staff/access-requests?… :: cancelled
+[J6] REQFAILED GET https://localhost:5374/api/v1/cities :: cancelled
+SNAP w360-j6-5-review over=0 clipped=[] focus=BODY "Портал працівниківМій профільЗ" outline=none 3px fv=false
+SNAP w360-j6-6-reject-dialog over=0 clipped=[] focus=H2 "Відхилити запит?" outline=solid 3px fv=true
+SNAP w360-j6-7-approved over=0 clipped=[] focus=DIV "Запит схвалено: Олександра-Мар" outline=none 3px fv=false
+QR page overflow 0 qr images 1
+[J6] HTTP 401 POST https://localhost:5374/api/v1/staff/auth/2fa/confirm
+[J6] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5374/api/v1/staff/auth/2fa/confirm
+recovery codes 10
+[J6] REQFAILED GET https://localhost:5374/api/v1/staff/me :: cancelled
+SNAP w360-j6-8-profile over=0 clipped=[] focus=H1 "Мій профіль" outline=none 3px fv=false
+== J6 OK
+== J9
+[J9] REQFAILED GET https://localhost:5375/api/v1/cities :: cancelled
+[J9] REQFAILED GET https://localhost:5375/api/v1/staff/me :: cancelled
+[J9] HTTP 401 GET https://localhost:5375/api/v1/staff/me
+[J9] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5375/api/v1/staff/me
+[J9] REQFAILED GET https://localhost:5375/api/v1/cities :: cancelled
+[J9] REQFAILED GET https://localhost:5375/api/v1/staff/me :: cancelled
+[J9] REQFAILED GET https://localhost:5375/api/v1/admin/cities/<id>/categories :: cancelled
+[J9] REQFAILED GET https://localhost:5375/api/v1/admin/cities/<id>/departments :: cancelled
+COOKIES admin after UI sign-in: __Host-msrp_staff secure=true httpOnly=true sameSite=Lax path=/ domain=localhost
+SNAP w360-j9-1-categories over=0 clipped=[] focus=H1 "Категорії: Друге тестове місто" outline=none 3px fv=false
+SNAP w360-j9-2-dialog over=0 clipped=[] focus=H2 "Нова категорія" outline=solid 3px fv=true
+[J9] HTTP 400 POST https://localhost:5375/api/v1/admin/cities/<id>/categories
+[J9] CONSOLE error Failed to load resource: the server responded with a status of 400 (Bad Request) @ https://localhost:5375/api/v1/admin/cities/<id>/categories
+SNAP w360-j9-3-dialog-errors over=0 clipped=[] focus=INPUT "" outline=solid 3px fv=true
+SNAP w360-j9-4-dialog-filled over=0 clipped=[] focus=INPUT "" outline=solid 3px fv=true
+SNAP w360-j9-5-added over=0 clipped=[] focus=H1 "Категорії: Друге тестове місто" outline=none 3px fv=false
+SNAP w360-j9-6-disable over=0 clipped=[] focus=H2 "Вимкнути категорію?" outline=solid 3px fv=true
+[J9] HTTP 409 DELETE https://localhost:5375/api/v1/admin/categories/<id>?…
+[J9] CONSOLE error Failed to load resource: the server responded with a status of 409 (Conflict) @ https://localhost:5375/api/v1/admin/categories/<id>?…
+SNAP w360-j9-7-toosoon over=0 clipped=[] focus=DIV "Категорію можна видалити щонай" outline=none 3px fv=false
+categories back to true
+[J9] REQFAILED GET https://localhost:5375/api/v1/cities :: cancelled
+[J9] REQFAILED GET https://localhost:5375/api/v1/staff/me :: cancelled
+[J9] REQFAILED GET https://localhost:5375/api/v1/admin/cities/<id>/categories :: cancelled
+[J9] REQFAILED GET https://localhost:5375/api/v1/admin/cities/<id>/departments :: cancelled
+[J9] REQFAILED GET https://localhost:5375/api/v1/cities :: cancelled
+[J9] REQFAILED GET https://localhost:5375/api/v1/staff/me :: cancelled
+[J9] REQFAILED GET https://localhost:5375/api/v1/admin/cities/<id>/routing-rules :: cancelled
+[J9] REQFAILED GET https://localhost:5375/api/v1/admin/cities/<id>/units :: cancelled
+[J9] REQFAILED GET https://localhost:5375/api/v1/admin/cities/<id>/departments :: cancelled
+SNAP w360-j9-8-Маршрути over=0 clipped=[] focus=H1 "Маршрути: Друге тестове місто" outline=none 3px fv=false
+[J9] REQFAILED GET https://localhost:5375/api/v1/cities :: cancelled
+[J9] REQFAILED GET https://localhost:5375/api/v1/staff/me :: cancelled
+[J9] HTTP 401 GET https://localhost:5375/api/v1/staff/me
+[J9] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5375/api/v1/staff/me
+signed out ok
+== J9 OK
+requests 2248 origins {"https://localhost:5374":1286,"https://localhost:5379":37,"https://localhost:5373":615,"https://localhost:5375":310}

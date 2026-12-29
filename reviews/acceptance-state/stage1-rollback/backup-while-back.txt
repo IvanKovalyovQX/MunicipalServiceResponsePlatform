@@ -1,0 +1,23 @@
+0a346df feat(backup): restore the platform from a backup
+2026-12-27T20:45:12.000Z exit 0: pnpm backup:create
+Saved geo: 27.9 KB
+Saved media: 14.1 KB
+Saved notification: 14.3 KB
+Backup 20261227T204511Z finished in 1 s. Data time 2026-12-27 20:45:11 UTC.
+Databases 6, files 37 (0 reused), 244.1 KB. Folder /private/tmp/claude-501/s/779546237886/scratchpad/rollback/stack/backups
+Run: pnpm backup:check
+2026-12-27T20:45:19.000Z exit 0: pnpm backup:check
+> node tools/backup/bin.mjs check
+
+Checking 20261227T204511Z
+PASS Databases (6 restored)
+PASS Rows (52 tables)
+PASS Migrations (18 migrations)
+PASS Files (17 photos and videos)
+PASS Map (3 archives)
+PASS Evidence (2 closed complaints)
+PASS Append-only (4 triggers)
+PASS 2FA key (4 secrets opened)
+Checked in 7 s
+Age of the data: 9 s
+Backup 20261227T204511Z passed the check

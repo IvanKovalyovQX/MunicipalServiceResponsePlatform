@@ -1,0 +1,11 @@
+const L=require('./lib.cjs');const {U,pw,go,D}=L;const {check,SPACING,CITY}=require('./res.cjs');
+const P=U.panel+'/cities/11111111-1111-4111-8111-111111111111';
+const sets={anon:[CITY,U.portal+'/help/staff-access'],r2:[CITY,U.res+'/my-complaints',U.res+'/account'],exw:[U.portal+'/complaints',U.portal+'/complaints/99cbac3b-3614-4692-8dc3-0363611058ba',U.portal+'/help'],pa:[U.portal+'/',U.portal+'/staff'],ctrl:[U.portal+'/complaints/unrouted'],root:[U.portal+'/'],panel:[U.panel+'/',P,P+'/settings']};
+(async()=>{const b=await pw.chromium.launch();
+for(const loc of ['uk','en'])for(const [who,urls] of Object.entries(sets)){
+ const c=await b.newContext({...(who!=='anon'?{storageState:D+`/state_${who}.json`}:{}),viewport:{width:640,height:400}});await c.addInitScript(l=>localStorage.setItem('msrp.locale',l),loc);const p=await c.newPage();p.setDefaultTimeout(8000);
+ for(const u of urls){await go(p,u);const m=await p.evaluate(L.measure);const s=L.walkSummary(await L.walk(p,50));const bad=s.bad.filter(x=>!/: covered|viewport-y/.test(x));if(m.overflow||m.clipped.length||m.overlap.length||bad.length)console.log(loc,640,who,u.slice(17),JSON.stringify({o:m.overflow,c:m.clipped.slice(0,2),v:m.overlap.slice(0,2),bad}).slice(0,500));}
+ if(who==='anon'){for(const w of [360,320]){await p.setViewportSize({width:w,height:640});for(const u of urls){await go(p,u);if(w===320)await p.addStyleTag({content:SPACING});const m=await p.evaluate(L.measure);console.log(loc,w,'anon',u.slice(17),'overflow',m.overflow,'clipped',m.clipped.length,'overlap',m.overlap.length,'text<4.5',m.text.length,'min',m.minText);}}await p.setViewportSize({width:1280,height:800});await go(p,urls[1]);await check(p,`${loc} public help`);}
+ if(who==='r2'){await p.setViewportSize({width:1280,height:800});await go(p,U.res+'/account');const del=p.getByRole('button',{name:/Delete account|Видалити обліковий/});await del.focus();await p.keyboard.press('Enter');await p.waitForTimeout(800);console.log('dialog focus',await p.evaluate(()=>document.activeElement.tagName+':'+document.activeElement.innerText.slice(0,40)));await check(p,`${loc} account dialog`);await p.keyboard.press('Escape');await p.waitForTimeout(500);console.log('after esc',await p.evaluate(()=>document.activeElement.innerText.slice(0,40)));}
+ console.log('done',loc,who);await c.close();}
+await b.close();})();

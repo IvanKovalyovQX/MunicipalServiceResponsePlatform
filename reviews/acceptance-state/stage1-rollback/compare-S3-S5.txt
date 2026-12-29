@@ -1,0 +1,8 @@
+  complaint.public.city: 1 changed in synced_at: 11111111-1111-4111-8111-111111111111
+  identity.public.auth_challenge: 1 new
+  identity.public.session: 1 new
+  identity.public.session: 1 changed in last_seen_at: 01a2b93b-c20e-78d5-9418-a40819ba8092
+  identity.public.staff: 1 changed in totp_last_step: 01a2b936-6b52-7517-9e25-946a7f03088c
+  catalog.public.catalog_audit_log: 1 new
+  catalog.public.rejection_reason: 1 changed in name+version: 11111111-1111-4111-8111-111111111111|ADDED_A33E424A_01FF_41E4_99BE_30C800882AEE
+2026-12-27T20:46:13.469Z S3 and S5: 7 kinds of differences

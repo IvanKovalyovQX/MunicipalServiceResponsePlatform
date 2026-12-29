@@ -1,12 +1,13 @@
-import type { City, District } from '@msrp/contracts';
+import type { City, District, ObjectSearchPage } from '@msrp/contracts';
 import { useTranslation } from '@msrp/i18n';
 import { StateMessage } from '@msrp/ui';
+import { ObjectSearch } from '@msrp/ui/objects';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { MemoryRouter } from 'react-router';
-import { expect, within } from 'storybook/test';
-import { texts } from './story-kit.tsx';
+import { expect, userEvent, within } from 'storybook/test';
+import { MapPanel, type MapPanelProps } from './map-panel.tsx';
+import { resident, texts, withSession } from './story-kit.tsx';
 import { MapScreen } from './map-screen.tsx';
-import { Cities, CityPanel, DistrictLegend, DistrictLinks, DistrictPanel } from './panels.tsx';
 
 const meta: Meta = {
   title: 'Citizen/Map screen',
@@ -44,34 +45,117 @@ const districts = [
   district('west', 'Західний район', 'West District'),
   district('east', 'Східний район', 'East District'),
 ];
-/** A static background: real map rendering would make the checks unstable. */
-const placeholder = <div style={{ height: '100%', background: '#d5e0dc' }} />;
+/**
+ * Instead of the map, whose drawing would make the checks unstable: its buttons and the line with
+ * its sources, in their places. They are not reached with Tab here, the journeys look at that.
+ */
+const placeholder = (
+  <div data-testid="map" style={{ position: 'relative', height: '100%', background: '#d5e0dc' }}>
+    <div style={{ position: 'absolute', top: 10, right: 10, display: 'grid' }}>
+      {['+', '−'].map((sign) => (
+        <button key={sign} data-helper tabIndex={-1} style={{ width: 29, height: 29 }}>
+          {sign}
+        </button>
+      ))}
+    </div>
+    <a
+      data-helper
+      tabIndex={-1}
+      href="https://www.openstreetmap.org/copyright"
+      style={{ position: 'absolute', right: 0, bottom: 0, font: '12px sans-serif' }}
+    >
+      © OpenStreetMap
+    </a>
+  </div>
+);
+
+const found: ObjectSearchPage = {
+  items: Array.from({ length: 12 }, (_, index) => ({
+    kind: 'OBJECT' as const,
+    id: `house-${index}`,
+    districtId: 'west',
+    districtName: districts[0]!.name,
+    type: 'BUILDING' as const,
+    title: { uk: `вулиця Центральна, ${index}`, en: `Tsentralna Street, ${index}` },
+    detail: null,
+    segmentCount: null,
+    bbox: [0, 0, 1, 1] as const,
+  })),
+  nextCursor: null,
+};
+const search = (
+  <ObjectSearch
+    search={() => Promise.resolve(found)}
+    isTooShort={() => false}
+    link={(_item, content) => <a href="#house">{content}</a>}
+  />
+);
+
+const page = (panel: Omit<MapPanelProps, 'cityId' | 'search'>) => (
+  <MapScreen map={placeholder}>
+    <MapPanel cityId={city.id} search={search} {...panel} />
+  </MapScreen>
+);
+const cityPage = (cities: readonly City[]) => page({ cities, city: cities[0], districts });
+const districtPage = () => page({ cities: [city], district: districts[0] });
+
+const boxOf = (element: Element | null | undefined) => element!.getBoundingClientRect();
+const mapOf = (root: HTMLElement) => boxOf(within(root).getByTestId('map'));
+const panelOf = (root: HTMLElement) => boxOf(within(root).getByTestId('map-panel'));
+
+/** AC-02: nothing lies over the map, and its buttons and sources are what a finger touches. */
+async function expectUncovered(root: HTMLElement) {
+  const helpers = within(root).getByTestId('map').querySelectorAll('[data-helper]');
+  await expect(helpers).toHaveLength(3);
+  for (const element of helpers) {
+    const { left, top, width, height } = boxOf(element);
+    await expect(document.elementFromPoint(left + width / 2, top + height / 2)).toBe(element);
+  }
+}
+const searchFor = async (root: HTMLElement, t: ReturnType<typeof texts>) => {
+  await userEvent.type(within(root).getByRole('textbox'), 'центральна{Enter}');
+  await expect(await within(root).findByRole('list', { name: t('search.results') })).toBeVisible();
+};
+
+/** AC-NFR-03: a low phone, a phone, a phone on its side and a low window of a computer. */
+const WINDOWS = [
+  [320, 568],
+  [360, 640],
+  [740, 360],
+  [1280, 480],
+];
 
 export const CityDistricts: Story = {
-  parameters: { header: true },
-  render: () => (
-    <MapScreen map={placeholder}>
-      <CityPanel city={city} />
-      <DistrictLinks city={city} districts={districts} />
-      <Cities cities={[city, second]} currentId={city.id} />
-    </MapScreen>
-  ),
+  parameters: { header: true, forced: true, windows: WINDOWS },
+  render: () => cityPage([city, second]),
   play: async ({ canvasElement, globals }) => {
     const t = texts(globals);
     const [list, cities] = within(canvasElement).getAllByRole('navigation');
     await expect(list).toHaveAccessibleName(t('city.heading'));
     await expect(within(list!).getAllByRole('link')).toHaveLength(2);
     await expect(cities).toHaveAccessibleName(t('cities'));
+    // Spec 4.2: the hint stands between the search and the districts it speaks of.
+    const hint = within(canvasElement).getByText(t('city.hint'));
+    const isAfter = (one: Node, other: Node) =>
+      (one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    await expect(isAfter(within(canvasElement).getByRole('search'), hint)).toBe(true);
+    await expect(isAfter(hint, list!)).toBe(true);
+  },
+};
+
+/** AC-07: with one city there is nothing to choose from. */
+export const OneCity: Story = {
+  render: () => cityPage([city]),
+  play: async ({ canvasElement, globals }) => {
+    const lists = within(canvasElement).getAllByRole('navigation');
+    await expect(lists).toHaveLength(1);
+    await expect(lists[0]).toHaveAccessibleName(texts(globals)('city.heading'));
   },
 };
 
 export const DistrictObjects: Story = {
-  render: () => (
-    <MapScreen map={placeholder}>
-      <DistrictPanel district={districts[0]!} />
-      <DistrictLegend />
-    </MapScreen>
-  ),
+  parameters: { header: true, forced: true, windows: WINDOWS },
+  render: districtPage,
   play: async ({ canvasElement, globals }) => {
     const name = texts(globals)('district.legend');
     const legend = within(canvasElement).getByRole('list', { name });
@@ -84,6 +168,97 @@ export const DistrictObjects: Story = {
     );
   },
 };
+
+/** AC-02: the first sight on a phone, without scrolling. */
+const phone = (render: Story['render']): Story => ({
+  parameters: { windowSize: { width: 360, height: 640 } },
+  decorators: [withSession({ me: resident })],
+  render,
+  play: async ({ canvasElement, globals }) => {
+    const t = texts(globals);
+    const map = mapOf(canvasElement);
+    const panel = panelOf(canvasElement);
+    await expect(map.height).toBe(innerHeight / 2);
+    await expect(map.top).toBe(boxOf(canvasElement.querySelector('header')).bottom);
+    await expect(panel.top).toBeGreaterThanOrEqual(map.bottom);
+    await expect(panel.top - map.bottom).toBeLessThan(16);
+    await expectUncovered(canvasElement);
+    const canvas = within(canvasElement);
+    const field = boxOf(canvas.getByRole('textbox'));
+    const button = boxOf(canvas.getByRole('button', { name: t('search.submit') }));
+    await expect(boxOf(canvas.getByRole('heading', { level: 1 })).top).toBeGreaterThan(panel.top);
+    await expect(boxOf(canvas.getByText(t('search.label'))).bottom).toBeLessThanOrEqual(field.top);
+    await expect(field.bottom).toBeLessThanOrEqual(innerHeight);
+    await expect(button.bottom).toBeLessThanOrEqual(innerHeight);
+    await expect(button.top).toBe(field.top);
+    await expect(button.left).toBeGreaterThan(field.right);
+    const style = getComputedStyle(canvas.getByTestId('map-panel'));
+    await expect([style.borderTopLeftRadius, style.borderTopRightRadius]).toEqual(['14px', '14px']);
+    // The page scrolls, and not the panel.
+    await searchFor(canvasElement, t);
+    await expect(document.documentElement.scrollHeight).toBeGreaterThan(innerHeight);
+    const { scrollHeight, clientHeight } = canvas.getByTestId('map-panel');
+    await expect(scrollHeight).toBe(clientHeight);
+  },
+});
+export const DistrictOnPhone = phone(districtPage);
+export const CityOnPhone = phone(() => cityPage([city]));
+
+/** AC-03: the map under the whole page, and the panel over its left side. */
+const computer = (width: number, height: number): Story => ({
+  parameters: {
+    windowSize: { width, height },
+    header: true,
+    focusAt: [
+      [1280, 800],
+      [360, 480],
+    ],
+  },
+  decorators: [withSession({ me: resident })],
+  render: districtPage,
+  play: async ({ canvasElement, globals }) => {
+    const top = boxOf(canvasElement.querySelector('header')).bottom;
+    const map = mapOf(canvasElement);
+    await expect([map.left, map.top, map.right, map.bottom]).toEqual([0, top, width, height]);
+    const element = within(canvasElement).getByTestId('map-panel');
+    const { borderTopWidth, borderTopStyle, borderRadius } = getComputedStyle(element);
+    const edge = [borderTopWidth, borderTopStyle, borderRadius];
+    await expect(edge).toEqual(['1px', 'solid', '14px']);
+    const short = panelOf(canvasElement);
+    await expect([short.left, short.top, short.width]).toEqual([16, top + 16, 392]);
+    await expectUncovered(canvasElement);
+    const map1 = within(canvasElement).getByTestId('map');
+    await expect(document.elementFromPoint(424, height - 40)).toBe(map1);
+    if (height >= 800) {
+      await expect(element.scrollHeight).toBeLessThanOrEqual(element.clientHeight);
+      await expect(document.elementFromPoint(100, short.bottom + 10)).toBe(map1);
+    }
+    await searchFor(canvasElement, texts(globals));
+    await expect(panelOf(canvasElement).bottom).toBeLessThanOrEqual(height - 16);
+    await expect(document.documentElement.scrollHeight).toBe(height);
+    if (height <= 800) await expect(panelOf(canvasElement).bottom).toBe(height - 16);
+    if (height <= 800) await expect(element.scrollHeight).toBeGreaterThan(element.clientHeight);
+    await expectUncovered(canvasElement);
+  },
+});
+export const PanelOnComputer = computer(1280, 800);
+export const PanelOnTablet = computer(768, 1024);
+export const PanelOnLowWindow = computer(960, 540);
+export const PanelOnPhoneOnItsSide = computer(844, 390);
+
+/** AC-03: 1280 px at 200%, and the last width of a phone. */
+const narrow = (width: number, height: number): Story => ({
+  parameters: { windowSize: { width, height } },
+  render: districtPage,
+  play: async ({ canvasElement }) => {
+    await expect(mapOf(canvasElement).height).toBe(height / 2);
+    const panel = panelOf(canvasElement);
+    await expect([panel.left, panel.width]).toEqual([0, document.documentElement.clientWidth]);
+    await expect(panel.top).toBeGreaterThanOrEqual(mapOf(canvasElement).bottom);
+  },
+});
+export const Zoomed: Story = narrow(640, 400);
+export const LastWidthOfPhone: Story = narrow(767, 800);
 
 function State({ kind }: { kind: 'loading' | 'error' }) {
   const { t } = useTranslation();

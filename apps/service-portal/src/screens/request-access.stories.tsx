@@ -33,12 +33,13 @@ export default meta;
 type Story = StoryObj<typeof RequestAccessScreen>;
 type Play = NonNullable<Story['play']>;
 
-export const Empty: Story = {};
+export const Empty: Story = { parameters: { focusAt: [[1280, 640]] } };
 export const Loading: Story = { args: { cities: { status: 'loading' } } };
 export const Unavailable: Story = { args: { cities: unavailable } };
 
-/** AC-32 */
+/** AC-32. On a low window the focus frame at its lower edge is whole (stage1-look-map AC-NFR-02). */
 export const FieldErrors: Story = {
+  parameters: { focusAt: [[1280, 640]] },
   play: async ({ canvasElement, globals }) => {
     const t = texts(globals);
     onSubmit.mockClear();

@@ -1,0 +1,24 @@
+const out={}; const p=S.pa; const id=S.c2.id;
+await p.goto('http://localhost:8374/complaints/'+id); await p.waitForTimeout(1500);
+await p.getByRole('button',{name:'Передати',exact:true}).click(); await p.waitForTimeout(800);
+let f=p.getByRole('form',{name:'Передати'});
+await f.getByRole('combobox').nth(1).selectOption({label:'Східний район'});
+await f.getByRole('textbox').fill('TRANSFER-COMMENT');
+await f.getByRole('button',{name:'Передати',exact:true}).click(); await p.waitForTimeout(2000);
+out.t=(await p.locator('main').innerText()).slice(100,500).replace(/\n\n/g,'\n');
+const short=(v)=>({media:v.media.map(m=>m.split('| ')[1]).join(','), lines:v.t.split('\n').filter(l=>/MARK|COMMENT|WHY|показу|не існує|недоступне|Приховано|Відхил|Причина|Передано|Підрозділ|Район|стеж/.test(l)).join(' / ')});
+for (const k of ['guest','ex','ex3','r1']) out['after-transfer '+k]=short(await S.read(k));
+// reject on screen by PA-A
+await p.goto('http://localhost:8374/complaints/'+id); await p.waitForTimeout(1500);
+await p.getByRole('button',{name:'Відхилити',exact:true}).click(); await p.waitForTimeout(800);
+f=p.getByRole('form',{name:'Відхилити'});
+await f.getByRole('combobox').selectOption({label:'Дублікат'}).catch(async()=>{await f.getByRole('radio',{name:'Дублікат'}).check()});
+await f.getByRole('textbox').fill('REJECT-COMMENT');
+await f.getByRole('button',{name:'Відхилити',exact:true}).click(); await p.waitForTimeout(800);
+const dlg=p.getByRole('alertdialog').or(p.getByRole('dialog')); if(await dlg.count()) await dlg.getByRole('button',{name:'Відхилити'}).click(); await p.waitForTimeout(2000);
+out.rej=(await p.locator('main').innerText()).slice(100,300);
+for (const k of ['guest','r2','r3','r1','ex','ex3','co','pa','plp','pab']) out['after-reject '+k]=short(await S.read(k));
+await S.r2.goto('http://localhost:8373/complaints/'+id); await S.r2.waitForTimeout(1500);
+await S.r2.screenshot({path:'/Users/ivn/Documents/github/mspr/reviews/acceptance-state/stage1-missed-checks/b3/ch2-r2-rejected.png',fullPage:true});
+out.r2full=await S.r2.locator('main').innerText();
+return Object.entries(out).map(([k,v])=>k+': '+(typeof v==='string'?v:'['+v.media+'] '+v.lines)).join('\n');

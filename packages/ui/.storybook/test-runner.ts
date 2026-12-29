@@ -60,7 +60,8 @@ const config: TestRunnerConfig = {
   async preVisit(page, context) {
     const { parameters } = await getStoryContext(page, context);
     const size = parameters.windowSize as WindowSize | undefined;
-    if (size) await page.setViewportSize(size);
+    // No story inherits the size of the one before it.
+    await page.setViewportSize(size ?? { width: 1280, height: 720 });
     // No story inherits the language of the one before it.
     await setLocale(page, PLAYED);
     await injectAxe(page);

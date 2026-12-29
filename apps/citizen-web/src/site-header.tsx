@@ -11,12 +11,21 @@ export function SiteHeader() {
   const signIn = withReturnPath('/sign-in', returnPathFrom(useLocation()));
   return (
     <AppHeader
+      compact
       name={
         <Link to="/">
           <AppName>{t('app.name')}</AppName>
         </Link>
       }
     >
+      <LanguageSwitch
+        label={t('app.language')}
+        value={toLocale(i18n.language)}
+        onChange={(language) => {
+          void i18n.changeLanguage(language);
+          saveLocale(language);
+        }}
+      />
       <HeaderLinks>
         {me ? (
           <>
@@ -36,14 +45,6 @@ export function SiteHeader() {
           </NavLink>
         )}
       </HeaderLinks>
-      <LanguageSwitch
-        label={t('app.language')}
-        value={toLocale(i18n.language)}
-        onChange={(language) => {
-          void i18n.changeLanguage(language);
-          saveLocale(language);
-        }}
-      />
     </AppHeader>
   );
 }

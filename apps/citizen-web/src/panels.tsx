@@ -9,13 +9,9 @@ import styles from './map-screen.module.css';
 export function CityPanel({ city }: { city: City }) {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
-  return (
-    <>
-      <h1>{`${city.name[locale]}: ${t('city.districts').toLocaleLowerCase(locale)}`}</h1>
-      <p>{t('city.hint')}</p>
-    </>
-  );
+  return <h1>{`${city.name[locale]}: ${t('city.districts').toLocaleLowerCase(locale)}`}</h1>;
 }
+export const CityHint = () => <p>{useTranslation().t('city.hint')}</p>;
 
 interface DistrictLinksProps {
   readonly city: City;

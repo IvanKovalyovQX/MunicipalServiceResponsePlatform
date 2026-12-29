@@ -10,7 +10,14 @@ export interface LookParameters {
   readonly forced?: boolean;
   /** Every button changes under the pointer, unless it does nothing. */
   readonly hover?: boolean;
+  /** More sizes at which nothing may be cut off or covered, also with larger text spacing. */
+  readonly windows?: readonly (readonly [width: number, height: number])[];
+  /** More sizes for the walk with the Tab key. */
+  readonly focusAt?: readonly (readonly [width: number, height: number])[];
 }
+
+/** More stops than any page has. */
+const MOST_STOPS = 200;
 
 const isSafari = (page: Page) => page.context().browser()?.browserType().name() === 'webkit';
 
@@ -130,6 +137,10 @@ function focusStop(seen: number): Stop | 'same' | undefined {
   };
   if (frame.left < 0 || frame.right > document.documentElement.clientWidth)
     problems.push('its frame leaves the page');
+  // In a text of several lines the browser brings the line with the cursor into sight (N-5, 10b-2).
+  const isLow = frame.bottom - frame.top <= innerHeight && !element.matches('textarea');
+  if (isLow && (frame.top < 0 || frame.bottom > innerHeight))
+    problems.push('its frame is not wholly in the window');
   for (let at = element.parentElement; at && at !== document.body; at = at.parentElement) {
     if (getComputedStyle(at).overflowX === 'visible') continue;
     const { left, right, top, bottom } = at.getBoundingClientRect();
@@ -173,6 +184,40 @@ function focusStop(seen: number): Stop | 'same' | undefined {
   };
 }
 
+/** What the Tab key has to reach: a group of radio buttons or tabs is one stop. */
+function missedStops(): string[] {
+  const missed: string[] = [];
+  const groups = new Set<string>();
+  const controls = 'a[href], button, input, select, textarea, summary, [role="tab"]';
+  for (const element of document.querySelectorAll<HTMLElement>(controls)) {
+    const isUsable =
+      element.checkVisibility({ visibilityProperty: true }) &&
+      !element.matches(':disabled') &&
+      !element.closest('[inert], [data-helper], [class*="maplibregl"]');
+    // Behind an open window nothing takes the focus.
+    const open = document.querySelector('dialog:modal');
+    if (!isUsable || (open && !open.contains(element))) continue;
+    const isRadio = element.matches('[type="radio"]');
+    const group = isRadio
+      ? `radio ${element.getAttribute('name')}`
+      : element.closest('[role="tablist"]') && 'tabs';
+    if (group) {
+      if (groups.has(group)) continue;
+      groups.add(group);
+      const members = [
+        ...document.querySelectorAll(
+          isRadio
+            ? `[type="radio"][name="${CSS.escape(element.getAttribute('name') ?? '')}"]`
+            : '[role="tab"]',
+        ),
+      ];
+      if (members.some((member) => member.hasAttribute('data-stop'))) continue;
+    } else if (element.hasAttribute('data-stop')) continue;
+    missed.push(`Tab does not reach ${element.tagName} "${element.textContent?.slice(0, 30)}"`);
+  }
+  return missed;
+}
+
 /** R4: with the Tab key through the page. */
 async function checkFocus(page: Page, where: string): Promise<void> {
   await page.evaluate(() => {
@@ -187,12 +232,14 @@ async function checkFocus(page: Page, where: string): Promise<void> {
   // Safari goes to links only with Option, unless its settings say otherwise.
   const key = isSafari(page) ? 'Alt+Tab' : 'Tab';
   const stops: Stop[] = [];
-  for (let count = 0; count < 60; count += 1) {
+  for (let count = 0; ; count += 1) {
+    if (count === MOST_STOPS) throw new Error(`Look at ${where}: the focus never leaves`);
     await page.keyboard.press(key);
     const stop = await page.evaluate(focusStop, count);
     if (!stop) break;
     if (stop !== 'same') stops.push(stop);
   }
+  const missed = await page.evaluate(missedStops);
   await page.evaluate(() => {
     document.querySelector('#tab-start')?.remove();
     delete document.body.dataset.lastStop;
@@ -203,6 +250,7 @@ async function checkFocus(page: Page, where: string): Promise<void> {
     scrollTo(0, 0);
   });
   if (stops.length === 0) throw new Error(`Look at ${where}: nothing takes the focus`);
+  fail(where, missed);
   fail(
     where,
     stops.flatMap(({ name, problems }) => problems.map((problem) => `${name} ${problem}`)),
@@ -245,6 +293,15 @@ function squeezed(): string[] {
         `${element.tagName} "${element.textContent?.slice(0, 30)}" is wider than its place`,
       );
     }
+    if (
+      /^(?:hidden|clip)$/.test(getComputedStyle(element).overflowY) &&
+      element.scrollHeight > element.clientHeight + 1 &&
+      element.clientHeight > 0
+    ) {
+      problems.push(
+        `${element.tagName} "${element.textContent?.slice(0, 30)}" is higher than its place`,
+      );
+    }
   }
   const controls = parts.filter((element) => element.matches('a, button, input, select, textarea'));
   // Of a row in a list that scrolls, only the part that is in sight.
@@ -283,8 +340,8 @@ const SPACING = `
 function forcedProblems(): string[] {
   const problems: string[] = [];
   const all = (selector: string) =>
-    [...document.querySelectorAll<HTMLElement>(selector)].filter((element) =>
-      element.checkVisibility(),
+    [...document.querySelectorAll<HTMLElement>(selector)].filter(
+      (element) => element.checkVisibility() && !element.closest('[data-helper]'),
     );
   if (!matchMedia('(forced-colors: active)').matches) return ['forced colours are not on'];
   const edged =
@@ -300,6 +357,7 @@ function forcedProblems(): string[] {
   const weight = (element: Element) => Number(getComputedStyle(element).fontWeight);
   for (const [chosen, group, others] of [
     ['[aria-current="page"]', 'nav, header', 'a'],
+    ['[aria-current="true"]', 'nav, ul', 'a'],
     ['[aria-pressed="true"]', 'fieldset', 'button'],
     ['[role="tab"][aria-selected="true"]', '[role="tablist"]', '[role="tab"]'],
   ] as const) {
@@ -364,28 +422,47 @@ export async function checkLook(page: Page, look: LookParameters, where: string)
   if (look.hover) await checkHover(page, where);
 }
 
+/** In the window of this size, with the usual and with larger text spacing. */
+async function checkSqueezed(
+  page: Page,
+  [width, height]: readonly [number, number],
+  locale: string,
+) {
+  await page.setViewportSize({ width, height });
+  const where = `${width} x ${height}`;
+  fail(`${where} (${locale})`, await page.evaluate(squeezed));
+  const spacing = await page.addStyleTag({ content: SPACING });
+  try {
+    fail(`${where} with text spacing (${locale})`, await page.evaluate(squeezed));
+  } finally {
+    await spacing.evaluate((element) => (element as Element).remove());
+  }
+}
+
 /** R5 and R6, once for each language. */
 export async function checkNarrow(page: Page, look: LookParameters, locale: string): Promise<void> {
-  if (look.card || look.header) {
-    await page.setViewportSize({ width: 320, height: 800 });
-    fail(`320px (${locale})`, await page.evaluate(squeezed));
-    const spacing = await page.addStyleTag({ content: SPACING });
-    try {
-      fail(`320px with text spacing (${locale})`, await page.evaluate(squeezed));
-    } finally {
-      await spacing.evaluate((element) => (element as Element).remove());
-    }
-  }
-  // Safari never replaces the colours of a page.
-  if (!look.forced || isSafari(page)) return;
+  const before = page.viewportSize();
   try {
-    for (const colorScheme of ['dark', 'light'] as const) {
-      await page.emulateMedia({ forcedColors: 'active', colorScheme });
-      const where = `forced colours, ${colorScheme} (${locale})`;
-      fail(where, await page.evaluate(forcedProblems));
-      if (look.card || look.header) await checkFocus(page, where);
+    if (look.card || look.header) await checkSqueezed(page, [320, 800], locale);
+    for (const size of look.windows ?? []) await checkSqueezed(page, size, locale);
+    for (const [width, height] of look.focusAt ?? []) {
+      await page.setViewportSize({ width, height });
+      await checkFocus(page, `${width} x ${height} (${locale})`);
+    }
+    // Safari never replaces the colours of a page.
+    if (!look.forced || isSafari(page)) return;
+    for (const width of [320, 360, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const colorScheme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ forcedColors: 'active', colorScheme });
+        const where = `forced colours, ${colorScheme}, ${width}px (${locale})`;
+        fail(where, await page.evaluate(forcedProblems));
+        if ((look.card || look.header) && width === 320) await checkFocus(page, where);
+      }
     }
   } finally {
     await page.emulateMedia({ forcedColors: null, colorScheme: null });
+    // The next story starts at the size at which this one started.
+    if (before) await page.setViewportSize(before);
   }
 }

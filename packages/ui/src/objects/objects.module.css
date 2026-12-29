@@ -33,6 +33,30 @@
   gap: 0.75rem;
   min-width: 0;
 }
+/* Before a search there are no results, and no space for them. */
+.block:empty {
+  display: none;
+}
+/* The field and the button in one row, or the button below where there is no room for it. */
+.search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+}
+.search > div {
+  display: contents;
+}
+.search label,
+.search p {
+  flex: 1 0 100%;
+}
+.search p {
+  order: 1;
+}
+.search input {
+  flex: 1 1 9rem;
+  width: 0;
+}
 .block h2 {
   margin: 0;
   font-size: var(--text-subheading);

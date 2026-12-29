@@ -49,7 +49,7 @@ export function ObjectSearch({ search, isTooShort, link, inputRef }: ObjectSearc
       <form
         ref={searchForm}
         role="search"
-        className={styles.block}
+        className={styles.search}
         noValidate
         onSubmit={(event) => {
           event.preventDefault();

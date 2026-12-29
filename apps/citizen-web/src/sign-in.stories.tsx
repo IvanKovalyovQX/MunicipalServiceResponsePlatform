@@ -24,7 +24,9 @@ const signIn: Play = async ({ canvasElement, globals }) => {
   await userEvent.type(form.getByLabelText(t('field.password')), 'Sunny-Harbor-2026{Enter}');
 };
 
+/** stage1-look-map AC-NFR-02: the frame of the focus also on a low phone window. */
 export const WithGoogle: Story = {
+  parameters: { focusAt: [[360, 480]] },
   play: async (context) => {
     const { canvasElement, globals } = context;
     onSubmit.mockClear();

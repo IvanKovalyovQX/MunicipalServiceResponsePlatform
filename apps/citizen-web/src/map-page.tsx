@@ -25,10 +25,10 @@ import {
   windowOrigin,
   type WindowOrigin,
 } from './map-location.ts';
-import { MapScreen } from './map-screen.tsx';
+import { MapPanel } from './map-panel.tsx';
+import { coveredLeft, MapScreen } from './map-screen.tsx';
 import { ObjectDialog } from './object-dialog.tsx';
 import { canReport, ReportDialog } from './report-dialog.tsx';
-import { Cities, CityPanel, DistrictLegend, DistrictLinks, DistrictPanel } from './panels.tsx';
 import { api } from './session.tsx';
 
 const isTooShort = (query: string) => parseQuery(query).problem === 'TOO_SHORT';
@@ -97,35 +97,40 @@ export function MapPage() {
   return (
     <>
       <MapScreen map={map} title={title} choice={(objectId ?? streetId) ? location.key : null}>
-        {district && <DistrictPanel district={district} />}
-        {!districtId && city && <CityPanel city={city} />}
-        {district && streetId !== null && (
-          <StreetSections
-            sections={sections}
-            link={(section, content) => (
-              <Link
-                to={objectPath({ cityId, districtId: district.id, streetId }, section)}
-                state={{ closesWithBack: true } satisfies WindowOrigin}
-              >
-                {content}
-              </Link>
-            )}
-          />
-        )}
-        {districts.status === 'ready' && (
-          <ObjectSearch
-            key={cityId}
-            search={search}
-            isTooShort={isTooShort}
-            link={(item, content) => <Link to={resultPath(cityId, item)}>{content}</Link>}
-            inputRef={searchField}
-          />
-        )}
-        {!districtId && city && districts.status === 'ready' && (
-          <DistrictLinks city={city} districts={districts.data} />
-        )}
-        {district && <DistrictLegend />}
-        {cities.status === 'ready' && <Cities cities={cities.data} currentId={cityId} />}
+        <MapPanel
+          cities={cities.status === 'ready' ? cities.data : undefined}
+          cityId={cityId}
+          district={district || undefined}
+          city={(!districtId && city) || undefined}
+          districts={districts.status === 'ready' ? districts.data : undefined}
+          sections={
+            district &&
+            streetId !== null && (
+              <StreetSections
+                sections={sections}
+                link={(section, content) => (
+                  <Link
+                    to={objectPath({ cityId, districtId: district.id, streetId }, section)}
+                    state={{ closesWithBack: true } satisfies WindowOrigin}
+                  >
+                    {content}
+                  </Link>
+                )}
+              />
+            )
+          }
+          search={
+            districts.status === 'ready' && (
+              <ObjectSearch
+                key={cityId}
+                search={search}
+                isTooShort={isTooShort}
+                link={(item, content) => <Link to={resultPath(cityId, item)}>{content}</Link>}
+                inputRef={searchField}
+              />
+            )
+          }
+        />
       </MapScreen>
       {districtId &&
         objectId !== null &&
@@ -157,6 +162,7 @@ function CityView({ city }: { city: City }) {
           tilesUrl={city.tilesUrl}
           bbox={city.bbox}
           locale={toLocale(i18n.language)}
+          coveredLeft={coveredLeft}
           labels={mapLabels(t, 'city.map')}
           onDistrictSelect={(id) => void navigate(`/cities/${city.id}/districts/${id}`)}
           onError={onError}
@@ -198,6 +204,7 @@ function DistrictView({ district, object, objectId, streetId, sections }: Distri
         <DistrictMap
           tilesUrl={district.tilesUrl}
           bbox={district.bbox}
+          coveredLeft={coveredLeft}
           labels={mapLabels(t, 'district.map')}
           objectId={isObjectId(objectId) ? objectId : null}
           sectionIds={sectionIds}

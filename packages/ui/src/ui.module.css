@@ -154,6 +154,22 @@
     padding: 0.625rem 1.5rem;
   }
 }
+@media (max-width: 767px) {
+  .compact {
+    column-gap: 0.5rem;
+    align-items: center;
+  }
+  .compact:has(.headerLinks) .brand {
+    flex: 0 1 auto;
+  }
+  .compact .mark {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+  .compact .headerLinks svg {
+    display: none;
+  }
+}
 .list {
   margin: 0;
   padding: 0;

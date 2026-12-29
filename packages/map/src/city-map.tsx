@@ -9,6 +9,8 @@ export interface CityMapProps {
   readonly bbox: BoundingBox;
   readonly locale: 'uk' | 'en';
   readonly labels: MapLabels;
+  /** Width of the column on the left that the page covers. The city is shown beside it. */
+  readonly coveredLeft?: () => number;
   readonly onDistrictSelect: (districtId: string) => void;
   readonly onError: () => void;
 }

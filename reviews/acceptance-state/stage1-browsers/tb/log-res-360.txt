@@ -1,0 +1,109 @@
+== J3
+[J3] REQFAILED GET https://localhost:5373/api/v1/me :: cancelled
+[J3] REQFAILED GET https://localhost:5373/api/v1/cities :: cancelled
+[J3] REQFAILED GET https://localhost:5373/api/v1/cities/<id>/districts :: cancelled
+[J3] HTTP 401 GET https://localhost:5373/api/v1/me
+[J3] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5373/api/v1/me
+SNAP w360-j3-1-city over=0 clipped=[] focus=BODY "Міські зверненняУвійтиУКEN© Op" outline=none 3px fv=false
+SNAP w360-j3-2-district over=0 clipped=[] focus=H1 "Західний район" outline=solid 3px fv=true
+SNAP w360-j3-3-tab over=0 clipped=[] focus=INPUT "" outline=solid 3px fv=true
+SNAP w360-j3-4-results over=0 clipped=[] focus=INPUT "" outline=solid 3px fv=true
+[J3] REQFAILED GET https://localhost:5373/api/v1/objects/<id>/complaints :: cancelled
+SNAP w360-j3-5-window over=0 clipped=[] focus=H2 "вулиця Центральна, 4" outline=solid 3px fv=true
+SNAP w360-j3-6-closed over=0 clipped=[] focus=INPUT "" outline=solid 3px fv=true
+[J3] REQFAILED GET https://localhost:5373/api/v1/objects/<id>/complaints :: cancelled
+map click opened dialog: 1
+SNAP w360-j3-7-mapclick over=0 clipped=[] focus=H2 "вулиця Центральна, 4" outline=solid 3px fv=true
+== J3 OK
+== J1
+[J1] REQFAILED GET https://localhost:5373/api/v1/me :: cancelled
+[J1] REQFAILED GET https://localhost:5373/api/v1/cities :: cancelled
+[J1] REQFAILED GET https://localhost:5373/api/v1/cities/<id>/districts :: cancelled
+[J1] HTTP 401 GET https://localhost:5373/api/v1/me
+[J1] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5373/api/v1/me
+[J1] REQFAILED GET https://localhost:5373/api/v1/auth/providers :: cancelled
+SNAP w360-j1-1-signin over=0 clipped=[] focus=H1 "Вхід" outline=solid 3px fv=true
+SNAP w360-j1-2-empty-errors over=0 clipped=[] focus=INPUT "" outline=solid 3px fv=true
+SNAP w360-j1-3-bad-values over=0 clipped=[] focus=INPUT "" outline=solid 3px fv=true
+SNAP w360-j1-4-check over=0 clipped=[] focus=H1 "Перевірте пошту" outline=none 3px fv=false
+confirm link is https citizen: true
+[J1] REQFAILED GET https://localhost:5373/api/v1/me :: cancelled
+token left the address bar: true
+[J1] HTTP 401 GET https://localhost:5373/api/v1/me
+[J1] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5373/api/v1/me
+SNAP w360-j1-5-confirm over=0 clipped=[] focus=BODY "Міські зверненняУвійтиУКENПідт" outline=none 3px fv=false
+[J1] HTTP 401 POST https://localhost:5373/api/v1/auth/email/confirm
+[J1] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5373/api/v1/auth/email/confirm
+SNAP w360-j1-6-wrongpass over=0 clipped=[] focus=BODY "Міські зверненняУвійтиУКENПідт" outline=none 3px fv=false
+SNAP w360-j1-7-confirmed over=0 clipped=[] focus=H1 "Адресу підтверджено" outline=none 3px fv=false
+[J1] REQFAILED GET https://localhost:5373/api/v1/auth/providers :: cancelled
+J1 lands on district: true
+COOKIES resident after UI sign-in: __Host-msrp_resident secure=true httpOnly=true sameSite=Lax path=/ domain=localhost
+[J1] REQFAILED GET https://localhost:5373/api/v1/cities :: cancelled
+[J1] REQFAILED GET https://localhost:5373/api/v1/cities/<id>/districts :: cancelled
+SNAP w360-j1-8-back over=0 clipped=[] focus=H1 "Західний район" outline=none 3px fv=false
+== J1 OK
+== J2
+[J2] REQFAILED GET https://localhost:5373/api/v1/me :: cancelled
+[J2] REQFAILED GET https://localhost:5373/api/v1/cities :: cancelled
+[J2] REQFAILED GET https://localhost:5373/api/v1/cities/<id>/districts :: cancelled
+[J2] HTTP 401 GET https://localhost:5373/api/v1/me
+[J2] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5373/api/v1/me
+[J2] REQFAILED GET https://localhost:5373/api/v1/auth/providers :: cancelled
+[J2] HTTP-FROM-HTTPS nav=true http://localhost:4099/authorize?… from https://localhost:5373/sign-in?…
+stand-in page http://localhost:4099
+[J2] REQFAILED GET https://localhost:5373/api/v1/me :: cancelled
+[J2] REQFAILED GET https://localhost:5373/api/v1/auth/providers :: cancelled
+back from stand-in ok
+[J2] HTTP 401 GET https://localhost:5373/api/v1/me
+[J2] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5373/api/v1/me
+[J2] HTTP-FROM-HTTPS nav=true http://localhost:4099/authorize?… from https://localhost:5373/sign-in?…
+[J2] REQFAILED GET https://localhost:5373/api/v1/me :: cancelled
+[J2] REQFAILED GET https://localhost:5373/api/v1/cities :: cancelled
+[J2] REQFAILED GET https://localhost:5373/api/v1/cities/<id>/districts :: cancelled
+J2 google returns to district
+COOKIES google sign-in: __Host-msrp_resident secure=true httpOnly=true sameSite=Lax path=/ domain=localhost
+SNAP w360-j2-1-google-back over=0 clipped=[] focus=BODY "Міські зверненняМої зверненняО" outline=none 3px fv=false
+SNAP w360-j2-2-account over=0 clipped=[] focus=H1 "Обліковий запис" outline=solid 3px fv=true
+SNAP w360-j2-3-delete-dialog over=0 clipped=[] focus=H2 "Видалити обліковий запис?" outline=solid 3px fv=true
+SNAP w360-j2-4-after-escape over=0 clipped=[] focus=BODY "Міські зверненняМої зверненняО" outline=none 3px fv=false
+== J2 OK
+== J4
+[J4] REQFAILED GET https://localhost:5373/api/v1/me :: cancelled
+[J4] REQFAILED GET https://localhost:5373/api/v1/cities :: cancelled
+[J4] REQFAILED GET https://localhost:5373/api/v1/cities/<id>/districts :: cancelled
+[J4] REQFAILED GET https://localhost:5373/api/v1/objects/<id> :: cancelled
+[J4] HTTP 401 GET https://localhost:5373/api/v1/me
+[J4] CONSOLE error Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://localhost:5373/api/v1/me
+[J4] REQFAILED GET https://localhost:5373/api/v1/objects/<id>/complaints :: cancelled
+[J4] REQFAILED GET https://localhost:5373/api/v1/auth/providers :: cancelled
+[J4] REQFAILED GET https://localhost:5373/api/v1/cities/<id>/categories :: cancelled
+[J4] REQFAILED GET https://localhost:5373/api/v1/cities/<id>/limits :: cancelled
+[J4] REQFAILED GET https://localhost:5373/api/v1/media :: cancelled
+SNAP w360-j4-1-form over=0 clipped=[] focus=H2 "Нове звернення" outline=solid 3px fv=true
+SNAP w360-j4-2-empty-errors over=0 clipped=[] focus=INPUT "" outline=none 3px fv=false
+[J4] REQFAILED GET https://localhost:5373/api/v1/me/similar-complaints?… :: cancelled
+SNAP w360-j4-3-radio-focus over=0 clipped=[] focus=TEXTAREA "" outline=solid 3px fv=true
+SNAP w360-j4-4-short over=0 clipped=[] focus=TEXTAREA "Коротко" outline=solid 3px fv=true
+SNAP w360-j4-5-discard over=0 clipped=[] focus=H2 "Видалити чернетку?" outline=solid 3px fv=true
+text kept: true
+file chooser opens, multiple= true
+SNAP w360-j4-6-files-ready over=0 clipped=[] focus=DIALOG "Нове зверненнявулиця Центральн" outline=none 3px fv=false
+SNAP w360-j4-7-files-scrolled over=0 clipped=[] focus=DIALOG "Нове зверненнявулиця Центральн" outline=none 3px fv=false
+[J4] REQFAILED GET https://localhost:5373/api/v1/me/similar-complaints?… :: cancelled
+[J4] REQFAILED GET https://localhost:5373/api/v1/media :: cancelled
+SNAP w360-j4-8-sent over=0 clipped=[] focus=DIV "Ваше звернення подано. Ми пові" outline=solid 3px fv=true
+[J4] REQFAILED GET https://localhost:5373/api/v1/me :: cancelled
+[J4] REQFAILED GET https://localhost:5373/api/v1/cities :: cancelled
+[J4] REQFAILED GET https://localhost:5373/api/v1/cities/<id>/districts :: cancelled
+[J4] REQFAILED GET https://localhost:5373/api/v1/objects/<id> :: cancelled
+[J4] REQFAILED GET https://localhost:5373/api/v1/objects/<id>/complaints :: cancelled
+[J4] REQFAILED GET https://localhost:5373/api/v1/me/complaints?… :: cancelled
+SNAP w360-j4-9-mine-tab over=0 clipped=[] focus=BUTTON "Мої звернення" outline=none 3px fv=false
+[J4] REQFAILED GET https://localhost:5373/api/v1/me/complaints/<id> :: cancelled
+own page media {"imgs":[320],"videos":[{"poster":true,"controls":true,"ready":0,"err":null}]}
+SNAP w360-j4-10-own-gallery over=0 clipped=[] focus=H1 "Звернення № 100002" outline=none 3px fv=false
+SNAP w360-j4-11-video over=0 clipped=[] focus=H1 "Звернення № 100002" outline=none 3px fv=false
+video play {"t":1.498620999964405,"w":640,"err":null}
+== J4 OK
+requests 1287 origins {"https://localhost:5373":1230,"https://localhost:5379":38,"http://localhost:4099":3,"blob:":16}
