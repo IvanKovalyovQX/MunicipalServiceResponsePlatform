@@ -18,14 +18,16 @@ export const Divider = ({ children }: { children: ReactNode }) => (
 
 export interface DetailsProps {
   readonly items: readonly { readonly term: string; readonly value: ReactNode }[];
+  /** The values in one line. Their labels are for screen readers only. */
+  readonly inline?: boolean;
 }
 
 /** Labelled values. */
-export const Details = ({ items }: DetailsProps) => (
-  <dl className={styles.details}>
+export const Details = ({ items, inline = false }: DetailsProps) => (
+  <dl className={`${styles.details} ${inline ? styles.values : ''}`}>
     {items.map(({ term, value }) => (
       <div key={term}>
-        <dt>{term}</dt>
+        <dt className={inline ? styles.announcement : undefined}>{term}</dt>
         <dd>{value}</dd>
       </div>
     ))}

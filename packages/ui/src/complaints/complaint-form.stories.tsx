@@ -17,9 +17,10 @@ import {
   Report,
   send,
   t,
+  WINDOWS,
   type Args,
 } from './form-story-kit.tsx';
-import { closedCategory, roads, similar, TYPED } from './story-data.ts';
+import { closedCategory, earlier, ready, roads, similar, TYPED, UNBROKEN } from './story-data.ts';
 
 const meta: Meta<Args> = {
   title: 'UI/Complaint form',
@@ -155,6 +156,85 @@ export const Similar: Story = {
     await expect(onSubmit).toHaveBeenCalledOnce();
   },
 };
+
+const boxOf = (element: Element) => element.getBoundingClientRect();
+/** stage1-look-object AC-05: the place, the order and the rows of the form. */
+const shape = (width: number, height: number): Story => ({
+  parameters: {
+    windowSize: { width, height },
+    ...{ window: true, forced: true, windows: WINDOWS },
+    focusAt: [
+      [1280, 800],
+      [360, 640],
+      [360, 480],
+    ],
+  },
+  args: {
+    value: { ...filled, description: UNBROKEN },
+    earlier: ready([earlier('one', 'READY')]),
+    similar: [similar, { ...similar, id: 'other' }],
+  },
+  play: async () => {
+    const root = screen.getByRole('dialog');
+    const isPhone = width < 768;
+    const { left, top, right, bottom } = boxOf(root);
+    await expect([left, top, right, bottom]).toEqual([0, 0, isPhone ? width : 408, height]);
+    const title = dialog().getByRole('heading', { level: 2 });
+    const close = dialog().getByRole('button', { name: t('common.close') });
+    await expect(boxOf(close).top).toBe(boxOf(title).top);
+    await expect(boxOf(close).left).toBeGreaterThanOrEqual(boxOf(title).right);
+    const button = dialog().getByRole('button', { name: t('report.send') });
+    const text = dialog().getByRole('textbox');
+    const parts = [
+      ...[title.parentElement!, dialog().getByTestId('object')],
+      dialog().getByRole('group', { name: t('report.category') }),
+      dialog().getByRole('heading', { name: t('complaint.active') }).parentElement!,
+      ...[text.parentElement!, dialog().getByRole('group', { name: t('report.files') })],
+      dialog().getByRole('heading', { name: t('report.earlier') }).parentElement!,
+      button.parentElement!,
+    ];
+    for (const [index, part] of parts.slice(1).entries())
+      await expect(boxOf(part).top - boxOf(parts[index]!).bottom).toBeGreaterThanOrEqual(24);
+    // The last control, and it scrolls with the rest.
+    await expect([...root.querySelectorAll('a, button, input, textarea')].at(-1)).toBe(button);
+    const before = boxOf(button).top;
+    root.scrollBy(0, 100);
+    await expect(Math.round(before - boxOf(button).top)).toBe(100);
+    root.scrollTo(0, 0);
+
+    const { paddingLeft, paddingRight } = getComputedStyle(root);
+    const space = Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
+    const choice = picker().closest('label')!;
+    for (const wide of [button, choice]) {
+      if (isPhone) await expect(boxOf(wide).width).toBe(root.clientWidth - space);
+      else await expect(boxOf(wide).width).toBeLessThan(root.clientWidth - space);
+    }
+    const radios = dialog().getAllByRole<HTMLInputElement>('radio');
+    const rows = radios.map((radio) => radio.closest('label')!);
+    for (const row of rows) await expect(boxOf(row).height).toBeGreaterThanOrEqual(44);
+    const edges = () =>
+      rows.map((row) => {
+        const { borderTopWidth, borderTopColor } = getComputedStyle(row);
+        return `${borderTopWidth} ${borderTopColor}`;
+      });
+    const [plain, thick] = ['1px rgb(111, 131, 138)', '2px rgb(11, 92, 102)'];
+    await expect(edges()).toEqual([thick, plain]);
+    // A tap at the far end of the row.
+    const row = rows[1]!;
+    row.scrollIntoView({ block: 'center' });
+    const box = boxOf(row);
+    const height0 = box.height;
+    const hit = document.elementFromPoint(box.right - 8, box.top + box.height / 2);
+    await userEvent.click(hit!);
+    await expect(radios[1]).toBeChecked();
+    await expect(edges()).toEqual([plain, thick]);
+    await expect(boxOf(row).height).toBe(height0);
+    await userEvent.click(radios[0]!);
+    root.scrollTo(0, 0);
+  },
+});
+export const ShapeOnPhone = shape(360, 640);
+export const ShapeOnComputer = shape(1280, 800);
 
 const [onKeep, onDiscard] = [fn(), fn()];
 /** AC-66 */

@@ -26,7 +26,7 @@ import {
   type WindowOrigin,
 } from './map-location.ts';
 import { MapPanel } from './map-panel.tsx';
-import { coveredLeft, MapScreen } from './map-screen.tsx';
+import { coveredLeft, MapScreen, uncoveredHeight } from './map-screen.tsx';
 import { ObjectDialog } from './object-dialog.tsx';
 import { canReport, ReportDialog } from './report-dialog.tsx';
 import { api } from './session.tsx';
@@ -96,7 +96,12 @@ export function MapPage() {
 
   return (
     <>
-      <MapScreen map={map} title={title} choice={(objectId ?? streetId) ? location.key : null}>
+      <MapScreen
+        map={map}
+        title={title}
+        choice={(objectId ?? streetId) ? location.key : null}
+        hasWindow={objectId !== null}
+      >
         <MapPanel
           cities={cities.status === 'ready' ? cities.data : undefined}
           cityId={cityId}
@@ -205,11 +210,12 @@ function DistrictView({ district, object, objectId, streetId, sections }: Distri
           tilesUrl={district.tilesUrl}
           bbox={district.bbox}
           coveredLeft={coveredLeft}
+          uncoveredHeight={uncoveredHeight}
           labels={mapLabels(t, 'district.map')}
           objectId={isObjectId(objectId) ? objectId : null}
           sectionIds={sectionIds}
           view={view}
-          keepClear={isClicked ? objectBox : null}
+          keepClear={objectBox}
           onObjectSelect={(id) => {
             const state: WindowOrigin = { closesWithBack: true, clickedIn: thisMap };
             void navigate(mapPath({ ...place, objectId: id }), { state });

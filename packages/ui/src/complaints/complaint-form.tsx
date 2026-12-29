@@ -1,6 +1,6 @@
 import type { Category, CityLimits, MediaKind, UnattachedMedia } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Alert } from '../alert.tsx';
 import { Form } from '../app/form.tsx';
 import type { Loadable } from '../app/loadable.tsx';
@@ -68,7 +68,13 @@ export function ComplaintForm(props: ComplaintFormProps) {
   const form = useForm(FIELDS);
   const [filesProblem, setFilesProblem] = useState<FilesProblem>();
   const enabled = categories.filter((category) => category.enabled);
-  const { reasons, pending } = form;
+  const { reasons, pending, ref } = form;
+  useEffect(() => {
+    // The control has just taken the focus. Its message can stand above it, out of sight.
+    const wrong = ref.current?.querySelector('[data-invalid]');
+    const id = wrong?.getAttribute('aria-describedby')?.split(' ').at(-1);
+    if (id) document.getElementById(id)?.scrollIntoView({ block: 'nearest' });
+  }, [reasons, ref]);
 
   const submit = () => {
     if (pending) return;
@@ -144,6 +150,7 @@ export function ComplaintForm(props: ComplaintFormProps) {
         <Alert kind="error">{sessionEnded}</Alert>
       )}
       <RadioGroup
+        rows
         name="category"
         label={t('report.category')}
         options={enabled.map(({ id, name, examples }) => ({
@@ -167,6 +174,7 @@ export function ComplaintForm(props: ComplaintFormProps) {
         onChange={(description) => onChange({ description })}
       />
       <FilesField
+        cards
         files={files}
         limits={limits}
         error={filesError}
@@ -175,6 +183,7 @@ export function ComplaintForm(props: ComplaintFormProps) {
         onRetry={props.onRetryFile}
       />
       <EarlierFiles
+        cards
         value={props.earlier}
         cityId={cityId}
         timeZone={timeZone}

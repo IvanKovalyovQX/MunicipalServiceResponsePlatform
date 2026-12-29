@@ -56,11 +56,13 @@ export interface FilesFieldProps {
   readonly onCheckAgain?: (key: string) => void;
   /** After a removal the focus goes to the next file instead of the button for choosing. */
   readonly staysInList?: boolean;
+  /** Every file has its own edge, and on a phone the button for choosing is as wide as the form. */
+  readonly cards?: boolean;
 }
 
 /** Choosing photos and videos, and what happens to each of them. */
 export function FilesField(props: FilesFieldProps) {
-  const { files, limits, error, onAdd, onRemove, onRetry } = props;
+  const { files, limits, error, cards = false, onAdd, onRemove, onRetry } = props;
   const { t } = useTranslation();
   const id = useId();
   const picker = useRef<HTMLInputElement>(null);
@@ -93,7 +95,9 @@ export function FilesField(props: FilesFieldProps) {
           {error}
         </p>
       )}
-      <label className={`${buttonClass('secondary')} ${styles.picker}`}>
+      <label
+        className={`${buttonClass('secondary')} ${styles.picker} ${cards ? styles.widePicker : ''}`}
+      >
         <span>{t('report.choose')}</span>
         <input
           ref={picker}
@@ -124,7 +128,7 @@ export function FilesField(props: FilesFieldProps) {
       )}
       <Changes files={files} />
       {files.length > 0 && (
-        <ul ref={list} className={styles.list} aria-label={label}>
+        <ul ref={list} className={`${styles.list} ${cards ? styles.cards : ''}`} aria-label={label}>
           {files.map((file, index) => (
             <FileRow
               key={file.key}
@@ -229,13 +233,15 @@ export interface EarlierFilesProps {
   readonly timeZone: string;
   /** How many more of each kind the complaint can have. */
   readonly room: Readonly<Record<MediaKind, number>>;
+  /** Every file has its own edge. */
+  readonly cards?: boolean;
   readonly onAdd: (item: UnattachedMedia) => void;
   readonly onRemove: (item: UnattachedMedia) => Promise<unknown>;
 }
 
 /** Files that were uploaded before and never sent, for example before signing in again (DF-11). */
 export function EarlierFiles(props: EarlierFilesProps) {
-  const { value, cityId, timeZone, room, onAdd, onRemove } = props;
+  const { value, cityId, timeZone, room, cards = false, onAdd, onRemove } = props;
   const { t, i18n } = useTranslation();
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -256,7 +262,10 @@ export function EarlierFiles(props: EarlierFilesProps) {
       {failure !== undefined && <Alert kind="error">{problemText(t, failure)}</Alert>}
       <Loaded value={value}>
         {(items) => (
-          <ul className={styles.list} aria-label={t('report.earlier')}>
+          <ul
+            className={`${styles.list} ${cards ? styles.cards : ''}`}
+            aria-label={t('report.earlier')}
+          >
             {items.map((item) => {
               const { status, reason, preview, expiresAt } = item;
               const isHere = item.cityId === cityId;

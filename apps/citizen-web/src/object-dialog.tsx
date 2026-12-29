@@ -33,6 +33,8 @@ export function ObjectDialog({ place, object, searchField }: ObjectDialogProps) 
   const data = object.status === 'ready' ? object.data : null;
   const nearby = useNearby(data?.status === 'ACTIVE' ? data.id : null);
 
+  const form = data && mapPath({ ...place, objectId: data.id, isReport: true });
+
   const corrected = data && correctedPath(place, data);
   useEffect(() => {
     if (corrected) void navigate(corrected, { replace: true });
@@ -65,6 +67,13 @@ export function ObjectDialog({ place, object, searchField }: ObjectDialogProps) 
           {content}
         </Link>
       )}
+      submitLink={
+        form && (
+          <Link className={buttonClass()} to={me ? form : withReturnPath('/sign-in', form)}>
+            {t('complaint.submit')}
+          </Link>
+        )
+      }
       signIn={
         !me && (
           <Link
@@ -75,7 +84,7 @@ export function ObjectDialog({ place, object, searchField }: ObjectDialogProps) 
           </Link>
         )
       }
-      complaints={data && <ComplaintsOfObject key={data.id} place={place} object={data} />}
+      complaints={data && <ComplaintsOfObject key={data.id} objectId={data.id} />}
       onClose={close}
     />
   );

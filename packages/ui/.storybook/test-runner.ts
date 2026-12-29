@@ -1,7 +1,7 @@
 import { getStoryContext, type TestRunnerConfig } from '@storybook/test-runner';
 import { checkA11y, injectAxe } from 'axe-playwright';
 import type { Page } from 'playwright';
-import { checkLook, checkNarrow } from './look-checks.ts';
+import { checkLook, checkNarrow, checkTurns } from './look-checks.ts';
 
 const WIDTHS = [360, 1280];
 const LOCALES = ['uk', 'en'];
@@ -72,6 +72,7 @@ const config: TestRunnerConfig = {
     if (played !== PLAYED) throw new Error(`Played in ${played}, not in ${PLAYED}`);
     // The checks below look at both languages, so one run of them is enough.
     if (PLAYED !== 'uk') return;
+    await checkTurns(page, parameters);
     for (const locale of LOCALES) {
       await setLocale(page, locale);
       await inLocale(page, locale);

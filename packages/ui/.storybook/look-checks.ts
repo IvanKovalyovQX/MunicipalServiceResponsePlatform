@@ -6,6 +6,10 @@ export interface LookParameters {
   readonly card?: boolean;
   /** The header is a part of what is checked: focus, narrow window. */
   readonly header?: boolean;
+  /** A modal window is open, and it is what is checked instead of the page behind it. */
+  readonly window?: boolean;
+  /** Sizes to which the page is turned one after the other. What is typed and chosen has to stay. */
+  readonly turns?: readonly (readonly [width: number, height: number])[];
   /** Forced colours are checked. */
   readonly forced?: boolean;
   /** Every button changes under the pointer, unless it does nothing. */
@@ -110,6 +114,8 @@ interface Stop {
   readonly problems: readonly string[];
   /** In the list that scrolls, or else on the page. */
   readonly box: Box;
+  /** The content of a tab. The stops in it come after it, and stand inside it. */
+  readonly isPanel: boolean;
   /** The list that scrolls, which stands for its content when the focus enters or leaves it. */
   readonly list?: { readonly id: string; readonly box: Box };
 }
@@ -117,7 +123,8 @@ interface Stop {
 /** The element with the focus: its place on the page, and whether its frame is whole. */
 function focusStop(seen: number): Stop | 'same' | undefined {
   const element = document.activeElement;
-  if (!element || element === document.body) return undefined;
+  // Back from the first control the focus leaves the window, which then stands for the browser.
+  if (!element || element.matches('body, dialog')) return undefined;
   // A date has several places inside, and all of them are one stop.
   if (element.getAttribute('data-stop') === document.body.dataset.lastStop) return 'same';
   if (element.hasAttribute('data-stop')) return undefined;
@@ -137,14 +144,19 @@ function focusStop(seen: number): Stop | 'same' | undefined {
   };
   if (frame.left < 0 || frame.right > document.documentElement.clientWidth)
     problems.push('its frame leaves the page');
-  // In a text of several lines the browser brings the line with the cursor into sight (N-5, 10b-2).
-  const isLow = frame.bottom - frame.top <= innerHeight && !element.matches('textarea');
+  const height = frame.bottom - frame.top;
+  // The content of a tab can be higher than its window. Its frame is then seen at the sides.
+  const isHigher = (place: Element) =>
+    element.matches('[role="tabpanel"], textarea') && height > place.clientHeight;
+  const open = [...document.querySelectorAll('dialog:modal')].at(-1);
+  const isLow = height <= innerHeight && !(open && isHigher(open));
   if (isLow && (frame.top < 0 || frame.bottom > innerHeight))
     problems.push('its frame is not wholly in the window');
   for (let at = element.parentElement; at && at !== document.body; at = at.parentElement) {
     if (getComputedStyle(at).overflowX === 'visible') continue;
     const { left, right, top, bottom } = at.getBoundingClientRect();
-    if (frame.left < left || frame.right > right || frame.top < top || frame.bottom > bottom) {
+    const isOut = !isHigher(at) && (frame.top < top || frame.bottom > bottom);
+    if (frame.left < left || frame.right > right || isOut) {
       problems.push(`${at.tagName} cuts off its frame`);
     }
   }
@@ -156,6 +168,8 @@ function focusStop(seen: number): Stop | 'same' | undefined {
     [x, box.top - 3.5],
     [x, box.bottom + 3.5],
   ] as const) {
+    // Above or below its window there is no frame to be seen.
+    if (!isLow && top !== y) continue;
     const hit = document.elementFromPoint(left, top);
     if (!hit || isRaised || hit.contains(element) || element.contains(hit)) continue;
     const isPainted = !/^(?:transparent|rgba\(.*, 0\))$/.test(
@@ -163,8 +177,9 @@ function focusStop(seen: number): Stop | 'same' | undefined {
     );
     if (isPainted) problems.push(`${hit.tagName} covers its frame`);
   }
-  const scroller = [...document.querySelectorAll('main *')].findLast(
+  const scroller = [...document.querySelectorAll('main *, dialog:modal, dialog:modal *')].findLast(
     (at) =>
+      at !== element &&
       at.contains(element) &&
       at.scrollHeight > at.clientHeight &&
       getComputedStyle(at).overflowY === 'auto',
@@ -179,9 +194,25 @@ function focusStop(seen: number): Stop | 'same' | undefined {
   return {
     name: `${element.tagName} "${(element.textContent || element.getAttribute('name') || '').slice(0, 30)}"`,
     problems,
+    isPanel: element.matches('[role="tabpanel"]'),
     box: onPage(box, scrollY + (scroller?.scrollTop ?? 0)),
     list: scroller && { id: scroller.id, box: onPage(scroller.getBoundingClientRect(), scrollY) },
   };
+}
+
+/** The window itself can take the focus, before its first control or after its last one. */
+function windowFrame(): string[] {
+  const open = document.activeElement;
+  if (!open?.matches('dialog:modal')) return [];
+  const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(open);
+  const out = Number.parseFloat(outlineWidth) + Number.parseFloat(outlineOffset);
+  const { left, right, top, bottom } = open.getBoundingClientRect();
+  const isWhole =
+    outlineStyle === 'solid' &&
+    Math.min(left - out, top - out) >= -0.5 &&
+    right + out <= document.documentElement.clientWidth + 0.5 &&
+    bottom + out <= innerHeight + 0.5;
+  return isWhole ? [] : ['the frame of the window itself is not wholly in sight'];
 }
 
 /** What the Tab key has to reach: a group of radio buttons or tabs is one stop. */
@@ -218,19 +249,23 @@ function missedStops(): string[] {
   return missed;
 }
 
-/** R4: with the Tab key through the page. */
-async function checkFocus(page: Page, where: string): Promise<void> {
-  await page.evaluate(() => {
+/** R4: with the Tab key through the page or the open window, or back from its end. */
+async function checkFocus(page: Page, where: string, isBack = false): Promise<void> {
+  await page.evaluate((isBack) => {
     (document.activeElement as HTMLElement | null)?.blur();
     // Tab starts from the top, wherever the story has left the focus.
     const start = document.createElement('span');
     start.tabIndex = -1;
     start.id = 'tab-start';
-    document.body.prepend(start);
+    // It takes no place among the parts of a window.
+    start.style.position = 'absolute';
+    const place = [...document.querySelectorAll('dialog:modal')].at(-1) ?? document.body;
+    if (isBack) place.append(start);
+    else place.prepend(start);
     start.focus();
-  });
+  }, isBack);
   // Safari goes to links only with Option, unless its settings say otherwise.
-  const key = isSafari(page) ? 'Alt+Tab' : 'Tab';
+  const key = `${isBack ? 'Shift+' : ''}${isSafari(page) ? 'Alt+Tab' : 'Tab'}`;
   const stops: Stop[] = [];
   for (let count = 0; ; count += 1) {
     if (count === MOST_STOPS) throw new Error(`Look at ${where}: the focus never leaves`);
@@ -239,7 +274,7 @@ async function checkFocus(page: Page, where: string): Promise<void> {
     if (!stop) break;
     if (stop !== 'same') stops.push(stop);
   }
-  const missed = await page.evaluate(missedStops);
+  const missed = [...(await page.evaluate(missedStops)), ...(await page.evaluate(windowFrame))];
   await page.evaluate(() => {
     document.querySelector('#tab-start')?.remove();
     delete document.body.dataset.lastStop;
@@ -248,6 +283,7 @@ async function checkFocus(page: Page, where: string): Promise<void> {
       .forEach((element) => element.removeAttribute('data-stop'));
     (document.activeElement as HTMLElement | null)?.blur();
     scrollTo(0, 0);
+    document.querySelectorAll('dialog:modal').forEach((open) => open.scrollTo(0, 0));
   });
   if (stops.length === 0) throw new Error(`Look at ${where}: nothing takes the focus`);
   fail(where, missed);
@@ -255,6 +291,7 @@ async function checkFocus(page: Page, where: string): Promise<void> {
     where,
     stops.flatMap(({ name, problems }) => problems.map((problem) => `${name} ${problem}`)),
   );
+  if (isBack) return;
   const jumps = stops.slice(1).filter((stop, index) => {
     const last = stops[index]!;
     const isSameList = stop.list?.id === last.list?.id;
@@ -262,7 +299,8 @@ async function checkFocus(page: Page, where: string): Promise<void> {
     const before = isSameList ? last.box : (last.list?.box ?? last.box);
     const isBelow = box.top >= before.bottom - 2;
     const isBeside = box.left >= before.right - 2 && box.bottom > before.top;
-    return !isBelow && !isBeside;
+    const isInside = last.isPanel && box.top >= before.top && box.bottom <= before.bottom;
+    return !isBelow && !isBeside && !isInside;
   });
   fail(
     where,
@@ -275,7 +313,12 @@ function squeezed(): string[] {
   const problems: string[] = [];
   const wide = document.documentElement.scrollWidth - innerWidth;
   if (wide > 0) problems.push(`the page is ${wide}px too wide`);
-  const parts = [...document.querySelectorAll<HTMLElement>('header *, main, main *')].filter(
+  // Of the page behind an open window nothing can be read or pressed.
+  const open = [...document.querySelectorAll<HTMLElement>('dialog:modal')].at(-1);
+  const all = open
+    ? [open, ...open.querySelectorAll<HTMLElement>('*')]
+    : [...document.querySelectorAll<HTMLElement>('header *, main, main *')];
+  const parts = all.filter(
     (element) =>
       element.checkVisibility() &&
       getComputedStyle(element).clipPath === 'none' &&
@@ -353,6 +396,25 @@ function forcedProblems(): string[] {
     if (!isDrawn || borderTopColor === backgroundColor) {
       problems.push(`${element.tagName} "${element.textContent}" has no edge`);
     }
+  }
+  const edge = (element: Element, side: 'top' | 'right') => {
+    const style = getComputedStyle(element);
+    const isSolid = style.getPropertyValue(`border-${side}-style`) === 'solid';
+    return isSolid ? Number.parseFloat(style.getPropertyValue(`border-${side}-width`)) : 0;
+  };
+  const isPhone = innerWidth < 768;
+  for (const open of all('dialog[class*="_beside_"]')) {
+    // A form fills the screen of a phone, so nothing stands beside it.
+    if (isPhone && !open.matches('[class*="_strip_"]')) continue;
+    if (edge(open, isPhone ? 'top' : 'right') < 1) problems.push('the window has no edge');
+  }
+  for (const card of all('dialog [class*="_cards_"] > li')) {
+    if (edge(card, 'top') < 1) problems.push(`"${card.textContent}" is a card without an edge`);
+  }
+  for (const row of all('[class*="_rows_"] > label')) {
+    const isChosen = row.querySelector('input')?.checked;
+    if (edge(row, 'top') !== (isChosen ? 2 : 1))
+      problems.push(`the edge of "${row.textContent}" does not say whether it is chosen`);
   }
   const weight = (element: Element) => Number(getComputedStyle(element).fontWeight);
   for (const [chosen, group, others] of [
@@ -446,7 +508,9 @@ async function checkHover(page: Page, where: string): Promise<void> {
 export async function checkLook(page: Page, look: LookParameters, where: string): Promise<void> {
   fail(where, await page.evaluate(sizes));
   if (look.card !== undefined) fail(where, await page.evaluate(cardProblems, look.card));
-  if (look.card || look.header) await checkFocus(page, where);
+  if (look.window && !(await page.locator('dialog:modal').count()))
+    throw new Error(`Look at ${where}: no window is open`);
+  if (look.card || look.header || look.window) await checkFocus(page, where);
   if (look.hover) await checkHover(page, where);
 }
 
@@ -467,15 +531,48 @@ async function checkSqueezed(
   }
 }
 
+/** The controls and lists of the open window, with everything that a person has put into them. */
+function contentOfWindow(isFirst: boolean): string {
+  const kept = window as unknown as { keptParts?: Element[] };
+  const open = document.querySelector('dialog:modal');
+  if (!open) return 'no window';
+  const parts = [
+    open,
+    ...open.querySelectorAll('textarea, input, [class*="_cards_"], [role="alert"]'),
+  ];
+  if (isFirst) kept.keptParts = parts;
+  if (kept.keptParts?.length !== parts.length) return 'other parts';
+  if (parts.some((part, index) => part !== kept.keptParts?.[index])) return 'made anew';
+  const values = parts.map((part) =>
+    part instanceof HTMLInputElement ? String(part.checked) : (part as HTMLTextAreaElement).value,
+  );
+  return JSON.stringify([values, open.textContent]);
+}
+
+/** Turning a phone, or another size of the window, changes nothing in what has been filled in. */
+export async function checkTurns(page: Page, { turns = [] }: LookParameters): Promise<void> {
+  const before = page.viewportSize();
+  const wanted = turns.length > 0 ? await page.evaluate(contentOfWindow, true) : '';
+  for (const [width, height] of turns) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
+    const found = await page.evaluate(contentOfWindow, false);
+    if (found !== wanted) fail(`${width} x ${height}`, [`after turning: ${found}, not ${wanted}`]);
+  }
+  if (turns.length > 0 && before) await page.setViewportSize(before);
+}
+
 /** R5 and R6, once for each language. */
 export async function checkNarrow(page: Page, look: LookParameters, locale: string): Promise<void> {
   const before = page.viewportSize();
   try {
-    if (look.card || look.header) await checkSqueezed(page, [320, 800], locale);
+    if (look.card || look.header || look.window) await checkSqueezed(page, [320, 800], locale);
     for (const size of look.windows ?? []) await checkSqueezed(page, size, locale);
     for (const [width, height] of look.focusAt ?? []) {
       await page.setViewportSize({ width, height });
       await checkFocus(page, `${width} x ${height} (${locale})`);
+      // The way back is the same in both languages.
+      if (locale === 'uk') await checkFocus(page, `${width} x ${height}, backwards`, true);
     }
     // Safari never replaces the colours of a page.
     if (!look.forced || isSafari(page)) return;
@@ -486,7 +583,8 @@ export async function checkNarrow(page: Page, look: LookParameters, locale: stri
         const where = `forced colours, ${colorScheme}, ${width}px (${locale})`;
         fail(where, await page.evaluate(forcedProblems));
         fail(where, await page.evaluate(mapFrameProblems));
-        if ((look.card || look.header) && width === 320) await checkFocus(page, where);
+        if ((look.card || look.header || look.window) && width === 320)
+          await checkFocus(page, where);
       }
     }
   } finally {

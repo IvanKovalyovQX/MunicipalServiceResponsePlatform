@@ -80,5 +80,9 @@ export const Guest: Story = { ...guest, decorators: [withSession({ me: null })] 
 export const GuestOnPhone: Story = { ...Guest, parameters: at(360) };
 export const GuestOnNarrowPhone: Story = { ...Guest, parameters: at(320) };
 export const Resident: Story = { ...signedIn, decorators: [withSession({ me: resident })] };
-export const ResidentOnPhone: Story = { ...Resident, parameters: at(360) };
+export const ResidentOnPhone: Story = {
+  ...Resident,
+  // Two rows of links and words also with larger text spacing.
+  parameters: { ...at(360), windows: [[360, 640]] },
+};
 export const ResidentOnNarrowPhone: Story = { ...Resident, parameters: at(320) };

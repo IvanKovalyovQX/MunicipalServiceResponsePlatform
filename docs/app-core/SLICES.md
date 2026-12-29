@@ -53,7 +53,7 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 9e-2 | A person has tried it with a screen reader, Safari, Firefox, an authenticator app and files from a phone | NFR-01, NFR-02, NFR-03, CMP-03, AUTH-01, STF-04, STF-05 | paused until 10d |
 | 10a | New look, base: colours, type, buttons, fields, statuses, icons, page frame, sign-in pages of all three applications | NFR-01, NFR-02, NFR-03 | done |
 | 10b-1 | New look, residents: a header of two lines on a phone, the map with its panel and search | MAP, NFR-01, NFR-02, NFR-03 | done |
-| 10b-2 | New look, residents: object window and complaint form | MAP-04, MAP-07, CMP, HIS, NFR-02, NFR-03 | todo |
+| 10b-2 | New look, residents: object window and complaint form | MAP-04, MAP-07, CMP, HIS, NFR-02, NFR-03 | done |
 | 10b-3 | New look, residents: complaint pages, reopening and the account page | HIS, LIF-09, PRV-07, NFR-02, NFR-03 | todo |
 | 10c | New look, staff portal: side menu, table with the complaint beside it, actions, moderation | PRT, LIF, NFR-02, NFR-03 | todo |
 | 10d | New look, admin panel: tabs, tables, forms | ADM, NFR-02, NFR-03 | todo |

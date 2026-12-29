@@ -255,6 +255,112 @@ export const Success: Story = {
   },
 };
 
+const boxOf = (element: Element) => element.getBoundingClientRect();
+async function expectInSight(...elements: (Element | null)[]) {
+  for (const element of elements) {
+    const { top, bottom } = boxOf(element!);
+    await expect(top).toBeGreaterThanOrEqual(0);
+    await expect(bottom).toBeLessThanOrEqual(innerHeight);
+  }
+}
+/** The last text that belongs to a control is its error. */
+const errorOf = (control: HTMLElement) =>
+  document.getElementById(control.getAttribute('aria-describedby')!.split(' ').at(-1)!);
+
+/** stage1-look-object AC-05: the message has the place of the form, and closing it leaves the map. */
+const sentIn = (width: number, height: number): Story => ({
+  parameters: { windowSize: { width, height }, window: true, forced: true },
+  play: async () => {
+    await fillIn();
+    const before = boxOf(screen.getByRole('dialog')).toJSON() as unknown;
+    await send();
+    await expectSuccess();
+    await expect(boxOf(screen.getByRole('dialog')).toJSON()).toEqual(before);
+    await expect(dialog().getAllByRole('button')).toHaveLength(1);
+  },
+});
+export const SentOnPhone = sentIn(360, 640);
+export const SentOnComputer = sentIn(1280, 800);
+
+/** stage1-look-object AC-06: mistakes, a large file, a file on its way, turning, and ways out. */
+export const FilledOnPhone: Story = {
+  parameters: {
+    windowSize: { width: 360, height: 640 },
+    window: true,
+    turns: [
+      [740, 360],
+      [1280, 800],
+      [360, 640],
+    ],
+    focusAt: [
+      [1280, 800],
+      [360, 640],
+      [360, 480],
+    ],
+  },
+  args: {
+    change: {
+      store: (_upload, _file, onProgress) => {
+        onProgress(0.45);
+        return new Promise(() => undefined);
+      },
+    },
+  },
+  play: async () => {
+    const box = await text();
+    await send();
+    const first = dialog().getAllByRole('radio')[0]!;
+    await waitFor(() => expect(first).toHaveFocus());
+    await expect(errorOf(first)).toHaveTextContent(t('report.error.category'));
+    await expectInSight(first, errorOf(first));
+    await expect(errorOf(box)).toHaveTextContent(t('report.error.description'));
+    const picker = dialog().getByLabelText(t('report.choose'));
+    await expect(errorOf(picker)).toHaveTextContent(t('report.error.files'));
+
+    await userEvent.click(first);
+    await send();
+    await waitFor(() => expect(box).toHaveFocus());
+    await expectInSight(box, errorOf(box));
+    await userEvent.type(box, '123456789 123456789 123456789 ');
+    await send();
+    await waitFor(() => expect(picker).toHaveFocus());
+    await expectInSight(picker, errorOf(picker));
+
+    const sized = (name: string, size: number) =>
+      Object.defineProperty(jpeg(name), 'size', { value: size });
+    await userEvent.upload(picker, [sized('good.jpg', 1_048_576), sized('large.jpg', 10_485_761)]);
+    await expect(await dialog().findByRole('alert')).toHaveTextContent('large.jpg');
+    const [card, ...others] = within(files()).getAllByRole('listitem');
+    await expect(others).toHaveLength(0);
+    await waitFor(() =>
+      expect(card).toHaveTextContent(t('report.state.uploading', { percent: 45 })),
+    );
+    await expect(card).toHaveTextContent('good.jpg');
+    await expect(within(card!).getByRole('button', { name: t('report.remove') })).toBeVisible();
+    for (const way of [leave.close, leave.escape, leave.back]) {
+      await way();
+      await answer(t('report.keep'));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      await expect(box).toHaveValue('123456789 123456789 123456789 ');
+      await expect(first).toBeChecked();
+      await expect(within(files()).getAllByRole('listitem')).toHaveLength(1);
+    }
+  },
+};
+/** AC-06: a refused sending says so where it can be read. */
+export const RefusedOnPhone: Story = {
+  parameters: { windowSize: { width: 360, height: 480 } },
+  play: async () => {
+    submitComplaint.mockRejectedValueOnce(problem(503, 'SERVICE_UNAVAILABLE'));
+    await fillIn();
+    await send();
+    const alert = await dialog().findByRole('alert');
+    await waitFor(() => expect(alert).toHaveFocus());
+    await expectInSight(alert);
+    await expectKept();
+  },
+};
+
 /** AC-64 CMP-09 */
 export const DoubleClick: Story = {
   play: async () => {

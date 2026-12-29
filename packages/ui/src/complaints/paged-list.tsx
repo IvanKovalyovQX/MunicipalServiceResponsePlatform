@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Alert } from '../alert.tsx';
 import { problemText } from '../app/problem-text.ts';
 import { Button } from '../button.tsx';
+import { revealFocus } from '../reveal-focus.ts';
 import type { Paged } from './paged.ts';
 import styles from './complaints.module.css';
 
@@ -23,10 +24,14 @@ export function PagedList<T>({ page, empty, children }: PagedListProps<T>) {
     // The button had the focus and is gone: the reader goes on with the first new entry.
     // Before the window around it, which would start again from its title.
     if (items.length > shown.current && !hasMore && document.activeElement === document.body) {
-      place.current?.querySelectorAll<HTMLElement>('[data-entry] a')[shown.current]?.focus();
+      // An entry can have more than one link.
+      const entry = place.current?.querySelectorAll('[data-entry]')[shown.current];
+      entry?.querySelector('a')?.focus();
     }
     shown.current = items.length;
-  }, [items.length, hasMore]);
+    // It was pressed, and what has been added above it has moved it out of sight.
+    if (place.current?.contains(document.activeElement)) revealFocus();
+  }, [items.length, hasMore, moreFailed]);
   const count = t(hasMore ? 'search.shownMore' : 'search.shown', { number: items.length });
   return (
     <div ref={place} className={styles.block}>

@@ -17,6 +17,18 @@ export function revealFocus(): void {
 }
 
 /**
+ * For a field of several lines that has just got the focus: the browser brings only the line with
+ * the cursor into sight. A field that is higher than its place stays as the browser has left it.
+ */
+export function revealField(field: HTMLElement): void {
+  let place = field.parentElement;
+  while (place && !/^(?:auto|scroll)$/.test(getComputedStyle(place).overflowY))
+    place = place.parentElement;
+  // With its frame and the space at the edges.
+  if (field.offsetHeight + 16 <= (place?.clientHeight ?? innerHeight)) revealFocus();
+}
+
+/**
  * Moves the focus to the heading of new content. A panel that scrolls by itself starts at its top
  * again, but the page stays where it is, because on a phone it may be showing the map.
  */

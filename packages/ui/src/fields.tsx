@@ -1,6 +1,7 @@
 import { useId, type ReactNode, type Ref } from 'react';
 import styles from './form.module.css';
 import { Icon } from './icon.tsx';
+import { revealField } from './reveal-focus.ts';
 
 interface FieldProps {
   readonly label: string;
@@ -76,6 +77,7 @@ export function TextField(props: TextFieldProps) {
         <textarea
           {...shared}
           rows={props.rows ?? 4}
+          onFocus={({ currentTarget }) => revealField(currentTarget)}
           onChange={(event) => onChange(event.target.value)}
         />
       ) : (
@@ -229,11 +231,13 @@ export interface RadioGroupProps extends FieldProps {
   readonly disabled?: boolean;
   /** Short options beside each other. */
   readonly inline?: boolean;
+  /** Long options: each is a row with its own edge. */
+  readonly rows?: boolean;
   readonly onChange: (value: string) => void;
 }
 
 export function RadioGroup(props: RadioGroupProps) {
-  const { label, hint, error, name, options, value, disabled, inline = false, onChange } = props;
+  const { label, hint, error, name, options, value, disabled, inline, rows, onChange } = props;
   const { id, control } = useField(props);
   return (
     <fieldset
@@ -243,9 +247,12 @@ export function RadioGroup(props: RadioGroupProps) {
     >
       <legend>{label}</legend>
       <Notes id={id} hint={hint} error={error} />
-      <div className={inline ? styles.inline : styles.choices}>
+      <div className={inline ? styles.inline : rows ? styles.rows : styles.choices}>
         {options.map(({ value: option, label: text, note }, index) => (
-          <label key={option} className={styles.check}>
+          <label
+            key={option}
+            className={`${styles.check} ${rows && option === value ? styles.chosen : ''}`}
+          >
             <input
               type="radio"
               name={name}

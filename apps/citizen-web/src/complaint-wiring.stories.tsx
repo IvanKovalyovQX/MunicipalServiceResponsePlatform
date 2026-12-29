@@ -1,4 +1,4 @@
-import type { GeoObject, Me, PublicComplaint } from '@msrp/contracts';
+import type { Me, PublicComplaint } from '@msrp/contracts';
 import {
   closed,
   closedPage,
@@ -24,11 +24,6 @@ import { resident, texts } from './story-kit.tsx';
 
 /** The screens together with their requests: what is asked for, by whom and how often. */
 let t: ReturnType<typeof texts>;
-const house: GeoObject = {
-  ...{ id: 'house', cityId: 'city', districtId: 'west', type: 'BUILDING' },
-  ...{ status: 'ACTIVE', title: open.object.title, detail: null },
-  ...{ districtName: open.object.districtName, bbox: [0, 0, 1, 1] },
-};
 /** Lets a story go somewhere, and sign somebody else in, as the pages of the account do. */
 let site: { go: (to: string | -1) => void; signIn: (me: Me | null) => Promise<void> };
 function Bridge() {
@@ -49,7 +44,6 @@ function Site({ path }: { path: string }) {
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 300_000 } } }),
   );
-  const place = { cityId: 'city', districtId: 'west' };
   return (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
@@ -62,7 +56,7 @@ function Site({ path }: { path: string }) {
               path="*"
               element={
                 <SitePage title={open.object.title.en.replace(/\D/g, '')}>
-                  <ComplaintsOfObject place={place} object={house} />
+                  <ComplaintsOfObject objectId="house" />
                 </SitePage>
               }
             />

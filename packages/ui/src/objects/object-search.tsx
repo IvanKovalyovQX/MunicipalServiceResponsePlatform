@@ -4,9 +4,11 @@ import { useEffect, useRef, useState, type Ref } from 'react';
 import { Button } from '../button.tsx';
 import { TextField } from '../fields.tsx';
 import form from '../form.module.css';
+import { revealFocus } from '../reveal-focus.ts';
 import { StateMessage } from '../state-message.tsx';
 import { ObjectList, type LinkTo } from './object-list.tsx';
 import styles from './objects.module.css';
+import { showAnswer } from './show-answer.ts';
 import { useObjectSearch, type SearchObjects, type SearchState } from './use-object-search.ts';
 
 export interface ObjectSearchProps {
@@ -23,6 +25,7 @@ export function ObjectSearch({ search, isTooShort, link, inputRef }: ObjectSearc
   const locale = toLocale(i18n.language);
   const [query, setQuery] = useState('');
   const { state, start, proceed } = useObjectSearch(search, isTooShort);
+  const place = useRef<HTMLDivElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const searchForm = useRef<HTMLFormElement>(null);
 
@@ -41,11 +44,24 @@ export function ObjectSearch({ search, isTooShort, link, inputRef }: ObjectSearc
       (links?.[count.current] ?? field)?.focus();
     }
     count.current = items.length;
-  }, [items.length, proceeding, button]);
+    // It was pressed, and what has been added above it has moved it out of sight.
+    if (results.current?.contains(document.activeElement)) revealFocus();
+  }, [items.length, proceeding, button, failed]);
+
+  /** What had the focus when a first answer was asked for. */
+  const askedAt = useRef<Element | null>(undefined);
+  useEffect(() => {
+    if (askedAt.current === undefined || state.status === 'loading') return;
+    const { activeElement } = document;
+    // Somebody who has gone on to something else meanwhile is left alone.
+    const isWaiting = activeElement === askedAt.current || !askedAt.current?.isConnected;
+    askedAt.current = undefined;
+    if (isWaiting && place.current) showAnswer(place.current);
+  }, [state]);
 
   const problem = state.status === 'tooShort' || state.status === 'tooLong' ? state.status : null;
   return (
-    <div className={styles.block}>
+    <div ref={place} className={styles.block}>
       <form
         ref={searchForm}
         role="search"
@@ -53,6 +69,7 @@ export function ObjectSearch({ search, isTooShort, link, inputRef }: ObjectSearc
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
+          askedAt.current = document.activeElement;
           start(query);
         }}
       >
@@ -85,9 +102,17 @@ export function ObjectSearch({ search, isTooShort, link, inputRef }: ObjectSearc
             link={link}
           />
         )}
-        {failed && <StateMessage kind="error" text={t('state.error')} />}
+        {failed && <StateMessage compact kind="error" text={t('state.error')} />}
         {button && (
-          <Button variant="secondary" pending={state.status === 'loading'} onClick={proceed}>
+          <Button
+            variant="secondary"
+            pending={state.status === 'loading'}
+            onClick={() => {
+              // Another attempt at the first page, and not the next one.
+              if (items.length === 0) askedAt.current = document.activeElement;
+              proceed();
+            }}
+          >
             {t(failed || !more ? 'state.retry' : 'search.more')}
           </Button>
         )}

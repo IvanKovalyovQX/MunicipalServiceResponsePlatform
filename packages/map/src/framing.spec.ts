@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { framing, slideClear } from './framing.ts';
+import { framing, slideClear, slideUp } from './framing.ts';
 
 describe('AC-04 framing in the part of the map that nothing covers', () => {
   it('keeps the margins of today where nothing covers the map', () => {
@@ -50,5 +50,24 @@ describe('AC-05 a clicked object is moved clear of the window', () => {
   it('never moves where nothing covers the map', () => {
     expect(slideClear(100, 0)).toBe(0);
     expect(slideClear(-100, 0)).toBe(0);
+  });
+});
+
+describe('stage1-look-object AC-02 a tapped object is moved up into the strip above the window', () => {
+  it.each([
+    ['wholly in the strip', 100, 180, 0],
+    ['with its outline just in the strip', 100, 222, 0],
+    ['with its outline under the window', 100, 223, 15],
+    ['partly under the window', 200, 260, 52],
+    ['wholly under the window', 250, 310, 102],
+    ['nearly as high as the strip: in its middle', 100, 316, 96],
+    ['higher than the strip: from its top', 50, 310, 50],
+    ['higher than the strip and above the screen already', -20, 310, 0],
+  ])('%s', (_name, top, bottom, slide) => {
+    expect(slideUp(top, bottom, 224)).toBe(slide);
+  });
+
+  it('never moves where there is no window over the map', () => {
+    expect(slideUp(250, 310, Infinity)).toBe(0);
   });
 });

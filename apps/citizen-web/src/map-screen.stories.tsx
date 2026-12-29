@@ -1,12 +1,23 @@
-import type { City, District, ObjectSearchPage } from '@msrp/contracts';
+import type { City } from '@msrp/contracts';
 import { useTranslation } from '@msrp/i18n';
 import '@msrp/map';
 import { StateMessage } from '@msrp/ui';
-import { ObjectSearch, ObjectWindow } from '@msrp/ui/objects';
+import { ObjectSearch, StreetSections } from '@msrp/ui/objects';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { MemoryRouter } from 'react-router';
 import { expect, userEvent, within } from 'storybook/test';
 import { MapPanel, type MapPanelProps } from './map-panel.tsx';
+import {
+  boxOf,
+  city,
+  districts,
+  found,
+  house,
+  longCity,
+  longDistrict,
+  placeholder,
+  second,
+} from './map-story-kit.tsx';
 import { resident, texts, withSession } from './story-kit.tsx';
 import { MapScreen } from './map-screen.tsx';
 import { NotFoundPage } from './pages.tsx';
@@ -24,67 +35,6 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
-const city: City = {
-  id: 'city',
-  name: { uk: 'Тестове місто', en: 'Test City' },
-  timezone: 'Europe/Kyiv',
-  bbox: [0, 0, 1, 1],
-  tilesUrl: 'http://localhost/city.pmtiles',
-};
-const second: City = {
-  ...city,
-  id: 'second',
-  name: { uk: 'Друге тестове місто', en: 'Second Test City' },
-};
-const district = (id: string, uk: string, en: string): District => ({
-  id,
-  cityId: city.id,
-  name: { uk, en },
-  bbox: [0, 0, 1, 1],
-  tilesUrl: `http://localhost/${id}.pmtiles`,
-});
-const districts = [
-  district('west', 'Західний район', 'West District'),
-  district('east', 'Східний район', 'East District'),
-];
-/**
- * Instead of the map, whose drawing would make the checks unstable: its buttons and the line with
- * its sources, in their places. They are not reached with Tab here, the journeys look at that.
- */
-const placeholder = (
-  <div data-testid="map" style={{ position: 'relative', height: '100%', background: '#d5e0dc' }}>
-    <div style={{ position: 'absolute', top: 10, right: 10, display: 'grid' }}>
-      {['+', '−'].map((sign) => (
-        <button key={sign} data-helper tabIndex={-1} style={{ width: 29, height: 29 }}>
-          {sign}
-        </button>
-      ))}
-    </div>
-    <a
-      data-helper
-      tabIndex={-1}
-      href="https://www.openstreetmap.org/copyright"
-      style={{ position: 'absolute', right: 0, bottom: 0, font: '12px sans-serif' }}
-    >
-      © OpenStreetMap
-    </a>
-  </div>
-);
-
-const found: ObjectSearchPage = {
-  items: Array.from({ length: 12 }, (_, index) => ({
-    kind: 'OBJECT' as const,
-    id: `house-${index}`,
-    districtId: 'west',
-    districtName: districts[0]!.name,
-    type: 'BUILDING' as const,
-    title: { uk: `вулиця Центральна, ${index}`, en: `Tsentralna Street, ${index}` },
-    detail: null,
-    segmentCount: null,
-    bbox: [0, 0, 1, 1] as const,
-  })),
-  nextCursor: null,
-};
 const search = (
   <ObjectSearch
     search={() => Promise.resolve(found)}
@@ -101,7 +51,6 @@ const page = (panel: Omit<MapPanelProps, 'cityId' | 'search'>) => (
 const cityPage = (cities: readonly City[]) => page({ cities, city: cities[0], districts });
 const districtPage = () => page({ cities: [city], district: districts[0] });
 
-const boxOf = (element: Element | null | undefined) => element!.getBoundingClientRect();
 const mapOf = (root: HTMLElement) => boxOf(within(root).getByTestId('map'));
 const panelOf = (root: HTMLElement) => boxOf(within(root).getByTestId('map-panel'));
 
@@ -170,6 +119,52 @@ export const DistrictObjects: Story = {
     );
   },
 };
+
+/** stage1-look-object CR-6: long names go on in the next line. */
+export const LongCityNames: Story = {
+  parameters: { header: true, windows: WINDOWS },
+  render: () =>
+    page({ cities: [city, longCity], city: longCity, districts: [...districts, longDistrict] }),
+};
+export const LongDistrictName: Story = {
+  parameters: { header: true, windows: WINDOWS },
+  render: () => page({ cities: [longCity, city], district: longDistrict }),
+};
+
+/** stage1-look-object CR-5: the sections of a street stand between the heading and the search. */
+const withSections = (width: number, height: number): Story => ({
+  parameters: { windowSize: { width, height } },
+  render: () =>
+    page({
+      cities: [city, second],
+      district: districts[0],
+      sections: (
+        <StreetSections
+          sections={{ status: 'ready', data: [{ ...house, type: 'STREET_SEGMENT' }] }}
+          link={(_item, content) => <a href="#section">{content}</a>}
+        />
+      ),
+    }),
+  play: async ({ canvasElement, globals }) => {
+    const t = texts(globals);
+    const canvas = within(canvasElement);
+    const parts = [
+      canvas.getByRole('heading', { level: 1 }),
+      canvas.getByRole('list', { name: t('object.sections') }),
+      canvas.getByRole('search'),
+      canvas.getByRole('list', { name: t('district.legend') }),
+      canvas.getByRole('navigation', { name: t('cities') }),
+    ];
+    for (const [index, part] of parts.slice(1).entries()) {
+      const before = parts[index]!;
+      const order = before.compareDocumentPosition(part);
+      await expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      await expect(boxOf(part).top).toBeGreaterThanOrEqual(boxOf(before).bottom);
+    }
+  },
+});
+export const StreetOnPhone = withSections(360, 640);
+export const StreetOnComputer = withSections(1280, 800);
 
 /** AC-02: the first sight on a phone, without scrolling. */
 const phone = (render: Story['render']): Story => ({
@@ -297,38 +292,6 @@ function LibraryButtons() {
     </div>
   );
 }
-
-/** G-6: the window covers the panel completely and ends where it ends; on a phone it is as before. */
-const withWindow = (width: number, height: number): Story => ({
-  parameters: { windowSize: { width, height } },
-  render: () => (
-    <>
-      {districtPage()}
-      <ObjectWindow
-        object={{ status: 'loading' }}
-        nearby={{ status: 'loading' }}
-        nearbyLink={(_item, content) => <a href="#near">{content}</a>}
-        onClose={() => undefined}
-      />
-    </>
-  ),
-  play: async ({ canvasElement }) => {
-    const window = boxOf(within(canvasElement).getByRole('dialog'));
-    const panel = panelOf(canvasElement);
-    if (width < 768) {
-      await expect([window.left, window.width]).toEqual([(width - 512) / 2, 512]);
-      return;
-    }
-    await expect([window.left, window.top, window.right]).toEqual([0, 0, 408]);
-    await expect(window.height).toBe(height);
-    await expect(panel.right).toBe(window.right);
-    await expect(panel.bottom).toBeLessThanOrEqual(window.bottom);
-  },
-});
-export const WindowOnComputer = withWindow(1280, 800);
-export const WindowOnTablet = withWindow(768, 1024);
-export const WindowOnLowWindow = withWindow(960, 450);
-export const WindowBelowTablet = withWindow(767, 800);
 
 type Message = 'loading' | 'error' | 'empty' | 'mapError' | 'notFound';
 function State({ kind }: { kind: Message }) {

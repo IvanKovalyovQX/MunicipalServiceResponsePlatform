@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Button } from './button.tsx';
 import styles from './form.module.css';
 
 export interface DialogProps {
@@ -6,14 +7,20 @@ export interface DialogProps {
   /** Shown first and read out together with the title. For a message that interrupts the work. */
   readonly warning?: string;
   readonly children: ReactNode;
-  /** On a wide screen it stands at the left edge and leaves the rest of the page in sight. */
-  readonly beside?: boolean;
+  /**
+   * On a wide screen it stands at the left edge and leaves the rest of the page in sight. On a
+   * phone it stands at the lower edge under a strip of the page, or fills the screen.
+   */
+  readonly beside?: 'strip' | 'screen';
+  /** Text of a button beside the title that closes the dialog. Without it there is none. */
+  readonly closeLabel?: string;
   /** Escape was pressed. Stop rendering the dialog to close it; otherwise it stays open. */
   readonly onClose: () => void;
 }
 
 /** A modal dialog that is open while it is rendered. The browser keeps and returns the focus. */
-export function Dialog({ title, warning, beside = false, children, onClose }: DialogProps) {
+export function Dialog(props: DialogProps) {
+  const { title, warning, beside, closeLabel, children, onClose } = props;
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const shownTitle = useRef<string>(undefined);
@@ -48,10 +55,15 @@ export function Dialog({ title, warning, beside = false, children, onClose }: Di
     }
     shownTitle.current = title;
   });
+  const name = (
+    <h2 key={title} id={id} ref={heading} tabIndex={-1}>
+      {title}
+    </h2>
+  );
   return (
     <dialog
       ref={ref}
-      className={`${styles.dialog} ${beside ? styles.beside : ''}`}
+      className={`${styles.dialog} ${beside ? `${styles.beside} ${styles[beside]}` : ''}`}
       role={warning ? 'alertdialog' : undefined}
       aria-labelledby={id}
       aria-describedby={warning ? `${id}-warning` : undefined}
@@ -69,9 +81,16 @@ export function Dialog({ title, warning, beside = false, children, onClose }: Di
         setClosings((count) => count + 1);
       }}
     >
-      <h2 key={title} id={id} ref={heading} tabIndex={-1}>
-        {title}
-      </h2>
+      {closeLabel ? (
+        <div className={styles.titleRow}>
+          {name}
+          <Button variant="secondary" onClick={onClose}>
+            {closeLabel}
+          </Button>
+        </div>
+      ) : (
+        name
+      )}
       {warning && <p id={`${id}-warning`}>{warning}</p>}
       {children}
     </dialog>

@@ -27,6 +27,16 @@
 .list > li + li {
   border-top: 1px solid var(--line);
 }
+/* Every entry has its own edge, so that the next one is not taken for a part of it. */
+.cards {
+  gap: 0.5rem;
+}
+.cards > li,
+.cards > li + li {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
 .link {
   display: inline-flex;
   flex-wrap: wrap;
@@ -138,6 +148,15 @@
 .picker:focus-within {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
+}
+/* The files below it are cards, and need the space of cards. */
+.widePicker {
+  margin-bottom: 0.25rem;
+}
+@media (max-width: 767px) {
+  .widePicker {
+    justify-self: stretch;
+  }
 }
 .picker input {
   position: absolute;

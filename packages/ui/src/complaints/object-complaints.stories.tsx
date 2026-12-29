@@ -1,4 +1,4 @@
-import type { ComplaintHistoryItem, OwnComplaintItem } from '@msrp/contracts';
+import type { ComplaintHistoryItem, GeoObject, OwnComplaintItem } from '@msrp/contracts';
 import { useTranslation } from '@msrp/i18n';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
@@ -7,7 +7,7 @@ import type { Loadable } from '../app/loadable.tsx';
 import { buttonClass } from '../button.tsx';
 import { ApiError } from '../http.ts';
 import { ObjectWindow } from '../objects/object-window.tsx';
-import { house, languageOf, type Language } from '../objects/story-data.ts';
+import { house, languageOf, long, park, section, type Language } from '../objects/story-data.ts';
 import { ComplaintHistory, OwnComplaints } from './complaint-lists.tsx';
 import { MediaGallery } from './media-gallery.tsx';
 import { ObjectComplaints, SignInToSee } from './object-complaints.tsx';
@@ -36,33 +36,42 @@ interface Args {
   readonly mine: Loadable<Paged<OwnComplaintItem>>;
   readonly guest?: boolean;
   readonly hidden?: boolean;
+  readonly nearby?: readonly GeoObject[];
+  /** This entry of the history is of the reader, and has a second link. */
+  readonly ownId?: string;
 }
 function Evidence({ id }: { id: string }) {
   const { t: translate } = useTranslation();
   askedForEvidence(id);
   return <MediaGallery label={translate('complaint.evidence')} files={[photo(), video]} />;
 }
-function Window({ history, mine, guest, hidden }: Args) {
+function Window({ history, mine, guest, hidden, nearby = [], ownId }: Args) {
   const { t: translate } = useTranslation();
   return (
     <ObjectWindow
       object={ready({ ...house, status: hidden ? 'HIDDEN' : 'ACTIVE' })}
-      nearby={ready([])}
+      nearby={ready(nearby)}
       nearbyLink={(_item, content) => <a href="#near">{content}</a>}
+      submitLink={
+        <a className={buttonClass()} href="#report">
+          {translate('complaint.submit')}
+        </a>
+      }
+      signIn={
+        guest && (
+          <a className={buttonClass('secondary')} href="#sign-in">
+            {translate('auth.signIn')}
+          </a>
+        )
+      }
       complaints={
         <ObjectComplaints
-          submitLink={
-            !hidden && (
-              <a className={buttonClass()} href="#report">
-                {translate('complaint.submit')}
-              </a>
-            )
-          }
           history={
             <ComplaintHistory
               value={history}
               link={({ id }, content) => <a href={`#${id}`}>{content}</a>}
               evidence={({ id }) => <Evidence id={id} />}
+              ownLink={({ id }) => id === ownId && <a href="#own">{translate('complaint.own')}</a>}
             />
           }
           mine={
@@ -70,6 +79,7 @@ function Window({ history, mine, guest, hidden }: Args) {
               <SignInToSee signIn={<a href="#sign-in">{translate('auth.signIn')}</a>} />
             ) : (
               <OwnComplaints
+                cards
                 value={mine}
                 empty={translate('complaint.mineEmptyObject')}
                 link={({ id }, content) => <a href={`#${id}`}>{content}</a>}
@@ -208,7 +218,8 @@ export const Guest: Story = {
   play: async () => {
     await userEvent.click(tab('mine'));
     await expect(dialog().getByText(t('complaint.mineGuest'))).toBeVisible();
-    await expect(dialog().getByRole('link', { name: t('auth.signIn') })).toBeVisible();
+    const content = within(dialog().getByRole('tabpanel'));
+    await expect(content.getByRole('link', { name: t('auth.signIn') })).toBeVisible();
   },
 };
 
@@ -243,6 +254,8 @@ export const LoadingFailed: Story = {
 const many = Array.from({ length: 60 }, (_, index) => ({ ...open, id: `n${index}` }));
 /** AC-59: 50, then 60. The focus goes on with the first new entry. */
 export const ShowMore: Story = {
+  // stage1-look-object AC-07: a second link in an entry before does not move the focus to an old one.
+  args: { ownId: 'n0' },
   render: function Pages(args) {
     const [count, setCount] = useState(50);
     const more = { hasMore: count < 60, onMore: () => setCount(60) };
@@ -259,6 +272,144 @@ export const ShowMore: Story = {
     await waitFor(() => expect(within(entries()[50]!).getByRole('link')).toHaveFocus());
   },
 };
+
+const boxOf = (element: Element) => element.getBoundingClientRect();
+/** stage1-look-object AC-07: with the keyboard the button stays in sight, with a tap nothing moves. */
+export const ShowMoreInSight: Story = {
+  parameters: { windowSize: { width: 360, height: 480 } },
+  render: function Pages(args) {
+    const [count, setCount] = useState(20);
+    const more = { hasMore: count < 60, onMore: () => setCount(count + 20) };
+    return <Window {...args} history={ready(page(many.slice(0, count), more))} />;
+  },
+  play: async () => {
+    const root = screen.getByRole('dialog');
+    const button = () => dialog().getByRole('button', { name: t('complaint.more') });
+    button().scrollIntoView({ block: 'center' });
+    const before = root.scrollTop;
+    await userEvent.click(button());
+    await expect(dialog().getByText(t('search.shownMore', { number: 40 }))).toBeInTheDocument();
+    await expect(root.scrollTop).toBe(before);
+    await expect(boxOf(button()).top).toBeGreaterThan(innerHeight);
+    button().focus();
+    root.scrollTo(0, before);
+    await userEvent.keyboard('{Enter}');
+    const link = await waitFor(() => {
+      const entries = dialog().getAllByRole('listitem').slice(0, 60);
+      return within(entries[40]!).getByRole('link');
+    });
+    await waitFor(() => expect(link).toHaveFocus());
+    await expect(boxOf(link).top).toBeGreaterThanOrEqual(boxOf(root).top);
+    await expect(boxOf(link).bottom).toBeLessThanOrEqual(innerHeight);
+  },
+};
+/** AC-07: the same with a page after the next one: the button is still there. */
+export const ShowMoreByKeyboard: Story = {
+  ...ShowMoreInSight,
+  play: async () => {
+    const button = dialog().getByRole('button', { name: t('complaint.more') });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(dialog().getByText(t('search.shownMore', { number: 40 }))).toBeInTheDocument();
+    await expect(button).toHaveFocus();
+    await expect(boxOf(button).top - 5).toBeGreaterThanOrEqual(
+      boxOf(screen.getByRole('dialog')).top,
+    );
+    await expect(boxOf(button).bottom + 5).toBeLessThanOrEqual(innerHeight);
+  },
+};
+
+/** stage1-look-object AC-04: the order as it is seen, and the look of the parts. */
+const shape = (width: number, height: number, guest: boolean): Story => ({
+  parameters: {
+    windowSize: { width, height },
+    ...{ window: true, forced: true },
+    focusAt: [
+      [1280, 800],
+      [360, 640],
+      [360, 480],
+      [320, 256],
+    ],
+    windows: [
+      [320, 568],
+      [320, 256],
+      [360, 640],
+      [740, 360],
+      [768, 1024],
+      [1280, 800],
+      [640, 400],
+    ],
+  },
+  args: { guest, nearby: [section, park, long], mine: ready(page([ownItem, rejectedItem])) },
+  play: async () => {
+    const root = screen.getByRole('dialog');
+    const title = dialog().getByRole('heading', { level: 2 });
+    const close = dialog().getByRole('button', { name: t('common.close') });
+    const submit = dialog().getByRole('link', { name: t('complaint.submit') });
+    const details = root.querySelector('dl')!;
+    const signIn = guest ? [dialog().getByRole('link', { name: t('auth.signIn') })] : [];
+    const parts = [
+      ...[title, details, submit, ...signIn],
+      ...[tab('history'), dialog().getByRole('tabpanel')],
+      dialog().getByRole('heading', { name: t('object.nearby') }),
+    ];
+    for (const [index, part] of parts.slice(1).entries()) {
+      const before = parts[index]!;
+      await expect(boxOf(part).top).toBeGreaterThanOrEqual(boxOf(before).bottom);
+      const order = before.compareDocumentPosition(part);
+      await expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    await expect(boxOf(close).left).toBeGreaterThanOrEqual(boxOf(title).right);
+    await expect(boxOf(close).top).toBe(boxOf(title).top);
+    // In sight are the values only. A screen reader gets their labels too.
+    const [type, district] = [t('object.type'), t('object.district')].map((label) =>
+      dialog().getByText(label, { selector: 'dt' }),
+    );
+    for (const label of [type!, district!]) await expect(boxOf(label).width).toBeLessThan(2);
+    const [first, second] = dialog().getAllByRole('definition');
+    await expect(first).toHaveTextContent(t('object.types.BUILDING'));
+    await expect(second).toHaveTextContent(house.districtName[language.locale]);
+    await expect(boxOf(second!).top).toBe(boxOf(first!).top);
+    const { paddingLeft, paddingRight } = getComputedStyle(root);
+    const content =
+      root.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight);
+    await expect(boxOf(submit).width).toBe(content);
+    const filled = [...root.querySelectorAll('a, button')].filter(
+      (it) => getComputedStyle(it).backgroundColor === getComputedStyle(submit).backgroundColor,
+    );
+    await expect(filled).toEqual([submit]);
+    if (width < 768) {
+      await expect(root.scrollTop).toBe(0);
+      for (const name of ['history', 'mine'] as const)
+        await expect(boxOf(tab(name)).bottom).toBeLessThanOrEqual(innerHeight);
+    }
+    const expectCards = async () => {
+      const lists = dialog()
+        .getAllByRole('list')
+        .filter((list) => list.ariaLabel !== t('object.nearby'));
+      for (const list of lists) {
+        const cards = within(list).getAllByRole('listitem');
+        for (const [index, card] of cards.entries()) {
+          await expect(getComputedStyle(card).borderTopWidth).toBe('1px');
+          if (index > 0)
+            await expect(boxOf(card).top - boxOf(cards[index - 1]!).bottom).toBeGreaterThanOrEqual(
+              8,
+            );
+        }
+      }
+    };
+    await expectCards();
+    if (guest) return;
+    await userEvent.click(tab('mine'));
+    await expect(dialog().getAllByRole('listitem')).toHaveLength(5);
+    await expectCards();
+    await userEvent.click(tab('history'));
+    root.scrollTo(0, 0);
+  },
+});
+export const ShapeForGuest = shape(360, 640, true);
+export const ShapeForResident = shape(360, 640, false);
+export const ShapeOnComputer = shape(1280, 800, false);
 
 /** Links work for ten minutes and are renewed, but a video that is being watched goes on. */
 export const RenewedVideo: Story = {

@@ -17,6 +17,7 @@ import {
   Report,
   send,
   t,
+  WINDOWS,
   type Args,
 } from './form-story-kit.tsx';
 import { draftFile, earlier, ready, TYPED } from './story-data.ts';
@@ -36,10 +37,11 @@ const REASONS: MediaFailure[] = [
 ];
 /** AC-62: every state of a file in words, also with a long name. */
 export const FileStates: Story = {
+  parameters: { window: true, forced: true, windows: WINDOWS },
   args: {
     files: [
       goodPhoto,
-      draftFile('0'.repeat(180) + '.jpg', { status: 'UPLOADING', percent: 45 }),
+      draftFile('0'.repeat(196) + '.jpg', { status: 'UPLOADING', percent: 45 }),
       draftFile('clip.mov', { status: 'PROCESSING' }, 'VIDEO'),
       draftFile('slow.mov', { status: 'PROCESSING', isStalled: true }, 'VIDEO'),
       draftFile('broken.jpg', { status: 'UPLOAD_FAILED', isFull: false }),

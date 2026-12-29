@@ -1,6 +1,5 @@
-import type { GeoObject, OwnComplaintPage } from '@msrp/contracts';
+import type { OwnComplaintPage } from '@msrp/contracts';
 import { useTranslation } from '@msrp/i18n';
-import { buttonClass } from '@msrp/ui';
 import { Loaded, toLoadable } from '@msrp/ui/app';
 import {
   ComplaintHistory,
@@ -12,26 +11,15 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
 import { keys, usePaged, WITH_LINKS } from './complaint-data.ts';
-import { mapPath, type MapLocation } from './map-location.ts';
 import { returnPathFrom, withReturnPath } from './return-path.ts';
 import { api, useSession } from './session.tsx';
 
 /** The part of the window of an object that is about complaints. */
-export function ComplaintsOfObject({ place, object }: { place: MapLocation; object: GeoObject }) {
-  const { t } = useTranslation();
-  const { me } = useSession();
-  const form = mapPath({ ...place, objectId: object.id, isReport: true });
+export function ComplaintsOfObject({ objectId }: { objectId: string }) {
   return (
     <ObjectComplaints
-      submitLink={
-        object.status === 'ACTIVE' && (
-          <Link className={buttonClass()} to={me ? form : withReturnPath('/sign-in', form)}>
-            {t('complaint.submit')}
-          </Link>
-        )
-      }
-      history={<History objectId={object.id} />}
-      mine={<Mine objectId={object.id} />}
+      history={<History objectId={objectId} />}
+      mine={<Mine objectId={objectId} />}
     />
   );
 }
@@ -108,6 +96,7 @@ function Mine({ objectId }: { objectId: string }) {
   }
   return (
     <OwnComplaints
+      cards
       value={own}
       empty={t('complaint.mineEmptyObject')}
       link={({ id }, content) => <Link to={`/my-complaints/${id}`}>{content}</Link>}

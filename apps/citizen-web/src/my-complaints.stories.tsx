@@ -16,8 +16,9 @@ import {
 } from '@msrp/ui/complaints/story-data';
 import { ApiError } from '@msrp/ui/http';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { MemoryRouter } from 'react-router';
-import { expect, screen, within } from 'storybook/test';
+import { expect, screen, userEvent, within } from 'storybook/test';
 import { MyComplaintScreen, MyComplaintsScreen, SignInFirstScreen } from './complaint-screens.tsx';
 import { texts, withSession } from './story-kit.tsx';
 
@@ -63,6 +64,32 @@ export const List: Story = {
       await expect(entry).toHaveTextContent(t(`complaint.status.${status}`));
     }
     await expect(entries[2]).toHaveTextContent(t('complaint.allFailed'));
+  },
+};
+const many = Array.from({ length: 60 }, (_, index) => ({ ...ownItem, id: `n${index}` }));
+/** stage1-look-object AC-07 AC-08: with the keyboard the button stays in sight, after a click not. */
+export const ShowMore: Story = {
+  parameters: { windowSize: { width: 360, height: 640 } },
+  render: function Pages() {
+    const [count, setCount] = useState(15);
+    const more = { hasMore: true, onMore: () => setCount(count + 15) };
+    return <MyComplaintsScreen value={ready(page(many.slice(0, count), more))} />;
+  },
+  play: async () => {
+    const button = main().getByRole('button', { name: t('complaint.more') });
+    const box = () => button.getBoundingClientRect();
+    button.scrollIntoView({ block: 'center' });
+    const before = scrollY;
+    await userEvent.click(button);
+    await expect(main().getAllByRole('listitem')).toHaveLength(30);
+    await expect(scrollY).toBe(before);
+    await expect(box().top).toBeGreaterThan(innerHeight);
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(main().getAllByRole('listitem')).toHaveLength(45);
+    await expect(button).toHaveFocus();
+    await expect(box().top).toBeGreaterThanOrEqual(0);
+    await expect(box().bottom).toBeLessThanOrEqual(innerHeight);
   },
 };
 export const EmptyList: Story = {

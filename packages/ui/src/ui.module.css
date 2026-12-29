@@ -208,6 +208,9 @@
   margin: 0;
   max-width: 28rem;
 }
+.shortMessage p {
+  margin: 0;
+}
 .error {
   color: var(--danger);
 }

@@ -152,7 +152,12 @@ function OpenReport(props: OpenReportProps) {
 
   return (
     <>
-      <Dialog beside title={t('report.title')} onClose={close}>
+      <Dialog
+        beside="screen"
+        title={t('report.title')}
+        closeLabel={t('common.close')}
+        onClose={close}
+      >
         <p>{object.title[toLocale(i18n.language)]}</p>
         <Loaded value={rules} errorText={t('report.error.load')}>
           {([known, allowed]) => (
@@ -163,11 +168,6 @@ function OpenReport(props: OpenReportProps) {
             />
           )}
         </Loaded>
-        <Actions>
-          <Button variant="secondary" onClick={close}>
-            {t('common.close')}
-          </Button>
-        </Actions>
       </Dialog>
       {blocker.state === 'blocked' && (
         <DiscardDialog
@@ -335,7 +335,7 @@ function Similar({ port, residentId, objectId, categoryId }: SimilarProps) {
 export function SubmittedDialog({ number, onClose }: { number: number; onClose: () => void }) {
   const { t } = useTranslation();
   return (
-    <Dialog beside title={t('complaint.page')} onClose={onClose}>
+    <Dialog beside="screen" title={t('complaint.page')} onClose={onClose}>
       <Alert kind="success" takeFocus>
         <span>{t('report.sent')}</span>
         <strong>{t('report.sentNumber', { number })}</strong>

@@ -33,7 +33,7 @@ export function ComplaintHistory({ value, link, evidence, ownLink }: ComplaintHi
     items.length > 0 && (
       <section className={styles.block}>
         <h3>{title}</h3>
-        <ul className={styles.list} aria-label={title}>
+        <ul className={`${styles.list} ${styles.cards}`} aria-label={title}>
           {items.map((item) => (
             <HistoryEntry key={item.id} {...{ item, link, evidence, ownLink }} />
           ))}
@@ -105,10 +105,13 @@ export interface OwnComplaintsProps {
   readonly empty: string;
   /** Where the entries are about different objects. */
   readonly showsObject?: boolean;
+  /** Every entry has its own edge. */
+  readonly cards?: boolean;
 }
 
 /** Complaints of the resident who is signed in, also the rejected ones (HIS-06). */
-export function OwnComplaints({ value, link, empty, showsObject = false }: OwnComplaintsProps) {
+export function OwnComplaints(props: OwnComplaintsProps) {
+  const { value, link, empty, showsObject = false, cards = false } = props;
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
   const nameOf = useObjectName();
@@ -117,7 +120,10 @@ export function OwnComplaints({ value, link, empty, showsObject = false }: OwnCo
       {(page) => (
         <PagedList page={page} empty={empty}>
           {(items) => (
-            <ul className={styles.list} aria-label={t('complaint.mine')}>
+            <ul
+              className={`${styles.list} ${cards ? styles.cards : ''}`}
+              aria-label={t('complaint.mine')}
+            >
               {items.map((item) => (
                 <li key={item.id} data-entry>
                   <span className={styles.link}>

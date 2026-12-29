@@ -48,6 +48,7 @@ function Page() {
     <>
       <button
         type="button"
+        tabIndex={-1}
         data-helper
         data-testid="session"
         onClick={() => setMe(me ? null : resident)}
@@ -122,6 +123,19 @@ export const Available: Story = {
     await send();
     await expect(reopen).toHaveBeenCalledWith(resolvedPage.id, BODY);
     await expectDone();
+  },
+};
+/** stage1-look-object AC-08 N-5: with the Tab key the field is in sight whole, also in a low window. */
+export const FieldInLowWindow: Story = {
+  parameters: {
+    focusAt: [
+      [1280, 480],
+      [360, 480],
+    ],
+  },
+  play: async () => {
+    await open();
+    await expect(reason()).toHaveFocus();
   },
 };
 /** AC-49 */

@@ -191,6 +191,20 @@ export const HidingEvidence: Story = {
     await expect(shown).toHaveTextContent(t('moderation.state.HIDDEN'));
   },
 };
+/** stage1-look-object AC-08 N-5: with the Tab key the field is in sight whole, also in a low window. */
+export const FieldInLowWindow: Story = {
+  parameters: {
+    focusAt: [
+      [1280, 480],
+      [360, 480],
+    ],
+  },
+  beforeEach: prepare(resolved),
+  play: async () => {
+    await choose(evidenceName(), 'HIDE');
+    await expect(await reason()).toBeVisible();
+  },
+};
 export const Processing: Story = {
   beforeEach: prepare(blocked),
   play: async () => {

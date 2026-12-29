@@ -1,7 +1,7 @@
 import type { BoundingBox } from '@msrp/contracts';
 import type { MapLibreMap, PointLike } from 'maplibre-gl';
 import { useEffect, useMemo, useRef } from 'react';
-import { slideClear } from './framing.ts';
+import { slideClear, slideUp } from './framing.ts';
 import { highlight } from './highlight.ts';
 import { clickAction, OBJECT_LAYERS, SELECT_ZOOM, type MapFeature } from './pick-object.ts';
 import { nextSelection, NOTHING_SELECTED } from './selection.ts';
@@ -18,10 +18,12 @@ export interface DistrictMapProps {
   readonly sectionIds: readonly string[] | null;
   /** The map moves to show all of it whenever this changes. Must be stable. */
   readonly view: BoundingBox | null;
-  /** A clicked object: the map slides only as far as it is covered. Must be stable. */
+  /** The chosen object: the map slides, but only as far as it is covered. Must be stable. */
   readonly keepClear?: BoundingBox | null;
   /** Width of the column on the left that the page covers. Areas are shown beside it. */
   readonly coveredLeft?: () => number;
+  /** Height of the part of the map above the window of an object. Everything else is under it. */
+  readonly uncoveredHeight?: () => number;
   readonly onObjectSelect: (id: string) => void;
   readonly onError: () => void;
 }
@@ -38,13 +40,16 @@ function featuresAt(map: MapLibreMap, point: PointLike): MapFeature[] {
 
 /** Buildings, street sections and other areas of one district. */
 export function DistrictMap(props: DistrictMapProps) {
-  const { tilesUrl, objectId, sectionIds, view, keepClear, onObjectSelect, ...options } = props;
+  const { tilesUrl, objectId, sectionIds, view, keepClear, onObjectSelect } = props;
+  const { uncoveredHeight, ...options } = props;
   const style = useMemo(() => districtStyle(tilesUrl), [tilesUrl]);
   const select = useRef(onObjectSelect);
   const covered = useRef(options.coveredLeft);
+  const strip = useRef(uncoveredHeight);
   useEffect(() => {
     select.current = onObjectSelect;
     covered.current = options.coveredLeft;
+    strip.current = uncoveredHeight;
   });
 
   const onCreate = (created: MapLibreMap) => {
@@ -72,10 +77,14 @@ export function DistrictMap(props: DistrictMapProps) {
 
   useEffect(() => {
     if (!map || !keepClear) return;
-    const [west, south] = keepClear;
-    const slide = slideClear(map.project([west, south]).x, covered.current?.() ?? 0);
-    if (slide > 0) map.panBy([-slide, 0], { animate: false });
-  }, [map, keepClear]);
+    const [west, south, east, north] = keepClear;
+    const lowerLeft = map.project([west, south]);
+    const { y: top } = map.project([east, north]);
+    const right = slideClear(lowerLeft.x, covered.current?.() ?? 0);
+    const up = slideUp(top, lowerLeft.y, strip.current?.() ?? Infinity);
+    if (right > 0 || up > 0) map.panBy([-right, up], { animate: false });
+    // Also when the same object has just been framed again.
+  }, [map, view, keepClear]);
 
   return <div ref={container} style={{ height: '100%' }} />;
 }

@@ -21,6 +21,8 @@
   padding: 1rem;
   border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: var(--surface);
+  /* A long name of a city or district goes on in the next line. */
+  overflow-wrap: anywhere;
 }
 .panel:empty {
   display: none;
@@ -34,6 +36,10 @@
   align-items: center;
   min-height: 44px;
   color: var(--accent);
+}
+/* High enough for the page to scroll until the map stands at the top of the screen. */
+.withWindow {
+  min-height: 100dvh;
 }
 @media (min-width: 768px) {
   .screen {

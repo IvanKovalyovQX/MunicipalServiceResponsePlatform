@@ -83,7 +83,7 @@ export function SimilarComplaints({ value, onChange }: SimilarComplaintsProps) {
         {(page) => (
           <PagedList page={page} empty="">
             {(items) => (
-              <ul className={styles.list} aria-label={t('complaint.active')}>
+              <ul className={`${styles.list} ${styles.cards}`} aria-label={t('complaint.active')}>
                 {items.map((item) => (
                   <SimilarEntry
                     key={item.id}

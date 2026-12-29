@@ -54,6 +54,23 @@ async function inFreePart(page: Page, colour: MapColour, isFramed = true): Promi
   return area!;
 }
 
+/** stage1-look-object AC-02: the strip of the map above the window on a phone. */
+async function inStrip(page: Page, under = 0): Promise<Area> {
+  let area: Area | null = null;
+  await expect(async () => {
+    const box = await window(page).boundingBox();
+    expect([box!.x, box!.y, box!.width, box!.height]).toEqual([0, 224, 360, 416]);
+    expect((await page.locator('canvas').boundingBox())!.y).toBe(0);
+    area = (await drawn(page, 'selected')).selected;
+    expect(area, 'the outline on the map').not.toBeNull();
+    expect(area!.top).toBeGreaterThanOrEqual(0);
+    expect(area!.bottom).toBeLessThanOrEqual(224 + under);
+    expect(area!.left).toBeGreaterThanOrEqual(0);
+    expect(area!.right).toBeLessThanOrEqual(360);
+  }).toPass({ timeout: 15_000 });
+  return area!;
+}
+
 /** Drags the map, and rests at the end, so that it does not go on moving. */
 async function drag(page: Page, from: { x: number; y: number }, by: { x: number; y: number }) {
   await page.mouse.move(from.x, from.y);
@@ -307,7 +324,7 @@ test('AC-10 AC-11 AC-37 MAP-04: the link of an object, and three ways to close i
   await expect(window(page)).toHaveAccessibleName(title);
   await page.reload();
   await expect(window(page)).toHaveAccessibleName(title);
-  await inSightAndHighlighted(page);
+  await inFreePart(page, 'selected');
 
   // Opened by its link, there is nothing to go back to: the application stays.
   await press(page, 'Close');
@@ -330,6 +347,42 @@ test('AC-10 AC-11 AC-37 MAP-04: the link of an object, and three ways to close i
   const street = (await linkTo(request, 'вулиця Центральна')).object.replace('object=', 'street=');
   await framedBesidePanel(page, { district, object, street });
 });
+
+/** stage1-look-object AC-02: a house opened by its link, tapped in sight, and tapped low. */
+async function tappedInStrip(page: Page) {
+  const tap = async ({ left, right, top, bottom }: Area) => {
+    await page.mouse.click((left + right) / 2, (top + bottom) / 2);
+    await expect(window(page)).toHaveAccessibleName('Tsentralna Street, 4');
+  };
+  const close = async () => {
+    await press(page, 'Close');
+    await closed(page);
+    await still(page);
+    return (await drawn(page, 'selected')).selected!;
+  };
+  // As high as the strip itself: only its outline can go on under the window.
+  await page.goto((await linkTo(page.request, 'Тестовий парк')).object);
+  const park = await inStrip(page, 2 * OUTLINE);
+  expect(park.bottom - park.top).toBeGreaterThan(200);
+  await page.goto((await linkTo(page.request, 'вулиця Центральна, 4')).object);
+  await inStrip(page);
+  const seen = await close();
+  await tap(seen);
+  await still(page);
+  // In its frame the map has not moved.
+  expect(await inStrip(page)).toEqual(seen);
+  await close();
+  await drag(page, { x: 60, y: 100 }, { x: 0, y: 100 });
+  await still(page);
+  const low = (await drawn(page, 'selected')).selected!;
+  expect(low.bottom).toBeGreaterThan(224 + 20);
+  await tap(low);
+  await still(page);
+  const moved = await inStrip(page);
+  // Just enough: 16 px between the house and the window.
+  expect(Math.abs(moved.bottom - OUTLINE - (224 - 16))).toBeLessThanOrEqual(3);
+  await close();
+}
 
 test('AC-08 AC-49 MAP-02 MAP-06: on a phone, what was chosen in a list is in sight', async ({
   browser,
@@ -364,11 +417,13 @@ test('AC-08 AC-49 MAP-02 MAP-06: on a phone, what was chosen in a list is in sig
   await search('центральна 4', 'Tsentralna Street, 4 Building');
   await expect(window(page)).toHaveAccessibleName('Tsentralna Street, 4');
   await expect(page).toHaveTitle('Tsentralna Street, 4 – City complaints');
+  await inStrip(page);
   await press(page, 'Close');
   await closed(page);
   await inView();
   await inSightAndHighlighted(page);
   await inFreePart(page, 'selected');
+  await tappedInStrip(page);
 
   const street = 'Tsentralna Street Street · East District';
   await search('центральна', street);
@@ -395,7 +450,6 @@ test('AC-08 AC-49 MAP-02 MAP-06: on a phone, what was chosen in a list is in sig
   await closed(page);
   await expect(page.getByLabel('Search by address or name')).toBeFocused();
   await inView();
-  // Only now: on a phone the open window dims the map, and with it the colour of the outline.
   await inSightAndHighlighted(page);
   // The sections arrive after the page has moved to the map, and must not move it away.
   await page.goto(`${url('citizenWeb')}/cities/${TEST_CITY}`);
@@ -431,7 +485,7 @@ test('AC-12 AUTH-05: a guest signs in from the window and is back at the object'
   await onScreen(page, 'Sign in');
   await page.goBack();
   await expect(window(page)).toHaveAccessibleName('Tsentralna Street, 4');
-  await inSightAndHighlighted(page);
+  await inFreePart(page, 'selected');
 
   await window(page).getByRole('link', { name: 'Sign in' }).click();
   await signIn(page, email, PASSWORD);
@@ -443,4 +497,23 @@ test('AC-12 AUTH-05: a guest signs in from the window and is back at the object'
   await press(page, 'Close');
   await closed(page);
   await inFreePart(page, 'selected');
+
+  // stage1-look-object AC-02: on a phone a tapped high object is in the strip, also after Back
+  // from the form, which frames it again.
+  await page.setViewportSize({ width: 360, height: 640 });
+  const park = await linkTo(request, 'Тестовий парк');
+  await page.goto(park.object);
+  await inStrip(page, 2 * OUTLINE);
+  await press(page, 'Close');
+  await closed(page);
+  await still(page);
+  const { left, right, bottom } = (await drawn(page, 'selected')).selected!;
+  await page.mouse.click((left + right) / 2, bottom - 20);
+  await expect(window(page)).toHaveAccessibleName('Testovyi park');
+  await inStrip(page, 2 * OUTLINE);
+  await window(page).getByRole('link', { name: 'Submit a complaint' }).click();
+  await expect(window(page)).toHaveAccessibleName('New complaint');
+  await page.goBack();
+  await expect(window(page)).toHaveAccessibleName('Testovyi park');
+  await inStrip(page, 2 * OUTLINE);
 });
