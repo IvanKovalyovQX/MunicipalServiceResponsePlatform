@@ -21,7 +21,17 @@ export {
 export { FieldGroup, type FieldGroupProps } from './field-group.tsx';
 export { Icon, type IconName } from './icon.tsx';
 export { LanguageSwitch, type LanguageCode, type LanguageSwitchProps } from './language-switch.tsx';
-export { Actions, Details, Divider, Stack, type DetailsProps } from './layout.tsx';
+export {
+  Actions,
+  Apart,
+  Block,
+  Details,
+  Divider,
+  LoneLink,
+  Stack,
+  type BlockProps,
+  type DetailsProps,
+} from './layout.tsx';
 export { LinkList, type LinkListProps } from './link-list.tsx';
 export { MapLegend, type MapLegendProps } from './map-legend.tsx';
 export { focusHeading, revealFocus } from './reveal-focus.ts';

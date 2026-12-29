@@ -11,6 +11,27 @@ export const Actions = ({ children }: { children: ReactNode }) => (
   <div className={styles.actions}>{children}</div>
 );
 
+export interface BlockProps {
+  readonly children: ReactNode;
+  /** The result of the work stands out by its edge. */
+  readonly result?: boolean;
+}
+
+/** A part of a page with its own edge. */
+export const Block = ({ children, result = false }: BlockProps) => (
+  <section className={`${styles.box} ${result ? styles.result : ''}`}>{children}</section>
+);
+
+/** A link that stands on a line of its own: high enough to press. */
+export const LoneLink = ({ children }: { children: ReactNode }) => (
+  <p className={styles.lone}>{children}</p>
+);
+
+/** What must not be pressed by mistake for the control above it. */
+export const Apart = ({ children }: { children: ReactNode }) => (
+  <div className={styles.apart}>{children}</div>
+);
+
 /** Between two ways to do the same. The text is read, the lines are not. */
 export const Divider = ({ children }: { children: ReactNode }) => (
   <p className={styles.divider}>{children}</p>

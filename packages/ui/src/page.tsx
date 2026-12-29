@@ -51,6 +51,10 @@ export interface PageLayoutProps {
   readonly appName: string;
   readonly children: ReactNode;
   readonly wide?: boolean;
+  /** One column for reading, wider than a form. */
+  readonly reading?: boolean;
+  /** On a phone the buttons of the page are as wide as what holds them. */
+  readonly wideButtons?: boolean;
   /** For a page before sign-in: the content stands in one centred card. */
   readonly card?: boolean;
   /** For a result that replaces a form on the same address: its heading takes the focus. */
@@ -66,6 +70,8 @@ export function PageLayout(props: PageLayoutProps) {
     appName,
     children,
     wide = false,
+    reading = false,
+    wideButtons = false,
     card = false,
     focusTitle = false,
     isLoading = false,
@@ -75,10 +81,17 @@ export function PageLayout(props: PageLayoutProps) {
   useEffect(() => {
     if (focusTitle) heading.current?.focus();
   }, [focusTitle]);
+  const classes = [
+    styles.page,
+    wide && styles.wide,
+    reading && styles.reading,
+    wideButtons && styles.wideButtons,
+    card && styles.card,
+  ].filter(Boolean);
   return (
     <>
       {header}
-      <main className={`${styles.page} ${wide ? styles.wide : ''} ${card ? styles.card : ''}`}>
+      <main className={classes.join(' ')}>
         {!isLoading && (
           <h1 ref={heading} tabIndex={-1}>
             {title}

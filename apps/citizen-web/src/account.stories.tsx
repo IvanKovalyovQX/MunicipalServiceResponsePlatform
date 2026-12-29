@@ -3,10 +3,19 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import { ForgotPasswordScreen, Loaded, SetPasswordScreen, type Loadable } from '@msrp/ui/app';
 import { ApiError } from '@msrp/ui/http';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { AccountDeletedScreen, AccountScreen } from './account-screen.tsx';
 import { SiteHeader, SitePage } from './site-header.tsx';
-import { failsWith, inRouter, resident, texts, withSession } from './story-kit.tsx';
+import {
+  COMPUTER,
+  failsWith,
+  inRouter,
+  PHONE,
+  resident,
+  texts,
+  withSession,
+} from './story-kit.tsx';
 
 const meta: Meta = { title: 'Citizen/Account', decorators: [withSession({}), inRouter] };
 export default meta;
@@ -21,6 +30,50 @@ export const Account: Story = {
   render: () => <AccountScreen me={resident} onSignOut={done} onDelete={onDelete} />,
 };
 
+/** What is checked on every page of the account besides the story itself. */
+const WINDOWS = {
+  header: true,
+  forced: true,
+  windows: [
+    [320, 568],
+    [360, 640],
+    [320, 256],
+    [1280, 800],
+    [640, 400],
+  ],
+} as const;
+const boxOf = (element: Element) => element.getBoundingClientRect();
+/** stage1-look-complaints AC-06 AC-NFR-03: one block, and the deletion apart from it. */
+const accountIn = (parameters: typeof PHONE | typeof COMPUTER): Story => ({
+  parameters: { ...WINDOWS, ...parameters },
+  render: () => (
+    <AccountScreen
+      me={{ ...resident, email: `${'a'.repeat(87)}@example.test` }}
+      onSignOut={done}
+      onDelete={onDelete}
+    />
+  ),
+  play: async ({ canvasElement, globals }) => {
+    const t = texts(globals);
+    const canvas = within(canvasElement);
+    const signOut = canvas.getByRole('button', { name: t('auth.signOut') });
+    const remove = canvas.getByRole('button', { name: t('account.delete') });
+    const block = signOut.closest('section')!;
+    await expect(block).toHaveTextContent(t('account.confirmed'));
+    await expect(block).not.toContainElement(remove);
+    await expect(getComputedStyle(block).borderTopWidth).toBe('1px');
+    await expect(boxOf(remove).top - boxOf(block).bottom).toBeGreaterThanOrEqual(32);
+    const isPhone = parameters === PHONE;
+    await expect(boxOf(block).width).toBe(isPhone ? 328 : 448);
+    if (!isPhone) return;
+    await expect(boxOf(remove).width).toBe(328);
+    // The space inside the block and its edge.
+    await expect(boxOf(signOut).width).toBe(328 - 34);
+  },
+});
+export const AccountOnPhone = accountIn(PHONE);
+export const AccountOnComputer = accountIn(COMPUTER);
+
 const openDialog: Play = async ({ canvasElement, globals }) => {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: texts(globals)('account.delete') }));
@@ -34,10 +87,25 @@ const DELETION_TEXT = {
 /** stage1-complaints AC-72 PRV-07: what happens to the complaints. */
 export const DeleteDialog: Story = {
   ...Account,
+  parameters: {
+    ...PHONE,
+    turns: [
+      [640, 360],
+      [1280, 800],
+      [360, 640],
+    ],
+  },
   play: async (context) => {
     await openDialog(context);
     const text = DELETION_TEXT[toLocale(String(context.globals.locale))];
-    await expect(within(context.canvasElement).getByRole('dialog')).toHaveTextContent(text);
+    const dialog = within(context.canvasElement).getByRole('dialog');
+    await expect(dialog).toHaveTextContent(text);
+    // The focus does not start on the button that cannot be undone.
+    const remove = within(dialog).getByRole('button', {
+      name: texts(context.globals)('account.delete'),
+    });
+    await expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    await expect(remove).not.toHaveFocus();
   },
 };
 
@@ -85,12 +153,37 @@ export const DeleteFailed: Story = {
     await confirmDeletion(context);
     const dialog = within(context.canvasElement).getByRole('dialog');
     await expect(await within(dialog).findByRole('alert')).toBeVisible();
+    await expect(dialog).toContainElement(document.activeElement as HTMLElement);
+  },
+};
+/** stage1-look-complaints AC-06 AC-NFR-02: the page that comes in its place has the focus. */
+export const DeletedAfterConfirming: Story = {
+  render: function Pages() {
+    const [isDeleted, setDeleted] = useState(false);
+    if (isDeleted) return <AccountDeletedScreen />;
+    const onConfirm = () => {
+      setDeleted(true);
+      return done();
+    };
+    return <AccountScreen me={resident} onSignOut={done} onDelete={onConfirm} />;
+  },
+  play: async (context) => {
+    await confirmDeletion(context);
+    const name = texts(context.globals)('account.deletedTitle');
+    await expect(within(context.canvasElement).getByRole('heading', { name })).toHaveFocus();
   },
 };
 export const Deleted: Story = {
-  parameters: { card: false },
+  parameters: { card: false, ...WINDOWS },
   decorators: [withSession({ me: null })],
   render: () => <AccountDeletedScreen />,
+  play: async ({ canvasElement, globals }) => {
+    const t = texts(globals);
+    const canvas = within(canvasElement);
+    const link = canvas.getByRole('link', { name: t('account.toMap') });
+    await expect(link.closest('section')).toHaveTextContent(t('account.deleted'));
+    await expect(boxOf(link).height).toBeGreaterThanOrEqual(44);
+  },
 };
 
 function Waiting({ value }: { value: Loadable<never> }) {

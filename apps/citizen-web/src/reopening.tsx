@@ -1,6 +1,6 @@
 import type { OwnComplaint, ReopenComplaint, ReopenedComplaint } from '@msrp/contracts';
 import { toLocale, useTranslation, type TFunction } from '@msrp/i18n';
-import { Alert, Button, Stack } from '@msrp/ui';
+import { Actions, Alert, Button, Stack } from '@msrp/ui';
 import { problemText } from '@msrp/ui/app';
 import {
   formatDay,
@@ -160,15 +160,17 @@ export function Reopening({ residentId, complaint, port }: ReopeningProps) {
           />
         ) : (
           canReopen && (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                flushSync(() => reopenDrafts.open(residentId, id));
-                place.current?.querySelector('textarea')?.focus();
-              }}
-            >
-              {t('reopening.open')}
-            </Button>
+            <Actions>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  flushSync(() => reopenDrafts.open(residentId, id));
+                  place.current?.querySelector('textarea')?.focus();
+                }}
+              >
+                {t('reopening.open')}
+              </Button>
+            </Actions>
           )
         )}
       </Stack>

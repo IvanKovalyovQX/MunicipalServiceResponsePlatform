@@ -277,8 +277,25 @@ const sentIn = (width: number, height: number): Story => ({
     await expectSuccess();
     await expect(boxOf(screen.getByRole('dialog')).toJSON()).toEqual(before);
     await expect(dialog().getAllByRole('button')).toHaveLength(1);
+    // stage1-look-complaints AC-07: the only way to them on a phone, where the header is covered.
+    const link = dialog().getByRole('link', { name: t('complaint.mine') });
+    await expect(boxOf(link).height).toBeGreaterThanOrEqual(44);
+    await expect(boxOf(link).bottom).toBeLessThanOrEqual(
+      boxOf(dialog().getByRole('button', { name: t('common.close') })).top,
+    );
   },
 });
+/** stage1-look-complaints AC-07: nothing is asked, because the complaint has been sent. */
+export const FromSentToMine: Story = {
+  play: async () => {
+    await fillIn();
+    await send();
+    await expectSuccess();
+    await userEvent.click(dialog().getByRole('link', { name: t('complaint.mine') }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/my-complaints'));
+    await expect(screen.queryByRole('dialog')).toBeNull();
+  },
+};
 export const SentOnPhone = sentIn(360, 640);
 export const SentOnComputer = sentIn(1280, 800);
 
@@ -574,6 +591,10 @@ export const SessionEnded: Story = {
     const alert = await dialog().findByRole('alert');
     await expect(alert).toHaveTextContent(t('problem.sessionEnded'));
     await expectKept();
+    // stage1-look-complaints AC-NFR-01: the colour of every link.
+    await expect(
+      getComputedStyle(within(alert).getByRole('link', { name: t('auth.signIn') })).color,
+    ).toBe('rgb(11, 92, 102)');
     await userEvent.click(within(alert).getByRole('link', { name: t('auth.signIn') }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'));
     const outside = [

@@ -6,6 +6,8 @@ import { ApiError } from './http.ts';
 import {
   Actions,
   Alert,
+  Apart,
+  Block,
   NoticePlace,
   AppHeader,
   Button,
@@ -15,6 +17,7 @@ import {
   Details,
   Dialog,
   FieldGroup,
+  LoneLink,
   PageLayout,
   SelectField,
   Stack,
@@ -400,5 +403,48 @@ export const Group: Story = {
     await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
       t('admin.settings.times'),
     );
+  },
+};
+
+function PartsOfAPage() {
+  const { t } = useTranslation();
+  return (
+    <PageLayout
+      header={null}
+      appName={t('app.name')}
+      title={t('complaint.pageNumber', { number: 1024 })}
+    >
+      <LoneLink>
+        <a href="#mine">{t('complaint.mine')}</a>
+      </LoneLink>
+      <Block result>
+        <h2>{t('complaint.evidence')}</h2>
+      </Block>
+      <Block>
+        <h2>{t('report.description')}</h2>
+      </Block>
+      <Apart>
+        <Button>{t('auth.signOut')}</Button>
+      </Apart>
+    </PageLayout>
+  );
+}
+/** stage1-look-complaints AC-01, AC-06, AC-NFR-03: blocks, a link on its own line, a control apart. */
+export const BlocksOfAPage: Story = {
+  parameters: { forced: true, windows: [[320, 568]] },
+  render: () => <PartsOfAPage />,
+  play: async ({ canvas, globals }) => {
+    const t = texts(globals);
+    const blockOf = (name: string) =>
+      canvas.getByRole('heading', { name }).closest('section') as HTMLElement;
+    const result = blockOf(t('complaint.evidence'));
+    const plain = blockOf(t('report.description'));
+    await expect(getComputedStyle(result).borderTopWidth).toBe('2px');
+    await expect(getComputedStyle(plain).borderTopWidth).toBe('1px');
+    const link = canvas.getByRole('link', { name: t('complaint.mine') });
+    await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    const button = canvas.getByRole('button', { name: t('auth.signOut') });
+    const space = button.getBoundingClientRect().top - plain.getBoundingClientRect().bottom;
+    await expect(space).toBeGreaterThanOrEqual(24);
   },
 };

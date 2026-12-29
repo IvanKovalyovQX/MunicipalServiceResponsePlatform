@@ -32,7 +32,7 @@ function ForResident({ children }: { children: (me: Me) => ReactNode }) {
   if (me.data === null) return <SignInFirstScreen />;
   if (me.data) return children(me.data);
   return (
-    <SitePage title={t('complaint.mine')}>
+    <SitePage reading title={t('complaint.mine')}>
       <Loaded value={toLoadable(me)}>{() => null}</Loaded>
     </SitePage>
   );

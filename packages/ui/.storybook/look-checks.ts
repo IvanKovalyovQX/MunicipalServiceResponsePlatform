@@ -177,6 +177,8 @@ function focusStop(seen: number): Stop | 'same' | undefined {
     );
     if (isPainted) problems.push(`${hit.tagName} covers its frame`);
   }
+  // Backwards the focus comes first to a button inside the player, which the browser draws.
+  const isInPlayer = element.matches('video') && !element.matches(':focus-visible');
   const scroller = [...document.querySelectorAll('main *, dialog:modal, dialog:modal *')].findLast(
     (at) =>
       at !== element &&
@@ -193,7 +195,7 @@ function focusStop(seen: number): Stop | 'same' | undefined {
   if (scroller && !scroller.id) scroller.id = `list-${seen}`;
   return {
     name: `${element.tagName} "${(element.textContent || element.getAttribute('name') || '').slice(0, 30)}"`,
-    problems,
+    problems: isInPlayer ? [] : problems,
     isPanel: element.matches('[role="tabpanel"]'),
     box: onPage(box, scrollY + (scroller?.scrollTop ?? 0)),
     list: scroller && { id: scroller.id, box: onPage(scroller.getBoundingClientRect(), scrollY) },
@@ -408,8 +410,13 @@ function forcedProblems(): string[] {
     if (isPhone && !open.matches('[class*="_strip_"]')) continue;
     if (edge(open, isPhone ? 'top' : 'right') < 1) problems.push('the window has no edge');
   }
-  for (const card of all('dialog [class*="_cards_"] > li')) {
+  for (const card of all(
+    'dialog [class*="_cards_"] > li, main [class*="_cards_"] > [data-entry]',
+  )) {
     if (edge(card, 'top') < 1) problems.push(`"${card.textContent}" is a card without an edge`);
+  }
+  for (const box of all('main [class*="_box_"]')) {
+    if (edge(box, 'top') < 1) problems.push(`"${box.textContent}" is a block without an edge`);
   }
   for (const row of all('[class*="_rows_"] > label')) {
     const isChosen = row.querySelector('input')?.checked;
@@ -531,15 +538,27 @@ async function checkSqueezed(
   }
 }
 
-/** The controls and lists of the open window, with everything that a person has put into them. */
+/**
+ * The controls, messages and lists of the open window, or of the page without one, with everything
+ * that a person has put into them. A video that plays goes on.
+ */
 function contentOfWindow(isFirst: boolean): string {
-  const kept = window as unknown as { keptParts?: Element[] };
-  const open = document.querySelector('dialog:modal');
-  if (!open) return 'no window';
+  const kept = window as unknown as { keptParts?: Element[]; keptTimes?: number[] };
+  const open = document.querySelector('dialog:modal') ?? document.querySelector('main');
+  if (!open) return 'neither a window nor a page';
   const parts = [
     open,
-    ...open.querySelectorAll('textarea, input, [class*="_cards_"], [role="alert"]'),
+    ...open.querySelectorAll(
+      'form, textarea, input, video, [class*="_cards_"], [role="alert"], [role="status"]',
+    ),
   ];
+  const videos = [...open.querySelectorAll('video')].filter((video) => video.played.length > 0);
+  if (videos.some((video) => video.paused)) return 'a video has stopped';
+  const times = videos.map((video) => video.currentTime);
+  if (!isFirst && times.length !== kept.keptTimes?.length) return 'a video starts anew';
+  if (!isFirst && times.some((time, index) => time === kept.keptTimes?.[index]))
+    return 'a video stands still';
+  kept.keptTimes = times;
   if (isFirst) kept.keptParts = parts;
   if (kept.keptParts?.length !== parts.length) return 'other parts';
   if (parts.some((part, index) => part !== kept.keptParts?.[index])) return 'made anew';
@@ -553,9 +572,12 @@ function contentOfWindow(isFirst: boolean): string {
 export async function checkTurns(page: Page, { turns = [] }: LookParameters): Promise<void> {
   const before = page.viewportSize();
   const wanted = turns.length > 0 ? await page.evaluate(contentOfWindow, true) : '';
+  if (turns.length > 0 && !wanted.startsWith('[')) fail('the start', [wanted]);
   for (const [width, height] of turns) {
     await page.setViewportSize({ width, height });
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 100))),
+    );
     const found = await page.evaluate(contentOfWindow, false);
     if (found !== wanted) fail(`${width} x ${height}`, [`after turning: ${found}, not ${wanted}`]);
   }

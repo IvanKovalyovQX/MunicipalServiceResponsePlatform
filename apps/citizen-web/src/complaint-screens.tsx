@@ -6,7 +6,7 @@ import type {
   PublicComplaint,
 } from '@msrp/contracts';
 import { useTranslation } from '@msrp/i18n';
-import { Stack } from '@msrp/ui';
+import { focusHeading, LoneLink, Stack } from '@msrp/ui';
 import { Loaded, type Loadable } from '@msrp/ui/app';
 import {
   ComplaintView,
@@ -23,6 +23,9 @@ import { mapPath } from './map-location.ts';
 import { returnPathFrom, withReturnPath } from './return-path.ts';
 import { SitePage } from './site-header.tsx';
 
+/** The shape of every page about complaints. */
+const SHAPE = { reading: true, wideButtons: true } as const;
+
 const useSignInPath = () => withReturnPath('/sign-in', returnPathFrom(useLocation()));
 
 /** Any page of the resident, for somebody who is not signed in. */
@@ -30,8 +33,14 @@ export function SignInFirstScreen() {
   const { t } = useTranslation();
   const signIn = useSignInPath();
   return (
-    <SitePage title={t('complaint.mine')}>
-      <SignInToSee signIn={<Link to={signIn}>{t('auth.signIn')}</Link>} />
+    <SitePage {...SHAPE} title={t('complaint.mine')}>
+      <SignInToSee
+        signIn={
+          <LoneLink>
+            <Link to={signIn}>{t('auth.signIn')}</Link>
+          </LoneLink>
+        }
+      />
     </SitePage>
   );
 }
@@ -39,8 +48,9 @@ export function SignInFirstScreen() {
 export function MyComplaintsScreen({ value }: { value: Loadable<Paged<OwnComplaintItem>> }) {
   const { t } = useTranslation();
   return (
-    <SitePage title={t('complaint.mine')}>
+    <SitePage {...SHAPE} title={t('complaint.mine')}>
       <OwnComplaints
+        cards
         showsObject
         value={value}
         empty={t('complaint.mineEmpty')}
@@ -70,11 +80,11 @@ function OneComplaint<T>({ value, title, children, missing, instead }: OneCompla
   const notFound = (
     <Stack>
       <p role="alert">{t('complaint.notFound')}</p>
-      {missing && <p>{missing}</p>}
+      {missing && <LoneLink>{missing}</LoneLink>}
     </Stack>
   );
   return (
-    <SitePage title={title}>
+    <SitePage {...SHAPE} title={title}>
       {isMissing(value) ? instead || notFound : <Loaded value={value}>{children}</Loaded>}
     </SitePage>
   );
@@ -90,7 +100,7 @@ function objectLinkOf(place: Pick<OwnComplaint, 'cityId' | 'districtId' | 'objec
 /** Everything that its author may see. */
 export interface MyComplaintScreenProps {
   readonly value: Loadable<OwnComplaint>;
-  /** Reopening, between the facts and the content. */
+  /** Reopening, before what was reported. */
   readonly reopening?: (complaint: OwnComplaint) => ReactNode;
 }
 export function MyComplaintScreen({ value, reopening }: MyComplaintScreenProps) {
@@ -103,12 +113,12 @@ export function MyComplaintScreen({ value, reopening }: MyComplaintScreenProps) 
     <OneComplaint value={value} title={title}>
       {(complaint) => (
         <>
+          <LoneLink>
+            <Link to="/my-complaints">{t('complaint.mine')}</Link>
+          </LoneLink>
           <ComplaintView complaint={complaint} objectLink={objectLinkOf(complaint)}>
             {reopening?.(complaint)}
           </ComplaintView>
-          <p>
-            <Link to="/my-complaints">{t('complaint.mine')}</Link>
-          </p>
         </>
       )}
     </OneComplaint>
@@ -143,13 +153,25 @@ export function ComplaintScreen(props: ComplaintScreenProps) {
               <Joining
                 subscription={known}
                 isActive={isActive}
-                onChange={onJoin}
+                onChange={async (subscribed) => {
+                  const pressed = document.activeElement;
+                  await onJoin(subscribed);
+                  const heading = document.querySelector<HTMLElement>('main h1');
+                  // It cannot be followed again, so the button goes, and the focus with it.
+                  const isLost =
+                    document.activeElement === pressed || document.activeElement === document.body;
+                  if (!subscribed && !isActive && isLost && heading) focusHeading(heading);
+                }}
                 ownLink={<Link to={`/my-complaints/${id}`}>{t('complaint.own')}</Link>}
               />
             )}
           </Loaded>
         ) : (
-          isActive && <Link to={signIn}>{t('complaint.joinGuest')}</Link>
+          isActive && (
+            <LoneLink>
+              <Link to={signIn}>{t('complaint.joinGuest')}</Link>
+            </LoneLink>
+          )
         )}
       </ComplaintView>
     );

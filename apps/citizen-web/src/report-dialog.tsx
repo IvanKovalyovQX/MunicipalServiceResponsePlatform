@@ -9,7 +9,7 @@ import type {
   UnattachedMedia,
 } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Actions, Alert, Button, Dialog, useFocusAfterWindow } from '@msrp/ui';
+import { Actions, Alert, Button, Dialog, useFocusAfterWindow, LoneLink } from '@msrp/ui';
 import { Loaded, toLoadable, type Loadable } from '@msrp/ui/app';
 import {
   ComplaintForm,
@@ -340,6 +340,9 @@ export function SubmittedDialog({ number, onClose }: { number: number; onClose: 
         <span>{t('report.sent')}</span>
         <strong>{t('report.sentNumber', { number })}</strong>
       </Alert>
+      <LoneLink>
+        <Link to="/my-complaints">{t('complaint.mine')}</Link>
+      </LoneLink>
       <Actions>
         <Button onClick={onClose}>{t('common.close')}</Button>
       </Actions>

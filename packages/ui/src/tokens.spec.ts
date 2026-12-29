@@ -39,9 +39,13 @@ const TEXT: readonly (readonly [string, string])[] = [
     (tone) => [`--${tone}-ink`, `--${tone}-bg`] as const,
   ),
 ];
-const SHAPES = ['--field', '--accent'].flatMap((shape) =>
-  [...GROUNDS, MAP].map((ground) => [shape, ground] as const),
-);
+const SHAPES: readonly (readonly [string, string])[] = [
+  ...['--field', '--accent'].flatMap((shape) =>
+    [...GROUNDS, MAP].map((ground) => [shape, ground] as const),
+  ),
+  // The edge of the result of a complaint: inside it the block, outside the page.
+  ...['--surface', '--ground'].map((ground) => ['--resolved-ink', ground] as const),
+];
 
 describe('AC-NFR-01 contrast of the colours', () => {
   it('computes contrast as WCAG does', () => {

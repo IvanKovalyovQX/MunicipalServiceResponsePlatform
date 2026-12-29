@@ -103,7 +103,7 @@ export interface OwnComplaintsProps {
   readonly value: Loadable<Paged<OwnComplaintItem>>;
   readonly link: LinkTo<OwnComplaintItem>;
   readonly empty: string;
-  /** Where the entries are about different objects. */
+  /** On a page of its own, where the entries are about different objects. */
   readonly showsObject?: boolean;
   /** Every entry has its own edge. */
   readonly cards?: boolean;
@@ -121,7 +121,7 @@ export function OwnComplaints(props: OwnComplaintsProps) {
         <PagedList page={page} empty={empty}>
           {(items) => (
             <ul
-              className={`${styles.list} ${cards ? styles.cards : ''}`}
+              className={`${styles.list} ${cards ? styles.cards : ''} ${showsObject ? styles.onPage : ''}`}
               aria-label={t('complaint.mine')}
             >
               {items.map((item) => (

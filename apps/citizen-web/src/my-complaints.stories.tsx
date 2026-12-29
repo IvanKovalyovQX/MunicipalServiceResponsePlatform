@@ -20,7 +20,7 @@ import { useState } from 'react';
 import { MemoryRouter } from 'react-router';
 import { expect, screen, userEvent, within } from 'storybook/test';
 import { MyComplaintScreen, MyComplaintsScreen, SignInFirstScreen } from './complaint-screens.tsx';
-import { texts, withSession } from './story-kit.tsx';
+import { COMPUTER, PHONE, texts, withSession } from './story-kit.tsx';
 
 let t: ReturnType<typeof texts>;
 const meta: Meta = {
@@ -64,6 +64,70 @@ export const List: Story = {
       await expect(entry).toHaveTextContent(t(`complaint.status.${status}`));
     }
     await expect(entries[2]).toHaveTextContent(t('complaint.allFailed'));
+  },
+};
+/** stage1-look-complaints AC-05: each is a card, and opens by its number only. */
+const cardsIn = (parameters: typeof PHONE | typeof COMPUTER): Story => ({
+  parameters: {
+    ...parameters,
+    header: true,
+    forced: true,
+    windows: [
+      [320, 568],
+      [640, 400],
+    ],
+  },
+  render: () => (
+    <MyComplaintsScreen
+      value={ready(
+        page([ownItem, rejectedItem, failedItem, closedItem], {
+          ...{ hasMore: true, onMore: () => undefined },
+        }),
+      )}
+    />
+  ),
+  play: async () => {
+    const isPhone = parameters === PHONE;
+    const boxes: DOMRect[] = [];
+    for (const card of main().getAllByRole('listitem')) {
+      await expect(getComputedStyle(card).borderTopWidth).toBe('1px');
+      await expect(within(card).getAllByRole('link')).toHaveLength(1);
+      // AC-NFR-03: the link itself, not only the line around it.
+      const link = within(card).getByRole('link').getBoundingClientRect();
+      await expect(link.height).toBeGreaterThanOrEqual(44);
+      boxes.push(card.getBoundingClientRect());
+    }
+    for (const [index, { top, width }] of boxes.entries()) {
+      await expect(width).toBe(isPhone ? 328 : 640);
+      const last = boxes[index - 1];
+      if (last) await expect(top - last.bottom).toBeGreaterThanOrEqual(8);
+    }
+    const more = main().getByRole('button', { name: t('complaint.more') });
+    if (isPhone) await expect(more.getBoundingClientRect().width).toBe(328);
+  },
+});
+export const CardsOnPhone = cardsIn(PHONE);
+export const CardsOnComputer = cardsIn(COMPUTER);
+/** AC-05: the button goes with the last page, and the first new entry has the focus. */
+export const LastPage: Story = {
+  parameters: PHONE,
+  render: function Pages() {
+    const [count, setCount] = useState(15);
+    const more = { hasMore: count < 30, onMore: () => setCount(30) };
+    return <MyComplaintsScreen value={ready(page(many.slice(0, count), more))} />;
+  },
+  play: async () => {
+    main()
+      .getByRole('button', { name: t('complaint.more') })
+      .focus();
+    await userEvent.keyboard('{Enter}');
+    const entries = main().getAllByRole('listitem');
+    await expect(entries).toHaveLength(30);
+    const link = within(entries[15]!).getByRole('link');
+    await expect(link).toHaveFocus();
+    const { top, bottom } = link.getBoundingClientRect();
+    await expect(top).toBeGreaterThanOrEqual(0);
+    await expect(bottom).toBeLessThanOrEqual(innerHeight);
   },
 };
 const many = Array.from({ length: 60 }, (_, index) => ({ ...ownItem, id: `n${index}` }));

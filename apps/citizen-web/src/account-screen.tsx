@@ -1,6 +1,6 @@
 import type { Me } from '@msrp/contracts';
 import { useTranslation } from '@msrp/i18n';
-import { Actions, Alert, Button, Details, Dialog } from '@msrp/ui';
+import { Actions, Alert, Apart, Block, Button, Details, Dialog, LoneLink } from '@msrp/ui';
 import { problemText } from '@msrp/ui/app';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -38,27 +38,28 @@ export function AccountScreen({ me, onSignOut, onDelete }: AccountScreenProps) {
   const deletion = useAction();
   const [asking, setAsking] = useState(false);
   return (
-    <SitePage title={t('auth.account')}>
+    <SitePage wideButtons title={t('auth.account')}>
       {signOut.failure !== undefined && (
         <Alert kind="error">{problemText(t, signOut.failure)}</Alert>
       )}
-      <Details
-        items={[
-          { term: t('field.email'), value: me.email },
-          {
-            term: t('account.status'),
-            value: t('account.confirmed'),
-          },
-        ]}
-      />
-      <Actions>
-        <Button
-          variant="secondary"
-          pending={signOut.pending}
-          onClick={() => void signOut.run(onSignOut)}
-        >
-          {t('auth.signOut')}
-        </Button>
+      <Block>
+        <Details
+          items={[
+            { term: t('field.email'), value: me.email },
+            { term: t('account.status'), value: t('account.confirmed') },
+          ]}
+        />
+        <Actions>
+          <Button
+            variant="secondary"
+            pending={signOut.pending}
+            onClick={() => void signOut.run(onSignOut)}
+          >
+            {t('auth.signOut')}
+          </Button>
+        </Actions>
+      </Block>
+      <Apart>
         <Button
           variant="danger"
           onClick={() => {
@@ -68,7 +69,7 @@ export function AccountScreen({ me, onSignOut, onDelete }: AccountScreenProps) {
         >
           {t('account.delete')}
         </Button>
-      </Actions>
+      </Apart>
       {asking && (
         <Dialog title={t('account.deleteTitle')} onClose={() => setAsking(false)}>
           <p>{t('account.deleteText')}</p>
@@ -97,10 +98,12 @@ export function AccountDeletedScreen() {
   const { t } = useTranslation();
   return (
     <SitePage title={t('account.deletedTitle')} focusTitle>
-      <p>{t('account.deleted')}</p>
-      <p>
-        <Link to="/">{t('account.toMap')}</Link>
-      </p>
+      <Block>
+        <p>{t('account.deleted')}</p>
+        <LoneLink>
+          <Link to="/">{t('account.toMap')}</Link>
+        </LoneLink>
+      </Block>
     </SitePage>
   );
 }

@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import { Alert } from '../alert.tsx';
 import { problemText } from '../app/problem-text.ts';
 import { Button } from '../button.tsx';
-import { Details } from '../layout.tsx';
+import { Block, Details } from '../layout.tsx';
 import { StatusBadge } from './complaint-parts.tsx';
 import { formatDay } from './dates.ts';
 import styles from './complaints.module.css';
@@ -36,20 +36,35 @@ export function FollowedView({ complaint, onLeave }: FollowedViewProps) {
     }
   };
   return (
-    <div className={styles.block}>
-      <StatusBadge status={status} />
-      <span className={styles.note}>
-        {t('complaint.submittedOn', { date: day(createdAt) })}
-        {` · ${t('visibility.rejectedOn', { date: day(rejectedAt) })}`}
+    <div className={styles.view}>
+      <span>
+        <StatusBadge status={status} />
       </span>
-      <Details items={[{ term: t('report.category'), value: category.name[locale] }]} />
-      <p>{t('complaint.rejectionReason', { reason: reason.name[locale] })}</p>
+      <Block>
+        <p>{t('complaint.rejectionReason', { reason: reason.name[locale] })}</p>
+      </Block>
+      <Block>
+        <Details items={[{ term: t('report.category'), value: category.name[locale] }]} />
+      </Block>
+      <Block>
+        <div className={styles.dates}>
+          <p>{t('complaint.submittedOn', { date: day(createdAt) })}</p>
+          <p>{t('visibility.rejectedOn', { date: day(rejectedAt) })}</p>
+        </div>
+      </Block>
       <p id={id} className={styles.note}>
         {t('visibility.leaving')}
       </p>
-      <Button variant="secondary" pending={isPending} describedBy={id} onClick={() => void leave()}>
-        {t('complaint.leave')}
-      </Button>
+      <div>
+        <Button
+          variant="secondary"
+          pending={isPending}
+          describedBy={id}
+          onClick={() => void leave()}
+        >
+          {t('complaint.leave')}
+        </Button>
+      </div>
       {failure !== undefined && <Alert kind="error">{problemText(t, failure)}</Alert>}
     </div>
   );

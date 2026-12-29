@@ -6,6 +6,7 @@ import { problemText } from '../app/problem-text.ts';
 import { Loaded, type Loadable } from '../app/loadable.tsx';
 import { Button } from '../button.tsx';
 import { ApiError } from '../http.ts';
+import { LoneLink } from '../layout.tsx';
 import { Dates, Description, StatusBadge } from './complaint-parts.tsx';
 import { ContentNotes } from './public-notes.tsx';
 import { PagedList } from './paged-list.tsx';
@@ -30,7 +31,7 @@ export function Joining({ subscription, isActive, onChange, ownLink, describedBy
   const [isPending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>();
   const { own, subscribed } = subscription;
-  if (own) return <p>{ownLink ?? t('complaint.own')}</p>;
+  if (own) return ownLink ? <LoneLink>{ownLink}</LoneLink> : <p>{t('complaint.own')}</p>;
   const change = async () => {
     setPending(true);
     setFailure(undefined);

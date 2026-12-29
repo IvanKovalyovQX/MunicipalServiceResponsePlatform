@@ -14,7 +14,7 @@ import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { MyComplaintScreen } from './complaint-screens.tsx';
 import { reopenDrafts } from './reopen-draft.ts';
 import { Reopening, type ReopenPort } from './reopening.tsx';
-import { resident, texts, withSession } from './story-kit.tsx';
+import { expectInOrder, PHONE, resident, texts, withSession } from './story-kit.tsx';
 
 let t: ReturnType<typeof texts>;
 /** What the server has. */
@@ -95,11 +95,27 @@ const write = async () => {
   await userEvent.type(reason(), TYPED);
 };
 const alert = () => main().findByRole('alert');
+const TURNS = {
+  ...PHONE,
+  turns: [
+    [640, 360],
+    [1280, 800],
+    [360, 640],
+  ],
+} as const;
+/** stage1-look-complaints AC-02: the message is before what was reported, focused and in sight. */
+async function expectSeen(message: HTMLElement) {
+  await expect(message).toHaveFocus();
+  const { top, bottom } = message.getBoundingClientRect();
+  await expect(top).toBeGreaterThanOrEqual(0);
+  await expect(bottom).toBeLessThanOrEqual(innerHeight);
+  await expectInOrder(message, main().getByRole('heading', { name: t('report.description') }));
+}
 const BODY = { version: resolvedPage.version, reason: TYPED };
 
 const expectDone = async () => {
   const result = await main().findByText(t('reopening.done'));
-  await expect(result).toHaveFocus();
+  await expectSeen(result);
   await expect(main().getByText(t('complaint.status.OPEN'))).toBeVisible();
   await expect(main().queryByRole('button', { name: t('reopening.open') })).toBeNull();
   await expect(main().queryByRole('textbox')).toBeNull();
@@ -109,6 +125,7 @@ const expectDone = async () => {
 
 /** stage1-moderation AC-49 LIF-09 DF-9 AC-NFR-03 */
 export const Available: Story = {
+  parameters: TURNS,
   play: async ({ globals }) => {
     // The end of the time in the city, not where the browser is.
     const date =
@@ -125,21 +142,27 @@ export const Available: Story = {
     await expectDone();
   },
 };
-/** stage1-look-object AC-08 N-5: with the Tab key the field is in sight whole, also in a low window. */
-export const FieldInLowWindow: Story = {
-  parameters: {
-    focusAt: [
-      [1280, 480],
-      [360, 480],
-    ],
-  },
+/** stage1-look-object AC-08 N-5: a field that the lower edge cuts off is brought into sight whole. */
+const fieldInLowWindow = (width: number): Story => ({
+  parameters: { windowSize: { width, height: 480 }, focusAt: [[width, 480]] },
   play: async () => {
     await open();
-    await expect(reason()).toHaveFocus();
+    const box = () => reason().getBoundingClientRect();
+    reason().blur();
+    // Its first line is in sight, where the browser itself sees no need to move the page.
+    scrollBy(0, box().top - (innerHeight - 60));
+    await expect(box().bottom).toBeGreaterThan(innerHeight);
+    await userEvent.keyboard('{Shift}');
+    reason().focus({ preventScroll: true });
+    await expect(box().top).toBeGreaterThanOrEqual(0);
+    await expect(box().bottom).toBeLessThanOrEqual(innerHeight);
   },
-};
+});
+export const FieldInLowWindow = fieldInLowWindow(1280);
+export const FieldInLowWindowOnPhone = fieldInLowWindow(360);
 /** AC-49 */
 export const Mistakes: Story = {
+  parameters: TURNS,
   play: async () => {
     await open();
     await userEvent.type(reason(), '  ');
@@ -198,11 +221,13 @@ export const WithoutAnswer: Story = {
 };
 /** AC-50: another service is down, and the complaint itself says that nothing was saved. */
 export const Unavailable: Story = {
+  parameters: PHONE,
   play: async () => {
     reopen.mockImplementationOnce(refuse(502, 'UPSTREAM_UNAVAILABLE'));
     await write();
     await send();
     await expect(await alert()).toHaveTextContent(t('reopening.unavailable'));
+    await expectSeen(await alert());
     await expect(reason()).toHaveValue(TYPED);
     await send();
     await expectDone();
@@ -223,6 +248,7 @@ export const UnavailableAndSaved: Story = {
 };
 /** AC-50: the page was opened before the time ended. */
 export const Expired: Story = {
+  parameters: PHONE,
   play: async () => {
     reopen.mockImplementation(() => {
       saved = { ...resolvedPage, canReopen: false };
@@ -231,9 +257,36 @@ export const Expired: Story = {
     await write();
     await send();
     await expect(await alert()).toHaveTextContent(t('reopening.expired'));
+    await expectSeen(await alert());
     await expect(reason()).toHaveValue(TYPED);
     await userEvent.click(button(t('common.cancel')));
     await expect(main().queryByRole('button', { name: t('reopening.open') })).toBeNull();
+    await expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  },
+};
+/** stage1-look-complaints AC-02: opened in another tab. The status changes under the form. */
+export const ReopenedElsewhere: Story = {
+  parameters: TURNS,
+  play: async () => {
+    reopen.mockImplementationOnce(() => {
+      saved = reopened('1 / 1');
+      return refuse(409, 'INVALID_TRANSITION')();
+    });
+    await write();
+    const form = main().getByRole('form');
+    await send();
+    await expect(await alert()).toHaveTextContent(t('queue.changed'));
+    await expect(main().getByText(t('complaint.status.OPEN'))).toBeVisible();
+    await expectSeen(await alert());
+    await expect(main().getByRole('form')).toBe(form);
+    await expect(reason()).toHaveValue(TYPED);
+  },
+};
+/** Its button is gone, and the focus goes to the heading. */
+export const CancelledAfterChange: Story = {
+  play: async (context) => {
+    await ReopenedElsewhere.play!(context);
+    await userEvent.click(button(t('common.cancel')));
     await expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   },
 };
@@ -278,6 +331,16 @@ export const Ended: Story = {
 };
 /** AC-NFR-05: in the form, and afterwards on the page. */
 export const LongReason: Story = {
+  parameters: {
+    ...{ header: true, forced: true },
+    windows: [
+      [320, 568],
+      [360, 640],
+      [320, 256],
+      [1280, 800],
+      [640, 400],
+    ],
+  },
   beforeEach: () => {
     const long = UNBROKEN.slice(0, 1000);
     saved = {
@@ -290,5 +353,11 @@ export const LongReason: Story = {
     await open();
     await userEvent.paste(UNBROKEN.slice(0, 1000));
     await expect(reason()).toHaveValue(UNBROKEN.slice(0, 1000));
+    // With a mistake, so that its message is checked as well.
+    await userEvent.paste('0');
+    await send();
+    await expect(reason()).toHaveAccessibleDescription(
+      `${t('reopening.hint')} ${t('reopening.reasonLong')}`,
+    );
   },
 };

@@ -219,7 +219,10 @@ export const Guest: Story = {
     await userEvent.click(tab('mine'));
     await expect(dialog().getByText(t('complaint.mineGuest'))).toBeVisible();
     const content = within(dialog().getByRole('tabpanel'));
-    await expect(content.getByRole('link', { name: t('auth.signIn') })).toBeVisible();
+    const signIn = content.getByRole('link', { name: t('auth.signIn') });
+    await expect(signIn).toBeVisible();
+    // stage1-look-complaints AC-NFR-01: the colour of every link.
+    await expect(getComputedStyle(signIn).color).toBe('rgb(11, 92, 102)');
   },
 };
 

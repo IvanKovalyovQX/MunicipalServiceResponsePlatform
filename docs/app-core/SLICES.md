@@ -54,7 +54,7 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 10a | New look, base: colours, type, buttons, fields, statuses, icons, page frame, sign-in pages of all three applications | NFR-01, NFR-02, NFR-03 | done |
 | 10b-1 | New look, residents: a header of two lines on a phone, the map with its panel and search | MAP, NFR-01, NFR-02, NFR-03 | done |
 | 10b-2 | New look, residents: object window and complaint form | MAP-04, MAP-07, CMP, HIS, NFR-02, NFR-03 | done |
-| 10b-3 | New look, residents: complaint pages, reopening and the account page | HIS, LIF-09, PRV-07, NFR-02, NFR-03 | todo |
+| 10b-3 | New look, residents: complaint pages, reopening and the account page | HIS, LIF-09, PRV-07, NFR-02, NFR-03 | done |
 | 10c | New look, staff portal: side menu, table with the complaint beside it, actions, moderation | PRT, LIF, NFR-02, NFR-03 | todo |
 | 10d | New look, admin panel: tabs, tables, forms | ADM, NFR-02, NFR-03 | todo |
 | 9f | Snapshots of about 40 pages; every release rule is met or has a recorded exception | NFR-02 (appearance), `TESTING.md` 9 | todo |
