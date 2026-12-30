@@ -20,6 +20,7 @@ const LABELS = {
   '/moderation': 'queue.label.moderation',
   '/requests': 'portal.requests.title',
   '/staff': 'portal.staff.title',
+  '/statistics': 'statistics.title',
   '/help': 'help.title',
 } as const;
 
@@ -66,6 +67,7 @@ export const Controller = headerOf(controller, [
   '/',
   '/complaints',
   '/complaints/unrouted',
+  '/statistics',
   '/help',
 ]);
 export const PortalAdmin = headerOf(portalAdmin, [
@@ -75,6 +77,7 @@ export const PortalAdmin = headerOf(portalAdmin, [
   '/moderation',
   '/requests',
   '/staff',
+  '/statistics',
   '/help',
 ]);
 export const PlatformAdmin = headerOf(platformAdmin, [
@@ -83,5 +86,6 @@ export const PlatformAdmin = headerOf(platformAdmin, [
   '/complaints/unrouted',
   '/requests',
   '/staff',
+  '/statistics',
   '/help',
 ]);

@@ -57,7 +57,7 @@ const TOKENS = [
   ...['IDENTITY_GATEWAY', 'IDENTITY_NOTIFICATION', 'IDENTITY_COMPLAINT', 'CATALOG_GATEWAY'],
   ...['CATALOG_IDENTITY', 'CATALOG_MEDIA', 'CATALOG_COMPLAINT', 'MEDIA_GATEWAY'],
   ...['MEDIA_COMPLAINT', 'COMPLAINT_GATEWAY', 'COMPLAINT_NOTIFICATION', 'COMPLAINT_CATALOG'],
-  'COMPLAINT_ANALYTICS',
+  ...['COMPLAINT_ANALYTICS', 'ANALYTICS_GATEWAY'],
 ];
 
 /** Every setting of one system. Nothing is taken from the environment or from `.env`. */
@@ -72,7 +72,7 @@ export function systemEnv(places: Places): Env {
     ),
     ...Object.fromEntries(SERVICES.map((name) => [portSetting(name), String(service[name])])),
     ...Object.fromEntries(
-      (['geo', 'identity', 'catalog', 'media', 'complaint'] as const).map((name) => [
+      (['geo', 'identity', 'catalog', 'media', 'complaint', 'analytics'] as const).map((name) => [
         `${name.toUpperCase()}_SERVICE_URL`,
         local(service[name]),
       ]),

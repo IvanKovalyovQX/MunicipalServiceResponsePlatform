@@ -126,3 +126,29 @@ export const CLOSINGS = rowsOf('### 3.2. Closings', '### 3.3.')
   .sort((one, other) =>
     `${one.complaint_id}${one.resolution_no}` < `${other.complaint_id}${other.resolution_no}` ? -1 : 1,
   );
+
+/** The figures of a city for a period, in the order of the answer. */
+export type FigureRow = readonly [
+  submitted: number,
+  closed: number,
+  rejected: number,
+  onTime: number,
+  reopened: number,
+  resolutionSeconds: number,
+];
+
+/** `3: C11 C12` is 3, `1/4: C08` is 1, and `-` is 0: a part of nothing. */
+const first = (cell = '') => Number(cell === '-' ? 0 : /^\d+/.exec(cell)?.[0]);
+const toFigures = (cells: string[]): FigureRow => {
+  const [submitted, closed, rejected, seconds, onTime, reopened] = cells;
+  const row = [submitted, closed, rejected, onTime, reopened, seconds].map(first);
+  if (row.length !== 6 || row.some(Number.isNaN)) throw new Error(`Not figures: ${cells.join()}`);
+  return row as unknown as FigureRow;
+};
+
+/** The rows of section 5 for the whole of city A, by the title of their table. */
+export const CITY_FIGURES: ReadonlyMap<string, FigureRow> = new Map(
+  [...text.matchAll(/^\*\*(.+?)\*\*[^\n]*\n\n\| Scope [^\n]*\n[^\n]*\n\| City \|([^\n]+)\|$/gm)].map(
+    ([, title = '', cells = '']) => [title, toFigures(cells.split('|').map((it) => it.trim()))],
+  ),
+);

@@ -3,6 +3,11 @@ import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
+import {
+  ANALYTICS_OPTIONS,
+  AnalyticsController,
+  type AnalyticsOptions,
+} from './analytics.controller.ts';
 import { CatalogAdminController } from './catalog-admin.controller.ts';
 import { CATALOG_OPTIONS, CatalogController, type CatalogOptions } from './catalog.controller.ts';
 import {
@@ -31,6 +36,7 @@ export async function createGatewayApp(
   catalog?: CatalogOptions,
   media?: MediaOptions,
   complaints?: ComplaintOptions,
+  analytics?: AnalyticsOptions,
 ): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(
     {
@@ -43,6 +49,7 @@ export async function createGatewayApp(
         ...(identity && catalog ? [CatalogAdminController] : []),
         ...(identity && media ? [MediaController] : []),
         ...(identity && complaints ? [ComplaintController] : []),
+        ...(identity && analytics ? [AnalyticsController] : []),
       ],
       providers: [
         { provide: GEO_UPSTREAM, useValue: geo },
@@ -50,6 +57,7 @@ export async function createGatewayApp(
         ...(catalog ? [{ provide: CATALOG_OPTIONS, useValue: catalog }] : []),
         ...(media ? [{ provide: MEDIA_OPTIONS, useValue: media }] : []),
         ...(complaints ? [{ provide: COMPLAINT_OPTIONS, useValue: complaints }] : []),
+        ...(analytics ? [{ provide: ANALYTICS_OPTIONS, useValue: analytics }] : []),
       ],
     },
     { logger: ['error', 'warn'], bodyParser: false },

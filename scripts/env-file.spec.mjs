@@ -159,3 +159,10 @@ test('stage2-facts AC-09 (settings only): an older installation gets everything 
   const tokens = callers.map((name) => values.get(`COMPLAINT_${name}_TOKEN`));
   assert.equal(new Set(tokens).size, 4);
 });
+
+test('stage2-city-statistics spec 5.3: an older installation gets what the gateway needs for statistics', () => {
+  const values = parseEnv(completeEnv(example, `${old}\nANALYTICS_SERVICE_PORT=3008`).text);
+  assert.equal(values.get('ANALYTICS_SERVICE_URL'), 'http://localhost:3008');
+  assert.ok(SECRETS.includes('ANALYTICS_GATEWAY_TOKEN'));
+  assert.notEqual(values.get('ANALYTICS_GATEWAY_TOKEN'), values.get('COMPLAINT_ANALYTICS_TOKEN'));
+});

@@ -5,11 +5,13 @@
   "exports": {
     "./migrate": "./src/infrastructure/migrate.ts",
     "./restore": "./src/application/restore.ts",
+    "./test-dataset": "./test/fixtures/reference-dataset.ts",
     "./test-history": "./test/integration/history-stand-in.ts"
   },
   "scripts": {
     "dev": "tsx watch --env-file=../../.env src/main.ts",
     "start": "tsx --env-file-if-exists=../../.env src/main.ts",
+    "start:test": "tsx --env-file-if-exists=../../.env src/main.test.ts",
     "db:migrate": "tsx --env-file=../../.env src/infrastructure/migrate-cli.ts",
     "facts:rebuild": "tsx --env-file-if-exists=../../.env src/rebuild-cli.ts",
     "typecheck": "tsc -p .",

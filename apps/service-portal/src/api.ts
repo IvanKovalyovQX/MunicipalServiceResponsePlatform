@@ -1,6 +1,7 @@
 import type {
   AccessDecisionRequest,
   AccessRequest,
+  AnalyticsSummary,
   Category,
   City,
   CityLimits,
@@ -196,6 +197,18 @@ export class PortalApi extends HttpClient {
   /** Repeating a decision that was saved is safe: it is answered as the first time. */
   moderate(id: string, body: ModerateComplaint): Promise<ModerationResult> {
     return this.json('POST', `/staff/complaints/${segment(id)}/moderation`, { body });
+  }
+
+  /** Without a period: the present month. The city is only for a platform admin. */
+  getStatistics(
+    { period, cityId }: { readonly period?: string; readonly cityId?: string },
+    signal?: AbortSignal,
+  ): Promise<AnalyticsSummary> {
+    const query = new URLSearchParams();
+    if (period) query.set('period', period);
+    if (cityId) query.set('cityId', cityId);
+    const path = '/staff/analytics/summary';
+    return this.json('GET', query.size > 0 ? `${path}?${query}` : path, { signal });
   }
 
   listMedia(signal?: AbortSignal): Promise<UnattachedMedia[]> {

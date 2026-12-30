@@ -125,3 +125,7 @@ export type ModerateComplaint = Schemas['ModerateComplaint'];
 export type ModerationResult = Schemas['ModerationResult'];
 export type ModerationItem = Schemas['ModerationItem'];
 export type ModerationPage = Schemas['ModerationPage'];
+export type AnalyticsFigures = Schemas['AnalyticsFigures'];
+export type AnalyticsOverdue = Schemas['AnalyticsOverdue'];
+export type AnalyticsHistory = Schemas['AnalyticsHistory'];
+export type AnalyticsSummary = Schemas['AnalyticsSummary'];

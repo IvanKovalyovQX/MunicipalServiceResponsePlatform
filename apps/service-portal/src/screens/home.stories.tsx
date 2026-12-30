@@ -84,14 +84,14 @@ export const ExecutorUnitsNotLoaded: Story = {
 export const Controller: Story = {
   args: { me: controller },
   play: async ({ canvasElement }) => {
-    await expect(menuOf(canvasElement)).toEqual(['/', ...LISTS, '/help']);
+    await expect(menuOf(canvasElement)).toEqual(['/', ...LISTS, '/statistics', '/help']);
   },
 };
 export const PortalAdmin: Story = {
   args: { me: portalAdmin },
   play: async ({ canvasElement }) => {
     await expect(menuOf(canvasElement)).toEqual([
-      ...['/', ...LISTS, '/moderation', '/requests', '/staff', '/help'],
+      ...['/', ...LISTS, '/moderation', '/requests', '/staff', '/statistics', '/help'],
     ]);
   },
 };
@@ -99,7 +99,14 @@ export const PortalAdmin: Story = {
 export const PlatformAdmin: Story = {
   args: { me: platformAdmin },
   play: async ({ canvasElement, globals }) => {
-    await expect(menuOf(canvasElement)).toEqual(['/', ...LISTS, '/requests', '/staff', '/help']);
+    await expect(menuOf(canvasElement)).toEqual([
+      '/',
+      ...LISTS,
+      '/requests',
+      '/staff',
+      '/statistics',
+      '/help',
+    ]);
     const city = texts(globals)('portal.field.city');
     await expect(within(canvasElement).queryByText(city)).not.toBeInTheDocument();
   },

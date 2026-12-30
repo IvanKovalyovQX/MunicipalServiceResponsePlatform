@@ -31,6 +31,7 @@ flowchart TB
     CMP -. HTTP .-> MED
     CMP -. HTTP .-> ID
     ANL -. HTTP .-> CMP
+    ANL -. HTTP .-> GEO
 
     ID --> MQ{{RabbitMQ}}
     GEO --> MQ
@@ -218,6 +219,8 @@ Facts hold no resident, member of staff, text, number, category or object (ANL-0
 
 **Earlier complaints.** At every start, once its queue is bound, the service reads the whole history from `GET /internal/events/complaints` of `complaint-service`, 500 events at a time, and repeats a failed page after at most 30 seconds. `completed_at` is set when every event was applied. `pnpm --filter analytics-service facts:rebuild` removes all facts and builds them again. It changes nothing when `complaint-service` does not answer.
 
+**Statistics of a city.** `GET /staff/analytics/summary` counts the figures of a period and of the one before from the facts, in one statement. The borders of a period are days of the city. Its time zone comes from the public city list of `geo-service`, read again after five minutes; the last known one is kept, and none is guessed. The answer says how complete the figures are: `upToDateAt` is the last moment, checked every 15 seconds, at which every message of the queue was applied, and `history` is `PREPARING` before the first reading of the history, `INCOMPLETE` after an event was refused, and `COMPLETE` otherwise.
+
 ## 6. Map
 
 ### City import
@@ -332,9 +335,9 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | POST | `/staff/complaints/{id}/close` | Close with `evidenceMediaIds` |
 | GET | `/staff/moderation` | Complaints waiting for moderation |
 | POST | `/staff/complaints/{id}/moderation` | Decide what the public sees |
-| GET | `/staff/analytics/summary` | Metrics |
-| POST | `/staff/analytics/exports` | Start an export |
-| GET | `/staff/analytics/exports/{id}` | Status and link |
+| GET | `/staff/analytics/summary` | Metrics of one city for a month, a quarter or a year (`period`), beside the period before; a platform admin names the city |
+| POST | `/staff/analytics/exports` | Start an export (not built yet) |
+| GET | `/staff/analytics/exports/{id}` | Status and link (not built yet) |
 
 ### Admin panel
 

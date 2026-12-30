@@ -27,6 +27,8 @@ export function Portal({ path }: { path: string }) {
 export type Globals = Record<string, unknown>;
 
 export const requested: string[] = [];
+/** The queries of the requests, in the same order. */
+export const queries: string[] = [];
 export const askedWho = () => requested.filter((path) => path.endsWith('/staff/me')).length;
 export type Visitor = StaffMe | 'nobody' | 'never' | 'failure';
 let visitor: Visitor;
@@ -36,10 +38,10 @@ export const becomes = (who: Visitor) => {
 };
 
 /** Answers of one story, by the end of the address. Without one the server answers as usual. */
-export const answers = new Map<string, () => Promise<Response>>();
+export const answers = new Map<string, (query: URLSearchParams) => Promise<Response>>();
 
 /** What the server answers. A problem has no more than its code. */
-function answer(path: string): Promise<Response> {
+function answer(path: string, query: URLSearchParams): Promise<Response> {
   const refusal = (status: number, code: string) =>
     Promise.resolve(Response.json({ code, status }, { status }));
   if (path.endsWith('/staff/me')) {
@@ -49,7 +51,7 @@ function answer(path: string): Promise<Response> {
     return Promise.resolve(Response.json(visitor));
   }
   const own = [...answers].find(([end]) => path.endsWith(end))?.[1];
-  if (own) return own();
+  if (own) return own(query);
   const list = [
     ['/staff/access-requests', [petro]],
     ['/staff/accounts', staff],
@@ -62,13 +64,15 @@ function answer(path: string): Promise<Response> {
 export const visitedBy = (who: Visitor) => () => {
   visitor = who;
   requested.length = 0;
+  queries.length = 0;
   answers.clear();
   queryClient.clear();
   sessionStorage.clear();
   const fetching = spyOn(globalThis, 'fetch').mockImplementation((input) => {
-    const { pathname } = new URL(input instanceof Request ? input.url : input, location.href);
-    requested.push(pathname);
-    return answer(pathname);
+    const url = new URL(input instanceof Request ? input.url : input, location.href);
+    requested.push(url.pathname);
+    queries.push(url.search);
+    return answer(url.pathname, url.searchParams);
   });
   return () => {
     fetching.mockRestore();

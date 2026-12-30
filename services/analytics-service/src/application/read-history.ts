@@ -13,6 +13,8 @@ export interface History {
   readonly source: HistorySource;
   readonly store: FactStore;
   readonly clock: Clock;
+  /** Called for each event that cannot be applied. */
+  readonly onRefused?: () => void;
 }
 
 export function toComplaintEvent(value: unknown): ComplaintEvent {
@@ -25,7 +27,7 @@ export function toComplaintEvent(value: unknown): ComplaintEvent {
 }
 
 /** The events that can be applied. The others are logged by their ID. */
-function readable({ events }: HistoryPage): ComplaintEvent[] {
+function readable({ events }: HistoryPage, onRefused?: () => void): ComplaintEvent[] {
   return events.flatMap((value) => {
     try {
       return [toComplaintEvent(value)];
@@ -34,6 +36,7 @@ function readable({ events }: HistoryPage): ComplaintEvent[] {
       const id = (value as { eventId?: unknown } | null)?.eventId;
       const eventId = isUuid(id) ? id : 'unknown';
       logError(`event of the history refused: ${error.reason}`, undefined, { eventId });
+      onRefused?.();
       return [];
     }
   });
@@ -41,7 +44,7 @@ function readable({ events }: HistoryPage): ComplaintEvent[] {
 
 /** From the first page to the last. Returns whether every event was applied. */
 async function readAll(
-  { store, clock }: History,
+  { store, clock, onRefused }: History,
   page: (after: string | null) => Promise<HistoryPage>,
   check: () => void,
 ): Promise<boolean> {
@@ -50,7 +53,7 @@ async function readAll(
   do {
     const read = await page(after);
     check();
-    const events = readable(read);
+    const events = readable(read, onRefused);
     if (events.length < read.events.length) isComplete = false;
     await store.apply(events);
     after = read.next;

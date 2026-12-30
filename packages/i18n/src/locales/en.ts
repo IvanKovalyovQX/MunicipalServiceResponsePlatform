@@ -7,6 +7,7 @@ import { enPortal } from './en-portal.ts';
 import { enList } from './en-list.ts';
 import { enTable } from './en-table.ts';
 import { enQueue } from './en-queue.ts';
+import { enStatistics } from './en-statistics.ts';
 import type { uk } from './uk.ts';
 
 export const en: typeof uk = {
@@ -150,4 +151,5 @@ export const en: typeof uk = {
   moderation: enModeration,
   reopening: enReopening,
   visibility: enVisibility,
+  statistics: enStatistics,
 };

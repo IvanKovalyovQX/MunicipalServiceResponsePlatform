@@ -1,8 +1,9 @@
 import type { Unit } from '@msrp/contracts';
 import { toLoadable, type Loadable } from '@msrp/ui/app';
 import { ApiError } from '@msrp/ui/http';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { queryOptions, useQueries, useQuery } from '@tanstack/react-query';
 import { api, queryClient } from './session.ts';
+import type { Choice } from './statistics/periods.ts';
 import type { UnitsByCity } from './unit-options.ts';
 
 export const useCities = () =>
@@ -57,3 +58,19 @@ export async function withFreshUnits<T>(action: Promise<T>, ...more: string[][])
     throw error;
   }
 }
+
+/**
+ * Statistics of one city and period, for one person. Read on opening and when the person comes back
+ * to the window, never by a timer (stage2-city-statistics D-4).
+ */
+export const statisticsQuery = (staffId: string, { cityId, period }: Choice) =>
+  queryOptions({
+    queryKey: ['staff', 'statistics', staffId, cityId ?? null, period ?? null],
+    queryFn: ({ signal }) => api.getStatistics({ cityId, period }, signal),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: false,
+    refetchInterval: false,
+    // Another choice is always read again, and does not begin with old figures.
+    gcTime: 0,
+  });

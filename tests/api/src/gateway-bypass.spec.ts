@@ -8,6 +8,7 @@ import { resolved } from './fixtures/moderation.ts';
 import { remember } from './fixtures/secrets.ts';
 import { member, note, placeOf, UNKNOWN, unitNamed } from './fixtures/staff-work.ts';
 import { CITY_A, rootVisitor, signedInResident } from './fixtures/people.ts';
+import type { Visitor } from './fixtures/visitor.ts';
 import { MATRIX } from './permissions/matrix.ts';
 
 /** Moved from identity-service to catalog-service. Exact paths, so no other check is lost. */
@@ -48,6 +49,7 @@ const ADMIN_PATHS = [
   '/admin/departments/{id}',
 ];
 
+const ANALYTICS_PATH = '/staff/analytics/summary';
 const MEDIA_LISTS = ['/media', '/staff/media'];
 const MEDIA_PATHS = MATRIX.filter(
   ({ path }) => MEDIA_LISTS.includes(path) || /^(\/staff)?\/media\//.test(path),
@@ -107,6 +109,7 @@ test('AC-NFR-08 ROLE-02: identity-service answers nobody but the gateway', async
       !CATALOG_PATHS.includes(operation.path) &&
       !ADMIN_PATHS.includes(operation.path) &&
       !COMPLAINT_PATHS.includes(operation.path) &&
+      operation.path !== ANALYTICS_PATH &&
       !MEDIA_PATHS.includes(operation),
   );
   expect(operations.length).toBeGreaterThan(25);
@@ -233,26 +236,50 @@ test('stage1-media AC-48: the file limits are open to media-service only, and no
   }
 });
 
+/** What the gateway gets from identity-service about the session of a person. */
+async function assertionOf(person: Visitor, accountType: 'RESIDENT' | 'STAFF', audience: string) {
+  const token = await person.cookie(`__Host-msrp_${accountType.toLowerCase()}`);
+  const response = await fetch(`http://localhost:${PORTS.identity}/internal/sessions/introspect`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      [TOKEN]: process.env.IDENTITY_GATEWAY_TOKEN ?? '',
+    },
+    body: JSON.stringify({ token, accountType, audience }),
+  });
+  return ((await response.json()) as { assertion: string }).assertion;
+}
+
+test('stage2-city-statistics AC-03 (direct calls only) ROLE-02: analytics-service answers nobody but the gateway', async () => {
+  const env = stackEnv();
+  const [controller, { visitor: resident }] = await Promise.all([
+    member(await rootVisitor(), 'CONTROLLER'),
+    signedInResident(),
+  ]);
+  const signed = async (person: Visitor, type: 'RESIDENT' | 'STAFF', audience: string) => ({
+    'x-msrp-assertion': await assertionOf(person, type, audience),
+  });
+  const right = await signed(controller.visitor, 'STAFF', 'analytics-service');
+  const as = (token: string) => ({ [TOKEN]: token });
+  const own = as(env.ANALYTICS_GATEWAY_TOKEN);
+  const ask = (headers: object) =>
+    send(PORTS.analytics, 'GET', `/api/v1${ANALYTICS_PATH}`, headers);
+  expect(await ask({ ...own, ...right })).toBe(200);
+  for (const headers of [
+    ...[{}, INVENTED, right, own, { ...INVENTED, ...own }],
+    { ...right, ...as(env.COMPLAINT_ANALYTICS_TOKEN) },
+    { ...right, ...as(env.COMPLAINT_GATEWAY_TOKEN) },
+    { ...own, ...(await signed(controller.visitor, 'STAFF', 'complaint-service')) },
+    { ...own, ...(await signed(resident, 'RESIDENT', 'analytics-service')) },
+  ]) {
+    expect(await ask(headers)).toBe(401);
+  }
+});
+
 test('stage1-complaints AC-55 ROLE-02: complaint-service answers nobody but the gateway', async () => {
   const { COMPLAINT_GATEWAY_TOKEN, MEDIA_COMPLAINT_TOKEN, CATALOG_COMPLAINT_TOKEN } = stackEnv();
   const { visitor } = await signedInResident();
-  const introspected = async (audience: string) => {
-    const response = await fetch(
-      `http://localhost:${PORTS.identity}/internal/sessions/introspect`,
-      {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          [TOKEN]: process.env.IDENTITY_GATEWAY_TOKEN ?? '',
-        },
-        body: JSON.stringify({
-          token: await visitor.cookie('__Host-msrp_resident'),
-          ...{ accountType: 'RESIDENT', audience },
-        }),
-      },
-    );
-    return ((await response.json()) as { assertion: string }).assertion;
-  };
+  const introspected = (audience: string) => assertionOf(visitor, 'RESIDENT', audience);
   const own = { 'content-type': 'application/json', [TOKEN]: COMPLAINT_GATEWAY_TOKEN };
   const right = { 'x-msrp-assertion': await introspected('complaint-service') };
   const wrong = { 'x-msrp-assertion': await introspected('media-service') };

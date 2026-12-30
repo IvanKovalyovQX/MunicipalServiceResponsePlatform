@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { HistoryStandIn, TOKEN } from 'analytics-service/test-history';
+import { HistoryStandIn, readerSettings, TOKEN } from 'analytics-service/test-history';
 import { until } from './containers.ts';
 import type { DataD } from './data-d.ts';
 import { assertOwnTargets } from './targets.ts';
@@ -98,6 +98,7 @@ export class StatisticsService {
       ANALYTICS_DATABASE_URL: this.data.urls.analytics,
       COMPLAINT_SERVICE_URL: this.history.url,
       COMPLAINT_ANALYTICS_TOKEN: TOKEN,
+      ...readerSettings(this.history.url),
       ...more,
     };
     assertOwnTargets(env, this.world.ports);

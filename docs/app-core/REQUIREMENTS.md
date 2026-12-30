@@ -183,7 +183,7 @@ The form shows examples under each category name to help residents choose correc
 ## 8. Analytics
 
 - **ANL-01.** Statistics are available by city, district and department.
-- **ANL-02.** Periods: month, quarter and year, with a comparison to the previous period of the same length.
+- **ANL-02.** Periods: calendar month, quarter and year, with a comparison to the previous calendar period of the same kind. An unfinished period is compared with the same number of days at the start of the previous one.
 - **ANL-03.** Period boundaries use the city's time zone.
 - **ANL-04.** The overdue threshold is set in the admin panel for each district and department. The initial value is 20% (A10).
 - **ANL-05.** If the overdue share is above the threshold, the dashboard shows an alert and an email is sent. Another email can be sent only after the figure has returned to normal.

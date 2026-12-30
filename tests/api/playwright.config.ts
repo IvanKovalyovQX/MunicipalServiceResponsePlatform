@@ -32,6 +32,7 @@ export default defineConfig({
       testIgnore: [
         ...CHANGE_CATALOG,
         'analytics-outage.spec.ts',
+        'analytics-statistics.spec.ts',
         'log-scan.spec.ts',
         'root.setup.ts',
       ],
@@ -43,10 +44,17 @@ export default defineConfig({
       // Each file makes its city once. Split over groups, a worker would make it twice.
       fullyParallel: false,
     },
+    // It moves the clock of analytics-service, and leaves its figures incomplete.
+    {
+      name: 'analytics-statistics',
+      dependencies: ['catalog-sync'],
+      testMatch: 'analytics-statistics.spec.ts',
+      fullyParallel: false,
+    },
     // It stops analytics-service, so nothing else may wait for facts meanwhile.
     {
       name: 'analytics-outage',
-      dependencies: ['catalog-sync'],
+      dependencies: ['analytics-statistics'],
       testMatch: 'analytics-outage.spec.ts',
       fullyParallel: false,
     },

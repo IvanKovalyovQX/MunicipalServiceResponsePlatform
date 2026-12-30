@@ -17,6 +17,7 @@ import {
   VerifyPage,
 } from './sign-in-pages.tsx';
 import { HomePage, NotFoundPage, RequestsPage, StaffPage } from './staff-pages.tsx';
+import { StatisticsPage } from './statistics-page.tsx';
 import { WorkProvider } from './work.tsx';
 
 function AppShell() {
@@ -39,6 +40,7 @@ export const portalRoutes: RouteObject[] = [
       { path: '/moderation', element: <ModerationPage /> },
       { path: '/requests', element: <RequestsPage /> },
       { path: '/staff', element: <StaffPage /> },
+      { path: '/statistics', element: <StatisticsPage /> },
       { path: '/help', element: <HelpPage /> },
       { path: '/help/:slug', element: <HelpArticlePage /> },
       { path: '/request-access', element: <RequestAccessPage /> },

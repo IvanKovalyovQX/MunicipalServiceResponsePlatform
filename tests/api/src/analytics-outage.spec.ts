@@ -1,8 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { ANALYTICS_COMPLAINTS_QUEUE } from '@msrp/contracts/events';
-import { management } from '@msrp/test-kit';
-import { VHOST } from '../stack/env.ts';
 import {
   analyticsRows,
   closingsOf,
@@ -13,65 +10,35 @@ import {
   stopAnalytics,
   untilFact,
 } from './fixtures/analytics.ts';
-import { complaintRows, contentOf, eventsOf, MARKER, send } from './fixtures/complaints.ts';
+import { complaintRows, eventsOf, MARKER } from './fixtures/complaints.ts';
 import { newestEmail } from './fixtures/mail.ts';
 import { accountId } from './fixtures/media.ts';
 import { reopened } from './fixtures/moderation.ts';
 import { CITY_A, signedInResident } from './fixtures/people.ts';
 import { remember, remembered } from './fixtures/secrets.ts';
-import {
-  done,
-  evidence,
-  member,
-  note,
-  placeOf,
-  send as act,
-  unitNamed,
-  type Member,
-} from './fixtures/staff-work.ts';
+import { done, member, note, unitNamed } from './fixtures/staff-work.ts';
+import { DEAD, publish, submitAndClose, waiting } from './fixtures/statistics.ts';
 import { expect, test } from './fixtures/test.ts';
-import type { Visitor } from './fixtures/visitor.ts';
 
 test.describe.configure({ mode: 'serial' });
-const { name: QUEUE, deadLetterName: DEAD } = ANALYTICS_COMPLAINTS_QUEUE;
 let again: ChildProcess | undefined;
 test.afterAll(async () => {
   if (again) await end(again);
 });
 
-/** The broker counts now and then, not at each message. */
-const waiting = async (queue = QUEUE) => {
-  const answer = await management('GET', `queues/${VHOST}/${queue}`);
-  return ((await answer.json()) as { messages?: number }).messages ?? 0;
-};
 /** Into this queue only: other tests count the events of the usual exchange. */
 async function fill(count: number): Promise<void> {
   const one = () => {
     const data = { complaintId: randomUUID(), cityId: CITY_A, districtId: randomUUID() };
-    const event = {
+    return publish({
       ...{ eventId: randomUUID(), correlationId: randomUUID(), type: 'complaint.created.v1' },
       occurredAt: new Date().toISOString(),
       data: { ...data, categoryId: randomUUID(), unitId: randomUUID() },
-    };
-    return management('POST', `exchanges/${VHOST}/amq.default/publish`, {
-      ...{ routing_key: QUEUE, payload: JSON.stringify(event), payload_encoding: 'string' },
-      properties: { delivery_mode: 2 },
     });
   };
   for (let sent = 0; sent < count; sent += 20) {
     await Promise.all(Array.from({ length: Math.min(20, count - sent) }, one));
   }
-}
-
-/** Submits and closes one complaint. Returns the statuses of the answers. */
-async function submitAndClose(author: Visitor, executor: Member, comment: string) {
-  const place = await placeOf(await unitNamed('Road'));
-  const sent = await send(author, await contentOf(author, place));
-  const { id } = (await sent.json()) as { id: string };
-  const taken = await act(executor, id, 'take', { version: 1 });
-  const evidenceMediaIds = [await evidence(executor)];
-  const closed = await act(executor, id, 'close', { version: 2, evidenceMediaIds, comment });
-  return { id, statuses: [sent.status(), taken.status(), closed.status()] };
 }
 
 test('stage2-facts AC-NFR-01 NFR-06: people notice nothing while the statistics are stopped', async ({
@@ -171,4 +138,18 @@ test('stage2-facts AC-NFR-02 ANL-07 invariant 8: the facts hold no text and no p
   const people = [MARKER, ...Object.values(texts), email, resident, executor.id, admin.id];
   expect(people.filter((value) => messages.includes(value)).length).toBe(0);
   expect(await waiting(DEAD)).toBe(0);
+});
+
+test('stage2-city-statistics AC-04 (stopped service only) NFR-06: stopped statistics answer 502', async ({
+  root,
+}) => {
+  test.setTimeout(180_000);
+  const ask = () => root.get(`/staff/analytics/summary?cityId=${CITY_A}`);
+  expect((await ask()).status()).toBe(200);
+  await stopAnalytics();
+  const refused = await ask();
+  expect(refused.status()).toBe(502);
+  expect(await refused.json()).toMatchObject({ code: 'UPSTREAM_UNAVAILABLE' });
+  again = await startAnalytics();
+  expect((await ask()).status()).toBe(200);
 });

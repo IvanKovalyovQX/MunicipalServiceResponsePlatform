@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.12.0
+  version: 0.13.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -1879,6 +1879,35 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /staff/analytics/summary:
+    get:
+      operationId: getAnalyticsSummary
+      summary: Statistics of one city for a period and the one before it. Served by analytics-service
+      security: [{ staffSession: [] }]
+      parameters:
+        - name: period
+          in: query
+          description: A month, a quarter or a year of the city. The present month when absent
+          schema:
+            type: string
+            pattern: ^20\d{2}(-(0[1-9]|1[0-2]|Q[1-4]))?$
+            examples: [2026-03, 2026-Q1, '2026']
+        - name: cityId
+          in: query
+          description: Required for a platform admin. Refused for the others, who read their own city
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Totals only
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnalyticsSummary' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     residentSession: { type: apiKey, in: cookie, name: __Host-msrp_resident }
@@ -3281,6 +3310,90 @@ components:
           type: boolean
         namesUnavailable: { description: Names of staff cannot be read right now, type: boolean }
         unitsUnavailable: { description: Names of units cannot be read right now, type: boolean }
+    AnalyticsFigures:
+      type: object
+      additionalProperties: false
+      required: [submitted, closed, rejected, onTime, reopened, resolutionSeconds]
+      properties:
+        submitted: { type: integer, minimum: 0 }
+        closed:
+          description: Resolutions. A complaint resolved again counts again
+          type: integer
+          minimum: 0
+        rejected: { type: integer, minimum: 0 }
+        onTime: { description: Of `closed`, type: integer, minimum: 0 }
+        reopened:
+          description: Of `closed`, reopened at any later time
+          type: integer
+          minimum: 0
+        resolutionSeconds: { description: Sum over `closed`, type: integer, minimum: 0 }
+    AnalyticsPeriod:
+      type: object
+      additionalProperties: false
+      required: [id, from, to, isUnfinished]
+      properties:
+        id: { type: string }
+        from: { type: string, format: date }
+        to: { description: The last day. Today when unfinished, type: string, format: date }
+        isUnfinished: { type: boolean }
+    AnalyticsPreviousPeriod:
+      type: object
+      additionalProperties: false
+      required: [id, from, to]
+      properties:
+        id: { type: string }
+        from: { type: string, format: date }
+        to: { description: The last day that is compared, type: string, format: date }
+    AnalyticsOverdue:
+      type: object
+      additionalProperties: false
+      required: [active, overdue]
+      properties:
+        active: { type: integer, minimum: 0 }
+        overdue: { description: Of `active`, type: integer, minimum: 0 }
+    AnalyticsHistory:
+      description: PREPARING has no figures. INCOMPLETE has figures without some events
+      type: string
+      enum: [PREPARING, INCOMPLETE, COMPLETE]
+    AnalyticsSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - cityId
+        - timezone
+        - today
+        - firstDay
+        - period
+        - previousPeriod
+        - current
+        - previous
+        - overdueNow
+        - upToDateAt
+        - isLate
+        - history
+      properties:
+        cityId: { type: string, format: uuid }
+        timezone: { type: string, examples: [Europe/Kyiv] }
+        today: { description: In the city, type: string, format: date }
+        firstDay:
+          description: Day of the first complaint of the city
+          type: [string, 'null']
+          format: date
+        period: { $ref: '#/components/schemas/AnalyticsPeriod' }
+        previousPeriod: { $ref: '#/components/schemas/AnalyticsPreviousPeriod' }
+        current:
+          oneOf: [{ $ref: '#/components/schemas/AnalyticsFigures' }, { type: 'null' }]
+        previous:
+          oneOf: [{ $ref: '#/components/schemas/AnalyticsFigures' }, { type: 'null' }]
+        overdueNow:
+          description: At this moment. It does not depend on the period
+          oneOf: [{ $ref: '#/components/schemas/AnalyticsOverdue' }, { type: 'null' }]
+        upToDateAt:
+          description: Every event until then is in the figures. Null while that is unknown
+          type: [string, 'null']
+          format: date-time
+        isLate: { type: boolean }
+        history: { $ref: '#/components/schemas/AnalyticsHistory' }
     StaffActionResult:
       type: object
       additionalProperties: false

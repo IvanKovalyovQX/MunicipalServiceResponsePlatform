@@ -18,6 +18,35 @@ export const Announcement = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
+export interface StatusPlaceProps {
+  readonly children?: ReactNode;
+  /** What to know about the content below, each in a block of its own. */
+  readonly notices: readonly string[];
+}
+
+/**
+ * The state of what the page shows. Always on the page, also while it is empty, because a region
+ * that appears together with its text may not be read out.
+ */
+export const StatusPlace = ({ children, notices }: StatusPlaceProps) => (
+  <div role="status" className={styles.stack}>
+    {children}
+    {notices.map((text) => (
+      <div key={text} className={`${styles.alert} ${styles.info}`}>
+        {text}
+      </div>
+    ))}
+  </div>
+);
+
+/** A sign that a screen reader would skip or misread, and the words that it says instead. */
+export const Spoken = ({ sign, words }: { sign: string; words: string }) => (
+  <span>
+    <span aria-hidden="true">{sign}</span>
+    <span className={styles.announcement}>{words}</span>
+  </span>
+);
+
 export interface NoticeProps {
   readonly kind: AlertProps['kind'];
   /** Changes with every message, so that a repeated one is announced again. */

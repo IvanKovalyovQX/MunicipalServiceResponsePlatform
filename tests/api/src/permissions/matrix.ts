@@ -46,6 +46,8 @@ const STAFF = { any: { ...everyone('ok'), guest: 401 as const, resident: 401 as 
 const refused: Row = { ...everyone(403), guest: 401, resident: 401 };
 const PLATFORM_ONLY: Row = { ...refused, platformAdmin: 'ok' };
 const APPROVERS: Row = { ...PLATFORM_ONLY, portalAdmin: 'ok' };
+/** Statistics: everyone who sees more than their own unit (stage2-city-statistics 4.1). */
+const VIEWERS: Row = { ...APPROVERS, controller: 'ok' };
 const ON_REQUEST = {
   'lower, own city': APPROVERS,
   'lower, other city': PLATFORM_ONLY,
@@ -186,6 +188,7 @@ export const MATRIX: readonly Operation[] = [
   ),
   op('GET /staff/moderation', { any: ADMIN }, undefined, 200),
   op('POST /staff/complaints/{id}/moderation', OF_MODERATOR, { text: 'SHOW' }, 200),
+  op('GET /staff/analytics/summary', { any: VIEWERS }, undefined, 200),
   op('GET /staff/complaints', STAFF, undefined, 200),
   op('GET /staff/complaints/units', STAFF, undefined, 200),
   op('GET /staff/complaints/{id}', OF_CARD, undefined, 200),

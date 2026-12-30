@@ -9,7 +9,8 @@
     "./internal.yaml": "./openapi/internal.yaml",
     "./events": "./src/events.ts",
     "./internal": "./src/internal.ts",
-    "./city-settings": "./src/city-settings.ts"
+    "./city-settings": "./src/city-settings.ts",
+    "./statistics": "./src/statistics.ts"
   },
   "scripts": {
     "generate": "openapi-typescript openapi/api.yaml -o src/generated/api.ts --array-length && openapi-typescript openapi/internal.yaml -o src/generated/internal.ts --array-length",

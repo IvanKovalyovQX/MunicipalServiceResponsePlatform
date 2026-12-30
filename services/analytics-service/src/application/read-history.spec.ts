@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { InvalidEventError } from '@msrp/contracts/events';
 import { EVENTS } from '../../test/fixtures/reference-dataset.ts';
 import type { ComplaintEvent } from '../domain/complaint-facts.ts';
+import { historyState } from '../domain/history-state.ts';
+import { Completeness } from './completeness.ts';
 import type { FactStore, HistoryPage } from './ports.ts';
 import { keepReading, rebuild, toComplaintEvent } from './read-history.ts';
 
@@ -146,4 +148,43 @@ test('only events about complaints are facts', () => {
   expect(() => toComplaintEvent({ eventId, occurredAt, correlationId, ...other })).toThrow(
     'not about a complaint',
   );
+});
+
+test('stage2-city-statistics AC-07 D-1: preparing, incomplete, complete, from start to start', async () => {
+  const wrong = { ...first, data: {} };
+  const known = { lastReadAt: null as Date | null, completedAt: null as Date | null };
+  const store = new Store();
+  store.finishReading = (isComplete) => {
+    // As the database does it: once complete, the time stays.
+    Object.assign(known, {
+      lastReadAt: NOW,
+      completedAt: known.completedAt ?? (isComplete ? NOW : null),
+    });
+    return Promise.resolve(undefined);
+  };
+  /** A start of the service that reads these events. */
+  const start = async (events: readonly unknown[]) => {
+    const completeness = new Completeness(clock);
+    const source = { page: () => Promise.resolve({ events, next: null }) };
+    const history = { source, store, clock, onRefused: completeness.noteRefused };
+    await keepReading(history, new AbortController().signal);
+    return completeness;
+  };
+  const stateOf = ({ wasRefused }: Completeness) => historyState(known, wasRefused);
+
+  // (a)
+  expect(stateOf(new Completeness(clock))).toBe('PREPARING');
+  // (b)
+  expect(stateOf(await start([wrong, second]))).toBe('INCOMPLETE');
+  // (c)
+  const running = await start([first, second]);
+  expect(stateOf(running)).toBe('COMPLETE');
+  running.noteRefused();
+  expect(stateOf(running)).toBe('INCOMPLETE');
+  // (d) The refused message is not in the history; then it is.
+  expect(stateOf(await start([first, second]))).toBe('COMPLETE');
+  expect(stateOf(await start([first, wrong]))).toBe('INCOMPLETE');
+  // (a) again: `facts:rebuild` empties the facts first.
+  Object.assign(known, { lastReadAt: null, completedAt: null });
+  expect(stateOf(running)).toBe('PREPARING');
 });

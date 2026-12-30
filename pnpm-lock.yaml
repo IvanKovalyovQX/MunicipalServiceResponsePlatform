@@ -1006,6 +1006,9 @@ importers:
       ajv-formats:
         specifier: ^3.0.1
         version: 3.0.1(ajv@8.20.0)
+      analytics-service:
+        specifier: workspace:*
+        version: link:../../services/analytics-service
       complaint-service:
         specifier: workspace:*
         version: link:../../services/complaint-service

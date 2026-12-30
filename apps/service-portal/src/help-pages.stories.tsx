@@ -60,15 +60,19 @@ export const MenuExecutor = menuOf(
   ['/complaints'],
   ['complaints-executor', 'staff-access'],
 );
-export const MenuController = menuOf(controller, LISTS, ['complaints-view', 'staff-access']);
+export const MenuController = menuOf(
+  controller,
+  [...LISTS, '/statistics'],
+  ['complaints-view', 'staff-access'],
+);
 export const MenuPortalAdmin = menuOf(
   portalAdmin,
-  [...LISTS, '/moderation', '/requests', '/staff'],
+  [...LISTS, '/moderation', '/requests', '/staff', '/statistics'],
   ['complaints-portal-admin', 'staff-management', 'staff-access'],
 );
 export const MenuPlatformAdmin = menuOf(
   platformAdmin,
-  [...LISTS, '/requests', '/staff'],
+  [...LISTS, '/requests', '/staff', '/statistics'],
   [
     ...(['complaints-view', 'staff-management', 'panel-first-steps', 'categories'] as const),
     ...(['departments', 'routes'] as const),

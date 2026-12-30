@@ -23,16 +23,16 @@ const inGeo = async <T>(work: (geo: pg.Client) => Promise<T>): Promise<T> => {
 
 /**
  * A published city with the initial catalog, for tests that change categories: others compare
- * those of the seeded cities.
+ * those of the seeded cities. In the time zone of the first of them, unless said otherwise.
  */
-export async function ownCity(): Promise<OwnCity> {
+export async function ownCity(timeZone?: string): Promise<OwnCity> {
   const id = randomUUID();
   const places = [0, 1].map(() => ({ districtId: randomUUID(), objectId: randomUUID() }));
   await inGeo(async (geo) => {
     await geo.query(
       `INSERT INTO city (id, name, timezone, boundary, status)
-       SELECT $1, $2, timezone, boundary, 'ACTIVE' FROM city WHERE id = $3`,
-      [id, names('Власне місто', 'Own City'), CITY_A],
+       SELECT $1, $2, coalesce($4, timezone), boundary, 'ACTIVE' FROM city WHERE id = $3`,
+      [id, names('Власне місто', 'Own City'), CITY_A, timeZone ?? null],
     );
     for (const [index, { districtId, objectId }] of places.entries()) {
       await geo.query(

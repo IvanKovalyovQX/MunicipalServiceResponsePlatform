@@ -5,6 +5,7 @@ import { ukObject, ukSearch } from './uk-map.ts';
 import { ukModeration, ukReopening, ukVisibility } from './uk-moderation.ts';
 import { ukPortal } from './uk-portal.ts';
 import { ukList } from './uk-list.ts';
+import { ukStatistics } from './uk-statistics.ts';
 import { ukTable } from './uk-table.ts';
 import { ukQueue } from './uk-queue.ts';
 
@@ -152,4 +153,5 @@ export const uk = {
   moderation: ukModeration,
   reopening: ukReopening,
   visibility: ukVisibility,
+  statistics: ukStatistics,
 };

@@ -13,6 +13,10 @@ import type { MapObject } from '../../src/domain/map.ts';
 
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
 const RELEASE = '0b9d2a0e-6f0e-4b3a-8f0e-0d3c1b2a4f55';
+const CONSUMERS = [
+  ...['api-gateway', 'identity-service', 'catalog-service', 'complaint-service'],
+  'analytics-service',
+];
 const catalog: MapCatalog = {
   listCities: () =>
     Promise.resolve({
@@ -88,9 +92,8 @@ test('geo-service honours the contracts of its consumers', { timeout: 30_000 }, 
   await new Verifier({
     provider: 'geo-service',
     providerBaseUrl: `http://127.0.0.1:${port}`,
-    pactUrls: ['api-gateway', 'identity-service', 'catalog-service', 'complaint-service'].map(
-      (consumer) =>
-        fileURLToPath(new URL(`../../../../pacts/${consumer}-geo-service.json`, import.meta.url)),
+    pactUrls: CONSUMERS.map((consumer) =>
+      fileURLToPath(new URL(`../../../../pacts/${consumer}-geo-service.json`, import.meta.url)),
     ),
     stateHandlers: {
       'a published city exists': () => Promise.resolve(),

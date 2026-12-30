@@ -5,11 +5,11 @@ const CARD = '00000000-0000-4000-8000-00000000000a';
 const LISTS = ['/complaints', '/complaints/unrouted'] as const;
 test.each([
   ['EXECUTOR', ['/', '/complaints', '/help']],
-  ['CONTROLLER', ['/', ...LISTS, '/help']],
-  ['PORTAL_ADMIN', ['/', ...LISTS, '/moderation', '/requests', '/staff', '/help']],
-  ['PLATFORM_ADMIN', ['/', ...LISTS, '/requests', '/staff', '/help']],
+  ['CONTROLLER', ['/', ...LISTS, '/statistics', '/help']],
+  ['PORTAL_ADMIN', ['/', ...LISTS, '/moderation', '/requests', '/staff', '/statistics', '/help']],
+  ['PLATFORM_ADMIN', ['/', ...LISTS, '/requests', '/staff', '/statistics', '/help']],
 ] as const)(
-  'stage1-sign-in AC-63, stage1-queue AC-48, stage1-moderation AC-43, stage1-help-portal AC-01 ROLE-01: %s sees and opens only its sections',
+  'stage1-sign-in AC-63, stage1-queue AC-48, stage1-moderation AC-43, stage1-help-portal AC-01, stage2-city-statistics AC-09 (menu only) ROLE-01: %s sees and opens only its sections',
   (role, paths) => {
     expect(menuFor(role)).toEqual(paths);
     for (const path of PORTAL_PATHS) {
@@ -41,6 +41,8 @@ test.each([
     expect(sections.map((path) => helpFor(role, path))).toEqual(articles);
     expect(helpFor(role, '/')).toBeUndefined();
     expect(helpFor(role, '/help')).toBeUndefined();
+    // stage2-city-statistics D-5: the article comes in 11h.
+    expect(helpFor(role, '/statistics')).toBeUndefined();
   },
 );
 
@@ -66,6 +68,19 @@ test.each([
 ])('returns after sign-in from %s to %s', (value, path) => {
   expect(toPortalPath(value)).toBe(path);
 });
+
+test.each([
+  ['/statistics', '/statistics'],
+  ['/statistics?period=2026-Q1', '/statistics?period=2026-Q1'],
+  [`/statistics?period=2026&cityId=${CARD}`, `/statistics?period=2026&cityId=${CARD}`],
+  ['/statistics/x?period=2026', '/'],
+  ['https://evil.example/statistics?period=2026', '/'],
+])(
+  'stage2-city-statistics AC-09 (address only): returns after sign-in from %s to %s',
+  (value, path) => {
+    expect(toPortalPath(value)).toBe(path);
+  },
+);
 
 test.each([
   ['/help', '/help'],

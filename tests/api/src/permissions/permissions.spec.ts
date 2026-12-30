@@ -106,6 +106,7 @@ function criterion(path: string, target: string, actor: Actor, verdict: unknown)
   if (/^\/admin\/.*settings/.test(path)) return 'stage1-admin-settings AC-01 ';
   if (/^\/admin\/.*rejection-reasons/.test(path)) return 'stage1-admin-reasons AC-01 ';
   if (path.startsWith('/admin/')) return 'stage1-admin-categories AC-02 ';
+  if (path.includes('/analytics/')) return 'stage2-city-statistics AC-03 (this cell only) ';
   if (/moderation|reopen|followed/.test(path)) return 'stage1-moderation AC-40 ';
   if (path.startsWith('/staff/complaints')) return 'stage1-queue AC-02 AC-03 ';
   if (path.includes('complaint')) return 'stage1-complaints AC-36 ';
@@ -204,7 +205,7 @@ for (const { method, path, body, rows, success } of MATRIX) {
         const before = await read();
         const query = path.endsWith('/similar-complaints')
           ? `?objectId=${CITY_A}&categoryId=${CITY_A}`
-          : actor === 'platformAdmin' && path.endsWith('/complaints/units')
+          : actor === 'platformAdmin' && /\/(complaints\/units|analytics\/summary)$/.test(path)
             ? `?cityId=${CITY_A}`
             : '';
         const url = path.replace(/\{\w+\}/g, id) + query;

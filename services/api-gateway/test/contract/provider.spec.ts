@@ -5,6 +5,7 @@ import type { CityPage, DistrictPage, GeoObject, ObjectSearchPage } from '@msrp/
 import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
 import { createGatewayApp } from '../../src/app.ts';
+import { ANALYTICS_STATES, createAnalyticsStub } from './analytics-stub.ts';
 import { CATALOG_STATES, catalogStub, setCatalogState } from './catalog-stub.ts';
 import { COMPLAINT_STATES, createComplaintStub } from './complaint-stub.ts';
 import { createIdentityStub } from './identity-stub.ts';
@@ -67,6 +68,7 @@ function geoAnswer(path: string): [status: number, body: unknown] {
 
 const identity = createIdentityStub();
 const complaints = createComplaintStub();
+const analytics = createAnalyticsStub();
 const STATES = [
   '2FA setup is open',
   'Google sign-in is enabled',
@@ -101,6 +103,7 @@ const setSearchFails = (value: boolean) => () => {
 const stateHandlers = {
   ...Object.fromEntries(STATES.map((name) => [name, identity.setState(name)])),
   ...Object.fromEntries(COMPLAINT_STATES.map((name) => [name, complaints.setState(name)])),
+  ...Object.fromEntries(ANALYTICS_STATES.map((name) => [name, analytics.setState(name)])),
   ...Object.fromEntries(CATALOG_STATES.map((name) => [name, setCatalogState(name)])),
   'the city has objects': setSearchFails(false),
   'the object does not exist': () => Promise.resolve(),
@@ -121,6 +124,7 @@ beforeAll(async () => {
     catalogStub,
     complaints.options,
     complaints.options,
+    analytics.options,
   );
   await app.listen(0, '127.0.0.1');
 });

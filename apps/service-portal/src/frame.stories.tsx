@@ -147,7 +147,7 @@ export const MenuOnPhone: Story = {
     const before = boxOf(screen.getByRole('main')).top;
     await open(globals);
     await expect(toggle(globals)).toHaveFocus();
-    await expect(hrefs(sections(globals))).toHaveLength(7);
+    await expect(hrefs(sections(globals))).toHaveLength(8);
     await expect(within(header()).getByText(portalAdmin.name)).toBeVisible();
     await expect(boxOf(screen.getByRole('main')).top).toBeGreaterThan(before + 7 * 44);
     await expect(boxOf(header()).bottom).toBeLessThanOrEqual(boxOf(screen.getByRole('main')).top);
@@ -267,10 +267,11 @@ const lacking = (me: StaffMe, paths: readonly string[], parameters: object): Sto
     await expect(marked()).toHaveLength(0);
   },
 });
-const EXECUTOR_LACKS = ['/complaints/unrouted', '/moderation', '/requests', '/staff'];
+const CONTROLLER_LACKS = ['/moderation', '/requests', '/staff'];
+const EXECUTOR_LACKS = ['/complaints/unrouted', ...CONTROLLER_LACKS, '/statistics'];
 export const LackingExecutor = lacking(executor, EXECUTOR_LACKS, at(1280, 800));
 export const LackingExecutorOnPhone = lacking(executor, EXECUTOR_LACKS, PHONE);
-export const LackingController = lacking(controller, EXECUTOR_LACKS.slice(1), at(1280, 800));
+export const LackingController = lacking(controller, CONTROLLER_LACKS, at(1280, 800));
 export const LackingPlatformAdmin = lacking(platformAdmin, ['/moderation'], PHONE);
 
 /** AC-05: no menu, no button and no name while nobody is known. */

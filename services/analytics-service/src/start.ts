@@ -1,46 +1,48 @@
 import { ANALYTICS_COMPLAINTS_QUEUE } from '@msrp/contracts/events';
-import { correlationMiddleware, ProblemFilter, type Clock } from '@msrp/service-kit';
+import { systemClock, type Clock } from '@msrp/service-kit';
 import { EventConsumer } from '@msrp/service-kit/events';
-import { Module } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
-import { FACT_STORE, HealthController } from './api/health.controller.ts';
+import { createAnalyticsApp } from './app.ts';
+import { CityZones } from './application/city-zones.ts';
+import { Completeness } from './application/completeness.ts';
 import { keepReading, toComplaintEvent } from './application/read-history.ts';
+import { Summaries } from './application/summary.ts';
 import { openPool } from './infrastructure/database.ts';
+import { HttpCities } from './infrastructure/http-cities.ts';
 import { HttpHistory } from './infrastructure/http-history.ts';
 import { PostgresFactStore } from './infrastructure/postgres-fact-store.ts';
+import { PostgresSummaryStore } from './infrastructure/postgres-summary-store.ts';
 import type { Settings } from './settings.ts';
-
-const SERVICE = 'analytics-service';
-
-@Module({})
-class AnalyticsModule {}
 
 /** Starts without the database, the broker and complaint-service, and waits for each of them. */
 export async function startAnalyticsService(settings: Settings, clock: Clock) {
   const pool = openPool(settings.databaseUrl);
   const store = new PostgresFactStore(pool);
   const source = new HttpHistory(settings.complaintUrl, settings.complaintToken);
+  const completeness = new Completeness(clock);
+  const onRefused = completeness.noteRefused;
   const stopping = new AbortController();
   let reading: Promise<void> | undefined;
+  let checking: Promise<void> | undefined;
   const consumer = new EventConsumer({
-    ...{ service: SERVICE, url: settings.rabbitUrl, queue: ANALYTICS_COMPLAINTS_QUEUE },
+    ...{ service: 'analytics-service', url: settings.rabbitUrl, queue: ANALYTICS_COMPLAINTS_QUEUE },
     receive: (event) => store.applyQueued(toComplaintEvent(event), clock.now()),
+    onRefused,
     // Only now: an event published before the queue was bound is in the history, and a later one is
     // in the queue. The other way round some would be in neither.
     onConsuming: () => {
-      reading ??= keepReading({ source, store, clock }, stopping.signal);
+      reading ??= keepReading({ source, store, clock, onRefused }, stopping.signal);
+      checking ??= completeness.keepChecking(() => consumer.isDrained(), stopping.signal);
     },
   });
-  const app = await NestFactory.create(
-    {
-      module: AnalyticsModule,
-      controllers: [HealthController],
-      providers: [{ provide: FACT_STORE, useValue: store }],
+  const zones = new CityZones(new HttpCities(settings.geoUrl), clock);
+  const app = await createAnalyticsApp({
+    store,
+    summaries: new Summaries(new PostgresSummaryStore(pool), zones, completeness, clock),
+    access: {
+      ...{ gatewayToken: settings.gatewayToken, assertionKey: settings.assertionKey },
+      clock: systemClock,
     },
-    { logger: ['error', 'warn'] },
-  );
-  app.use(correlationMiddleware(SERVICE));
-  app.useGlobalFilters(new ProblemFilter());
+  });
   try {
     await app.listen(settings.port);
   } catch (error) {
@@ -51,7 +53,7 @@ export async function startAnalyticsService(settings: Settings, clock: Clock) {
   return {
     stop: async () => {
       stopping.abort();
-      await Promise.all([app.close(), consumer.stop(), reading]);
+      await Promise.all([app.close(), consumer.stop(), reading, checking]);
       await pool.end();
     },
   };

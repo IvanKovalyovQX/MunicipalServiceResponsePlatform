@@ -12,7 +12,7 @@ import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest';
 import type { ComplaintEvent } from '../../src/domain/complaint-facts.ts';
 import { migrateAnalyticsDatabase } from '../../src/infrastructure/migrate.ts';
 import { CLOSINGS, COMPLAINTS } from '../fixtures/reference-dataset.ts';
-import { HistoryStandIn, TOKEN } from './history-stand-in.ts';
+import { HistoryStandIn, readerSettings, TOKEN } from './history-stand-in.ts';
 
 const folder = fileURLToPath(new URL('../..', import.meta.url));
 const { name: QUEUE, deadLetterName: DEAD } = ANALYTICS_COMPLAINTS_QUEUE;
@@ -80,6 +80,8 @@ export class Harness {
       RABBITMQ_URL: this.vhost.url(),
       COMPLAINT_SERVICE_URL: this.history.url,
       COMPLAINT_ANALYTICS_TOKEN: TOKEN,
+      // It knows no cities, and no test here reads the figures.
+      ...readerSettings(this.history.url),
     };
   }
 

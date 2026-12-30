@@ -1293,6 +1293,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/analytics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Statistics of one city for a period and the one before it. Served by analytics-service */
+        get: operations["getAnalyticsSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2384,6 +2401,78 @@ export interface components {
             namesUnavailable: boolean;
             /** @description Names of units cannot be read right now */
             unitsUnavailable: boolean;
+        };
+        AnalyticsFigures: {
+            submitted: number;
+            /** @description Resolutions. A complaint resolved again counts again */
+            closed: number;
+            rejected: number;
+            /** @description Of `closed` */
+            onTime: number;
+            /** @description Of `closed`, reopened at any later time */
+            reopened: number;
+            /** @description Sum over `closed` */
+            resolutionSeconds: number;
+        };
+        AnalyticsPeriod: {
+            id: string;
+            /** Format: date */
+            from: string;
+            /**
+             * Format: date
+             * @description The last day. Today when unfinished
+             */
+            to: string;
+            isUnfinished: boolean;
+        };
+        AnalyticsPreviousPeriod: {
+            id: string;
+            /** Format: date */
+            from: string;
+            /**
+             * Format: date
+             * @description The last day that is compared
+             */
+            to: string;
+        };
+        AnalyticsOverdue: {
+            active: number;
+            /** @description Of `active` */
+            overdue: number;
+        };
+        /**
+         * @description PREPARING has no figures. INCOMPLETE has figures without some events
+         * @enum {string}
+         */
+        AnalyticsHistory: "PREPARING" | "INCOMPLETE" | "COMPLETE";
+        AnalyticsSummary: {
+            /** Format: uuid */
+            cityId: string;
+            /** @example Europe/Kyiv */
+            timezone: string;
+            /**
+             * Format: date
+             * @description In the city
+             */
+            today: string;
+            /**
+             * Format: date
+             * @description Day of the first complaint of the city
+             */
+            firstDay: string | null;
+            period: components["schemas"]["AnalyticsPeriod"];
+            previousPeriod: components["schemas"]["AnalyticsPreviousPeriod"];
+            current: components["schemas"]["AnalyticsFigures"] | null;
+            previous: components["schemas"]["AnalyticsFigures"] | null;
+            /** @description At this moment. It does not depend on the period */
+            overdueNow: components["schemas"]["AnalyticsOverdue"] | null;
+            /**
+             * Format: date-time
+             * @description Every event until then is in the figures. Null while that is unknown
+             */
+            upToDateAt: string | null;
+            isLate: boolean;
+            history: components["schemas"]["AnalyticsHistory"];
         };
         StaffActionResult: {
             /** Format: uuid */
@@ -5224,6 +5313,37 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getAnalyticsSummary: {
+        parameters: {
+            query?: {
+                /** @description A month, a quarter or a year of the city. The present month when absent */
+                period?: string;
+                /** @description Required for a platform admin. Refused for the others, who read their own city */
+                cityId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Totals only */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsSummary"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

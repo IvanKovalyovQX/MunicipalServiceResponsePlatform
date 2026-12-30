@@ -9,6 +9,8 @@ import {
   Apart,
   Block,
   NoticePlace,
+  Spoken,
+  StatusPlace,
   AppHeader,
   Button,
   Checkbox,
@@ -189,6 +191,10 @@ function Alerts() {
       <Alert kind="success">{t('recovery.done')}</Alert>
       <NoticePlace />
       <NoticePlace notice={{ kind: 'success', id: 1, children: t('recovery.done') }} />
+      <StatusPlace notices={[]} />
+      <StatusPlace notices={[t('statistics.late'), t('statistics.incomplete')]}>
+        <Spoken sign="—" words={t('statistics.noData')} />
+      </StatusPlace>
     </Stack>
   );
 }
@@ -199,7 +205,14 @@ export const Alerts_: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('alert')).toHaveLength(1);
     // The place of a notice is there also while it is empty.
-    await expect(canvas.getAllByRole('status')).toHaveLength(4);
+    const places = canvas.getAllByRole('status');
+    await expect(places).toHaveLength(6);
+    await expect(places[4]).toBeEmptyDOMElement();
+    const [spoken, ...notices] = [...(places[5]?.children ?? [])];
+    await expect(notices).toHaveLength(2);
+    // The sign is seen and not read; the words are read and not seen.
+    await expect(spoken?.querySelector('[aria-hidden="true"]')).toHaveTextContent('—');
+    await expect(spoken?.lastElementChild?.getBoundingClientRect().width).toBeLessThanOrEqual(1);
   },
 };
 

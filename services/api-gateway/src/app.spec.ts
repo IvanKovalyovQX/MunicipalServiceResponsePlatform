@@ -6,6 +6,7 @@ import { ProblemError } from '@msrp/service-kit';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { parse } from 'yaml';
+import { ANALYTICS_ROUTES } from './analytics.controller.ts';
 import { createGatewayApp } from './app.ts';
 import { CATALOG_ADMIN_ROUTES } from './catalog-admin.controller.ts';
 import { CATALOG_ROUTES } from './catalog.controller.ts';
@@ -22,9 +23,11 @@ const ok: UpstreamResponse = { status: 200, contentType: 'application/json', bod
 
 let app: NestExpressApplication;
 let base: string;
-let calls: (ForwardRequest & { to: 'geo' | 'identity' | 'catalog' | 'media' | 'complaint' })[] = [];
+type Service = 'geo' | 'identity' | 'catalog' | 'media' | 'complaint' | 'analytics';
+let calls: (ForwardRequest & { to: Service })[] = [];
 let reply: UpstreamResponse = ok;
 let identityDown = false;
+let analyticsDown = false;
 
 beforeAll(async () => {
   app = await createGatewayApp(
@@ -86,6 +89,18 @@ beforeAll(async () => {
         },
       },
     },
+    {
+      serviceToken: 'analytics-credential',
+      upstream: {
+        get: () => Promise.reject(new Error('not used')),
+        send: (request) => {
+          calls.push({ ...request, to: 'analytics' });
+          return analyticsDown
+            ? Promise.reject(new ProblemError(502, 'UPSTREAM_UNAVAILABLE', ''))
+            : Promise.resolve(reply);
+        },
+      },
+    },
   );
   await app.listen(0, '127.0.0.1');
   base = await app.getUrl();
@@ -95,6 +110,7 @@ beforeEach(() => {
   calls = [];
   reply = ok;
   identityDown = false;
+  analyticsDown = false;
 });
 
 const call = (method: string, path: string, headers: Record<string, string> = {}, body?: string) =>
@@ -154,7 +170,8 @@ test.each(operations)('AC-62 ROLE-02: $route is served as documented', async (op
   const isCatalog =
     CATALOG_ADMIN_ROUTES.includes(route) ||
     CATALOG_ROUTES.some((known) => route === `GET /${known}`);
-  const isKnown = route in IDENTITY_ROUTES ? 'identity' : 'geo';
+  const isAnalytics = ANALYTICS_ROUTES.includes(route) ? 'analytics' : 'geo';
+  const isKnown = route in IDENTITY_ROUTES ? 'identity' : isAnalytics;
   const isComplaint = route in COMPLAINT_ROUTES ? 'complaint' : isKnown;
   const target = isCatalog ? 'catalog' : route in MEDIA_ROUTES ? 'media' : isComplaint;
   expect(calls.at(-1)).toMatchObject({ method, path: `/api/v1${path}`, to: target });
@@ -169,6 +186,7 @@ test('no route is served without being documented', () => {
     ...Object.keys(COMPLAINT_ROUTES),
     ...CATALOG_ROUTES.map((path) => `GET /${path}`),
     ...CATALOG_ADMIN_ROUTES,
+    ...ANALYTICS_ROUTES,
   ];
   expect(served.filter((route) => !documented.includes(route))).toEqual([]);
 });
@@ -373,6 +391,44 @@ test('AC-55 ROLE-02: other complaint addresses do not exist', async () => {
     expect((await call(method, path, both)).status, path).toBe(404);
   }
   expect((await call('GET', '/complaints/not-an-id', both)).status).toBe(400);
+  expect(calls).toEqual([]);
+});
+
+test('stage2-city-statistics AC-03 ROLE-02 (gateway only): statistics are for a staff session', async () => {
+  const path = '/staff/analytics/summary';
+  expect((await call('GET', path)).status).toBe(401);
+  expect((await call('GET', path, { ...FORGED, cookie: RESIDENT })).status).toBe(401);
+  expect(calls).toEqual([]);
+  const query = `?period=2026-01&period=2026-Q1&cityId=${MEDIA_ID.toUpperCase()}&x=%2F`;
+  const res = await call('GET', path + query, { ...FORGED, cookie: `${RESIDENT}; ${STAFF}` });
+  expect([res.status, res.headers.get('cache-control')]).toEqual([200, 'no-store']);
+  expect(JSON.parse(calls[0]?.body ?? '')).toMatchObject({
+    ...{ accountType: 'STAFF', audience: 'analytics-service' },
+  });
+  expect(calls[1]).toMatchObject({ to: 'analytics', path: `/api/v1${path}`, query });
+  expect(calls[1]?.headers).toEqual({
+    'x-msrp-service-token': 'analytics-credential',
+    'x-msrp-assertion': 'signed',
+  });
+});
+
+test('stage2-city-statistics AC-04 NFR-06 (gateway only): stopped statistics answer 502', async () => {
+  analyticsDown = true;
+  const res = await call('GET', '/staff/analytics/summary', { cookie: STAFF });
+  expect([res.status, await code(res)]).toEqual([502, 'UPSTREAM_UNAVAILABLE']);
+  expect((await call('GET', '/staff/complaints', { cookie: STAFF })).status).toBe(200);
+});
+
+test('stage2-city-statistics spec 5.1: no other address of statistics exists', async () => {
+  const both = { ...SAFE, cookie: `${RESIDENT}; ${STAFF}` };
+  for (const [method, path] of [
+    ['POST', '/staff/analytics/summary'],
+    ['GET', '/staff/analytics'],
+    ['GET', '/staff/analytics/summary/more'],
+    ['GET', '/analytics/summary'],
+  ] as const) {
+    expect((await call(method, path, both)).status, path).toBe(404);
+  }
   expect(calls).toEqual([]);
 });
 

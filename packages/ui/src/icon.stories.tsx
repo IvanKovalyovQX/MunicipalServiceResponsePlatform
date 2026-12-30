@@ -2,7 +2,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { Icon } from './icon.tsx';
 
-const NAMES = ['pin', 'clock', 'tool', 'check', 'cross', 'list', 'person', 'chevron'] as const;
+const NAMES = [
+  ...(['pin', 'clock', 'tool', 'check', 'cross', 'list', 'person', 'chevron'] as const),
+  'bars',
+] as const;
 
 const meta: Meta = { title: 'UI/Icon' };
 export default meta;

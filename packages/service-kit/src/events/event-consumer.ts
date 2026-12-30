@@ -34,6 +34,8 @@ export interface EventConsumerOptions {
   readonly reconnectSeconds?: number;
   /** Called each time the queue exists, is bound and is being read. */
   readonly onConsuming?: () => void;
+  /** Called for each message that can never be processed. It is in the dead-letter queue then. */
+  readonly onRefused?: () => void;
 }
 
 /**
@@ -45,6 +47,10 @@ export class EventConsumer {
   private readonly stopping = new AbortController();
   private manager: AmqpConnectionManager | undefined;
   private inHand: Promise<void> = Promise.resolve();
+  /** The channel that reads the queue now. */
+  private consuming: Channel | undefined;
+  /** Messages being applied or waiting to be tried again. The broker does not count them. */
+  private unsettled = 0;
   private failures = 0;
 
   constructor(private readonly options: EventConsumerOptions) {}
@@ -57,6 +63,17 @@ export class EventConsumer {
     this.manager.on('connect', ({ connection }) => void this.consumeOn(connection));
     this.manager.on('connectFailed', ({ err }) => this.report('broker unavailable', err));
     this.manager.on('disconnect', ({ err }) => this.report('broker disconnected', err));
+  }
+
+  /**
+   * Whether the queue is being read and holds nothing that is not applied. The broker answers on
+   * the channel that delivers, so a message that it has sent before is known here by then.
+   */
+  async isDrained(): Promise<boolean> {
+    const channel = this.consuming;
+    if (!channel || this.unsettled > 0) return false;
+    const { messageCount } = await channel.checkQueue(this.options.queue.name);
+    return messageCount === 0 && this.unsettled === 0 && this.consuming === channel;
   }
 
   /** Returns a waiting message to the queue and closes the connection. */
@@ -84,7 +101,12 @@ export class EventConsumer {
 
   private async consumeUntilClosed(connection: ChannelModel, lost: Promise<void>): Promise<void> {
     const channel = await connection.createChannel();
-    const closed = new Promise<void>((resolve) => channel.once('close', resolve));
+    const closed = new Promise<void>((resolve) =>
+      channel.once('close', () => {
+        if (this.consuming === channel) this.consuming = undefined;
+        resolve();
+      }),
+    );
     channel.on('error', (error: unknown) => this.report('channel closed by the broker', error));
     try {
       await declareQueues(channel, [this.options.queue]);
@@ -94,15 +116,23 @@ export class EventConsumer {
         // The broker cancelled the consumer, for example because the queue was deleted.
         else channel.close().catch(() => undefined);
       });
+      this.consuming = channel;
       this.options.onConsuming?.();
     } catch (error) {
       await channel.close().catch(() => undefined);
       throw error;
     }
     await Promise.race([closed, lost]);
+    if (this.consuming === channel) this.consuming = undefined;
   }
 
   private async handle(channel: Channel, message: ConsumeMessage): Promise<void> {
+    this.unsettled++;
+    await this.apply(channel, message);
+    this.unsettled--;
+  }
+
+  private async apply(channel: Channel, message: ConsumeMessage): Promise<void> {
     try {
       await this.options.receive(toEvent(message.content));
       this.failures = 0;
@@ -110,6 +140,7 @@ export class EventConsumer {
     } catch (error) {
       if (error instanceof InvalidEventError) {
         this.report(`event rejected: ${error.reason}`, error);
+        this.options.onRefused?.();
         this.settle(() => channel.nack(message, false, false));
         return;
       }

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { readUnitsAgain } from './queries.ts';
+import { readUnitsAgain, statisticsQuery } from './queries.ts';
 import { listKey, queryClient } from './session.ts';
 
 test.each([
@@ -17,3 +17,20 @@ test.each([
     queryClient.clear();
   },
 );
+
+test('stage2-city-statistics AC-10 D-4 (options only): read on opening and on return, never by a timer', () => {
+  const options = statisticsQuery('me', { period: '2026-01' });
+  expect(options).toMatchObject({
+    ...{ refetchOnMount: 'always', refetchOnWindowFocus: 'always' },
+    ...{ refetchInterval: false, refetchOnReconnect: false },
+  });
+  expect(options).not.toHaveProperty('placeholderData');
+  // One person, city and period have figures of their own.
+  const keys = [
+    options.queryKey,
+    statisticsQuery('other', { period: '2026-01' }).queryKey,
+    statisticsQuery('me', { period: '2026-02' }).queryKey,
+    statisticsQuery('me', { period: '2026-01', cityId: 'a' }).queryKey,
+  ];
+  expect(new Set(keys.map((key) => JSON.stringify(key))).size).toBe(4);
+});

@@ -21,6 +21,7 @@ const TITLES = {
   '/moderation': 'queue.label.moderation',
   '/requests': 'portal.requests.title',
   '/staff': 'portal.staff.title',
+  '/statistics': 'statistics.title',
   '/help': 'help.title',
 } as const satisfies Record<PortalPath, string>;
 const ICONS = {
@@ -30,6 +31,7 @@ const ICONS = {
   '/moderation': 'eye',
   '/requests': 'inbox',
   '/staff': 'people',
+  '/statistics': 'bars',
   '/help': 'help',
 } as const satisfies Record<PortalPath, IconName>;
 

@@ -1,4 +1,4 @@
-/* The 36 public reads of the API: who asks, what a good answer holds, and the place in the mix. */
+/* The 37 public reads of the API: who asks, what a good answer holds, and the place in the mix. */
 import type { Check, Json, MixGroup, Send } from './measure.ts';
 
 export type Who =
@@ -289,6 +289,15 @@ export const READS: readonly Read[] = [
     path: '/staff/complaints/units',
     group: 'B',
     variants: listOf('portalAdmin', () => '/staff/complaints/units'),
+  },
+  {
+    path: '/staff/analytics/summary',
+    group: 'B',
+    variants: one(
+      'portalAdmin',
+      () => '/staff/analytics/summary',
+      () => has('period', 'overdueNow', 'upToDateAt'),
+    ),
   },
   {
     path: '/staff/complaints/{id}',
