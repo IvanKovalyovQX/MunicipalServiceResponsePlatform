@@ -132,8 +132,23 @@ export const reject = (id: string) =>
 
 /** The broker gives no more at once. */
 const MOST_MESSAGES = 1000;
+/** Any number that no migration uses. */
+const READING_EVENTS = 730_501;
+/** While one test reads the queue, its messages are not there for another, so they take turns. */
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const client = new pg.Client({ connectionString: stackEnv().COMPLAINT_DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query('SELECT pg_advisory_lock($1)', [READING_EVENTS]);
+    return await work();
+  } finally {
+    // The end of the session gives the turn to the next one.
+    await client.end();
+  }
+}
 /** Every event about a complaint so far. They stay in the queue. */
-export async function complaintEvents(): Promise<DomainEvent[]> {
+export const complaintEvents = () => inTurn(readEvents);
+async function readEvents(): Promise<DomainEvent[]> {
   const answer = await management('POST', `queues/${VHOST}/${COMPLAINT_EVENTS}/get`, {
     ...{ count: MOST_MESSAGES, ackmode: 'ack_requeue_true', encoding: 'auto' },
   });

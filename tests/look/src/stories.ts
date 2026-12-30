@@ -1,0 +1,48 @@
+/** The pages whose look is protected: stage1-close, `spec.md` 4. */
+export const STORIES: readonly string[] = [
+  'citizen-map-screen--one-city',
+  'citizen-map-screen--district-objects',
+  'citizen-map-screen--loading-failed',
+  'citizen-sign-in--with-google',
+  'citizen-registration--register',
+  'citizen-registration--check-email',
+  'citizen-account--account',
+  'citizen-my-complaints--list',
+  'citizen-map-window--on-computer',
+  'citizen-complaint-page--guest',
+  'citizen-complaint-page--resolved',
+  'citizen-my-complaints--rejected',
+  'citizen-reopening--available',
+  'citizen-report--filled-on-phone',
+  'portal-sign-in--sign-in',
+  'portal-sign-in--setup',
+  'portal-sign-in--recovery-codes',
+  'portal-request-access--empty',
+  'portal-complaints--sixty-entries',
+  'portal-complaints--filters-open',
+  'portal-complaints--empty',
+  'portal-complaint-card--everything',
+  'portal-complaint-card--rejected',
+  'portal-complaint-closing--close',
+  'portal-moderation-list--waiting',
+  'portal-moderation-decision--nothing-chosen',
+  'portal-requests--list',
+  'portal-staff--list',
+  'portal-pages-in-the-frame--profile',
+  'admin-sign-in--password',
+  'admin-cities--several',
+  'admin-categories--list',
+  'admin-categories--deleted',
+  'admin-departments--list',
+  'admin-rejection-reasons--shown',
+  'admin-routes--list',
+  'admin-settings--shown',
+  'admin-help--help-article',
+  'help--list-executor',
+  'help--staff-access',
+];
+export const LOCALES = ['uk', 'en'] as const;
+export const WIDTHS = [360, 1280] as const;
+
+export const pictureOf = (story: string, locale: string, width: number) =>
+  `${story}-${locale}-${width}.png`;

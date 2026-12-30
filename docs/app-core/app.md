@@ -30,6 +30,7 @@ pnpm test:contract
 pnpm test:api
 pnpm storybook
 pnpm test:storybook
+pnpm test:look         # pictures of the main pages, macOS only
 ```
 
 For a single package: `pnpm --filter complaint-service test:unit`.

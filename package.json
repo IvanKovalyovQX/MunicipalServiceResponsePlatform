@@ -39,6 +39,7 @@
     "test:e2e": "pnpm --filter e2e-tests test:e2e",
     "storybook": "pnpm --filter @msrp/ui storybook",
     "test:webkit": "node tests/e2e/browsers/cli.ts",
+    "test:look": "node tests/look/src/cli.ts",
     "try:system": "node tests/human/bin.mjs",
     "test:storybook": "pnpm --filter @msrp/ui test:storybook"
   },

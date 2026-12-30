@@ -135,7 +135,7 @@ Checks:
 
 - **Interaction:** `play` functions for forms and dialogs, including keyboard use. `pnpm test:storybook` plays every story once in Ukrainian and once in English, so a `play` takes the expected text from the language of the story.
 - **Accessibility:** axe on every story; level A and AA violations block the merge. Automation does not find everything, so a manual screen reader check is required before release.
-- **Appearance:** snapshots of a chosen set of about 40 pages and key states at 360 and 1280 px, in Ukrainian and English.
+- **Appearance:** snapshots of a chosen set of about 40 pages and key states at 360 and 1280 px, in Ukrainian and English. `pnpm test:look` compares them with the committed pictures in `tests/look/pictures`; the list is `tests/look/src/stories.ts`. After an intended change of the look, run `pnpm test:look --update`, look at every changed picture and commit it with the change. The pictures count on macOS only; elsewhere the command ends with `LOOK: NOT RUN`.
 - **Network:** mocked with MSW, without a real backend.
 
 In snapshots, the map is replaced with a static background; otherwise the tests are unstable.
@@ -149,11 +149,14 @@ In snapshots, the map is replaced with a static background; otherwise the tests 
 
 ## 7. CI
 
+There is no CI now, by decision of the owner (2026-12-29). Until it exists, a person runs the blocking checks of this table locally before each hand-off, and the release page of the stage says what was run ([stage 1](../specs/stage1-close/release.md)).
+
 | When | What runs | Blocking |
 |---|---|:-:|
 | Pull request | Linter, types, unit, contract, Storybook, API tests of affected services | Yes |
 | Merge to `main` | All API tests, provider contract verification | Yes |
 | Nightly | Full run, OSM import, dependency check | No, creates a task |
+| Before release, and after a change of the look | `pnpm test:look` | Yes |
 | Before release | `can-i-deploy`, load test for NFR-04, manual accessibility check | Yes |
 
 The person who prepares a release runs `pnpm test:speed` by hand before each release, for NFR-04 (all reads) and NFR-05 (district maps), and records the result in [SPEED.md](SPEED.md). Only `SPEED: PASSED` counts: a run of one part does not. CI does not run it, because its result depends on the computer.
