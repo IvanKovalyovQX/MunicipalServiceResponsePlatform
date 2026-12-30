@@ -61,7 +61,7 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 10c-4 | New look, staff portal: moderation decision, access requests, staff | LIF, STF, NFR-02, NFR-03 | done |
 | 10c-5 | Staff portal on a wide window: the complaint beside the list | PRT, NFR-02, NFR-03 | todo |
 | 10d-1 | New look, admin panel: tabs, cities, settings, help, marks on routes | ADM, NFR-02, NFR-03 | done |
-| 10d-2 | New look, admin panel: tables of categories, departments and rejection reasons | ADM, NFR-02, NFR-03 | todo |
+| 10d-2 | New look, admin panel: tables of categories, departments and rejection reasons | ADM, NFR-02, NFR-03 | done |
 | 9f | Snapshots of about 40 pages; every release rule is met or has a recorded exception | NFR-02 (appearance), `TESTING.md` 9 | todo |
 
 If the approved acceptance criteria of 6b differ from this table, the approved criteria win.

@@ -1,4 +1,4 @@
-import type { AdminDepartment, LocalizedText } from '@msrp/contracts';
+import type { AdminCategory, AdminDepartment, LocalizedText } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import { Button, NoticePlace, StateMessage } from '@msrp/ui';
 import { Loaded, toLoadable } from '@msrp/ui/app';
@@ -18,9 +18,10 @@ import { goToHeading } from './go-to-heading.ts';
 import { PanelPage } from './panel-page.tsx';
 import styles from './panel.module.css';
 import { DeleteDepartmentDialog, isInUse } from './screens/delete-department-dialog.tsx';
-import { DepartmentCard, type DepartmentAction } from './screens/department-card.tsx';
 import { DepartmentForm } from './screens/department-form.tsx';
+import { EntryList } from './screens/entry-list.tsx';
 import { ADMIN } from './session.ts';
+import { useFocusBack } from './use-focus-back.ts';
 
 /** What the page needs from the server. Stories give their own. */
 export type DepartmentsApi = Pick<
@@ -40,7 +41,7 @@ type Outcome =
 /** The department as it was when the dialog opened: its version is what the admin has seen. */
 type Open =
   | { readonly action: 'add' }
-  | { readonly action: DepartmentAction; readonly department: AdminDepartment };
+  | { readonly action: 'edit' | 'delete'; readonly department: AdminDepartment };
 
 export interface DepartmentsPageProps extends CityPageProps {
   readonly api: DepartmentsApi;
@@ -52,6 +53,22 @@ export const DepartmentsPage = ({ api, ...page }: DepartmentsPageProps) => (
     {(city) => <CityDepartments {...city} person={page.person} api={api} />}
   </CityPage>
 );
+
+/** Those that have it as their main department. */
+function CategoryNames({ categories }: { readonly categories: readonly AdminCategory[] }) {
+  const { t, i18n } = useTranslation();
+  const locale = toLocale(i18n.language);
+  if (categories.length === 0) return t('admin.departments.noCategories');
+  return (
+    <ul className={styles.names}>
+      {categories.map(({ id, enabled, name }) => (
+        <li key={id}>
+          {enabled ? name[locale] : t('admin.departments.disabledCategory', { name: name[locale] })}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 type CityDepartmentsProps = ShownCity & Pick<DepartmentsPageProps, 'person' | 'api'>;
 
@@ -82,6 +99,12 @@ function CityDepartments({ person, cityId, cityName, api }: CityDepartmentsProps
   });
   const [dialog, setDialog] = useState<Open>();
   const [last, setLast] = useState<{ readonly id: number; readonly outcome: Outcome }>();
+  useFocusBack(
+    dialog && {
+      id: dialog.action === 'add' ? undefined : dialog.department.id,
+      label: t(dialog.action === 'add' ? 'admin.departments.add' : `admin.${dialog.action}`),
+    },
+  );
   const lastId = last?.id;
   useEffect(() => {
     // After the dialog has given the focus back to its button.
@@ -158,22 +181,29 @@ function CityDepartments({ person, cityId, cityName, api }: CityDepartmentsProps
             <div>
               <Button onClick={() => open({ action: 'add' })}>{t('admin.departments.add')}</Button>
             </div>
-            {shown.departments.length === 0 && (
+            {shown.departments.length === 0 ? (
               <StateMessage kind="empty" text={t('admin.departments.none')} />
+            ) : (
+              <EntryList
+                label={t('admin.departments.link')}
+                nameLabel={t('table.department')}
+                facts={[
+                  {
+                    label: t('admin.departments.categoriesLink'),
+                    of: ({ id }) => (
+                      <CategoryNames
+                        categories={shown.categories.filter(
+                          ({ departmentId }) => departmentId === id,
+                        )}
+                      />
+                    ),
+                  },
+                ]}
+                items={shown.departments}
+                actions={() => ['edit', 'delete'] as const}
+                onAction={(action, department) => open({ action, department })}
+              />
             )}
-            <ul className={styles.cards}>
-              {shown.departments.map((department) => (
-                <li key={department.id}>
-                  <DepartmentCard
-                    department={department}
-                    categories={shown.categories.filter(
-                      ({ departmentId }) => departmentId === department.id,
-                    )}
-                    onAction={(action) => open({ action, department })}
-                  />
-                </li>
-              ))}
-            </ul>
           </>
         )}
       </Loaded>

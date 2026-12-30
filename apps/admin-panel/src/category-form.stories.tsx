@@ -189,8 +189,8 @@ export const AddedInThePage: Story = {
     const name = VALUES[context.globals.locale === 'en' ? 1 : 0] ?? '';
     await waitFor(() => expect(canvas.getByText(t('admin.added', { name }))).toBeVisible());
     await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
-    const last = canvas.getAllByRole('article').at(-1);
-    await expect(last).toHaveAccessibleName(name);
+    const last = canvas.getAllByRole('rowheader').at(-1);
+    await expect(last?.textContent).toBe(name);
     await expect(add).toHaveFocus();
   },
 };

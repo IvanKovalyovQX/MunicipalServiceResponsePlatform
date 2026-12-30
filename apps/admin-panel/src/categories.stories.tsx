@@ -15,6 +15,9 @@ import {
   roads,
   texts,
   expectHelp,
+  expectNothingListed,
+  rowOf,
+  rowsIn,
   unreadable,
 } from './story-kit.tsx';
 
@@ -52,12 +55,13 @@ function open({ canvasElement, globals }: Pick<Context, 'canvasElement' | 'globa
 export const List: Story = {
   parameters: { forced: true },
   play: async (context) => {
-    const { t, canvas, locale } = open(context);
-    const cards = await canvas.findAllByRole('article');
-    await expect(cards).toHaveLength(2);
-    const [first, second] = cards;
+    const { t, locale } = open(context);
+    await rowOf(context.canvasElement, roads.name[locale]);
+    const rows = rowsIn(context.canvasElement);
+    await expect(rows).toHaveLength(2);
+    const [first, second] = rows;
     if (!first || !second) return;
-    await expect(first).toHaveAccessibleName(roads.name[locale]);
+    await expect(within(first).getByRole('rowheader').textContent).toBe(roads.name[locale]);
     await expect(first).toHaveTextContent(roads.examples[locale]);
     await waitFor(() => expect(first).toHaveTextContent(road.name[locale]));
     await expect(within(first).getByText(t('admin.enabled'))).toBeVisible();
@@ -120,10 +124,12 @@ const failed = (...down: ('listCategories' | 'listDepartments')[]): Story => {
       const retry = await canvas.findByRole('button', { name: t('state.retry') });
       await expect(canvas.getByRole('alert')).toHaveTextContent(t('problem.temporary'));
       await expectHelp(context);
+      await expectNothingListed(context.canvasElement);
       isDown = false;
       await userEvent.click(retry);
       // With its main department, which is a request of its own.
-      await expect(await canvas.findByRole('article')).toHaveTextContent(road.name[locale]);
+      const row = await rowOf(context.canvasElement, roads.name[locale]);
+      await expect(row).toHaveTextContent(road.name[locale]);
     },
   };
 };
@@ -219,12 +225,12 @@ export const EnablingFailed: Story = {
 export const Deleted: Story = {
   args: { api: fakeApi([roads, repairs]) },
   play: async (context) => {
-    const { t, canvas, locale, button, confirm, notice, noDialog, heading } = open(context);
+    const { t, locale, button, confirm, notice, noDialog, heading } = open(context);
     await userEvent.click(await button('delete', repairs));
     await confirm('delete');
     await notice(t('admin.deleted', { name: repairs.name[locale] }));
     await noDialog();
-    await expect(canvas.getAllByRole('article')).toHaveLength(1);
+    await expect(rowsIn(context.canvasElement)).toHaveLength(1);
     await waitFor(() => expect(heading()).toHaveFocus());
   },
 };
@@ -234,12 +240,12 @@ type Text = 'admin.tooSoon' | 'admin.hasComplaints' | 'admin.notChecked' | 'prob
 const notDeleted = (deleteCategory: () => Promise<never>, text: Text): Story => ({
   args: { api: fakeApi([roads, repairs], { deleteCategory }) },
   play: async (context) => {
-    const { t, canvas, button, inDialog, confirm } = open(context);
+    const { t, button, inDialog, confirm } = open(context);
     await userEvent.click(await button('delete', repairs));
     await confirm('delete');
     const dialog = await inDialog();
     await expect(await dialog.findByRole('alert')).toHaveTextContent(t(text));
-    await expect(canvas.getAllByRole('article')).toHaveLength(2);
+    await expect(rowsIn(context.canvasElement)).toHaveLength(2);
   },
 });
 const conflictOf = (field: string) =>

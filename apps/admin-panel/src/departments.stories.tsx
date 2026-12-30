@@ -20,6 +20,9 @@ import {
   texts,
   WholePanel,
   expectHelp,
+  expectNothingListed,
+  rowOf,
+  rowsIn,
   unreadable,
 } from './story-kit.tsx';
 
@@ -67,7 +70,7 @@ function open({ canvasElement, globals }: Pick<Context, 'canvasElement' | 'globa
   const notice = (text: string) => waitFor(() => expect(canvas.getByText(text)).toBeVisible());
   const noDialog = () => waitFor(() => expect(canvasElement.querySelector('dialog')).toBeNull());
   const heading = () => canvas.getByRole('heading', { level: 1 });
-  const card = (name: string) => canvas.findByRole('article', { name });
+  const card = (name: string) => rowOf(canvasElement, name);
   return {
     ...{ t, canvas, locale, button, inDialog, confirm, typeNames, save, notice, noDialog },
     ...{ heading, card },
@@ -81,8 +84,8 @@ export const List: Story = {
     await expect(heading()).toHaveTextContent(
       t('admin.departments.title', { city: cityA.name[locale] }),
     );
-    await expect(await canvas.findAllByRole('article')).toHaveLength(3);
     await expect(await card(road.name[locale])).toHaveTextContent(roads.name[locale]);
+    await expect(rowsIn(context.canvasElement)).toHaveLength(3);
     await expect(await card(repair.name[locale])).toHaveTextContent(
       t('admin.departments.disabledCategory', { name: repairs.name[locale] }),
     );
@@ -163,7 +166,7 @@ const failed = (...down: ('listCategories' | 'listDepartments')[]): Story => {
       const retry = await canvas.findByRole('button', { name: t('state.retry') });
       await expect(canvas.getByRole('alert')).toHaveTextContent(t('problem.temporary'));
       await expectHelp(context);
-      await expect(canvas.queryByRole('article')).toBeNull();
+      await expectNothingListed(context.canvasElement);
       isDown = false;
       await userEvent.click(retry);
       // With its categories, which are a request of their own.
@@ -239,12 +242,12 @@ export const Deletion: Story = {
 export const Deleted: Story = {
   args: { api: fakeApi([roads, repairs]) },
   play: async (context) => {
-    const { t, canvas, locale, button, confirm, notice, noDialog, heading } = open(context);
+    const { t, locale, button, confirm, notice, noDialog, heading } = open(context);
     await userEvent.click(await button('delete', closedDepartment));
     await confirm();
     await notice(t('admin.departments.deleted', { name: closedDepartment.name[locale] }));
     await noDialog();
-    await expect(canvas.getAllByRole('article')).toHaveLength(2);
+    await expect(rowsIn(context.canvasElement)).toHaveLength(2);
     await waitFor(() => expect(heading()).toHaveFocus());
   },
 };
@@ -323,7 +326,7 @@ export const DeletedAndNotRead: Story = {
     await confirm();
     await notice(t('admin.departments.deleted', { name: road.name[locale] }));
     await expect(await canvas.findByRole('button', { name: t('state.retry') })).toBeVisible();
-    await expect(canvas.queryByRole('article')).toBeNull();
+    await expectNothingListed(context.canvasElement);
   },
 };
 
@@ -346,9 +349,13 @@ export const Links: Story = {
     };
     await canvas.findByRole('heading', { level: 1, name: t('admin.title', { city }) });
     await follow('link', t('admin.departments.title', { city }));
-    await expect(await canvas.findByRole('article')).toHaveTextContent(roads.name[locale]);
+    const department = await rowOf(context.canvasElement, road.name[locale]);
+    await expect(department).toHaveTextContent(roads.name[locale]);
+    await expect(rowsIn(context.canvasElement)).toHaveLength(1);
     await follow('categoriesLink', t('admin.title', { city }));
-    await expect(await canvas.findByRole('article')).toHaveTextContent(road.name[locale]);
+    const category = await rowOf(context.canvasElement, roads.name[locale]);
+    await expect(category).toHaveTextContent(road.name[locale]);
+    await expect(rowsIn(context.canvasElement)).toHaveLength(1);
   },
 };
 /** AC-01: staff who are not platform admins. */

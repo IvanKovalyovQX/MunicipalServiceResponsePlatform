@@ -39,8 +39,30 @@ export interface LookParameters {
   readonly presses?: boolean;
   /** An empty date field that is half typed while the width changes: `checkHalfTyped`. */
   readonly halfTyped?: string;
+  /** Entries do not look as if they can be pressed: `checkStill`. */
+  readonly still?: boolean;
+  /** Another width while a window is open or an answer is awaited: `checkRounds`. */
+  readonly rounds?: readonly Round[];
   /** More widths for everything that is checked at 360 and 1280 px, with axe. */
   readonly axeAt?: readonly number[];
+}
+
+type Size = readonly [width: number, height: number];
+/** Something begins at one width, goes on at others and ends there. Selectors are for Playwright. */
+export interface Round {
+  readonly at: Size;
+  /** The button that begins it, pressed with Enter. */
+  readonly open: string;
+  /** Typed into the first field of the window. */
+  readonly type?: string;
+  /** A button of the window that is refused, before the width changes. */
+  readonly refused?: string;
+  /** There is no window: the focus stays on this, and one more press sends nothing. */
+  readonly pending?: string;
+  readonly to: readonly Size[];
+  /** What ends it. A `[data-helper]` of the story is pressed without taking the focus. */
+  readonly leave: string;
+  readonly then: string;
 }
 
 /** From this width a menu is a column beside the page. */
@@ -552,7 +574,7 @@ function forcedProblems(): string[] {
     if (edge(open, isPhone ? 'top' : 'right') < 1) problems.push('the window has no edge');
   }
   for (const card of all(
-    'dialog [class*="_cards_"] > li, main [class*="_cards_"] > [data-entry], main [class*="_cards_"] > li > article',
+    'main [data-list] > table, dialog [class*="_cards_"] > li, main [class*="_cards_"] > [data-entry], main [class*="_cards_"] > li > article',
   )) {
     if (edge(card, 'top') < 1) problems.push(`"${card.textContent}" is a card without an edge`);
   }
@@ -765,6 +787,106 @@ export async function checkAcross(page: Page, look: LookParameters): Promise<voi
     fail(where, await page.evaluate(menuProblems, { menu: MENU, wide: WIDE }));
   }
   if (look.across && before) await page.setViewportSize(before);
+}
+
+/** stage1-look-admin-tables AC-01: a real mouse over an entry changes nothing. */
+export async function checkStill(page: Page, look: LookParameters): Promise<void> {
+  if (!look.still) return;
+  const entries = page.locator('main [data-entry]');
+  if (!(await entries.count())) fail('the mouse', ['no entries']);
+  for (const entry of await entries.all()) {
+    const read = () =>
+      entry.evaluate((element) => {
+        const { backgroundColor, cursor } = getComputedStyle(element);
+        return `${backgroundColor} ${cursor}`;
+      });
+    await page.mouse.move(0, 0);
+    const before = await read();
+    await entry.hover({ position: { x: 4, y: 4 } });
+    const after = await read();
+    if (before !== after || after.endsWith('pointer')) fail('the mouse', [`${before}, ${after}`]);
+  }
+  await page.mouse.move(0, 0);
+}
+
+/** How often the story has asked its server. */
+const requests = (page: Page) =>
+  page.evaluate(() => (window as unknown as { storyRequests?: number }).storyRequests ?? -1);
+
+/** stage1-look-admin-tables AC-06: with real keys, as `checkEscape`. */
+export async function checkRounds(page: Page, look: LookParameters): Promise<void> {
+  const before = page.viewportSize();
+  const settle = () =>
+    page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 100))));
+  const hasFocus = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((element) => element === document.activeElement && element.checkVisibility());
+  const inWindow = () =>
+    page.evaluate(() => {
+      const open = document.querySelector('dialog:modal');
+      const fields = [
+        ...(open?.querySelectorAll<HTMLInputElement>('input, textarea, select') ?? []),
+      ];
+      const { activeElement } = document;
+      const at = open?.contains(activeElement) ? activeElement?.outerHTML : 'outside the window';
+      return JSON.stringify([fields.map(({ value }) => value), at]);
+    });
+  for (const [index, round] of (look.rounds ?? []).entries()) {
+    const where = `Round ${index + 1}`;
+    await setSize(page, look, round.at);
+    await page.locator(round.open).focus();
+    await page.keyboard.press('Enter');
+    if (!round.pending) await page.locator('dialog:modal').waitFor();
+    if (round.type) {
+      await page.locator('dialog:modal input').first().focus();
+      await page.keyboard.type(round.type);
+    }
+    if (round.refused) {
+      await page.locator('dialog:modal').locator(round.refused).focus();
+      await page.keyboard.press('Enter');
+      await page.locator('dialog:modal [role="alert"]').waitFor();
+    }
+    await settle();
+    const content = round.pending ? '' : await page.evaluate(contentOfWindow, true);
+    const typed = await inWindow();
+    if (!round.pending && (!content.startsWith('[') || typed.includes('outside the window')))
+      fail(where, [`at the start: ${content}, ${typed}`]);
+    if (round.type && !typed.includes(round.type)) fail(where, ['nothing is typed']);
+    const asked = await requests(page);
+    // To show the list it has asked at least once.
+    if (asked < 1) fail(where, ['the story does not count its requests']);
+    for (const size of round.to) {
+      await setSize(page, look, size);
+      await settle();
+      const at = `${where}, ${size.join(' x ')}`;
+      if (round.pending) {
+        if (!(await hasFocus(round.pending))) fail(at, [`the focus is not on ${round.pending}`]);
+        await page.keyboard.press('Enter');
+        await settle();
+      } else {
+        const now = [await page.evaluate(contentOfWindow, false), await inWindow()];
+        if (now[0] !== content || now[1] !== typed) fail(at, [`${now.join(', ')}, not ${typed}`]);
+      }
+      if ((await requests(page)) !== asked) fail(at, ['something was sent']);
+    }
+    if (round.leave === 'Escape') await page.keyboard.press('Escape');
+    else if (round.pending)
+      await page.locator(round.leave).evaluate((element: HTMLElement) => element.click());
+    else {
+      await page.locator('dialog:modal').locator(round.leave).focus();
+      await page.keyboard.press('Enter');
+    }
+    await page.waitForFunction(() => !document.querySelector('dialog:modal'));
+    await settle();
+    if (!(await hasFocus(round.then))) {
+      const found = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120));
+      fail(where, [`afterwards the focus is on ${found}, not on ${round.then}`]);
+    }
+    fail(where, await page.evaluate(listProblems, WIDE));
+  }
+  if (look.rounds && before) await page.setViewportSize(before);
 }
 
 /** The key itself, because a key that a story sends does not close a window. */

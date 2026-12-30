@@ -24,7 +24,7 @@ import type { Decorator } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { MemoryRouter, useRoutes } from 'react-router';
-import { expect, fn, spyOn, waitFor } from 'storybook/test';
+import { expect, fn, spyOn, waitFor, within } from 'storybook/test';
 import type { CategoriesApi } from './categories.tsx';
 import type { DepartmentsApi } from './departments.tsx';
 import type { PersonActions } from './panel-page.tsx';
@@ -150,6 +150,22 @@ export async function expectBlock(element: Element) {
   await expect([borderTopStyle, borderTopWidth, borderTopLeftRadius]).toEqual([
     ...['solid', '1px', '14px'],
   ]);
+}
+
+/** The row of an entry. The stories play in a wide window, where a list is a table. */
+export async function rowOf(canvasElement: HTMLElement, name: string): Promise<HTMLElement> {
+  const row = (await within(canvasElement).findByRole('rowheader', { name })).closest('tr');
+  if (!row) throw new Error('The name stands in no row');
+  return row;
+}
+export const rowsIn = (canvasElement: HTMLElement) => [
+  ...canvasElement.querySelectorAll<HTMLElement>('tr[data-entry]'),
+];
+/** Neither a table nor cards. */
+export async function expectNothingListed(canvasElement: HTMLElement) {
+  await expect(within(canvasElement).queryByRole('table')).toBeNull();
+  await expect(within(canvasElement).queryByRole('article')).toBeNull();
+  await expect(canvasElement.querySelector('[data-list], [data-entry]')).toBeNull();
 }
 
 /** A server that keeps what it is told. Each operation can be replaced by a refusal. */

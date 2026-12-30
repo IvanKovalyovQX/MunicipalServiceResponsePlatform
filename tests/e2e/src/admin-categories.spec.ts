@@ -24,7 +24,10 @@ test(
     await onScreen(page, 'Cities');
     await follow(page, 'Second Test City');
     await onScreen(page, title);
-    const cards = page.getByRole('article');
+    const cards = page
+      .getByRole('table', { name: 'Categories' })
+      .getByRole('row')
+      .filter({ has: page.getByRole('rowheader') });
     await expect(cards).toHaveCount(5);
 
     await press(page, 'Add category');

@@ -1,7 +1,7 @@
-import type { AdminRejectionReason, Locale, LocalizedText } from '@msrp/contracts';
 import { helpArticle } from '@msrp/ui/help';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, mocked, spyOn, userEvent, waitFor, within } from 'storybook/test';
+import { open } from './reasons-story-kit.tsx';
 import { ReasonsPage } from './reasons.tsx';
 import { api } from './session.ts';
 import {
@@ -16,10 +16,10 @@ import {
   person,
   ready,
   spam,
-  texts,
   tooLittle,
   WholePanel,
   expectHelp,
+  expectNothingListed,
   unreadable,
 } from './story-kit.tsx';
 
@@ -40,45 +40,6 @@ const PRIVATE = { uk: 'Приватна територія', en: 'Private proper
 const ADVERTISING = { uk: 'Небажана реклама', en: 'Unsolicited advertising' };
 const DOWN = failsWith(502, 'UPSTREAM_UNAVAILABLE');
 const LAST = failsWith(409, 'CONFLICT', { errors: [{ field: 'enabled', reason: 'INVALID' }] });
-
-/** The page as an admin meets it, in the language of the story. */
-function open({ canvasElement, globals }: Pick<Context, 'canvasElement' | 'globals'>) {
-  const t = texts(globals);
-  const canvas = within(canvasElement);
-  const locale: Locale = globals.locale === 'en' ? 'en' : 'uk';
-  const button = (action: 'edit' | 'disable' | 'enable', { name }: AdminRejectionReason = spam) =>
-    canvas.findByRole('button', { name: `${t(`admin.${action}`)}: ${name[locale]}` });
-  const addButton = () => canvas.findByRole('button', { name: t('admin.reasons.add') });
-  const inDialog = async () => within(await canvas.findByRole('dialog'));
-  const field = async (language: keyof LocalizedText) =>
-    (await inDialog()).getByRole('textbox', {
-      name: t(language === 'uk' ? 'admin.nameUk' : 'admin.nameEn'),
-    });
-  const typeNames = async (name: LocalizedText) => {
-    for (const language of ['uk', 'en'] as const) {
-      await userEvent.clear(await field(language));
-      if (name[language]) await userEvent.type(await field(language), name[language]);
-    }
-  };
-  const press = async (key: 'admin.save' | 'admin.disable' | 'common.cancel') =>
-    userEvent.click((await inDialog()).getByRole('button', { name: t(key) }));
-  /** Announced, and the dialog is gone. */
-  const finished = async (text: string) => {
-    const message = await canvas.findByText(text);
-    await expect(message.closest('[role=status]')).not.toBeNull();
-    await waitFor(() => expect(canvasElement.querySelector('dialog')).toBeNull());
-  };
-  const heading = () => canvas.getByRole('heading', { level: 1 });
-  const names = async () =>
-    (await canvas.findAllByRole('article')).map(
-      (card) => within(card).getByRole('heading').textContent,
-    );
-  const card = (name: LocalizedText) => canvas.findByRole('article', { name: name[locale] });
-  return {
-    ...{ t, canvas, locale, button, addButton, inDialog, field, typeNames, press, finished },
-    ...{ heading, names, card },
-  };
-}
 
 /** AC-02: the notes, every reason in its order with its state in words, and what can be done. */
 export const Shown: Story = {
@@ -137,6 +98,7 @@ export const Failed: Story = {
     const retry = await canvas.findByRole('button', { name: t('state.retry') });
     await expect(canvas.getByRole('alert')).toHaveTextContent(t('problem.temporary'));
     await expectHelp(context);
+    await expectNothingListed(context.canvasElement);
     down.isDown = false;
     await userEvent.click(retry);
     await expect(await names()).toEqual([spam.name[locale]]);
@@ -684,7 +646,7 @@ export const NoAccess: Story = {
   play: async (context) => {
     const { t, canvas } = open(context);
     await canvas.findByRole('heading', { level: 1, name: t('admin.noAccessTitle') });
-    await expect(canvas.queryByRole('article')).toBeNull();
+    await expectNothingListed(context.canvasElement);
   },
 };
 /** AC-01: from the address that was asked for through both steps. */

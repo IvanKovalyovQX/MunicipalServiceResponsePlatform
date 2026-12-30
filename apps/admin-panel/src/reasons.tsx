@@ -18,9 +18,10 @@ import { goToHeading } from './go-to-heading.ts';
 import { PanelPage } from './panel-page.tsx';
 import styles from './panel.module.css';
 import { ConfirmDialog } from './screens/confirm-dialog.tsx';
+import { EntryList, STATE_WIDTH, StateBadge } from './screens/entry-list.tsx';
 import { NameForm } from './screens/name-form.tsx';
-import { ReasonCard, type ReasonAction } from './screens/reason-card.tsx';
 import { ADMIN } from './session.ts';
+import { useFocusBack } from './use-focus-back.ts';
 
 /** What the page needs from the server. Stories give their own. */
 export type ReasonsApi = Pick<AdminApi, 'listReasons' | 'addReason' | 'changeReason'>;
@@ -40,7 +41,7 @@ type Outcome =
 /** The reason as it was when the dialog opened: its version is what the admin has seen. */
 type Open =
   | { readonly action: 'add' }
-  | { readonly action: Exclude<ReasonAction, 'enable'>; readonly reason: AdminRejectionReason };
+  | { readonly action: 'edit' | 'disable'; readonly reason: AdminRejectionReason };
 
 /** The last enabled reason of the city cannot be disabled (D-02). */
 const isLastEnabled = (failure: unknown) =>
@@ -76,6 +77,12 @@ function CityReasons(props: ShownCity & Pick<ReasonsPageProps, 'person' | 'api'>
   /** How many attempts have ended. The message goes when the next one starts. */
   const [ended, setEnded] = useState(0);
   const [outcome, setOutcome] = useState<Outcome>();
+  useFocusBack(
+    dialog && {
+      id: dialog.action === 'add' ? undefined : dialog.reason.id,
+      label: t(dialog.action === 'add' ? 'admin.reasons.add' : `admin.${dialog.action}`),
+    },
+  );
   useEffect(() => {
     // The button that was used may be gone together with the state of its reason.
     if (ended > 0 && (document.activeElement ?? document.body) === document.body) goToHeading();
@@ -170,21 +177,28 @@ function CityReasons(props: ShownCity & Pick<ReasonsPageProps, 'person' | 'api'>
             <div>
               <Button onClick={() => open({ action: 'add' })}>{t('admin.reasons.add')}</Button>
             </div>
-            {reasons.length === 0 && <StateMessage kind="empty" text={t('admin.reasons.none')} />}
-            <ul className={styles.cards}>
-              {reasons.map((reason) => (
-                <li key={reason.id}>
-                  <ReasonCard
-                    reason={reason}
-                    pending={enabling === reason.id}
-                    onAction={(action) => {
-                      if (action === 'enable') void enable(reason);
-                      else open({ action, reason });
-                    }}
-                  />
-                </li>
-              ))}
-            </ul>
+            {reasons.length === 0 ? (
+              <StateMessage kind="empty" text={t('admin.reasons.none')} />
+            ) : (
+              <EntryList
+                label={t('admin.reasons.link')}
+                nameLabel={t('table.reason')}
+                facts={[
+                  {
+                    label: t('admin.status'),
+                    width: STATE_WIDTH,
+                    of: ({ enabled }) => <StateBadge enabled={enabled} />,
+                  },
+                ]}
+                items={reasons}
+                actions={({ enabled }) => ['edit', enabled ? 'disable' : 'enable'] as const}
+                enabling={enabling}
+                onAction={(action, reason) => {
+                  if (action === 'enable') void enable(reason);
+                  else open({ action, reason });
+                }}
+              />
+            )}
           </>
         )}
       </Loaded>

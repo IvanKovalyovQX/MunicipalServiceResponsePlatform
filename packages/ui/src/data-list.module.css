@@ -15,7 +15,7 @@
   min-height: 44px;
   font-weight: 600;
 }
-.place [data-entry] {
+.place .opens {
   cursor: pointer;
 }
 .cards {
@@ -53,10 +53,10 @@
   font-weight: 600;
 }
 /* A number (six digits, one line) and a status have a known length. The other columns share the rest. */
-.table thead th:first-child {
+.numbered thead th:first-child {
   width: 12.5rem;
 }
-.table thead th:nth-child(2) {
+.numbered thead th:nth-child(2) {
   width: 10.5rem;
 }
 .table tbody th,
@@ -74,7 +74,7 @@
   margin-block: -0.625rem;
 }
 @media (hover: hover) {
-  .place [data-entry]:hover {
+  .place .opens:hover {
     background: var(--ground);
   }
 }

@@ -3,6 +3,8 @@ import { checkA11y, injectAxe } from 'axe-playwright';
 import type { Page } from 'playwright';
 import {
   checkAcross,
+  checkRounds,
+  checkStill,
   checkEscape,
   checkLook,
   checkNarrow,
@@ -84,6 +86,8 @@ const config: TestRunnerConfig = {
     await checkEscape(page, parameters);
     await checkTurns(page, parameters);
     await checkAcross(page, parameters);
+    await checkStill(page, parameters);
+    await checkRounds(page, parameters);
     await checkMouse(page, parameters);
     await checkPresses(page, parameters);
     await checkHalfTyped(page, parameters);

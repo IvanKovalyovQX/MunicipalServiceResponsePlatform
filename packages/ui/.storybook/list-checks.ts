@@ -11,9 +11,12 @@ export function listProblems(wide: number = WIDE): string[] {
     ...{ TR: 'table-row', TH: 'table-cell', TD: 'table-cell' },
   } as Record<string, string>;
   for (const list of document.querySelectorAll('main [data-list]')) {
-    const found = `${list.querySelectorAll('table').length} tables, ${list.querySelectorAll('ul').length} lists`;
+    // A fact of an entry may be a list of its own.
+    const count = (part: string) => list.querySelectorAll(`:scope > ${part}`).length;
+    const found = `${count('table')} tables, ${count('ul')} lists`;
     const wanted = innerWidth >= wide ? '1 tables, 0 lists' : '0 tables, 1 lists';
     if (found !== wanted) problems.push(`${found} at ${innerWidth}px`);
+    if (!list.querySelector('[data-entry]')) problems.push('a list without entries');
     // Another `display` takes the meaning of a table away.
     for (const part of list.querySelectorAll('table, thead, tbody, tr, th, td')) {
       const { display } = getComputedStyle(part);

@@ -16,11 +16,11 @@ import {
 } from './city-page.tsx';
 import { isLastEnabled } from './last-enabled.ts';
 import { PanelPage } from './panel-page.tsx';
-import styles from './panel.module.css';
-import { CategoryCard, type CategoryAction } from './screens/category-card.tsx';
 import { CategoryForm } from './screens/category-form.tsx';
 import { ConfirmDialog } from './screens/confirm-dialog.tsx';
+import { EntryList, STATE_WIDTH, StateBadge, type EntryAction } from './screens/entry-list.tsx';
 import { ADMIN } from './session.ts';
+import { useFocusBack } from './use-focus-back.ts';
 
 /** What the page needs from the server. Stories give their own. */
 export type CategoriesApi = Pick<
@@ -37,7 +37,7 @@ type Outcome =
 /** The category as it was when the dialog opened: its version is what the admin has seen. */
 type Open =
   | { readonly action: 'add' }
-  | { readonly action: Exclude<CategoryAction, 'enable'>; readonly category: AdminCategory };
+  | { readonly action: Exclude<EntryAction, 'enable'>; readonly category: AdminCategory };
 
 export interface CategoriesPageProps extends CityPageProps {
   readonly api: CategoriesApi;
@@ -67,6 +67,7 @@ type CityCategoriesProps = ShownCity & Pick<CategoriesPageProps, 'person' | 'api
 
 function CityCategories({ person, cityId, cityName, api }: CityCategoriesProps) {
   const { t, i18n } = useTranslation();
+  const locale = toLocale(i18n.language);
   const client = useQueryClient();
   const categoriesKey = [ADMIN, 'categories', cityId];
   const departmentsKey = [ADMIN, 'departments', cityId];
@@ -87,6 +88,13 @@ function CityCategories({ person, cityId, cityName, api }: CityCategoriesProps) 
   const [dialog, setDialog] = useState<Open>();
   const [enabling, setEnabling] = useState<string>();
   const [last, setLast] = useState<{ readonly id: number; readonly outcome: Outcome }>();
+
+  useFocusBack(
+    dialog && {
+      id: dialog.action === 'add' ? undefined : dialog.category.id,
+      label: t(`admin.${dialog.action}`),
+    },
+  );
 
   useEffect(() => {
     // The button that was used may be gone together with its category or its state. The new list
@@ -148,9 +156,9 @@ function CityCategories({ person, cityId, cityName, api }: CityCategoriesProps) 
   const outcomeText = (outcome: Outcome) => {
     if ('failure' in outcome) return problemText(t, outcome.failure);
     if (!('name' in outcome)) return t(`admin.${outcome.text}`);
-    return t(`admin.${outcome.text}`, { name: outcome.name[toLocale(i18n.language)].trim() });
+    return t(`admin.${outcome.text}`, { name: outcome.name[locale].trim() });
   };
-  const nameOf = ({ name }: AdminCategory) => name[toLocale(i18n.language)];
+  const nameOf = ({ name }: AdminCategory) => name[locale];
   const isDone = last !== undefined && 'name' in last.outcome;
 
   if (hasStatus(categories.error, 404)) return <UnknownCity person={person} />;
@@ -171,22 +179,36 @@ function CityCategories({ person, cityId, cityName, api }: CityCategoriesProps) 
             <div>
               <Button onClick={() => open({ action: 'add' })}>{t('admin.add')}</Button>
             </div>
-            {shown.length === 0 && <StateMessage kind="empty" text={t('admin.noCategories')} />}
-            <ul className={styles.cards}>
-              {shown.map((category) => (
-                <li key={category.id}>
-                  <CategoryCard
-                    category={category}
-                    department={departments.data?.find(({ id }) => id === category.departmentId)}
-                    pending={enabling === category.id}
-                    onAction={(action) => {
-                      if (action === 'enable') void enable(category);
-                      else open({ action, category });
-                    }}
-                  />
-                </li>
-              ))}
-            </ul>
+            {shown.length === 0 ? (
+              <StateMessage kind="empty" text={t('admin.noCategories')} />
+            ) : (
+              <EntryList
+                label={t('admin.departments.categoriesLink')}
+                nameLabel={t('table.category')}
+                facts={[
+                  { label: t('admin.examples'), of: ({ examples }) => examples[locale] },
+                  {
+                    label: t('admin.department'),
+                    of: ({ departmentId }) =>
+                      departments.data?.find(({ id }) => id === departmentId)?.name[locale],
+                  },
+                  {
+                    label: t('admin.status'),
+                    width: STATE_WIDTH,
+                    of: ({ enabled }) => <StateBadge enabled={enabled} />,
+                  },
+                ]}
+                items={shown}
+                actions={({ enabled }): EntryAction[] =>
+                  enabled ? ['edit', 'disable'] : ['edit', 'enable', 'delete']
+                }
+                enabling={enabling}
+                onAction={(action, category) => {
+                  if (action === 'enable') void enable(category);
+                  else open({ action, category });
+                }}
+              />
+            )}
             {dialog && (dialog.action === 'add' || dialog.action === 'edit') && (
               <CategoryForm
                 category={dialog.action === 'edit' ? dialog.category : undefined}

@@ -23,6 +23,23 @@
 .routes {
   border-radius: var(--radius-card);
 }
+/* An entry of a list on a phone. The list draws its edge. */
+.entry {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.entry h2 {
+  margin: 0;
+  font-size: var(--text-subheading);
+}
+.name {
+  font-weight: 600;
+}
+/* The names in the list may be broken anywhere, the words on the buttons may not. */
+.actions button {
+  overflow-wrap: normal;
+}
 .names {
   display: grid;
   gap: 0.25rem;
