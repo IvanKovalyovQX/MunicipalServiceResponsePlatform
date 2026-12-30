@@ -174,7 +174,8 @@ export class PostgresSubmissionStore implements SubmissionStore {
       const { id: complaintId, cityId, districtId, categoryId, unitId } = complaint;
       const data = { complaintId, cityId, districtId, categoryId, unitId };
       const event = { type: 'complaint.created.v1', data } as const;
-      await addEvent(client, event, correlationId, this.clock.now());
+      // The time of the complaint: statistics count it in the period of its submission.
+      await addEvent(client, event, correlationId, complaint.createdAt);
       return change;
     });
   }

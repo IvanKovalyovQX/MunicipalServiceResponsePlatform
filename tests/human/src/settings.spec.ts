@@ -43,7 +43,7 @@ test('AC-NFR-02: every address is of this system, and what a browser opens is ht
 test('spec 4.6: limits and times are those of a real system, and no address comes from there', () => {
   const limits = realLimits();
   expect(final).toMatchObject(limits);
-  expect(final).toMatchObject({ RATE_LOGIN_ACCOUNT_MAX: '5', COMPLAINT_OVERDUE_SECONDS: '300' });
+  expect(final).toMatchObject({ RATE_LOGIN_ACCOUNT_MAX: '5', COMPLAINT_OVERDUE_SECONDS: '60' });
   expect(made.RATE_LOGIN_ACCOUNT_MAX).toBe('1000');
   // Every limit of the tests is replaced.
   const numbers = Object.keys(made).filter((name) =>

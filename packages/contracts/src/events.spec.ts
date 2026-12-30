@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+  ANALYTICS_COMPLAINTS_QUEUE,
   COMPLAINT_ACCOUNTS_QUEUE,
   COMPLAINT_MEDIA_QUEUE,
   COMPLAINT_STAFF_QUEUE,
@@ -153,7 +154,7 @@ test('event schemas are unchanged', () => {
 });
 
 // Replaces AC-48 of stage1-complaints (stage1-emails D-02).
-test('stage1-emails D-16: only one queue takes complaint events, and each has its own dead letters', () => {
+test('stage1-emails D-16 stage2-facts D-02: two queues take complaint events, and each has its own dead letters', () => {
   const queues = [
     NOTIFICATION_QUEUE,
     MEDIA_QUEUE,
@@ -162,11 +163,21 @@ test('stage1-emails D-16: only one queue takes complaint events, and each has it
     COMPLAINT_STAFF_QUEUE,
     NOTIFICATION_COMPLAINTS_QUEUE,
     NOTIFICATION_ACCOUNTS_QUEUE,
+    ANALYTICS_COMPLAINTS_QUEUE,
   ] as const;
   const takers = queues.filter(({ bindings }) =>
     bindings.some((type: string) => type.startsWith('complaint.')),
   );
-  expect(takers).toEqual([NOTIFICATION_COMPLAINTS_QUEUE]);
+  expect(takers).toEqual([NOTIFICATION_COMPLAINTS_QUEUE, ANALYTICS_COMPLAINTS_QUEUE]);
+  const all = Object.keys(eventDataSchemas).filter((type) => type.startsWith('complaint.'));
+  expect(all).toHaveLength(8);
+  expect([...ANALYTICS_COMPLAINTS_QUEUE.bindings].sort()).toEqual(all.sort());
+  // D-18: a limit would drop events, or refuse those of the emails too. Later it cannot be changed.
+  expect(ANALYTICS_COMPLAINTS_QUEUE.arguments).toEqual({
+    ...NOTIFICATION_COMPLAINTS_QUEUE.arguments,
+    'x-dead-letter-routing-key': ANALYTICS_COMPLAINTS_QUEUE.deadLetterName,
+  });
+  expect(Object.keys(ANALYTICS_COMPLAINTS_QUEUE.arguments).join()).not.toMatch(/length|overflow/);
   expect(NOTIFICATION_COMPLAINTS_QUEUE.bindings).toEqual([
     'complaint.created.v1',
     'complaint.closed.v1',

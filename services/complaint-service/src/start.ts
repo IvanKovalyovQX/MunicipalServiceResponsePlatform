@@ -1,4 +1,5 @@
 import {
+  ANALYTICS_COMPLAINTS_QUEUE,
   COMPLAINT_ACCOUNTS_QUEUE,
   COMPLAINT_MEDIA_QUEUE,
   COMPLAINT_STAFF_QUEUE,
@@ -34,6 +35,7 @@ import { outboxStore } from './infrastructure/outbox.ts';
 import { PostgresCategoryUse } from './infrastructure/postgres-category-use.ts';
 import { PostgresComplaintStore } from './infrastructure/postgres-complaint-store.ts';
 import { PostgresEmailStore } from './infrastructure/postgres-email-store.ts';
+import { PostgresEventHistory } from './infrastructure/postgres-event-history.ts';
 import { PostgresModerationStore } from './infrastructure/postgres-moderation.ts';
 import { overdueStore } from './infrastructure/postgres-overdue.ts';
 import { PostgresReopeningStore } from './infrastructure/postgres-reopening.ts';
@@ -65,11 +67,13 @@ export async function buildComplaintService(settings: Settings, clock: Clock) {
     staffActions: new StaffActions({ store: staffActionStore, catalog, media, clock }),
     emailReads: new EmailReads(new PostgresEmailStore(pool)),
     categoryUse: new PostgresCategoryUse(pool),
+    eventHistory: new PostgresEventHistory(pool),
     store,
     access: {
       gatewayToken: settings.gatewayToken,
       notificationToken: settings.notificationToken,
       categoryToken: settings.categoryToken,
+      analyticsToken: settings.analyticsToken,
       assertionKey: readPublicKey(settings.assertionPublicKey),
       // Always real time: identity-service signs with it, whatever a test does to the other clock.
       clock: systemClock,
@@ -77,8 +81,8 @@ export async function buildComplaintService(settings: Settings, clock: Clock) {
   });
   const relay = new OutboxRelay({
     ...{ service: SERVICE, store: outboxStore(pool, clock), rabbitUrl },
-    // Declared here too: events wait there for a notification-service that has not started yet.
-    queues: [NOTIFICATION_COMPLAINTS_QUEUE],
+    // Declared here too: events wait there for a service that has not started yet.
+    queues: [NOTIFICATION_COMPLAINTS_QUEUE, ANALYTICS_COMPLAINTS_QUEUE],
   });
   const receiveStaff = (event: DomainEvent) => receiveStaffEvent(event, staffActionStore, clock);
   // One each: a file event that keeps failing must not hold up a deleted or a blocked account.

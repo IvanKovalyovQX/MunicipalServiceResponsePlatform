@@ -36,6 +36,7 @@ for (const name of [
   'catalog_api',
   'media_api',
   'complaint_api',
+  'analytics_api',
 ]) {
   await client.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
   await client.query(`CREATE DATABASE ${name}`);

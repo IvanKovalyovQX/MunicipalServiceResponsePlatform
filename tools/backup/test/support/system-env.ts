@@ -1,6 +1,6 @@
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { DATABASES } from '../../src/domain/databases.ts';
-import { portSetting, SERVICES, type Service } from './services.ts';
+import { portSetting, SERVICES } from './services.ts';
 import type { Env } from './targets.ts';
 
 /** Settings of `.env.example` that no process of these tests gets, and why. */
@@ -33,6 +33,11 @@ export const NOT_USED: Readonly<Record<string, string>> = {
     ]),
   ),
   OVERPASS_URL: 'the test city is not downloaded',
+  ...Object.fromEntries(
+    ['ANALYTICS_DATABASE_URL', 'ANALYTICS_TEST_DATABASE_URL', 'ANALYTICS_SERVICE_PORT'].map(
+      (name) => [name, 'analytics-service is not in a backup yet, see `withAnalytics`'],
+    ),
+  ),
 };
 
 export interface Places {
@@ -47,7 +52,7 @@ export interface Places {
   readonly redis: string;
   readonly smtpPort: number;
   readonly scannerPort: number;
-  readonly service: Readonly<Record<Service, number>>;
+  readonly service: Readonly<Record<(typeof SERVICES)[number], number>>;
   /** Nobody listens there: only links in emails name it. */
   readonly webPort: number;
   readonly totp: { readonly key: string; readonly id: string };
@@ -57,6 +62,7 @@ const TOKENS = [
   ...['IDENTITY_GATEWAY', 'IDENTITY_NOTIFICATION', 'IDENTITY_COMPLAINT', 'CATALOG_GATEWAY'],
   ...['CATALOG_IDENTITY', 'CATALOG_MEDIA', 'CATALOG_COMPLAINT', 'MEDIA_GATEWAY'],
   ...['MEDIA_COMPLAINT', 'COMPLAINT_GATEWAY', 'COMPLAINT_NOTIFICATION', 'COMPLAINT_CATALOG'],
+  'COMPLAINT_ANALYTICS',
 ];
 
 /** Every setting of one system. Nothing is taken from the environment or from `.env`. */

@@ -115,8 +115,8 @@ test('stage1-complaints AC-56: an older installation gets everything complaint-s
   assert.equal(values.get('COMPLAINT_RECOVERY_SECONDS'), '30');
   assert.equal(values.get('COMPLAINT_RECOVERY_AFTER_SECONDS'), '120');
   assert.equal(values.get('COMPLAINT_CITY_SYNC_SECONDS'), '60');
-  // stage1-deadline 5.3
-  assert.equal(values.get('COMPLAINT_OVERDUE_SECONDS'), '300');
+  // stage2-facts 5.6, instead of the 300 of stage1-deadline 5.3
+  assert.equal(values.get('COMPLAINT_OVERDUE_SECONDS'), '60');
   // Only for tests: a service that could change its own time must not be configured by default.
   assert.equal(values.has('COMPLAINT_TEST_CLOCK_PORT'), false);
   const tokens = ['CATALOG_COMPLAINT_TOKEN', 'COMPLAINT_GATEWAY_TOKEN', 'MEDIA_COMPLAINT_TOKEN'];
@@ -138,4 +138,24 @@ test('stage1-admin-categories AC-01 D-22: an older installation gets what the pa
   // Equal ones would stop complaint-service at its start.
   const tokens = ['GATEWAY', 'NOTIFICATION', 'CATALOG'].map((name) => `COMPLAINT_${name}_TOKEN`);
   assert.equal(new Set(tokens.map((name) => values.get(name))).size, 3);
+});
+
+test('stage2-facts AC-09 (settings only): an older installation gets everything analytics-service needs', () => {
+  const { text } = completeEnv(example, `${old}\nCOMPLAINT_OVERDUE_SECONDS=300`);
+  // A line that is there never changes. The service itself uses 240 then.
+  assert.equal(
+    text.match(/^COMPLAINT_OVERDUE_SECONDS=.*$/gm)?.join(),
+    'COMPLAINT_OVERDUE_SECONDS=300',
+  );
+  const values = parseEnv(text);
+  assert.equal(
+    values.get('ANALYTICS_DATABASE_URL'),
+    'postgres://msrp:p%40ss%2Fword@localhost:6543/analytics',
+  );
+  assert.equal(values.get('ANALYTICS_SERVICE_PORT'), '3008');
+  assert.ok(SECRETS.includes('COMPLAINT_ANALYTICS_TOKEN'));
+  // Equal ones would stop complaint-service at its start.
+  const callers = ['GATEWAY', 'NOTIFICATION', 'CATALOG', 'ANALYTICS'];
+  const tokens = callers.map((name) => values.get(`COMPLAINT_${name}_TOKEN`));
+  assert.equal(new Set(tokens).size, 4);
 });

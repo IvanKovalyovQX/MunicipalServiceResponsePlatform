@@ -57,6 +57,7 @@ A parameterised test checks every combination, including the forbidden ones.
 | `catalog-service` | `geo-service`, `complaint-service` |
 | `media-service` | `catalog-service` |
 | `notification-service` | `identity-service`, `complaint-service` |
+| `analytics-service` | `complaint-service` |
 
 ### Events
 
@@ -144,7 +145,7 @@ In snapshots, the map is replaced with a static background; otherwise the tests 
 
 - A small fictional city: 2 districts, 20 buildings, 10 street segments, 3 areas. It is faster than Kyiv and does not change.
 - For OSM import: a saved fragment of real Kyiv data, with checks on the number and validity of geometries.
-- For analytics: a reference dataset with precalculated metrics.
+- For analytics: a [reference dataset](../specs/stage2-facts/reference-dataset.md) with facts and metrics calculated by hand. The tests read it from this document. A change to it needs the owner.
 - Real personal data is forbidden in tests.
 
 ## 7. CI

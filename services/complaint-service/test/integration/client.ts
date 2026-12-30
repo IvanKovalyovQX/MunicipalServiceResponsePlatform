@@ -35,6 +35,7 @@ import { CITY_A, K, O1, UNIT } from './stand-ins.ts';
 export const GATEWAY_TOKEN = 'complaint-gateway-token';
 export const NOTIFICATION_TOKEN = 'complaint-notification-token';
 /** Of catalog-service, when it calls. `catalogToken` of the settings is for the other direction. */
+export const ANALYTICS_TOKEN = 'analytics-token';
 export const CATEGORY_TOKEN = 'complaint-category-token';
 /** Why the author reopens a complaint. */
 export const REASON = "Яма знову з'явилася, MARKER-9001";

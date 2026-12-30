@@ -18,10 +18,13 @@ import type { StaffMember } from '../domain/staff-access.ts';
 
 /**
  * `open` is for health checks, `public` for what the gateway shows to everybody, `notification` for
- * the internal reads of notification-service and `catalog` for the one of catalog-service. Their
- * credentials open nothing else.
+ * the internal reads of notification-service, `catalog` for the one of catalog-service and
+ * `analytics` for the one of analytics-service. Their credentials open nothing else.
  */
-export type AccessKind = 'open' | 'public' | 'resident' | 'staff' | 'notification' | 'catalog';
+export type AccessKind =
+  'open' | 'public' | 'resident' | 'staff' | 'notification' | 'catalog' | 'analytics';
+/** The credential alone is enough: no person stands behind the call. */
+const WITHOUT_PERSON: readonly AccessKind[] = ['public', 'notification', 'catalog', 'analytics'];
 
 interface Rule {
   readonly kind: AccessKind;
@@ -42,6 +45,7 @@ export interface AccessOptions {
   readonly gatewayToken: string;
   readonly notificationToken: string;
   readonly categoryToken: string;
+  readonly analyticsToken: string;
   readonly assertionKey: KeyObject;
   readonly clock: Clock;
 }
@@ -59,7 +63,7 @@ export class AccessGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<ComplaintRequest>();
     const received = req.header(SERVICE_TOKEN_HEADER);
     if (!isServiceToken(received, this.credentialFor(kind))) throw unauthenticated();
-    if (kind === 'public' || kind === 'notification' || kind === 'catalog') return true;
+    if (WITHOUT_PERSON.includes(kind)) return true;
     const assertion = req.header(ASSERTION_HEADER);
     const actor = verifyAssertion(assertion, 'complaint-service', assertionKey, clock);
     if (kind === 'staff') {
@@ -79,12 +83,14 @@ export class AccessGuard implements CanActivate {
 
   /** Names every kind, so that a new one cannot be opened by the gateway unnoticed. */
   private credentialFor(kind: Exclude<AccessKind, 'open'>): string {
-    const { gatewayToken, notificationToken, categoryToken } = this.options;
+    const { gatewayToken, notificationToken, categoryToken, analyticsToken } = this.options;
     switch (kind) {
       case 'notification':
         return notificationToken;
       case 'catalog':
         return categoryToken;
+      case 'analytics':
+        return analyticsToken;
       case 'public':
       case 'resident':
       case 'staff':

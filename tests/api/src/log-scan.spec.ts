@@ -17,6 +17,7 @@ function serviceSecrets() {
     env.MEDIA_DATABASE_URL,
     env.COMPLAINT_DATABASE_URL,
     env.NOTIFICATION_DATABASE_URL,
+    env.ANALYTICS_DATABASE_URL,
   ];
   return [
     { kind: 'service token', value: env.CATALOG_GATEWAY_TOKEN },
@@ -26,6 +27,7 @@ function serviceSecrets() {
     { kind: 'service token', value: env.COMPLAINT_GATEWAY_TOKEN },
     { kind: 'service token', value: env.COMPLAINT_NOTIFICATION_TOKEN },
     { kind: 'service token', value: env.COMPLAINT_CATALOG_TOKEN },
+    { kind: 'service token', value: env.COMPLAINT_ANALYTICS_TOKEN },
     { kind: 'service token', value: process.env.IDENTITY_NOTIFICATION_TOKEN ?? '' },
     { kind: 'service token', value: env.IDENTITY_COMPLAINT_TOKEN },
     { kind: 'service token', value: env.MEDIA_GATEWAY_TOKEN },
@@ -36,8 +38,11 @@ function serviceSecrets() {
   ];
 }
 
+const ANALYTICS = ['analytics-service-again.log', 'analytics-service.log'];
+/** Logs that may not hold the ID of a member of staff. */
+const STAFFLESS = ['complaint-service.log', ...ANALYTICS];
 /** Logs that may not even hold the ID of a resident. */
-const NAMELESS = ['complaint-service.log', 'notification-service.log'];
+const NAMELESS = ['complaint-service.log', 'notification-service.log', ...ANALYTICS];
 
 /** Of the container that this stack uses. */
 function scannerLog(): string {
@@ -93,6 +98,7 @@ test('AC-NFR-09 AUTH-03 STF-05: no service printed personal data or a secret', (
   }
   const files = readdirSync(LOGS).filter((name) => name.endsWith('.log'));
   expect(files.sort()).toEqual([
+    ...ANALYTICS,
     'api-gateway-lost-answer.log',
     'api-gateway.log',
     'catalog-service.log',
@@ -112,8 +118,9 @@ test('AC-NFR-09 AUTH-03 STF-05: no service printed personal data or a secret', (
     const kinds = values
       .filter(({ value }) => text.includes(value))
       .map(({ kind }) => kind)
-      // Logs may hold the ID of a member of staff (stage1-queue 5.5).
-      .filter((kind) => kind !== 'staff ID')
+      // Other logs may hold the ID of a member of staff (stage1-queue 5.5). These two services may
+      // not (stage2-facts AC-NFR-02).
+      .filter((kind) => kind !== 'staff ID' || STAFFLESS.includes(file))
       // Other services may name an account. These may not (stage1-complaints and stage1-emails
       // AC-NFR-01).
       .filter((kind) => kind !== 'resident ID' || NAMELESS.includes(file));

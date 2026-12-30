@@ -116,7 +116,7 @@ export function reportOf(report: Report): string {
     const { figures, total, connections } = mix;
     const rows = [...figures, { name: 'All together (judges nothing)', ...total }];
     parts.push('**All reads mixed**, 30 at a time', table(HEAD, rows.map(speed)));
-    const allowed = `${MOST_CONNECTIONS} are allowed and 105 possible`;
+    const allowed = `${MOST_CONNECTIONS} are allowed and 110 possible`;
     parts.push(`Most connections to the database at one moment: ${connections}; ${allowed}.`);
   }
   if (map) {

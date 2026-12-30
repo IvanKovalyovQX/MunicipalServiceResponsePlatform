@@ -18,6 +18,7 @@ const toEnvironment = (settings: Settings) => ({
   COMPLAINT_GATEWAY_TOKEN: settings.gatewayToken,
   COMPLAINT_NOTIFICATION_TOKEN: settings.notificationToken,
   COMPLAINT_CATALOG_TOKEN: settings.categoryToken,
+  COMPLAINT_ANALYTICS_TOKEN: settings.analyticsToken,
   ASSERTION_PUBLIC_KEY: settings.assertionPublicKey,
   COMPLAINT_RECOVERY_SECONDS: String(settings.recoverySeconds),
   COMPLAINT_RECOVERY_AFTER_SECONDS: String(settings.recoveryAfterSeconds),
@@ -31,15 +32,21 @@ export class ChildService extends Client {
   output = '';
   private process: ChildProcess | undefined;
 
-  constructor(readonly settings: Settings) {
+  constructor(
+    readonly settings: Settings,
+    /** Settings as text, for what `Settings` cannot say: a missing or a wrong value. */
+    private readonly over: Readonly<Record<string, string>> = {},
+  ) {
     super(`http://127.0.0.1:${settings.port}`);
   }
+
+  environment = () => ({ ...process.env, ...toEnvironment(this.settings), ...this.over });
 
   async start(): Promise<void> {
     // Without a wrapper around it, so that a signal reaches the service itself.
     this.process = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
       cwd: fileURLToPath(new URL('../..', import.meta.url)),
-      env: { ...process.env, ...toEnvironment(this.settings) },
+      env: this.environment(),
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const keep = (chunk: Buffer) => (this.output += chunk.toString());

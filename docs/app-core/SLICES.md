@@ -121,7 +121,8 @@ Compared on 2026-12-25 with the traceability files and the "Not verified" lists 
 
 | Slice | Result | Requirements | Status |
 |---|---|---|---|
-| 11a | `analytics-service` collects facts about complaints from events, earlier complaints included; its database is part of the backup and the recovery; a reference dataset with metrics calculated by hand exists | ANL-07 (facts hold no resident data), NFR-06, NFR-07 | todo |
+| 11a-1 | `analytics-service` collects facts about complaints from events, earlier complaints included; a reference dataset with metrics calculated by hand exists | ANL-07 (facts hold no resident data), ANL-08 (facts), NFR-06 | done |
+| 11a-2 | Its database is part of the backup and the recovery; the facts agree with the restored complaints; older backups stay usable | NFR-07, PRV-07 | todo |
 | 11b | Controllers and admins see the statistics of their city for a month, quarter or year, compared with the period before, with the update time | ANL-01 (city), ANL-02, ANL-03, ANL-08, LIF-11, ROLE-01, ROLE-02 | todo |
 | 11c | The same by district and by department | ANL-01 (district, department) | todo |
 | 11d | The platform admin sets the overdue threshold | ANL-04, ADM-08 (threshold) | todo |
@@ -130,13 +131,15 @@ Compared on 2026-12-25 with the traceability files and the "Not verified" lists 
 | 11g | The same report as PDF, in Ukrainian and English | ANL-06 (PDF), ANL-07 | todo |
 | 11h | Closing: dashboard and all exports match on the reference dataset; help articles, pictures, speed, recovery and rollback with the new service; release page | "Done when" of stage 2, DOC, NFR-02, NFR-04, NFR-07 | todo |
 
-Order: 11a, 11b, 11c, 11d, 11e, 11f, 11g, 11h. 11f needs only 11c and can come before 11d.
+11a was split into 11a-1 (`stage2-facts`) and 11a-2 (`stage2-facts-backup`) on 2026-12-30, agreed by the human together with ten decisions (`reviews/reconcile.stage2-facts.md`): together they exceed 12 criteria. Both come before 11b, and there is no release between them.
 
-What the code already gives (looked up on 2026-12-30, to be checked in the analysis of 11a):
+Order: 11a-1, 11a-2, 11b, 11c, 11d, 11e, 11f, 11g, 11h. 11f needs only 11c and can come before 11d.
+
+What the code already gives (looked up on 2026-12-30, checked in the analysis of 11a):
 
 - `complaint-service` publishes every event that the metrics need, and marks sent events in its `outbox` without deleting them, so earlier complaints can be counted. The history is asked for through an internal call; `analytics-service` does not read another database.
 - `complaint.overdue.v1` can be missing for a complaint resolved between its deadline and the next run of the job. "Closed on time" is therefore counted from `dueAt` and `closedAt`.
-- The services can already open 105 database connections and PostgreSQL allows 100. 11a adds a service, so it has to settle this first.
+- The services can already open 105 database connections and PostgreSQL allows 100. 11a-1 raises the limit to 200 and adds a test that adds up all pools.
 
 Decisions, approved by the human on 2026-12-30 with the plan:
 

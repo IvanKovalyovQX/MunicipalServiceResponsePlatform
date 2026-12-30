@@ -23,7 +23,9 @@ export const SERVICES = [
   'notification',
   'gateway',
 ] as const;
-export type Service = (typeof SERVICES)[number];
+/** Its database is not in a backup yet, so only systems that ask for it have it. */
+export const WITH_ANALYTICS = [...SERVICES, 'analytics'] as const;
+export type Service = (typeof WITH_ANALYTICS)[number];
 const folderOf = (name: Service) =>
   at(name === 'gateway' ? 'services/api-gateway' : `services/${name}-service`);
 export const portSetting = (name: Service) =>
@@ -124,9 +126,11 @@ export class Processes {
     );
   }
 
-  async startAll(names: readonly Service[] = SERVICES, env: Env = {}): Promise<void> {
+  async startAll(names: readonly Service[] = this.known(), env: Env = {}): Promise<void> {
     for (const name of names) await this.start(name, env);
   }
+
+  private known = () => (this.env.ANALYTICS_DATABASE_URL ? WITH_ANALYTICS : SERVICES);
 
   isRunning = (name: Service) => this.running.has(name);
 

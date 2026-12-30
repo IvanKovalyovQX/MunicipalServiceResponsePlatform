@@ -13,7 +13,7 @@ interface Binding {
 const read = async <T>(path: string) => (await (await management('GET', path)).json()) as T;
 
 // Replaces AC-48 of stage1-complaints (stage1-emails D-02, spec 5.6).
-test('stage1-emails D-02 D-16 NOT-01: complaint events reach one queue, each submission sends one email', async () => {
+test('stage1-emails D-02 D-16 NOT-01: complaint events reach their two queues, each submission sends one email', async () => {
   const { visitor, email } = await signedInResident();
   const before = (await emailsTo(email)).length;
   const ids = [];
@@ -28,11 +28,18 @@ test('stage1-emails D-02 D-16 NOT-01: complaint events reach one queue, each sub
       ({ routing_key, destination }) => takes(routing_key) && destination !== COMPLAINT_EVENTS,
     )
     .map(({ routing_key, destination }) => `${routing_key} to ${destination}`);
-  expect(taken.sort()).toEqual([
+  // stage2-facts D-02: the statistics take all of them.
+  const types = ['closed', 'created', 'overdue', 'rejected', 'released', 'reopened', 'taken'];
+  const statistics = [...types, 'transferred'].map(
+    (type) => `complaint.${type}.v1 to analytics.complaints`,
+  );
+  const expected = [
+    ...statistics,
     'complaint.closed.v1 to notification.complaints',
     'complaint.created.v1 to notification.complaints',
     'complaint.rejected.v1 to notification.complaints',
-  ]);
+  ];
+  expect(taken.sort()).toEqual(expected.sort());
   expect(bindings.some(({ destination }) => destination === COMPLAINT_EVENTS)).toBe(true);
   for (const queue of ['notification.events', 'media.events']) {
     expect(
@@ -42,7 +49,7 @@ test('stage1-emails D-02 D-16 NOT-01: complaint events reach one queue, each sub
   }
   const queues = await read<{ name: string; messages?: number }[]>(`queues/${VHOST}`);
   const dead = queues.filter(({ name }) => name.endsWith('.dlq'));
-  expect(dead.length).toBeGreaterThanOrEqual(6);
+  expect(dead.length).toBeGreaterThanOrEqual(7);
   expect(dead.filter(({ messages = 0 }) => messages > 0)).toEqual([]);
   await newestEmail(email, before + 3);
   // A later email has arrived, so an earlier one would be there too.

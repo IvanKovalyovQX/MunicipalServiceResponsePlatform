@@ -51,7 +51,8 @@ Not covered:
 
 - writing: only reads are judged. The database runs without `fsync`, and a small stand-in replaces the virus scanner;
 - a real phone, a real network, and the time to set up a connection. The browser runs at the speed of this computer;
-- the mix does not fill the connection pools of `media-service` and `notification-service`, and that of `geo-service` only with the map reads. The services together could open 105 connections and PostgreSQL allows 100, so the peak below is no upper bound. This has to be decided before the launch;
+- the mix does not fill the connection pools of `media-service` and `notification-service`, and that of `geo-service` only with the map reads. The peak below is therefore no upper bound. At the time of that run the services together could open 105 connections and PostgreSQL allowed 100. Since stage 2 they can open 110, a backup 8 more, and PostgreSQL allows 200; `scripts/connections.spec.mjs` adds them up;
+- the statistics: the data of this measurement is written without events, so `analytics-service` runs beside it with almost no facts;
 - more than one city with a full map, and more than 100,000 complaints.
 
 ## 3. Latest full run

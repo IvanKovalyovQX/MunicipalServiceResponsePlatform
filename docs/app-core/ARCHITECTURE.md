@@ -30,6 +30,7 @@ flowchart TB
     CMP -. HTTP .-> CAT
     CMP -. HTTP .-> MED
     CMP -. HTTP .-> ID
+    ANL -. HTTP .-> CMP
 
     ID --> MQ{{RabbitMQ}}
     GEO --> MQ
@@ -76,11 +77,12 @@ flowchart TB
 
 ### Rules
 
-1. Each service has its own database. Reading another service's database is forbidden. An operator tool may read several service databases. It is not a service. Only a restore writes to them: it replaces all six together while no service runs, and then applies the steps that a restore needs; accounts, sessions and links are changed by code of `identity-service`.
+1. Each service has its own database. Reading another service's database is forbidden. An operator tool may read several service databases. It is not a service. Only a restore writes to them: it replaces the six databases of the other services together while no service runs (not yet the one of `analytics-service`, whose facts can be built again), and then applies the steps that a restore needs; accounts, sessions and links are changed by code of `identity-service`.
 2. Only `complaint-service` owns the state of a complaint. The resident application and the portal read the same data, so no synchronisation between them is needed.
 3. Services use HTTP between themselves only when an immediate answer is needed. Everything else goes through events.
 4. Events are published through a transactional outbox: the database change and the event are saved in one transaction.
 5. Consumers are idempotent: processed `eventId` values are stored.
+   The rows of `outbox` in `complaint-service` are never deleted: they are the history from which `analytics-service` builds its facts.
 6. A message that still fails after retries goes to a dead-letter queue and triggers an alert.
 
 ## 4. Repository structure
@@ -205,9 +207,16 @@ A new department gets a unit in every district of its city in the same transacti
 `original_key` is empty once the original has been deleted, which happens as soon as the file is ready or has failed. `owner_id` is emptied when the resident deletes the account. A removed file keeps its record, without files or owner.
 
 ### analytics-service
-- `complaint_fact`: complaint facts built from events, without resident data
-- `threshold_state`: unit_id, is_exceeded, notified_at
-- `export_job`: id, params, format, status, file_key
+- `complaint_fact`: complaint_id, city_id, submitted_at?, first_district_id?, first_unit_id?, first_unit_version?, state? (`OPEN`, `IN_PROGRESS`, `CLOSED`, `REJECTED`), unit_id?, district_id, state_version, place_version, reopened_version, overdue_version?, is_overdue, rejected_at?, rejected_unit_id?, rejected_district_id?
+- `complaint_closing`: complaint_id, resolution_no, sla_started_at?, due_at?, closed_at, unit_id?, district_id?, reopened_at?
+- `history_state`: one row with completed_at?, last_read_at?
+- `processed_event`: event_id, processed_at
+- `threshold_state` (not built yet): unit_id, is_exceeded, notified_at
+- `export_job` (not built yet): id, params, format, status, file_key
+
+Facts hold no resident, member of staff, text, number, category or object (ANL-07). An empty column waits for an event that has not arrived. The result depends on the `version` of the events and not on their order, so an event may come late or twice.
+
+**Earlier complaints.** At every start, once its queue is bound, the service reads the whole history from `GET /internal/events/complaints` of `complaint-service`, 500 events at a time, and repeats a failed page after at most 30 seconds. `completed_at` is set when every event was applied. `pnpm --filter analytics-service facts:rebuild` removes all facts and builds them again. It changes nothing when `complaint-service` does not answer.
 
 ## 6. Map
 
@@ -419,7 +428,9 @@ Later slices and stages: `/admin/cities`, `/admin/districts`, `/admin/objects`, 
 
 `staff.access-changed.v1` holds `staffId`, `revision`, `active`, `role`, `cityId` (or null) and `unitIds`. `complaint-service` reads it from its own queue `complaint.staff`. `complaint.taken.v1` and `complaint.released.v1` hold `complaintId`, `cityId`, `districtId`, `categoryId`, `unitId` (or null) and `version`; `complaint.transferred.v1` the same; `complaint.rejected.v1` also `reasonCode`; `complaint.closed.v1` also `resolutionNo`, `slaStartedAt`, `dueAt` and `closedAt`.
 
-`complaint.reopened.v1` holds `complaintId`, `cityId`, `districtId`, `categoryId`, `unitId`, `version`, `resolutionNo`, `closedAt` (of the closing that was undone), `slaStartedAt` and `dueAt`. `complaint.overdue.v1` holds `complaintId`, `cityId`, `districtId`, `categoryId`, `unitId`, `version`, `slaStartedAt` and `dueAt`. Its `version` is the one of the change before it, so repeats are recognised by `eventId` only. No queue takes it until the analytics service exists. Moderation publishes no event.
+`complaint.reopened.v1` holds `complaintId`, `cityId`, `districtId`, `categoryId`, `unitId`, `version`, `resolutionNo`, `closedAt` (of the closing that was undone), `slaStartedAt` and `dueAt`. `complaint.overdue.v1` holds `complaintId`, `cityId`, `districtId`, `categoryId`, `unitId`, `version`, `slaStartedAt` and `dueAt`. Its `version` is the one of the change before it, so repeats are recognised by `eventId` only. Moderation publishes no event. `occurredAt` of `complaint.created.v1` is the time of the complaint.
+
+`analytics-service` has one queue, `analytics.complaints`, for all eight events about complaints. `complaint-service` declares it too, so events wait there while `analytics-service` is stopped or not installed yet. It has no length limit: a limit would lose events or stop the emails too.
 
 `notification-service` has three queues: `notification.events` for account emails, `notification.complaints` for `complaint.created.v1`, `complaint.closed.v1` and `complaint.rejected.v1`, and `notification.accounts` for `citizen.deleted.v1`. An event about a complaint names no resident. `notification-service` asks `complaint-service` who is to be told, and before every attempt asks again what this person may read; 410 means that the email must not be sent. It then asks `identity-service` for the address and language. A deletion cancels what still waits for the resident.
 
@@ -430,8 +441,8 @@ A temporary failure never sends a message to the dead-letter queue: `notificatio
 ## 10. Resolution deadline
 
 - `due_at` is calculated on submission and reopening and stored in UTC.
-- Every 5 minutes, and at the start of `complaint-service`, a job finds active complaints with `due_at <= now` and `is_priority = false`, sets the priority, adds a history entry and publishes `complaint.overdue.v1`. The domain decides about each one.
-- `COMPLAINT_OVERDUE_SECONDS` is the time between two runs: 300 by default. The service does not start with more than 600, because a complaint must be marked within 15 minutes.
+- Every minute, and at the start of `complaint-service`, a job finds active complaints with `due_at <= now` and `is_priority = false`, sets the priority, adds a history entry and publishes `complaint.overdue.v1`. The domain decides about each one.
+- `COMPLAINT_OVERDUE_SECONDS` is the time between two runs: 60 by default. With 241 to 600 the service uses 240 and says so in its log, because statistics are at most 5 minutes behind (ANL-08). It does not start with more than 600, because a complaint must be marked within 15 minutes.
 - One transaction marks at most 100 complaints, and a run goes on until none is left. One that fails is rolled back alone, logged and tried again by the next run.
 - The job is safe to run in several instances and never waits for a person who works on a complaint: `FOR UPDATE SKIP LOCKED`. A row that is locked waits for the next run.
 - The partial index `complaint_overdue` holds only active complaints without priority.

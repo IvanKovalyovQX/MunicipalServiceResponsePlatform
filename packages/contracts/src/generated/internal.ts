@@ -123,6 +123,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/events/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every event about a complaint since the first one, for analytics-service. Not in the order of time */
+        get: operations["listComplaintEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/staff/names": {
         parameters: {
             query?: never;
@@ -317,6 +334,25 @@ export interface components {
         LocalizedText: {
             uk: string;
             en: string;
+        };
+        ComplaintEventPage: {
+            events: components["schemas"]["StoredEvent"][];
+            /**
+             * Format: uuid
+             * @description Null on the last page
+             */
+            next: string | null;
+        };
+        /** @description The schema of `data` depends on `type`, see `events.ts` */
+        StoredEvent: {
+            /** Format: uuid */
+            eventId: string;
+            type: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: uuid */
+            correlationId: string;
+            data: Record<string, never>;
         };
         CategoryUse: {
             hasComplaints: boolean;
@@ -769,6 +805,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryUse"];
+                };
+            };
+            /** @description The request is not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The database is not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listComplaintEvents: {
+        parameters: {
+            query?: {
+                /** @description The `next` of the page before */
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The same envelopes as published, published or not yet. The time of `complaint.created.v1` is that of the complaint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintEventPage"];
                 };
             };
             /** @description The request is not valid */

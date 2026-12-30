@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP internal API
-  version: 0.7.0
+  version: 0.8.0
   description: Calls between services. api-gateway never routes these paths.
 security: [{ serviceToken: [] }]
 paths:
@@ -96,6 +96,30 @@ paths:
         '200':
           description: Also for a category that nobody knows
           content: { application/json: { schema: { $ref: '#/components/schemas/CategoryUse' } } }
+        '400': { description: The request is not valid }
+        '401': { description: No valid service credential }
+        '503': { description: The database is not available }
+  /internal/events/complaints:
+    get:
+      operationId: listComplaintEvents
+      summary: Every event about a complaint since the first one, for analytics-service. Not in the order of time
+      parameters:
+        - name: after
+          in: query
+          description: The `next` of the page before
+          schema: { type: string, format: uuid }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 500, default: 500 },
+          }
+      responses:
+        '200':
+          description: >-
+            The same envelopes as published, published or not yet. The time of `complaint.created.v1`
+            is that of the complaint
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/ComplaintEventPage' } }
         '400': { description: The request is not valid }
         '401': { description: No valid service credential }
         '503': { description: The database is not available }
@@ -312,6 +336,25 @@ components:
       properties:
         uk: { type: string }
         en: { type: string }
+    ComplaintEventPage:
+      type: object
+      required: [events, next]
+      properties:
+        events: { type: array, items: { $ref: '#/components/schemas/StoredEvent' } }
+        next:
+          description: Null on the last page
+          type: [string, 'null']
+          format: uuid
+    StoredEvent:
+      type: object
+      description: The schema of `data` depends on `type`, see `events.ts`
+      required: [eventId, type, occurredAt, correlationId, data]
+      properties:
+        eventId: { type: string, format: uuid }
+        type: { type: string, pattern: '^complaint\.' }
+        occurredAt: { type: string, format: date-time }
+        correlationId: { type: string, format: uuid }
+        data: { type: object }
     CategoryUse:
       type: object
       additionalProperties: false

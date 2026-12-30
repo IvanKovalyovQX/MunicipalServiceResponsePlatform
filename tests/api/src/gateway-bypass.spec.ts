@@ -359,6 +359,7 @@ test('AC-NFR-08 ROLE-02: internal addresses are closed', async () => {
     ['POST', '/internal/media/links', PORTS.media],
     ['GET', `/internal/residents/${CITY_A}/contact`],
     ['GET', `/internal/categories/${CITY_A}/complaints`, PORTS.complaint],
+    ['GET', '/internal/events/complaints', PORTS.complaint],
     ['GET', `/internal/complaints/${CITY_A}/recipients`, PORTS.complaint],
     ['GET', `/internal/complaints/${CITY_A}/recipients/${CITY_A}`, PORTS.complaint],
   ] as const;

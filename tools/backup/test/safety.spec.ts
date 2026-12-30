@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { docker } from './support/containers.ts';
 import { assertOwnRecords, assertOwnTargets, Running } from './support/run.ts';
-import { SERVICES, type Service } from './support/services.ts';
+import { SERVICES } from './support/services.ts';
 import { NOT_USED, systemEnv } from './support/system-env.ts';
 import { SHARED_PORTS } from './support/targets.ts';
 
@@ -125,7 +125,7 @@ test('AC-NFR-01: every setting of .env.example is made by these tests or named a
   expect(names.length).toBeGreaterThan(80);
   const local = 'http://127.0.0.1:55001';
   const service = Object.fromEntries(SERVICES.map((name) => [name, 55_001])) as Record<
-    Service,
+    (typeof SERVICES)[number],
     number
   >;
   const made = systemEnv({

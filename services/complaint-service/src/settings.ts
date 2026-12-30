@@ -15,6 +15,8 @@ const YOUNGEST_ABANDONED = 7;
 
 /** A complaint becomes a priority at most 15 minutes after its deadline (SLA-02). */
 const SLOWEST_OVERDUE = 600;
+/** Statistics are at most 5 minutes behind (ANL-08). Older `.env` files hold 300. */
+const SLOWEST_FOR_STATISTICS = 240;
 
 /** Technical times. Deadlines and limits are settings of the city, in the catalog. */
 export function readTimes() {
@@ -22,15 +24,19 @@ export function readTimes() {
   if (recoveryAfterSeconds < YOUNGEST_ABANDONED) {
     throw new Error(`COMPLAINT_RECOVERY_AFTER_SECONDS must be at least ${YOUNGEST_ABANDONED}`);
   }
-  const overdueSeconds = readSeconds('COMPLAINT_OVERDUE_SECONDS', 300);
+  const overdueSeconds = readSeconds('COMPLAINT_OVERDUE_SECONDS', 60);
   if (overdueSeconds > SLOWEST_OVERDUE) {
     throw new Error(`COMPLAINT_OVERDUE_SECONDS must be at most ${SLOWEST_OVERDUE}`);
+  }
+  if (overdueSeconds > SLOWEST_FOR_STATISTICS) {
+    const message = `COMPLAINT_OVERDUE_SECONDS is ${overdueSeconds}, ${SLOWEST_FOR_STATISTICS} is used`;
+    console.warn(JSON.stringify({ service: 'complaint-service', level: 'warn', message }));
   }
   return {
     recoverySeconds: readSeconds('COMPLAINT_RECOVERY_SECONDS', 30),
     recoveryAfterSeconds,
     citySyncSeconds: readSeconds('COMPLAINT_CITY_SYNC_SECONDS', 60),
-    overdueSeconds,
+    overdueSeconds: Math.min(overdueSeconds, SLOWEST_FOR_STATISTICS),
   };
 }
 
@@ -39,12 +45,13 @@ export function readTokens() {
   const gatewayToken = requireEnv('COMPLAINT_GATEWAY_TOKEN');
   const notificationToken = requireEnv('COMPLAINT_NOTIFICATION_TOKEN');
   const categoryToken = requireEnv('COMPLAINT_CATALOG_TOKEN');
-  if (new Set([gatewayToken, notificationToken, categoryToken]).size < 3) {
+  const analyticsToken = requireEnv('COMPLAINT_ANALYTICS_TOKEN');
+  if (new Set([gatewayToken, notificationToken, categoryToken, analyticsToken]).size < 4) {
     throw new Error(
-      'COMPLAINT_GATEWAY_TOKEN, COMPLAINT_NOTIFICATION_TOKEN and COMPLAINT_CATALOG_TOKEN must differ',
+      'COMPLAINT_GATEWAY_TOKEN, COMPLAINT_NOTIFICATION_TOKEN, COMPLAINT_CATALOG_TOKEN and COMPLAINT_ANALYTICS_TOKEN must differ',
     );
   }
-  return { gatewayToken, notificationToken, categoryToken };
+  return { gatewayToken, notificationToken, categoryToken, analyticsToken };
 }
 
 export const readSettings = () => ({

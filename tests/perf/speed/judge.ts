@@ -6,7 +6,7 @@ export const MAP_LIMIT_MS = 3000;
 export const COMPLAINTS = 100_000;
 export const DISTRICTS = 10;
 export const LOADS = 5;
-export const MOST_CONNECTIONS = 100;
+export const MOST_CONNECTIONS = 200;
 
 export interface Load {
   readonly drawn?: number;

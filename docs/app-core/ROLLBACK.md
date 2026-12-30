@@ -31,7 +31,7 @@ services/catalog-service/drizzle/0004_rejection_reason_admin.sql
 services/catalog-service/drizzle/meta/_journal.json
 ```
 
-**If it prints anything else, or nothing, do not follow this page:** going back was not tried then.
+**If it prints anything else, or nothing, do not follow this page:** going back was not tried then. Since stage 2 it prints the files of `analytics-service` too, so this page does not apply now. The way back with that service is tried at the end of stage 2.
 
 ## 3. Going back
 

@@ -17,7 +17,7 @@ const isStackSetting = (name: string) =>
 void test('stage1-catalog AC-32 DF-16: no database, address or port of development is used', () => {
   for (const [name, value] of development) {
     if (
-      /^(GEO|IDENTITY|NOTIFICATION|CATALOG|MEDIA|COMPLAINT)_DATABASE_URL$|^RABBITMQ_URL$|^REDIS_URL$/.test(
+      /^(GEO|IDENTITY|NOTIFICATION|CATALOG|MEDIA|COMPLAINT|ANALYTICS)_DATABASE_URL$|^RABBITMQ_URL$|^REDIS_URL$/.test(
         name,
       )
     ) {
@@ -30,6 +30,8 @@ void test('stage1-catalog AC-32 DF-16: no database, address or port of developme
   for (const name of [
     'MEDIA_DATABASE_URL',
     'COMPLAINT_DATABASE_URL',
+    'ANALYTICS_DATABASE_URL',
+    'ANALYTICS_SERVICE_PORT',
     'MEDIA_BUCKET',
     'MEDIA_UPLOAD_BUCKET',
   ]) {

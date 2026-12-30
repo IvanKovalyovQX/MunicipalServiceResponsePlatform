@@ -32,6 +32,8 @@ export interface EventConsumerOptions {
   /** Resolves when the event is applied. A repeated event must change nothing. */
   readonly receive: (event: DomainEvent) => Promise<void>;
   readonly reconnectSeconds?: number;
+  /** Called each time the queue exists, is bound and is being read. */
+  readonly onConsuming?: () => void;
 }
 
 /**
@@ -92,6 +94,7 @@ export class EventConsumer {
         // The broker cancelled the consumer, for example because the queue was deleted.
         else channel.close().catch(() => undefined);
       });
+      this.options.onConsuming?.();
     } catch (error) {
       await channel.close().catch(() => undefined);
       throw error;

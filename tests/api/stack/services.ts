@@ -27,6 +27,7 @@ export const services = () => [
   service('notification-service', 'start:test', `${url('notification')}/health/ready`),
   service('media-service', 'start', `${url('media')}/health/ready`),
   service('complaint-service', 'start:test', `${url('complaint')}/health/ready`),
+  service('analytics-service', 'start', `${url('analytics')}/health/ready`),
   service('api-gateway', 'start', `${url('gateway')}/health/ready`),
 ];
 export const webApps = () => [

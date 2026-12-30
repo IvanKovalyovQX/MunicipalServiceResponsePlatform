@@ -22,6 +22,7 @@ import { buildComplaintService, startComplaintService } from '../../src/start.ts
 import { ComplaintFixture } from '../fixture/complaint-fixture.ts';
 import { ChildService } from './child.ts';
 import {
+  ANALYTICS_TOKEN,
   CATEGORY_TOKEN,
   Client,
   content,
@@ -153,6 +154,7 @@ export class Harness {
       gatewayToken: GATEWAY_TOKEN,
       notificationToken: NOTIFICATION_TOKEN,
       categoryToken: CATEGORY_TOKEN,
+      analyticsToken: ANALYTICS_TOKEN,
       assertionPublicKey: media.settings.assertionPublicKey,
       ...{ recoverySeconds: 1, recoveryAfterSeconds: 10, citySyncSeconds: 1 },
       // So long that only the run at the start happens, unless a test asks for more.

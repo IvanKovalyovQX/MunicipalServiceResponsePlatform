@@ -13,15 +13,28 @@ test('spec 5.6: the times have the agreed defaults', () => {
     recoverySeconds: 30,
     recoveryAfterSeconds: 120,
     citySyncSeconds: 60,
-    overdueSeconds: 300,
+    overdueSeconds: 60,
   });
 });
 
-test('stage1-deadline AC-NFR-01 SLA-02: overdue complaints cannot be set to wait too long', () => {
-  vi.stubEnv('COMPLAINT_OVERDUE_SECONDS', undefined);
-  expect(readTimes().overdueSeconds).toBe(300);
-  vi.stubEnv('COMPLAINT_OVERDUE_SECONDS', '600');
-  expect(readTimes().overdueSeconds).toBe(600);
+test('stage2-facts AC-08 stage1-deadline AC-NFR-01 SLA-02: overdue complaints never wait too long', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  for (const [value, used] of [
+    [undefined, 60],
+    ['240', 240],
+  ] as const) {
+    vi.stubEnv('COMPLAINT_OVERDUE_SECONDS', value);
+    expect(readTimes().overdueSeconds).toBe(used);
+  }
+  expect(warn).not.toHaveBeenCalled();
+  // Older `.env` files hold 300. The service starts and says what it uses.
+  for (const value of ['241', '300', '600']) {
+    vi.stubEnv('COMPLAINT_OVERDUE_SECONDS', value);
+    expect(readTimes().overdueSeconds).toBe(240);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.lastCall?.[0]).toContain(`COMPLAINT_OVERDUE_SECONDS is ${value}, 240 is used`);
+    warn.mockClear();
+  }
   vi.stubEnv('COMPLAINT_OVERDUE_SECONDS', '601');
   expect(() => readTimes()).toThrow('COMPLAINT_OVERDUE_SECONDS must be at most 600');
   for (const value of ['0', '-1', '1.5', 'soon']) {
@@ -44,8 +57,10 @@ test('AC-NFR-02 D-01: the gateway and notification-service cannot share a creden
   vi.stubEnv('COMPLAINT_GATEWAY_TOKEN', 'first');
   vi.stubEnv('COMPLAINT_NOTIFICATION_TOKEN', 'second');
   vi.stubEnv('COMPLAINT_CATALOG_TOKEN', 'third');
+  vi.stubEnv('COMPLAINT_ANALYTICS_TOKEN', 'fourth');
   expect(readTokens()).toEqual({
     ...{ gatewayToken: 'first', notificationToken: 'second', categoryToken: 'third' },
+    analyticsToken: 'fourth',
   });
   vi.stubEnv('COMPLAINT_NOTIFICATION_TOKEN', 'first');
   expect(() => readTokens()).toThrow('must differ');
@@ -54,6 +69,7 @@ test('AC-NFR-02 D-01: the gateway and notification-service cannot share a creden
 });
 
 test('stage1-admin-categories AC-02: catalog-service has a credential of its own', () => {
+  vi.stubEnv('COMPLAINT_ANALYTICS_TOKEN', 'fourth');
   vi.stubEnv('COMPLAINT_GATEWAY_TOKEN', 'first');
   vi.stubEnv('COMPLAINT_NOTIFICATION_TOKEN', 'second');
   for (const shared of ['first', 'second']) {
@@ -62,4 +78,16 @@ test('stage1-admin-categories AC-02: catalog-service has a credential of its own
   }
   vi.stubEnv('COMPLAINT_CATALOG_TOKEN', '');
   expect(() => readTokens()).toThrow('COMPLAINT_CATALOG_TOKEN');
+});
+
+test('stage2-facts AC-07 (settings only): analytics-service has a credential of its own', () => {
+  vi.stubEnv('COMPLAINT_GATEWAY_TOKEN', 'first');
+  vi.stubEnv('COMPLAINT_NOTIFICATION_TOKEN', 'second');
+  vi.stubEnv('COMPLAINT_CATALOG_TOKEN', 'third');
+  for (const shared of ['first', 'second', 'third']) {
+    vi.stubEnv('COMPLAINT_ANALYTICS_TOKEN', shared);
+    expect(() => readTokens(), shared).toThrow('must differ');
+  }
+  vi.stubEnv('COMPLAINT_ANALYTICS_TOKEN', '');
+  expect(() => readTokens()).toThrow('COMPLAINT_ANALYTICS_TOKEN');
 });

@@ -10,6 +10,7 @@ const CHANGE_CATALOG = [
   'admin-reasons.spec.ts',
   'admin-routes.spec.ts',
   'admin-settings.spec.ts',
+  'analytics-facts.spec.ts',
   'catalog-sync.spec.ts',
   'staff-unrouted.spec.ts',
 ];
@@ -28,7 +29,12 @@ export default defineConfig({
     {
       name: 'api',
       dependencies: ['setup'],
-      testIgnore: [...CHANGE_CATALOG, 'log-scan.spec.ts', 'root.setup.ts'],
+      testIgnore: [
+        ...CHANGE_CATALOG,
+        'analytics-outage.spec.ts',
+        'log-scan.spec.ts',
+        'root.setup.ts',
+      ],
     },
     {
       name: 'catalog-sync',
@@ -37,7 +43,14 @@ export default defineConfig({
       // Each file makes its city once. Split over groups, a worker would make it twice.
       fullyParallel: false,
     },
-    { name: 'log-scan', dependencies: ['catalog-sync'], testMatch: 'log-scan.spec.ts' },
+    // It stops analytics-service, so nothing else may wait for facts meanwhile.
+    {
+      name: 'analytics-outage',
+      dependencies: ['catalog-sync'],
+      testMatch: 'analytics-outage.spec.ts',
+      fullyParallel: false,
+    },
+    { name: 'log-scan', dependencies: ['analytics-outage'], testMatch: 'log-scan.spec.ts' },
   ],
   webServer: services(),
 });

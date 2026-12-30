@@ -20,7 +20,7 @@ import {
 import { withPool } from './data-d.ts';
 import { DockerShim } from './docker-shim.ts';
 import { hostOfDocker } from './run.ts';
-import { freePort, Processes, SERVICES, type Service } from './services.ts';
+import { freePort, portSetting, Processes, SERVICES } from './services.ts';
 import { systemEnv } from './system-env.ts';
 import type { Env } from './targets.ts';
 
@@ -43,6 +43,8 @@ interface Wish {
   readonly settings?: Env;
   readonly publicHosts?: readonly string[];
   readonly title?: string;
+  /** For a system that people use or that is measured. Backups do not know it yet. */
+  readonly withAnalytics?: boolean;
 }
 
 /** Everything that the platform needs, made for one test file and removed after it. */
@@ -121,7 +123,7 @@ export class SystemWorld {
     for (let index = 0; index <= SERVICES.length; index++) taken.push(await freePort());
     for (const port of taken) this.ports.add(port);
     const service = Object.fromEntries(SERVICES.map((it, index) => [it, taken[index]])) as Record<
-      Service,
+      (typeof SERVICES)[number],
       number
     >;
     const made = systemEnv({
@@ -136,7 +138,8 @@ export class SystemWorld {
     const kept = Object.entries(like?.env ?? {}).filter(([key]) =>
       /_TOKEN$|^ASSERTION_|_HMAC_KEY$/.test(key),
     );
-    const env: Env = { ...made, ...Object.fromEntries(kept), ...this.wish.settings };
+    const extra = this.wish.withAnalytics ? await this.analytics(name) : {};
+    const env: Env = { ...made, ...extra, ...Object.fromEntries(kept), ...this.wish.settings };
     const folder = join(this.folder, name);
     await mkdir(folder);
     await Processes.prepare(folder);
@@ -147,6 +150,14 @@ export class SystemWorld {
     const side = { name, env, processes: new Processes(env, around) };
     this.sides.push(side);
     return side;
+  }
+
+  private async analytics(name: string): Promise<Env> {
+    await this.administer(`CREATE DATABASE ${name}_analytics`);
+    const port = await freePort();
+    this.ports.add(port);
+    const database = this.parts.postgres.url(`${name}_analytics`);
+    return { ANALYTICS_DATABASE_URL: database, [portSetting('analytics')]: String(port) };
   }
 
   /** With `BKTEST_LOGS`, a CI run keeps what the services have written. All data is invented. */

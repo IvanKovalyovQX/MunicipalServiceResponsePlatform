@@ -2,7 +2,7 @@
 
 Municipal Service Response Platform. Product, architecture and testing documents are in [docs/app-core/](docs/app-core/README.md).
 
-**Current stage: 1, MVP.** Stage 0 (Foundation) is complete.
+**Current stage: 2, Analytics.** Stages 0 (Foundation) and 1 (MVP) are complete. So far `analytics-service` collects facts about complaints; no screen shows them yet.
 
 ## Start
 

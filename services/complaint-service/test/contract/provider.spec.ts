@@ -11,11 +11,14 @@ import type { EventType } from '@msrp/contracts/events';
 import { keys } from 'media-service/test-harness';
 import { afterAll, beforeAll, test } from 'vitest';
 import {
+  ANALYTICS_TOKEN,
   CATEGORY_TOKEN,
   CITY_A,
   content,
+  DISTRICT,
   GATEWAY_TOKEN,
   Harness,
+  KE,
   NOTIFICATION_TOKEN,
   O1,
   portalAdmin,
@@ -27,6 +30,7 @@ import {
   type Instance,
 } from '../integration/harness.ts';
 import { outboxStore } from '../../src/infrastructure/outbox.ts';
+import { overdue } from '../integration/overdue-support.ts';
 
 let h: Harness;
 let service: Instance;
@@ -266,10 +270,34 @@ test('stage1-admin-categories ADM-07: complaint-service honours the catalog cont
   }).verifyProvider();
 }, 60_000);
 
+test('stage2-facts D-15: complaint-service honours the analytics contract', async () => {
+  const file = '../../../../pacts/analytics-service-complaint-service.json';
+  await new Verifier({
+    provider: 'complaint-service',
+    providerBaseUrl: service.url,
+    pactUrls: [fileURLToPath(new URL(file, import.meta.url))],
+    requestFilter: (req, _res, next) => {
+      req.headers[SERVICE_TOKEN_HEADER] = ANALYTICS_TOKEN;
+      next();
+    },
+    stateHandlers: {
+      'one complaint was submitted': async () => {
+        await h.rows('TRUNCATE outbox');
+        await h.complaint(service, resident());
+      },
+    },
+    logLevel: 'warn',
+  }).verifyProvider();
+}, 60_000);
+
 /** The event of an action that has really been done, as the relay sends it. */
-async function eventOf(type: EventType, action: (id: string) => Promise<unknown>) {
+async function eventOf(
+  type: EventType,
+  action: (id: string) => Promise<unknown>,
+  submit = () => h.complaint(service, resident()),
+) {
   executor = staff();
-  await action(await h.complaint(service, resident()));
+  await action(await submit());
   const events: { readonly type: string }[] = [];
   await outboxStore(service.service.pool, h.clock).publishBatch(1_000, (event) => {
     events.push(event);
@@ -279,6 +307,57 @@ async function eventOf(type: EventType, action: (id: string) => Promise<unknown>
   if (!found) throw new Error('No event was stored');
   return found;
 }
+const submittedEvent = () => eventOf('complaint.created.v1', () => Promise.resolve());
+const closedEvent = () => eventOf('complaint.closed.v1', (id) => h.closed(service, executor, id));
+const rejectedEvent = () =>
+  eventOf('complaint.rejected.v1', (id) =>
+    h.done(service, executor, id, 'reject', { reason: 'DUPLICATE', comment: 'x' }),
+  );
+
+test('stage2-facts ANL-08: complaint-service publishes what the statistics need', async () => {
+  const file = '../../../../pacts/analytics-service-complaint-service-events.json';
+  await new MessageProviderPact({
+    provider: 'complaint-service-events',
+    pactUrls: [fileURLToPath(new URL(file, import.meta.url))],
+    messageProviders: {
+      'a submitted complaint': submittedEvent,
+      'a closed complaint': closedEvent,
+      'a rejected complaint': rejectedEvent,
+      'a taken complaint': () =>
+        eventOf('complaint.taken.v1', (id) => h.done(service, executor, id, 'take')),
+      'a returned complaint': () =>
+        eventOf('complaint.released.v1', async (id) => {
+          await h.done(service, executor, id, 'take');
+          await h.done(service, executor, id, 'release');
+        }),
+      'a transferred complaint': () =>
+        eventOf('complaint.transferred.v1', (id) =>
+          h.done(service, executor, id, 'transfer', {
+            ...{ categoryId: KE, districtId: DISTRICT, comment: 'Electricity' },
+          }),
+        ),
+      'a reopened complaint': () => {
+        const author = resident();
+        return eventOf(
+          'complaint.reopened.v1',
+          async (id) => {
+            await h.closed(service, executor, id);
+            await h.reopened(service, author, id);
+          },
+          () => h.complaint(service, author),
+        );
+      },
+      'an overdue complaint': () =>
+        eventOf(
+          'complaint.overdue.v1',
+          () => service.service.markOverdue(),
+          () => overdue(h, service),
+        ),
+    },
+    stateHandlers: { 'complaints are handled': () => Promise.resolve() },
+    logLevel: 'warn',
+  }).verify();
+}, 60_000);
 
 test('stage1-emails NOT-01 NOT-02 NOT-03: complaint-service publishes the agreed events', async () => {
   const file = '../../../../pacts/notification-service-complaint-service-events.json';
@@ -286,13 +365,9 @@ test('stage1-emails NOT-01 NOT-02 NOT-03: complaint-service publishes the agreed
     provider: 'complaint-service-events',
     pactUrls: [fileURLToPath(new URL(file, import.meta.url))],
     messageProviders: {
-      'a submitted complaint': () => eventOf('complaint.created.v1', () => Promise.resolve()),
-      'a closed complaint': () =>
-        eventOf('complaint.closed.v1', (id) => h.closed(service, executor, id)),
-      'a rejected complaint': () =>
-        eventOf('complaint.rejected.v1', (id) =>
-          h.done(service, executor, id, 'reject', { reason: 'DUPLICATE', comment: 'x' }),
-        ),
+      'a submitted complaint': submittedEvent,
+      'a closed complaint': closedEvent,
+      'a rejected complaint': rejectedEvent,
     },
     stateHandlers: { 'complaints are handled': () => Promise.resolve() },
     logLevel: 'warn',

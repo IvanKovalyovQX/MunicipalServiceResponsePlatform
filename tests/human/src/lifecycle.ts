@@ -20,7 +20,7 @@ export function describe({ system, certificate }: Notes): string {
     `To trust it:     ${trustCommand({ authority: publicCertificate() })}`,
     `To remove it:    ${distrustCommand(certificate)}`,
     'Do not continue past a warning of the browser: then the certificate is not trusted yet.',
-    'The seven services of this system can be reached from your network. Stay in one you trust.',
+    'The eight services of this system can be reached from your network. Stay in one you trust.',
   ].join('\n');
 }
 

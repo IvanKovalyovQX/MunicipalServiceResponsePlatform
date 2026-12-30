@@ -14,7 +14,7 @@ export const MARKER = 'MARKER-4471';
 export const TEXT = `Яма біля під'їзду, ${MARKER}`;
 remember('complaint text', MARKER);
 
-const query = async <T extends pg.QueryResultRow>(
+export const query = async <T extends pg.QueryResultRow>(
   database: string,
   text: string,
   values: unknown[],

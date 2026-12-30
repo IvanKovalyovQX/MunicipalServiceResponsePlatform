@@ -1,0 +1,115 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { EVENTS } from '../../test/fixtures/reference-dataset.ts';
+import type { ComplaintEvent } from '../domain/complaint-facts.ts';
+import type { FactStore, HistoryPage } from './ports.ts';
+import { keepReading, rebuild, toComplaintEvent } from './read-history.ts';
+
+const NOW = new Date('2026-12-30T12:00:00Z');
+const clock = { now: () => NOW };
+
+class Store implements FactStore {
+  readonly applied: ComplaintEvent[] = [];
+  readonly finished: boolean[] = [];
+  cleared = 0;
+  failures = 0;
+  apply(events: readonly ComplaintEvent[]) {
+    if (this.failures-- > 0) return Promise.reject(new Error('down'));
+    this.applied.push(...events);
+    return Promise.resolve();
+  }
+  applyQueued = () => Promise.resolve();
+  finishReading = (isComplete: boolean) => Promise.resolve(void this.finished.push(isComplete));
+  clear = () => Promise.resolve(void this.cleared++);
+  count = () => Promise.resolve({ complaints: 1, closings: 2 });
+  alone = <T>(work: (check: () => void) => Promise<T>) => work(() => undefined);
+  ping = () => Promise.resolve();
+}
+const [first, second] = EVENTS;
+const pages: Record<string, HistoryPage> = {
+  start: { events: [first], next: 'a' },
+  a: { events: [second], next: null },
+};
+const twoPages = (after: string | null) => Promise.resolve(pages[after ?? 'start'] as HistoryPage);
+
+let log: string[] = [];
+beforeEach(() => {
+  log = [];
+  vi.useFakeTimers();
+  vi.spyOn(console, 'error').mockImplementation((line: string) => void log.push(line));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+test('AC-04 (delays only): a page that fails is asked for again, at most 30 s later', async () => {
+  const store = new Store();
+  const times: number[] = [];
+  const source = {
+    page: (after: string | null) => {
+      times.push(Date.now());
+      return times.length < 9 ? Promise.reject(new Error('down')) : twoPages(after);
+    },
+  };
+  const reading = keepReading({ source, store, clock }, new AbortController().signal);
+  await vi.advanceTimersByTimeAsync(180_000);
+  await reading;
+  const waits = times.slice(1, 9).map((time, index) => (time - (times[index] ?? 0)) / 1000);
+  expect(waits).toEqual([1, 2, 4, 8, 16, 30, 30, 30]);
+  expect(store.applied).toEqual([first, second]);
+  expect(store.finished).toEqual([true]);
+  expect(log[0]).toContain('could not be read');
+});
+
+test('spec 4.3: a failure of the database starts the reading again', async () => {
+  const store = new Store();
+  store.failures = 1;
+  const reading = keepReading(
+    { source: { page: twoPages }, store, clock },
+    new AbortController().signal,
+  );
+  await vi.advanceTimersByTimeAsync(2_000);
+  await reading;
+  expect(store.applied).toEqual([first, second]);
+  expect(store.finished).toEqual([true]);
+});
+
+test('spec 4.3: a wrong event is named by its ID, and the history is not complete', async () => {
+  const store = new Store();
+  const wrong = { ...first, data: { comment: 'MARKER-4471' } };
+  const source = { page: () => Promise.resolve({ events: [wrong, second], next: null }) };
+  await keepReading({ source, store, clock }, new AbortController().signal);
+  expect(store.applied).toEqual([second]);
+  expect(store.finished).toEqual([false]);
+  expect(log).toHaveLength(1);
+  expect(log[0]).toContain(first?.eventId);
+  expect(log[0]).not.toContain('MARKER-4471');
+});
+
+test('a stopping service does not wait for the next attempt', async () => {
+  const stopping = new AbortController();
+  const source = { page: () => Promise.reject(new Error('down')) };
+  const reading = keepReading({ source, store: new Store(), clock }, stopping.signal);
+  await vi.advanceTimersByTimeAsync(100);
+  stopping.abort();
+  await expect(reading).resolves.toBeUndefined();
+});
+
+test('AC-05 (order only): a rebuild removes nothing before the first answer', async () => {
+  const store = new Store();
+  const source = { page: () => Promise.reject(new Error('down')) };
+  await expect(rebuild({ source, store, clock })).rejects.toThrow('down');
+  expect(store.cleared).toBe(0);
+  expect(await rebuild({ source: { page: twoPages }, store, clock })).toEqual({
+    ...{ isComplete: true, complaints: 1, closings: 2 },
+  });
+  expect(store.cleared).toBe(1);
+});
+
+test('only events about complaints are facts', () => {
+  const { eventId, occurredAt, correlationId } = EVENTS[0] as ComplaintEvent;
+  const other = { type: 'media.ready.v1', data: { mediaId: eventId } };
+  expect(() => toComplaintEvent({ eventId, occurredAt, correlationId, ...other })).toThrow(
+    'not about a complaint',
+  );
+});

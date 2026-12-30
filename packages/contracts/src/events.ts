@@ -278,3 +278,15 @@ export const NOTIFICATION_COMPLAINTS_QUEUE = eventQueue('notification.complaints
 export const NOTIFICATION_ACCOUNTS_QUEUE = eventQueue('notification.accounts', [
   'citizen.deleted.v1',
 ]);
+
+/** Everything that happens to a complaint. The history that analytics-service reads has the same. */
+export const ANALYTICS_COMPLAINTS_QUEUE = eventQueue('analytics.complaints', [
+  'complaint.created.v1',
+  'complaint.taken.v1',
+  'complaint.released.v1',
+  'complaint.transferred.v1',
+  'complaint.rejected.v1',
+  'complaint.closed.v1',
+  'complaint.reopened.v1',
+  'complaint.overdue.v1',
+]);

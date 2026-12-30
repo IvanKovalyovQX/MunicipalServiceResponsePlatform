@@ -106,6 +106,7 @@ These can be in `.env` or in the environment. The environment wins. The addresse
 
 - **Photos and videos that were still being processed**, and unfinished sign-ins and message queues.
 - **`.env` and the two keys.** After the loss of the computer, put the kept 2FA key into the new `.env` **before** the first `pnpm infra:up` (section 9). Otherwise that command makes a new 2FA key under the same ID, and no staff member can sign in.
+- **The statistics** (database of `analytics-service`). They are built again from the restored complaints (section 5, step 8).
 - **Rows of the last map import** (`osm_import`). A new import makes them again. The published map is saved.
 
 A deleted account stays in older backups until they are removed: for the retention period and until the next `backup:prune`, **and longer while no newer backup has passed the check.** The command warns then. A restore deletes these accounts again, from the lists in all backups that it can read. **Deletions made after the last backup are lost** with everything else of that time, so a person who deleted an account then would have to be deleted again.
@@ -129,14 +130,28 @@ A deleted account stays in older backups until they are removed: for the retenti
 
    It prints the container, databases and storage that it will fill, the time of the data and what will be lost. **Compare this with what you expect**, then type the name of the backup. Until then nothing is changed.
 
-7. Start the platform with `pnpm dev`. In another terminal with `BACKUP_KEY` set, repeat this until it says `Verified`, usually within five minutes:
+7. Make the tables of the statistics, which the restore does not do:
+
+   ```bash
+   pnpm --filter analytics-service db:migrate
+   ```
+
+   Then start the platform with `pnpm dev`. In another terminal with `BACKUP_KEY` set, repeat this until it says `Verified`, usually within five minutes:
 
    ```bash
    pnpm backup:verify --set <name>
    ```
 
-8. Set the kept 2FA key in the terminal too, as in section 1: the check does not take it from `.env`. Then run `pnpm backup:create` and `pnpm backup:check` **at once**. Only then are the new complaint numbers and the full list of deleted accounts saved.
-9. Let the admins check the system (section 8). Only after that give others the address.
+8. Build the statistics again. The database of `analytics-service` is not in a backup yet, so its facts can be newer than the restored complaints:
+
+   ```bash
+   pnpm --filter analytics-service facts:rebuild
+   ```
+
+   **Not before `Verified`:** messages of the old system may still wait in its queue, and the rebuild removes what came from them. During the restore itself `analytics-service` must be stopped like every other service.
+
+9. Set the kept 2FA key in the terminal too, as in section 1: the check does not take it from `.env`. Then run `pnpm backup:create` and `pnpm backup:check` **at once**. Only then are the new complaint numbers and the full list of deleted accounts saved.
+10. Let the admins check the system (section 8). Only after that give others the address.
 
 What the restore changes in the saved data:
 
