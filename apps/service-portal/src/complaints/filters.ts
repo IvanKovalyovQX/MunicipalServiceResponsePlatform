@@ -64,6 +64,14 @@ export const areDaysWrong = ({ from, to }: Filters): boolean =>
 
 export const isDefault = (filters: Filters): boolean => Object.keys(filters).length === 0;
 
+/** A wide window keeps only these behind the button "Filters", a narrow one keeps all. */
+export const isBehind = (name: FilterName): boolean =>
+  ['districtId', 'unitId', 'from', 'to'].includes(name);
+
+/** How many of the filters that are set cannot be seen while the panel is closed. */
+export const countBehind = (filters: Filters, isWide: boolean): number =>
+  FILTERS.filter((name) => filters[name] && (!isWide || isBehind(name))).length;
+
 /** The same filters always give the same text. */
 export function toQuery(filters: Filters): string {
   const query = new URLSearchParams();

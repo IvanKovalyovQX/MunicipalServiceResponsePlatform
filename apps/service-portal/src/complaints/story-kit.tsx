@@ -23,8 +23,8 @@ import { formatDay, formatTime, type ShownFile } from '@msrp/ui/complaints';
 import { ApiError } from '@msrp/ui/http';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useLayoutEffect, useState } from 'react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { fn, screen, userEvent, within } from 'storybook/test';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { expect, fn, screen, userEvent, within } from 'storybook/test';
 import { cityA, cityB, executor, texts, unitsA } from '../story-kit.tsx';
 import { WaitingList } from '../moderation/waiting-list.tsx';
 import { WorkProvider } from '../work.tsx';
@@ -105,6 +105,27 @@ export const entries = (count: number, first = 0) =>
     }),
   );
 
+/** When the stories of the lists begin, so that no deadline passes while the project is worked on. */
+export const NOW = Date.parse('2026-12-30T12:00:00Z');
+/**
+ * The clock goes on from there: one that stands still would also stop everything that waits. Not a
+ * spy: Storybook writes down each call of a spy together with its time, which would never end.
+ */
+export function setClock() {
+  const real = Date.now;
+  const start = real();
+  let shift = 0;
+  Date.now = () => NOW + shift + real() - start;
+  return {
+    restore: () => {
+      Date.now = real;
+    },
+    pass: (ms: number) => {
+      shift += ms;
+    },
+  };
+}
+
 export const never = () => new Promise<never>(() => undefined);
 export const refuse = (...args: ConstructorParameters<typeof ApiError>) =>
   Promise.reject<never>(new ApiError(...args));
@@ -181,11 +202,14 @@ export function fakeServer(card: StaffComplaint | null = mine) {
 export type FakeServer = ReturnType<typeof fakeServer>;
 
 /** Where the pages are, for stories that move between them. */
-export const address = { current: '' };
+export const address = { current: '', back: (): void => undefined };
 const Address = () => {
   const { pathname, search } = useLocation();
+  const navigate = useNavigate();
   useLayoutEffect(() => {
     address.current = pathname + search;
+    // As the button of the browser: one step in the history.
+    address.back = () => void navigate(-1);
   });
   return null;
 };
@@ -249,6 +273,15 @@ export const day = (time: string) =>
 export const moment = (time: string) =>
   formatTime(time, 'Europe/Kyiv', document.documentElement.lang === 'en' ? 'en' : 'uk');
 export const page = () => within(screen.getByRole('main'));
+/** A list with a message and no entries: no column headers and no words about the order. */
+export const expectNoList = async () => {
+  await expect(page().queryByRole('table')).toBeNull();
+  await expect(page().queryByRole('columnheader')).toBeNull();
+  await expect(page().queryByText(t('list.priorityFirst'))).toBeNull();
+  await expect(page().queryByText(t('list.oldestFirst'))).toBeNull();
+};
+/** The entries of a table, without its headers. */
+export const rows = (table: HTMLElement) => within(table).getAllByRole('row').slice(1);
 export const button = (name: string) => page().findByRole('button', { name });
 export const press = async (name: string) => userEvent.click(await button(name));
 export const labelOf = (action: FormAction | 'route' | 'take') => t(`queue.action.${action}`);

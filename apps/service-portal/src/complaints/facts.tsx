@@ -3,33 +3,60 @@ import { toLocale, useTranslation } from '@msrp/i18n';
 import { closingDates, Dates, fileName, formatTime, StatusBadge } from '@msrp/ui/complaints';
 import { useUnitText } from '../unit-lines.tsx';
 import styles from './complaints.module.css';
+import { daysLate } from './lateness.ts';
 
 type Facts = Pick<
   StaffComplaintItem,
   'status' | 'isPriority' | 'reopened' | 'createdAt' | 'closedAt' | 'dueAt' | 'timeZone'
 >;
 
-/** Status and priority in words, and the dates of the city. */
-export function StateLine({ facts }: { facts: Facts }) {
+/** Status and priority in words. */
+export function StateMarks({ facts }: { facts: Facts }) {
+  const { t } = useTranslation();
+  return (
+    <span className={styles.row}>
+      <StatusBadge status={facts.status} />
+      {facts.reopened && <strong>{t('reopening.mark')}</strong>}
+      {facts.isPriority && (
+        <span className={styles.priority}>
+          <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
+            <path d="M3 1v14M3 2h10l-3 3.5L13 9H3" fill="currentColor" stroke="currentColor" />
+          </svg>
+          {t('queue.label.priority')}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** The dates of the city. */
+export function StateDates({ facts }: { facts: Facts }) {
   const { t, i18n } = useTranslation();
   const date = formatTime(facts.dueAt, facts.timeZone, toLocale(i18n.language));
   return (
     <>
-      <span className={styles.row}>
-        <StatusBadge status={facts.status} />
-        {facts.reopened && <strong>{t('reopening.mark')}</strong>}
-        {facts.isPriority && (
-          <span className={styles.priority}>
-            <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
-              <path d="M3 1v14M3 2h10l-3 3.5L13 9H3" fill="currentColor" stroke="currentColor" />
-            </svg>
-            {t('queue.label.priority')}
-          </span>
-        )}
-      </span>
       <Dates {...facts} />
       <span className={styles.note}>{t('queue.label.deadline', { date })}</span>
     </>
+  );
+}
+
+export const StateLine = ({ facts }: { facts: Facts }) => (
+  <>
+    <StateMarks facts={facts} />
+    <StateDates facts={facts} />
+  </>
+);
+
+/** By how much a complaint of a list is late. `now` is when the list was read. */
+export function Lateness({ facts, now }: { facts: Facts; now: number }) {
+  const { t } = useTranslation();
+  const count = daysLate(facts, now);
+  if (count === null) return null;
+  return (
+    <strong className={styles.late}>
+      {count === 0 ? t('list.overdueToday') : t('list.overdue', { count })}
+    </strong>
   );
 }
 

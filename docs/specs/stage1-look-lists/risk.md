@@ -1,0 +1,57 @@
+# Risk triage: stage1-look-lists (10c-2)
+
+Scope: "Complaints", "Unrouted" and the "Moderation" waiting list: a table on a computer, cards on a phone, filters with the most used in sight, "Overdue by N days". Decision P-3 (`reviews/reconcile.stage1-look-portal.md`). Compared with `05320a5`. The spec and the criteria of this slice were not read.
+
+**Tier: standard.** No rule of sign-in, permission, data or contract changes, so not critical. Not fast: three lists for four roles, a new text with a rule of its own, shared checks and help articles change.
+
+## 1. Risk labels
+
+| Label        | Evidence                                                                                                                                                              |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ui`         | New form of three lists and of the filters (`complaint-list.tsx`, `filter-panel.tsx`, `waiting-list.tsx`); new text; no table component exists yet                    |
+| `auth` (low) | What a role sees in a list and in the filters is drawn again (`isOffered`, `showsUnit`, "Yours" or colleague); `filters.ts` and server checks are not meant to change |
+
+Not applicable: `pii` (same fields, no author data), `money`, `data-integrity`, `external-input` (no new input; the filters in the address are read as today), `perf` (same requests and pages; one subtraction per entry), `public-contract` (addresses, filter names and API unchanged).
+
+## 2. Specialist passes
+
+| Pass          | Required? | Triggered by                                                                  | Focus                                                                                                                                  |
+| ------------- | --------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| security      | no        | `auth` is display only: same requests, same answers, no rule changed          | Testers compare columns and filters by role with `05320a5`                                                                             |
+| performance   | no        | No `perf` trigger; bundle growth, if limited, is a build measurement          | -                                                                                                                                      |
+| accessibility | **yes**   | `ui`: data table that turns into cards, filters behind a button, new statuses | Table semantics and names (also in Safari), keyboard and screen reader on the filters, 320 px, 200% zoom, text spacing, forced colours |
+
+If the diff changes `filters.ts`, `port.ts`, `access.ts` or a service, the security and performance answers must be reconsidered.
+
+## 3. NFR criteria needed
+
+1. **One list in two arrangements.** From 1024 px each list is a table with a name and column headers that a screen reader gets; below that, cards. In both, each complaint has exactly one link, named "Complaint No. N", and no hidden second copy. Turning 1280 -> 1023 -> 1024 -> 360 keeps the focus (never on `body`), the loaded pages and a half-typed date; after "Load more" the focus is on the first new link.
+2. **Widths and long values.** At 320, 360, 768, 1023, 1024 and 1280 px, at 200% zoom of 1280 px, with larger text spacing and in forced colours, with a 100-character unit name without spaces, the longest category and address, sixty entries and a reopened, priority, overdue complaint: the page does not scroll sideways, no fact is cut off or covered, and row and card edges, priority and overdue can be told without colour (SLA-03). Both languages.
+3. **Filters out of sight do not act unnoticed.** With a filter behind "Фільтри" applied (also opened from a bookmark), the closed state says in words or a number that it is applied, and "Clear filters" is in sight. No message about a hidden field (wrong dates, list of units or categories not loaded, its "Try again") stays hidden. "Фільтри" is read as opened or closed, hidden fields take no focus, and closing it never leaves the focus on `body`.
+
+## 4. Gaps the criteria must cover
+
+Each needs a criterion or a recorded "not in this slice".
+
+| #    | Gap                                                                                                                                                                                                                                                                                                                                                                                    | Evidence                                                                |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| G-1  | **The N of "Overdue by N days" is not defined.** Under 24 hours it would be 0. State: full 24-hour periods or calendar days of the city, the text for less than one day, and the exact moment of the deadline (the domain counts it as overdue: `>=`)                                                                                                                                  | P-3; `complaint.ts` `isOverdue`; `waitingFor` floors 24-hour periods    |
+| G-2  | **Plural forms.** "1 день, 2 дні, 5 днів, 21 день" (English "1 day"). The key test demands the same keys in the same order in `uk` and `en`, and Ukrainian needs more plural keys than English. Either both files carry all forms, or an abbreviation as in "Очікує: N дн." is agreed with the human. The test must not be loosened                                                    | `packages/i18n/src/index.spec.ts`                                       |
+| G-3  | **Which "now".** Take the time the list was read, as the waiting list does, so the page does not change by itself. It is the device clock: a wrong clock gives a wrong N. "Priority" is set by a job, so "Overdue" can stand without it for some minutes. Record both                                                                                                                  | `waiting-list.tsx` `dataUpdatedAt`; SLA-02                              |
+| G-4  | **Where the text appears.** `StateLine` is used by the list and by the complaint page. Say whether the page shows it too (10c-3 otherwise). Never for resolved or rejected complaints, also late ones; after reopening it follows the new deadline (SLA-04). The waiting list has no deadline and gets no such text                                                                    | `facts.tsx`; `complaint-card.tsx`; contract `ModerationItem`            |
+| G-5  | **No fact lost in the table**, by list and role: number, status, "Reopened", "Priority", submitted, resolved (closed complaints), deadline, category, object with its detail, district, unit (also "no unit", "name unknown", inactive) only where shown today, "Yours" or colleague; waiting list: waiting time and "files are processed". Empty cells must read sensibly             | `complaint-list.tsx` `Entries`; `facts.tsx`; `waiting-list.tsx` `Entry` |
+| G-6  | **Order stays the server's** (priority, then oldest): no sortable headers, and the computed lateness changes no order                                                                                                                                                                                                                                                                  | PRT-02                                                                  |
+| G-7  | **Which filters are in sight**, per role and list. A platform admin must have "City" in sight, or know where it is when other filters are locked, with the reason shown. A phone: all behind the button as today, or the most used in sight                                                                                                                                            | `filter-panel.tsx` `needsCity`                                          |
+| G-8  | **All states of the three lists** in both arrangements: loading, empty, nothing found, wrong filter in the address, error with "Try again", "Refresh" failed, "Load more" failed, unit names unavailable. The count or message is still announced, also after "Refresh" with the same number; an empty list shows no bare table header                                                 | `complaint-list.tsx` `news`                                             |
+| G-9  | **Help articles become wrong** ("on a phone the filters are behind the Filters button"): `complaints-executor`, `complaints-view`, `complaints-portal-admin` in `uk` and `en`                                                                                                                                                                                                          | `docs/help/*/`; DOC-05                                                  |
+| G-10 | **Shared checks and stories do not know a table.** Stories count `listitem`s; the forced-colours check looks for card edges only under a `_cards_` class; a table that scrolls in a frame of its own is judged by an exception written for help articles only. Extend, weaken nothing, show each new check failing on a seeded fault. Journeys keep finding the link "Complaint No. N" | `look-checks.ts`; `complaints.stories.tsx`; `tests/e2e/src`             |
+
+A table component added to `packages/ui`, or a change to `Dates`, reaches the residents' site: then run the whole story suite. The project has no CI, so story and journey runs need local evidence.
+
+## 5. Exploratory charters
+
+1. Explore the overdue text with complaints due a few minutes ago, 23 and 25 hours ago, 2, 5, 11 and 21 days ago, reopened ones, a list left open across a deadline, a device clock a day wrong and the night of a clock change, to discover a wrong N, a wrong word form or a contradiction with "Priority".
+2. Explore the filters on a computer and a phone with bookmarked addresses, dates typed digit by digit, the city changed by a platform admin and a lost connection, to discover a filter or an error that acts while nothing shows it, and typed dates lost on closing or resizing.
+3. Explore the table with the four roles, an executor with one and with three units, and the longest real names at 1024 to 1280 px and 125% zoom, to discover a missing fact, columns too narrow to compare, or a row whose values are hard to follow.
+4. Explore sixty or more entries with a screen reader and a keyboard, "Load more", opening a complaint and Back, "Refresh" and return to the window, to discover a lost place, a focus on the page body or cells read without their headers.
+5. Explore the cards on a real phone, also turned sideways, with larger system text and a finger, to discover targets hard to hit, the first complaint pushed far below the filters, or a scroll that jumps.

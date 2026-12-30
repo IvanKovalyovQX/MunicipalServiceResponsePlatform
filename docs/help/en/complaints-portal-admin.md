@@ -12,7 +12,8 @@ You see every complaint of your city, and you decide what the public sees of it.
 
 Open **Complaints**. At first it shows the complaints of your city that are waiting or in progress. Priority ones come first, then the oldest.
 
-- Filter by **Status**, **Priority**, **Category**, **District**, **Unit** and the dates **Submitted from** and **Submitted to**. To see resolved or rejected complaints, change **Status**. On a phone the filters are behind the **Filters** button. **Clear filters** removes them.
+- Filter by **Status**, **Priority**, **Category**, **District**, **Unit** and the dates **Submitted from** and **Submitted to**. To see resolved or rejected complaints, change **Status**. On a computer **Status**, **Priority** and **Category** are in sight; the **Filters** button opens the rest. On a phone all of them are behind it. A number on the button, for example **Filters (2)**, says how many of the chosen filters are hidden now. **Clear filters** removes them.
+- In the **Complaints** and **Unrouted** lists the words beside a deadline that has passed say how late the complaint is: **Overdue by 2 days**. Full days of 24 hours are counted at the moment the list was read, so the number changes after **Refresh**. During the first 24 hours it says **Overdue by less than a day**.
 - The filters stay in the address of the page, so you can save it as a bookmark.
 - The list shows 50 complaints at first. Choose **Show more** for the next ones.
 - The list is updated when you come back to the window or choose **Refresh**. Otherwise it does not change while you look at it.

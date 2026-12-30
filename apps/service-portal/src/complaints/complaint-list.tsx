@@ -1,16 +1,16 @@
 import type { StaffComplaintItem, StaffMe } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Actions, Alert, Button, StateMessage } from '@msrp/ui';
+import { Actions, Alert, Button, DataList, StateMessage } from '@msrp/ui';
 import { problemText } from '@msrp/ui/app';
 import { toPaged, useObjectName } from '@msrp/ui/complaints';
 import { ApiError } from '@msrp/ui/http';
 import { useInfiniteQuery, useQueries } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { helpFor } from '../access.ts';
 import { PortalPage, type PortalHeaderProps } from '../portal-page.tsx';
 import styles from './complaints.module.css';
-import { StateLine, useComplaintUnit } from './facts.tsx';
+import { Lateness, StateDates, StateLine, StateMarks, useComplaintUnit } from './facts.tsx';
 import { FilterPanel } from './filter-panel.tsx';
 import { areDaysWrong, isDefault, readFilters, toQuery, type Filters } from './filters.ts';
 import { keys, noneIfOff, type ComplaintsPort } from './port.ts';
@@ -36,7 +36,7 @@ export function ComplaintList({ me, port, isUnrouted = false, onLanguage }: Comp
   const change = (next: Filters) => setQuery(toQuery(next), { replace: true });
   return (
     <PortalPage
-      wide
+      broad
       me={me}
       onLanguage={onLanguage}
       help={helpFor(me.role, isUnrouted ? '/complaints/unrouted' : '/complaints')}
@@ -46,7 +46,12 @@ export function ComplaintList({ me, port, isUnrouted = false, onLanguage }: Comp
         <p>{t(me.role === 'PORTAL_ADMIN' ? 'queue.unroutedIntro' : 'queue.unroutedIntroView')}</p>
       )}
       {filters ? (
-        <FilteredList {...{ me, port, isUnrouted, filters }} onChange={change} />
+        <FilteredList
+          // The other list starts with a closed panel.
+          key={String(isUnrouted)}
+          {...{ me, port, isUnrouted, filters }}
+          onChange={change}
+        />
       ) : (
         <StateMessage
           kind="error"
@@ -72,7 +77,7 @@ interface FilteredListProps extends Required<Omit<ComplaintListProps, 'onLanguag
 function FilteredList({ me, port, isUnrouted, filters, onChange }: FilteredListProps) {
   const { t } = useTranslation();
   const status = useRef<HTMLParagraphElement>(null);
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const daysWrong = areDaysWrong(filters);
   const own = toQuery(filters);
   const query = isUnrouted ? [own, 'unrouted=true'].filter(Boolean).join('&') : own;
@@ -176,7 +181,12 @@ function FilteredList({ me, port, isUnrouted, filters, onChange }: FilteredListP
         <p className={styles.note}>{t('queue.card.noNames')}</p>
       )}
       {page && count > 0 && (
-        <Entries me={me} port={port} items={page.items} list={list} isUnrouted={isUnrouted} />
+        <Entries
+          {...{ me, port, list, isUnrouted }}
+          items={page.items}
+          // When the list was read, so the page does not change by itself.
+          now={found.dataUpdatedAt}
+        />
       )}
       {page?.moreFailed && <Alert kind="error">{problemText(t, found.error)}</Alert>}
       {page?.hasMore && (
@@ -202,12 +212,14 @@ interface EntriesProps {
   readonly port: ComplaintsPort;
   readonly items: readonly StaffComplaintItem[];
   readonly isUnrouted: boolean;
-  readonly list: RefObject<HTMLUListElement | null>;
+  readonly list: RefObject<HTMLDivElement | null>;
+  readonly now: number;
 }
-function Entries({ me, port, items, isUnrouted, list }: EntriesProps) {
+function Entries({ me, port, items, isUnrouted, list, now }: EntriesProps) {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
   const { pathname, search } = useLocation();
+  const navigate = useNavigate();
   const nameOf = useObjectName();
   const unitText = useComplaintUnit();
   // After a transfer a complaint can be in another district than its object.
@@ -221,25 +233,53 @@ function Entries({ me, port, items, isUnrouted, list }: EntriesProps) {
   }).flatMap(({ data }) => data ?? []);
   const showsUnit = !isUnrouted && (me.role !== 'EXECUTOR' || me.units.length > 1);
   const origin: CardOrigin = { from: pathname + search };
+  const link = ({ id, number }: StaffComplaintItem) => (
+    <Link to={`/complaints/${id}`} state={origin}>
+      {t('complaint.pageNumber', { number })}
+    </Link>
+  );
+  const place = ({ category, object, districtId, unit }: StaffComplaintItem) => {
+    const district = districts.find(({ id }) => id === districtId)?.name ?? object.districtName;
+    return (
+      <>
+        <span>{category.name[locale]}</span>
+        <span>{nameOf(object)}</span>
+        <span>{district[locale]}</span>
+        {showsUnit && <span>{unitText(unit)}</span>}
+      </>
+    );
+  };
+  const whose = ({ assigned }: StaffComplaintItem) =>
+    assigned !== 'NONE' && <strong>{t(`queue.assigned.${assigned}`)}</strong>;
   return (
-    <ul ref={list} className={styles.list} aria-label={t('queue.title')}>
-      {items.map((item) => {
-        const { id, number, category, object, districtId, assigned, unit } = item;
-        const district = districts.find((it) => it.id === districtId)?.name ?? object.districtName;
-        return (
-          <li key={id} data-entry className={styles.entry}>
-            <Link to={`/complaints/${id}`} state={origin}>
-              {t('complaint.pageNumber', { number })}
-            </Link>
-            <StateLine facts={item} />
-            <span>{category.name[locale]}</span>
-            <span>{nameOf(object)}</span>
-            <span>{district[locale]}</span>
-            {showsUnit && <span>{unitText(unit)}</span>}
-            {assigned !== 'NONE' && <strong>{t(`queue.assigned.${assigned}`)}</strong>}
-          </li>
-        );
-      })}
-    </ul>
+    <DataList
+      place={list}
+      label={t(isUnrouted ? 'queue.unrouted' : 'queue.title')}
+      order={t('list.priorityFirst')}
+      columns={[t('complaint.page'), t('queue.filter.status'), t('list.place'), t('list.dates')]}
+      items={items}
+      cells={(item) => [
+        <>
+          {link(item)}
+          {whose(item)}
+        </>,
+        <StateMarks facts={item} />,
+        place(item),
+        <>
+          <StateDates facts={item} />
+          <Lateness facts={item} now={now} />
+        </>,
+      ]}
+      card={(item) => (
+        <>
+          {link(item)}
+          <StateLine facts={item} />
+          <Lateness facts={item} now={now} />
+          {place(item)}
+          {whose(item)}
+        </>
+      )}
+      onOpen={({ id }) => void navigate(`/complaints/${id}`, { state: origin })}
+    />
   );
 }

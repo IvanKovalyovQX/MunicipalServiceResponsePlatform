@@ -1,4 +1,5 @@
 import type { Page } from 'playwright';
+import { listProblems } from './list-checks.ts';
 
 /** What a story asks for in its `parameters` (stage1-look-base, test plan R1 to R6). */
 export interface LookParameters {
@@ -26,9 +27,20 @@ export interface LookParameters {
     readonly from: readonly [width: number, height: number];
     readonly to: readonly [width: number, height: number];
     readonly then: string;
+    /** More widths after that, while nothing else moves the focus. */
+    readonly on?: readonly {
+      readonly to: readonly [width: number, height: number];
+      readonly then: string;
+    }[];
   }[];
   /** A window lies over the open menu of the header. Escape closes the window only. */
   readonly escape?: boolean;
+  /** Entries open where they are pressed: `checkPresses`. */
+  readonly presses?: boolean;
+  /** An empty date field that is half typed while the width changes: `checkHalfTyped`. */
+  readonly halfTyped?: string;
+  /** More widths for everything that is checked at 360 and 1280 px, with axe. */
+  readonly axeAt?: readonly number[];
 }
 
 /** From this width a menu is a column beside the page. */
@@ -42,6 +54,14 @@ export async function setSize(
   [width, height]: readonly [number, number],
 ): Promise<void> {
   await page.setViewportSize({ width, height });
+  // A page that changes its parts in a script has drawn them after that.
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done))),
+      ),
+  );
+  fail(`${width} x ${height}`, await page.evaluate(listProblems, WIDE));
   if (look.menu !== 'open' || width >= WIDE) return;
   const isOpen = await page.evaluate(async (menu) => {
     const next = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
@@ -375,7 +395,13 @@ function squeezed(): string[] {
     ? [open, ...open.querySelectorAll<HTMLElement>('*')]
     : [...document.querySelectorAll<HTMLElement>('header, header *, main, main *')];
   // Text for screen readers only takes one pixel, together with everything in it.
-  const unseen = new Set(all.filter((element) => getComputedStyle(element).clipPath !== 'none'));
+  const isDot = (element: Element) => {
+    const { width, height } = element.getBoundingClientRect();
+    return width <= 1 && height <= 1;
+  };
+  const unseen = new Set(
+    all.filter((element) => getComputedStyle(element).clipPath !== 'none' && isDot(element)),
+  );
   const isUnseen = (element: Element | null): boolean =>
     !!element && (unseen.has(element as HTMLElement) || isUnseen(element.parentElement));
   // stage1-look-frame AC-07: a wide table or command scrolls in a frame that the keyboard reaches.
@@ -385,17 +411,16 @@ function squeezed(): string[] {
   const isInFrame = (element: Element | null): boolean =>
     !!element && (isFrame(element) || isInFrame(element.parentElement));
   const parts = all.filter(
-    (element) =>
-      element.checkVisibility() &&
-      !isUnseen(element) &&
-      !isInFrame(element.parentElement) &&
-      !element.closest('svg, option'),
+    (element) => element.checkVisibility() && !isUnseen(element) && !element.closest('svg, option'),
   );
   for (const element of parts) {
     const { left, right } = element.getBoundingClientRect();
-    if (left < -1 || right > innerWidth + 1) problems.push(`${element.tagName} leaves the window`);
+    const isLoose = isInFrame(element.parentElement);
+    if (!isLoose && (left < -1 || right > innerWidth + 1))
+      problems.push(`${element.tagName} leaves the window`);
     if (
       !element.matches('input, select, textarea') &&
+      !isLoose &&
       !isFrame(element) &&
       element.scrollWidth > element.clientWidth + 1 &&
       element.clientWidth > 0
@@ -427,6 +452,17 @@ function squeezed(): string[] {
     if (hit && !control.contains(hit))
       problems.push(`"${control.textContent}" is covered by ${hit.tagName}`);
   }
+  // Nor can a link in an entry of a list.
+  const [scrolledX, scrolledY] = [scrollX, scrollY];
+  for (const control of open ? [] : controls) {
+    if (!control.closest('main [data-list] [data-entry]')) continue;
+    control.scrollIntoView({ block: 'center' });
+    const { left, right, top, bottom } = control.getBoundingClientRect();
+    const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    if (!hit || !control.contains(hit))
+      problems.push(`"${control.textContent}" is covered by ${hit?.tagName}`);
+  }
+  scrollTo(scrolledX, scrolledY);
   // Of a row in a list that scrolls, only the part that is in sight.
   const seen = (element: HTMLElement) => {
     const { left, right, top, bottom } = element.getBoundingClientRect();
@@ -497,6 +533,10 @@ function forcedProblems(): string[] {
     'dialog [class*="_cards_"] > li, main [class*="_cards_"] > [data-entry]',
   )) {
     if (edge(card, 'top') < 1) problems.push(`"${card.textContent}" is a card without an edge`);
+  }
+  // Of a row only its cells draw a line, unless the lines of the table are one.
+  for (const cell of all('main tr[data-entry] > *')) {
+    if (edge(cell, 'top') < 1) problems.push(`"${cell.textContent}" is a row without a line`);
   }
   for (const box of all('main [class*="_box_"]')) {
     if (edge(box, 'top') < 1) problems.push(`"${box.textContent}" is a block without an edge`);
@@ -671,9 +711,19 @@ function menuProblems({ menu, wide }: { menu: string; wide: number }): string[] 
 /** The focus over the width at which the menu changes its form. */
 export async function checkAcross(page: Page, look: LookParameters): Promise<void> {
   const before = page.viewportSize();
-  for (const { focus, from, to, then } of look.across ?? []) {
-    await setSize(page, look, from);
-    await page.locator(focus).first().focus();
+  const entries = () => page.locator('main [data-entry]').count();
+  const steps = (look.across ?? []).flatMap(({ focus, from, to, then, on = [] }) => [
+    { focus, from, to, then },
+    ...on.map((step, index) => ({
+      ...{ focus: undefined, from: index === 0 ? to : on[index - 1]!.to, ...step },
+    })),
+  ]);
+  for (const { focus, from, to, then } of steps) {
+    if (focus !== undefined) {
+      await setSize(page, look, from);
+      await page.locator(focus).first().focus();
+    }
+    const count = await entries();
     await page.setViewportSize({ width: to[0], height: to[1] });
     await page.evaluate(
       () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 100))),
@@ -685,6 +735,8 @@ export async function checkAcross(page: Page, look: LookParameters): Promise<voi
       return isThere && element.checkVisibility() ? '' : (element?.outerHTML.slice(0, 80) ?? '');
     }, then);
     if (found) fail(where, [`the focus is on ${found}, not on ${then}`]);
+    fail(where, await page.evaluate(listProblems, WIDE));
+    if ((await entries()) !== count) fail(where, [`${count} entries before, now other ones`]);
     fail(where, await page.evaluate(menuProblems, { menu: MENU, wide: WIDE }));
   }
   if (look.across && before) await page.setViewportSize(before);

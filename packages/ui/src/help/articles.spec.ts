@@ -1,5 +1,5 @@
 import type { StaffRole } from '@msrp/contracts';
-import { LOCALES, resources } from '@msrp/i18n';
+import { createI18n, LOCALES, resources } from '@msrp/i18n';
 import { expect, test } from 'vitest';
 import {
   articlesFor,
@@ -90,7 +90,7 @@ const boldIn = (blocks: readonly Block[]) =>
     .flat()
     .flatMap(({ text, bold }) => (bold ? [text] : []));
 
-test('stage1-help-portal AC-08 DOC-05: the names in bold about the list are those of the page', () => {
+test('stage1-help-portal AC-08, stage1-look-lists AC-08 DOC-05: the names in bold about the list are those of the page', () => {
   for (const [locale, heading] of [
     ['en', 'The list of complaints'],
     ['uk', 'Список звернень'],
@@ -101,10 +101,12 @@ test('stage1-help-portal AC-08 DOC-05: the names in bold about the list are thos
     const names = boldIn(blocks.slice(start, end));
     const { queue, complaint } = resources[locale].translation;
     const { filter } = queue;
+    const { t } = createI18n(locale);
     const page: string[] = [
       ...[queue.title, filter.status, queue.label.priority, filter.category, filter.district],
       ...[filter.unit, filter.from, filter.to, filter.title, filter.clear, queue.refresh],
-      complaint.more,
+      ...[complaint.more, queue.unrouted, t('list.filtersSet', { number: 2 })],
+      ...[t('list.overdue', { count: 2 }), t('list.overdueToday')],
     ];
     expect(new Set(names)).toEqual(new Set(page));
   }

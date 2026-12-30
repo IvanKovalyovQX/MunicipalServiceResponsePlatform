@@ -265,10 +265,16 @@ test('stage1-help-portal AC-09 DOC-05: the corrected sentences replace the old o
   }
 });
 
+/** Its text about the list replaces the earlier one. */
+const listSpec = readFileSync(
+  new URL('../docs/specs/stage1-look-lists/spec.md', import.meta.url),
+  'utf8',
+);
+
 /** The approved text under a heading of an article: the quotation after its name. */
-const approved = (heading) => {
-  const from = helpSpec
-    .slice(helpSpec.indexOf(`heading \`## ${heading}\``))
+const approved = (heading, spec) => {
+  const from = spec
+    .slice(spec.indexOf(`heading \`## ${heading}\``))
     .split('\n')
     .slice(2);
   const end = from.findIndex((line) => !line.startsWith('>'));
@@ -278,7 +284,7 @@ const approved = (heading) => {
     .join('\n');
 };
 
-test('stage1-help-portal AC-08 SLA-01 SLA-02 SLA-03 SLA-04 SLA-05: the approved words about deadlines and the list', () => {
+test('stage1-help-portal AC-08, stage1-look-lists AC-08 SLA-01 SLA-02 SLA-03 SLA-04 SLA-05: the approved words about deadlines and the list', () => {
   for (const [locale, deadline, list] of [
     ['en', 'Deadline and priority', 'The list of complaints'],
     ['uk', 'Строк і пріоритет', 'Список звернень'],
@@ -290,7 +296,7 @@ test('stage1-help-portal AC-08 SLA-01 SLA-02 SLA-03 SLA-04 SLA-05: the approved 
       ]),
       ['complaints-portal-admin', list],
     ]) {
-      const words = approved(heading);
+      const words = approved(heading, heading === list ? listSpec : helpSpec);
       assert.ok(words.length > 300, heading);
       const section = sectionOf(read(locale, `${file}.md`), heading);
       assert.equal(section?.trim(), `${heading}\n\n${words}`, `${locale}/${file}`);

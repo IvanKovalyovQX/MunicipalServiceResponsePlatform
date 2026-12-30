@@ -51,6 +51,8 @@ export interface PageLayoutProps {
   readonly appName: string;
   readonly children: ReactNode;
   readonly wide?: boolean;
+  /** For a table: wider than `wide`. */
+  readonly broad?: boolean;
   /** One column for reading, wider than a form. */
   readonly reading?: boolean;
   /** On a phone the buttons of the page are as wide as what holds them. */
@@ -70,6 +72,7 @@ export function PageLayout(props: PageLayoutProps) {
     appName,
     children,
     wide = false,
+    broad = false,
     reading = false,
     wideButtons = false,
     card = false,
@@ -84,6 +87,7 @@ export function PageLayout(props: PageLayoutProps) {
   const classes = [
     styles.page,
     wide && styles.wide,
+    broad && styles.broad,
     reading && styles.reading,
     wideButtons && styles.wideButtons,
     card && styles.card,

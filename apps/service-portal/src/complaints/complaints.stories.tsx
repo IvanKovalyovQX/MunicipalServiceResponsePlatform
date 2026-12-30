@@ -11,9 +11,11 @@ import {
 } from '../story-kit.tsx';
 import {
   address,
+  button,
   day,
   entries,
   entry,
+  expectNoList,
   fakeServer,
   moment,
   never,
@@ -21,6 +23,8 @@ import {
   Pages,
   press,
   refuse,
+  rows,
+  setClock,
   setLanguage,
   text as t,
   type FakeServer,
@@ -32,7 +36,10 @@ const meta: Meta<typeof Pages> = {
   component: Pages,
   parameters: { windows: [[1024, 768]] },
   args: { path: '/complaints' },
-  beforeEach: ({ globals }) => void setLanguage(globals),
+  beforeEach: ({ globals }) => {
+    setLanguage(globals);
+    return setClock().restore;
+  },
   afterEach: ({ globals, args }) => expectHelp(globals, COMPLAINT_HELP[(args.me ?? executor).role]),
   render: (args) => <Pages {...args} server={server} />,
 };
@@ -44,7 +51,7 @@ const prepare = (change?: (server: FakeServer) => void) => () => {
 };
 const answersWith = (items: ReturnType<typeof entries>, nextCursor: string | null = null) =>
   Promise.resolve({ items, nextCursor, unitsUnavailable: false });
-const list = () => screen.findByRole('list', { name: t('queue.title') });
+const list = () => screen.findByRole('table', { name: t('queue.title') });
 const status = () => page().getByRole('status');
 const lastQuery = () => server.port.listComplaints.mock.lastCall?.[0];
 
@@ -58,7 +65,7 @@ export const SixtyEntries: Story = {
   ),
   play: async () => {
     const all = await list();
-    const [first] = within(all).getAllByRole('listitem');
+    const [first] = rows(all);
     if (!first) throw new Error('No entries');
     for (const text of [
       ...[t('complaint.pageNumber', { number: 1000 }), t('queue.label.priority')],
@@ -81,7 +88,7 @@ export const SixtyEntries: Story = {
     await expect(within(all).getAllByText(t('queue.label.priority'))).toHaveLength(1);
     await expect(status()).toHaveTextContent(t('queue.shown', { number: 50 }));
     await press(t('complaint.more'));
-    await waitFor(() => expect(within(all).getAllByRole('listitem')).toHaveLength(60));
+    await waitFor(() => expect(rows(all)).toHaveLength(60));
     await expect(status()).toHaveTextContent(t('queue.shown', { number: 60 }));
     const next = t('complaint.pageNumber', { number: 1050 });
     await expect(within(all).getByRole('link', { name: next })).toHaveFocus();
@@ -103,7 +110,7 @@ export const WhoseAndWhere: Story = {
     ),
   ),
   play: async () => {
-    const [own, other, moved] = within(await list()).getAllByRole('listitem');
+    const [own, other, moved] = rows(await list());
     await expect(own).toHaveTextContent(t('queue.assigned.ME'));
     await expect(other).toHaveTextContent(t('queue.assigned.OTHER'));
     await expect(own).toHaveTextContent(/Дорожня служба|Road service/);
@@ -173,6 +180,7 @@ export const DateTyped: Story = {
   beforeEach: prepare(),
   play: async () => {
     await list();
+    await press(t('queue.filter.title'));
     const to = page().getByLabelText(t('queue.filter.to'));
     to.focus();
     for (const value of ['0002-12-31', '0020-12-31', '0202-12-31']) {
@@ -213,15 +221,12 @@ export const PlatformAdmin: Story = {
   },
 };
 
-/** AC-NFR-04 AC-NFR-05: open on a phone, with every field and a mistake. */
+/** AC-NFR-04 AC-NFR-05: every field and a mistake, for which the panel opens by itself. */
 export const FiltersOpen: Story = {
   args: { me: portalAdmin, path: '/complaints?from=2026-12-02&to=2026-12-01' },
   beforeEach: prepare(),
   play: async () => {
-    const name = t('queue.filter.title');
-    // On a wide page the button is hidden, and the runner checks the narrow one afterwards.
-    const toggle = await page().findByRole('button', { name, hidden: true });
-    await fireEvent.click(toggle);
+    const toggle = await button(t('list.filtersSet', { number: 2 }));
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const units = page().getByLabelText(t('queue.filter.unit'));
     await waitFor(() => expect(within(units).getAllByRole('option').length).toBeGreaterThan(2));
@@ -259,6 +264,7 @@ export const Empty: Story = {
   beforeEach: nothing,
   play: async () => {
     await waitFor(() => expect(status()).toHaveTextContent(t('queue.empty')));
+    await expectNoList();
     await expect(page().queryByRole('button', { name: t('queue.filter.clear') })).toBeNull();
   },
 };
@@ -268,6 +274,7 @@ export const NothingMatches: Story = {
   beforeEach: nothing,
   play: async () => {
     await waitFor(() => expect(status()).toHaveTextContent(t('queue.noMatch')));
+    await expectNoList();
     await press(t('queue.filter.clear'));
     await waitFor(() => expect(status()).toHaveTextContent(t('queue.empty')));
   },
@@ -278,6 +285,7 @@ export const UnroutedEmpty: Story = {
   beforeEach: nothing,
   play: async () => {
     await waitFor(() => expect(status()).toHaveTextContent(t('queue.empty')));
+    await expectNoList();
     await expect(page().getByRole('heading', { name: t('queue.unrouted') })).toBeVisible();
     await expect(page().getByText(t('queue.unroutedIntroView'))).toBeVisible();
     await expect(page().queryByText(t('queue.unroutedIntro'))).toBeNull();
@@ -310,6 +318,7 @@ export const Unavailable: Story = {
   ),
   play: async () => {
     await expect(await page().findByRole('alert')).toHaveTextContent(t('problem.temporary'));
+    await expectNoList();
     await press(t('state.retry'));
     await expect(status()).toHaveFocus();
     await expect(await list()).toBeVisible();
@@ -321,6 +330,7 @@ export const WrongAddress: Story = {
   beforeEach: prepare(),
   play: async () => {
     await expect(await page().findByRole('alert')).toHaveTextContent(t('queue.badFilters'));
+    await expectNoList();
     await expect(server.port.listComplaints).not.toHaveBeenCalled();
     await press(t('queue.filter.clear'));
     await expect(await list()).toBeVisible();
@@ -331,6 +341,7 @@ export const Loading: Story = {
   beforeEach: prepare(({ port }) => port.listComplaints.mockImplementation(never)),
   play: async () => {
     await expect(status()).toHaveTextContent(t('common.loading'));
+    await expectNoList();
   },
 };
 
@@ -365,7 +376,7 @@ export const Reopened: Story = {
     ),
   ),
   play: async () => {
-    const [reopened, other] = within(await list()).getAllByRole('listitem');
+    const [reopened, other] = rows(await list());
     await expect(reopened).toHaveTextContent(t('reopening.mark'));
     await expect(other).not.toHaveTextContent(t('reopening.mark'));
   },

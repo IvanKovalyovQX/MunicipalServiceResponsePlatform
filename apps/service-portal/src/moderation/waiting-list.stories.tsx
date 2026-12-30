@@ -10,10 +10,12 @@ import {
   Pages,
   press,
   refuse,
+  rows,
   setLanguage,
   text as t,
   type FakeServer,
 } from '../complaints/story-kit.tsx';
+import { LIST_LOOK } from '../complaints/list-story-kit.tsx';
 import { expectHelp, portalAdmin } from '../story-kit.tsx';
 
 let server: FakeServer;
@@ -47,7 +49,7 @@ const prepare = (change: (port: FakeServer['port']) => void) => () => {
 };
 const answers = (items: ModerationItem[], nextCursor: string | null = null) =>
   Promise.resolve({ items, nextCursor });
-const entries = () => page().getAllByRole('listitem');
+const entries = () => rows(page().getByRole('table'));
 const news = () => page().getByRole('status');
 
 /** stage1-moderation AC-43 PRV-04 W-07 */
@@ -62,10 +64,19 @@ export const Waiting: Story = {
     ),
   ),
   play: async () => {
-    const list = await page().findByRole('list', { name: t('queue.label.moderation') });
+    const list = await page().findByRole('table', { name: t('queue.label.moderation') });
     await expect(page().getByText(t('moderation.intro'))).toBeVisible();
     await expect(news()).toHaveTextContent(t('queue.shown', { number: 3 }));
-    const [first, second, third] = within(list).getAllByRole('listitem');
+    const [first, second, third] = rows(list);
+    const columns = within(list).getAllByRole('columnheader');
+    await expect(columns.map((it) => it.textContent)).toEqual([
+      ...[t('complaint.page'), t('queue.filter.status'), t('list.place'), t('list.dates')],
+    ]);
+    await expect(page().getByText(t('list.oldestFirst'))).toBeVisible();
+    await expect(first?.children[3]).toHaveTextContent(t('moderation.waitingDays', { number: 3 }));
+    await expect(third?.children[1]).toHaveTextContent(t('moderation.filesProcessing'));
+    // It has no deadline, so nothing here is late.
+    await expect(list).not.toHaveTextContent(/Прострочено|Overdue/);
     await expect(first).toHaveTextContent(t('moderation.waitingDays', { number: 3 }));
     await expect(first).toHaveTextContent(t('complaint.status.OPEN'));
     await expect(first).toHaveTextContent(
@@ -81,7 +92,65 @@ export const Waiting: Story = {
     const back = await page().findByRole('link', { name: t('queue.card.back') });
     await userEvent.click(back);
     await waitFor(() => expect(address.current).toBe('/moderation'));
-    await expect(await page().findByRole('list')).toBeVisible();
+    await page().findByRole('table');
+    // Beside the link, and back with the browser.
+    await userEvent.click(rows(page().getByRole('table'))[0]!.querySelector('td')!);
+    await page().findByRole('link', { name: t('queue.card.back') });
+    address.back();
+    await waitFor(() => expect(page().getByRole('table')).toBeVisible());
+    await expect(address.current).toBe('/moderation');
+  },
+};
+/** stage1-look-lists AC-02 D-13 */
+export const WaitingPhone: Story = {
+  parameters: { windowSize: { width: 360, height: 640 } },
+  beforeEach: prepare(({ listModeration }) =>
+    listModeration.mockImplementation(() =>
+      answers([item(1, 72), item(3, 3, { filesProcessing: true })]),
+    ),
+  ),
+  play: async () => {
+    const list = await page().findByRole('list', { name: t('queue.label.moderation') });
+    await expect(page().queryByRole('table')).toBeNull();
+    await expect(page().getByText(t('list.oldestFirst'))).toBeVisible();
+    const [first, second] = within(list).getAllByRole('listitem');
+    for (const fact of [
+      ...[t('complaint.pageNumber', { number: 1001 }), t('complaint.status.OPEN')],
+      ...[t('moderation.waitingDays', { number: 3 }), /Подано|Submitted/],
+      ...[/Покриття доріг|Road surfacing/, /Центральна, 6|Tsentralna Street, 6/],
+    ]) {
+      await expect(first).toHaveTextContent(fact);
+    }
+    await expect(second).toHaveTextContent(t('moderation.filesProcessing'));
+    const { height } = within(first!).getByRole('link').getBoundingClientRect();
+    await expect(height).toBeGreaterThanOrEqual(43.9);
+  },
+};
+/** stage1-look-lists AC-NFR-01 AC-NFR-02 AC-03: windows, long names, focus and a real mouse. */
+export const WaitingLook: Story = {
+  parameters: {
+    ...LIST_LOOK,
+    presses: true,
+    across: [
+      {
+        ...{ focus: 'main [data-entry]:nth-child(2) a', from: [1280, 800], to: [1023, 768] },
+        ...{ then: 'main [data-entry]:nth-child(2) a' },
+        on: [{ to: [1024, 768], then: 'main [data-entry]:nth-child(2) a' }],
+      },
+    ],
+  },
+  beforeEach: prepare(({ listModeration }) => {
+    const wide = { uk: 'W'.repeat(100), en: 'W'.repeat(100) };
+    const long = item(1, 72, {
+      ...{ category: { id: 'long', name: wide }, filesProcessing: true },
+      object: { type: 'BUILDING', title: wide, detail: wide, districtName: wide },
+    });
+    listModeration.mockImplementation((cursor) =>
+      cursor ? answers([item(3, 1)]) : answers([long, item(2, 50)], 'next'),
+    );
+  }),
+  play: async () => {
+    await expect(await page().findByRole('table')).toHaveTextContent('W'.repeat(100));
   },
 };
 export const Empty: Story = {
@@ -89,6 +158,7 @@ export const Empty: Story = {
   play: async () => {
     await waitFor(() => expect(news()).toHaveTextContent(t('moderation.empty')));
     await expect(page().queryByRole('list')).toBeNull();
+    await expect(page().queryByRole('table')).toBeNull();
   },
 };
 export const Loading: Story = {

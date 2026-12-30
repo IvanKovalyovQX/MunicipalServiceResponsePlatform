@@ -10,7 +10,8 @@ roles: [EXECUTOR]
 
 Open **Complaints**. You see the complaints of your units that are waiting or in progress. Priority ones come first, then the oldest.
 
-- Use the filters to see other complaints, for example resolved ones or **Only mine**. On a phone they are behind the **Filters** button.
+- Use the filters to see other complaints, for example resolved ones or **Only mine**. On a computer **Status**, **Priority**, **Category** and **Only mine** are in sight; the **Filters** button opens the rest. On a phone all of them are behind it. A number on the button, for example **Filters (2)**, says how many of the chosen filters are hidden now.
+- In the **Complaints** list the words beside a deadline that has passed say how late the complaint is: **Overdue by 2 days**. Full days of 24 hours are counted at the moment the list was read, so the number changes after **Refresh**. During the first 24 hours it says **Overdue by less than a day**.
 - The list is updated when you come back to the window or choose **Refresh**. Otherwise it does not change while you look at it.
 - **Yours** means that you are working on the complaint. **Taken by a colleague** means that somebody else is.
 

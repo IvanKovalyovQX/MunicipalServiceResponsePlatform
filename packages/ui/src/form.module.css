@@ -17,6 +17,9 @@
 .wide {
   max-width: 60rem;
 }
+.broad {
+  max-width: 75rem;
+}
 .reading {
   max-width: 42rem;
 }

@@ -73,7 +73,7 @@ export const AfterTheList: Story = {
     await begin();
     await expect(isWarned()).toBe(true);
     await userEvent.click(page().getByRole('link', { name: t('queue.card.back') }));
-    const list = await page().findByRole('list', { name: t('queue.title') });
+    const list = await page().findByRole('table', { name: t('queue.title') });
     await userEvent.click(within(list).getByRole('link'));
     await expectAsLeft();
     await expectNothingStored();
@@ -198,7 +198,7 @@ export const StillSending: Story = {
     await userEvent.dblClick(form('release').getByRole('button', { name: labelOf('release') }));
     await expect(form('release').getByRole('status')).toHaveTextContent(t('queue.sending'));
     await userEvent.click(page().getByRole('link', { name: t('queue.card.back') }));
-    const list = await page().findByRole('list', { name: t('queue.title') });
+    const list = await page().findByRole('table', { name: t('queue.title') });
     await userEvent.click(within(list).getByRole('link'));
     await heading();
     const send = form('release').getByRole('button', { name: t('queue.sending') });

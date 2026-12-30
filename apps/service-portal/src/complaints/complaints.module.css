@@ -16,22 +16,6 @@
   padding: 0;
   list-style: none;
 }
-.entry {
-  display: grid;
-  gap: 0.375rem;
-  min-width: 0;
-  padding: 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.entry a {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  min-height: 44px;
-  font-weight: 600;
-}
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -53,30 +37,41 @@
   color: var(--danger);
   font-weight: 600;
 }
+.late {
+  color: var(--danger);
+}
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
   gap: 0.75rem 1rem;
   align-items: start;
   min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
-.panel {
-  display: grid;
-  gap: 0.75rem;
-  min-width: 0;
-}
-@media (max-width: 767px) {
-  .panel:not([data-open]) {
-    display: none;
+/* Beside the fields, in line with them and not with their labels. */
+@media (min-width: 1024px) {
+  .search {
+    grid-template-columns: auto 1fr;
+    column-gap: 1rem;
+  }
+  .search > :first-child {
+    margin-top: 1.75rem;
+  }
+  .search > :nth-child(n + 3) {
+    grid-column: 1 / -1;
   }
 }
-@media (min-width: 768px) {
-  .toggle {
-    display: none;
-  }
+.mine {
+  align-self: end;
+}
+.filters[hidden] {
+  display: none;
+}
+/* Its fields stand in line with those before it. */
+.filters > fieldset {
+  display: contents;
+}
+.filters > p {
+  grid-column: 1 / -1;
 }
 .map {
   height: 20rem;

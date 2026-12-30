@@ -4,6 +4,7 @@ import { enHelp } from './en-help.ts';
 import { enObject, enSearch } from './en-map.ts';
 import { enModeration, enReopening, enVisibility } from './en-moderation.ts';
 import { enPortal } from './en-portal.ts';
+import { enList } from './en-list.ts';
 import { enQueue } from './en-queue.ts';
 import type { uk } from './uk.ts';
 
@@ -143,6 +144,7 @@ export const en: typeof uk = {
   admin: enAdmin,
   portal: enPortal,
   queue: enQueue,
+  list: enList,
   moderation: enModeration,
   reopening: enReopening,
   visibility: enVisibility,

@@ -9,6 +9,7 @@ import {
   checkTurns,
   setSize,
 } from './look-checks.ts';
+import { checkHalfTyped, checkPresses } from './list-checks.ts';
 import { checkMouse } from './mouse-check.ts';
 
 const WIDTHS = [360, 1280];
@@ -84,6 +85,8 @@ const config: TestRunnerConfig = {
     await checkTurns(page, parameters);
     await checkAcross(page, parameters);
     await checkMouse(page, parameters);
+    await checkPresses(page, parameters);
+    await checkHalfTyped(page, parameters);
     for (const locale of LOCALES) {
       await setLocale(page, locale);
       await inLocale(page, locale);
@@ -95,7 +98,7 @@ const config: TestRunnerConfig = {
         );
       if (wrong.length > 0) throw new Error(`Not in ${locale}: ${wrong.join(' | ')}`);
       // AC-NFR-03, AC-NFR-05: width and axe.
-      for (const width of WIDTHS) {
+      for (const width of [...WIDTHS, ...((parameters.axeAt as number[] | undefined) ?? [])]) {
         await setSize(page, parameters, [width, 800]);
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,

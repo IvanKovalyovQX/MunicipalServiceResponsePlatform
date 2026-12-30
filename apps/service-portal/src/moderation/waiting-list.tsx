@@ -1,11 +1,11 @@
 import type { ModerationItem, StaffMe } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Actions, Alert, Button, StateMessage } from '@msrp/ui';
+import { Actions, Alert, Button, DataList, StateMessage } from '@msrp/ui';
 import { problemText } from '@msrp/ui/app';
 import { Dates, StatusBadge, toPaged, useObjectName } from '@msrp/ui/complaints';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useLayoutEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { helpFor } from '../access.ts';
 import type { CardOrigin } from '../complaints/complaint-list.tsx';
 import styles from '../complaints/complaints.module.css';
@@ -26,7 +26,7 @@ export interface WaitingListProps {
 export function WaitingList({ me, port, onLanguage }: WaitingListProps) {
   const { t } = useTranslation();
   const status = useRef<HTMLParagraphElement>(null);
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const found = useInfiniteQuery({
     queryKey: keys.moderation(me.id),
     initialPageParam: null as string | null,
@@ -61,7 +61,7 @@ export function WaitingList({ me, port, onLanguage }: WaitingListProps) {
   else if (paged.status === 'loading') news = t('common.loading');
   return (
     <PortalPage
-      wide
+      broad
       me={me}
       onLanguage={onLanguage}
       help={helpFor(me.role, '/moderation')}
@@ -93,13 +93,7 @@ export function WaitingList({ me, port, onLanguage }: WaitingListProps) {
           }}
         />
       )}
-      {page && count > 0 && (
-        <ul ref={list} className={styles.list} aria-label={t('queue.label.moderation')}>
-          {page.items.map((item) => (
-            <Entry key={item.id} item={item} now={found.dataUpdatedAt} />
-          ))}
-        </ul>
-      )}
+      {page && count > 0 && <Entries items={page.items} list={list} now={found.dataUpdatedAt} />}
       {page?.moreFailed && <Alert kind="error">{problemText(t, found.error)}</Alert>}
       {page?.hasMore && (
         <Actions>
@@ -119,23 +113,64 @@ export function WaitingList({ me, port, onLanguage }: WaitingListProps) {
   );
 }
 
-/** `now` is when the list was read, so the page does not change by itself. */
-function Entry({ item, now }: { item: ModerationItem; now: number }) {
+interface EntriesProps {
+  readonly items: readonly ModerationItem[];
+  readonly list: RefObject<HTMLDivElement | null>;
+  /** When the list was read, so the page does not change by itself. */
+  readonly now: number;
+}
+function Entries({ items, list, now }: EntriesProps) {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const nameOf = useObjectName();
-  const { id, number, status, category, object, createdAt, filesProcessing } = item;
-  const waiting = waitingFor(createdAt, now);
-  return (
-    <li data-entry className={styles.entry}>
-      <Link to={`/complaints/${id}`} state={ORIGIN}>
-        {t('complaint.pageNumber', { number })}
-      </Link>
-      <StatusBadge status={status} />
-      <Dates {...item} />
-      <span>{t(`moderation.${waiting.unit}`, { number: waiting.number })}</span>
+  const link = ({ id, number }: ModerationItem) => (
+    <Link to={`/complaints/${id}`} state={ORIGIN}>
+      {t('complaint.pageNumber', { number })}
+    </Link>
+  );
+  const dates = (item: ModerationItem) => {
+    const { unit, number } = waitingFor(item.createdAt, now);
+    return (
+      <>
+        <Dates {...item} />
+        <span>{t(`moderation.${unit}`, { number })}</span>
+      </>
+    );
+  };
+  const place = ({ category, object }: ModerationItem) => (
+    <>
       <span>{category.name[toLocale(i18n.language)]}</span>
       <span>{nameOf(object)}</span>
-      {filesProcessing && <strong>{t('moderation.filesProcessing')}</strong>}
-    </li>
+    </>
+  );
+  const files = ({ filesProcessing }: ModerationItem) =>
+    filesProcessing && <strong>{t('moderation.filesProcessing')}</strong>;
+  return (
+    <DataList
+      place={list}
+      label={t('queue.label.moderation')}
+      order={t('list.oldestFirst')}
+      columns={[t('complaint.page'), t('queue.filter.status'), t('list.place'), t('list.dates')]}
+      items={items}
+      cells={(item) => [
+        link(item),
+        <>
+          <StatusBadge status={item.status} />
+          {files(item)}
+        </>,
+        place(item),
+        dates(item),
+      ]}
+      card={(item) => (
+        <>
+          {link(item)}
+          <StatusBadge status={item.status} />
+          {dates(item)}
+          {place(item)}
+          {files(item)}
+        </>
+      )}
+      onOpen={({ id }) => void navigate(`/complaints/${id}`, { state: ORIGIN })}
+    />
   );
 }

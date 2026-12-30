@@ -3,6 +3,7 @@ export { AppHeader, AppName, HeaderLinks, type AppHeaderProps } from './app-head
 export { Badge, type BadgeProps, type BadgeTone } from './badge.tsx';
 export { Button, buttonClass, type ButtonProps, type ButtonVariant } from './button.tsx';
 export { CopyButton, type CopyTextProps } from './copy-text.tsx';
+export { DataList, type DataListProps } from './data-list.tsx';
 export { Dialog, type DialogProps } from './dialog.tsx';
 export {
   Checkbox,
@@ -37,6 +38,7 @@ export { MapLegend, type MapLegendProps } from './map-legend.tsx';
 export { focusHeading, revealFocus } from './reveal-focus.ts';
 export { PageLayout, useDocumentTitle, useHeadingFocus, type PageLayoutProps } from './page.tsx';
 export { Tabs, type Tab, type TabsProps } from './tabs.tsx';
+export { useWide } from './use-wide.ts';
 export { useFocusAfterWindow } from './use-focus-after-window.ts';
 export { SideFrame, type SideFrameProps } from './side-frame.tsx';
 export { StateMessage, type StateMessageProps } from './state-message.tsx';
