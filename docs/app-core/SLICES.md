@@ -1,6 +1,6 @@
 # MSRP Slice Plan
 
-Stage 1 is built in steps. This file shows what is accepted and what is left. One slice = one `<slug>` = one pipeline run.
+The product is built in steps. This file shows what is accepted and what is left. One slice = one `<slug>` = one pipeline run.
 
 ## Rules
 
@@ -117,9 +117,39 @@ If the approved acceptance criteria of 6b differ from this table, the approved c
 
 Compared on 2026-12-25 with the traceability files and the "Not verified" lists of steps 1 to 6a, documents only, no test runs. The other expected requirements are each cited by at least one criterion. Real screen reader, Safari, Firefox and phone checks are already part of slice 9.
 
-## Later stages (cut into slices when stage 1 is accepted)
+## Stage 2: analytics (approved by the human on 2026-12-30)
 
-- **Stage 2:** ANL-01, ANL-02, ANL-03, ANL-04, ANL-05, ANL-06, ANL-07, ANL-08, NOT-04, LIF-11.
+| Slice | Result | Requirements | Status |
+|---|---|---|---|
+| 11a | `analytics-service` collects facts about complaints from events, earlier complaints included; its database is part of the backup and the recovery; a reference dataset with metrics calculated by hand exists | ANL-07 (facts hold no resident data), NFR-06, NFR-07 | todo |
+| 11b | Controllers and admins see the statistics of their city for a month, quarter or year, compared with the period before, with the update time | ANL-01 (city), ANL-02, ANL-03, ANL-08, LIF-11, ROLE-01, ROLE-02 | todo |
+| 11c | The same by district and by department | ANL-01 (district, department) | todo |
+| 11d | The platform admin sets the overdue threshold | ANL-04, ADM-08 (threshold) | todo |
+| 11e | Above the threshold the dashboard shows an alert and controllers get one email, and no second one until the figure was normal again | ANL-05, NOT-04, NOT-07, NOT-08 | todo |
+| 11f | A report with the current filters is exported to CSV and XLSX | ANL-06 (CSV, XLSX), ANL-07 | todo |
+| 11g | The same report as PDF, in Ukrainian and English | ANL-06 (PDF), ANL-07 | todo |
+| 11h | Closing: dashboard and all exports match on the reference dataset; help articles, pictures, speed, recovery and rollback with the new service; release page | "Done when" of stage 2, DOC, NFR-02, NFR-04, NFR-07 | todo |
+
+Order: 11a, 11b, 11c, 11d, 11e, 11f, 11g, 11h. 11f needs only 11c and can come before 11d.
+
+What the code already gives (looked up on 2026-12-30, to be checked in the analysis of 11a):
+
+- `complaint-service` publishes every event that the metrics need, and marks sent events in its `outbox` without deleting them, so earlier complaints can be counted. The history is asked for through an internal call; `analytics-service` does not read another database.
+- `complaint.overdue.v1` can be missing for a complaint resolved between its deadline and the next run of the job. "Closed on time" is therefore counted from `dueAt` and `closedAt`.
+- The services can already open 105 database connections and PostgreSQL allows 100. 11a adds a service, so it has to settle this first.
+
+Decisions, approved by the human on 2026-12-30 with the plan:
+
+| No. | Question | Decision |
+|---|---|---|
+| S2-1 | ANL-04 says "each district and department". One threshold for each pair, or separate ones for a district and for a department? | One for each unit, that is, a department in a district. `ARCHITECTURE.md` already keeps the alert state by unit |
+| S2-2 | Which department counts a complaint that was transferred? | Submitted: the first one. Closed and rejected: the one that did it. Overdue: the one that has it now |
+| S2-3 | What is a period, and what is an unfinished one compared with? | Calendar month, quarter and year. An unfinished one is compared with the same number of days at the start of the period before |
+| S2-4 | New service and database | `analytics-service`, as in `ARCHITECTURE.md` |
+| S2-5 | Libraries for XLSX and PDF | Chosen in 11f and 11g and shown to the human before they are added |
+
+## Later stages (cut into slices when stage 2 is accepted)
+
 - **Stage 3:** ADM-01, ADM-02, ADM-03, ADM-04, ADM-05, ADM-08 (email templates), ADM-09, ADM-10, ADM-11, STF-07.
 
 9e-1 (`stage1-human-check-system`) was accepted by the human on 2026-12-28, after they had tried it in real Safari and Firefox with a real authenticator app. 9e-1b (`stage1-human-check-phone`) was approved and then cancelled by the human on the same day, before it was built. A check on a real iPhone (NFR-02) stays open, to be done before the first real resident uses the product; 9f lists it.
