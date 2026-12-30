@@ -50,7 +50,7 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 9d-2 | Main journeys pass in WebKit (Firefox: tried by a person in 9e); all stories are used in both languages | NFR-01, NFR-02, NFR-03 | done |
 | 9e-1 | One command starts a system that a person can try in Safari and Firefox on this Mac, and removes it; a checklist is ready | NFR-01, NFR-02, NFR-03 | done |
 | 9e-1b | The same system can be opened to an iPhone in the home Wi-Fi, for an hour at a time | NFR-02, CMP-03 | cancelled, not built |
-| 9e-2 | A person has tried it with a screen reader, Safari, Firefox, an authenticator app and files from a phone | NFR-01, NFR-02, NFR-03, CMP-03, AUTH-01, STF-04, STF-05 | paused until 10d |
+| 9e-2 | A person has tried it with a screen reader, Safari, Firefox, an authenticator app and files from a phone | NFR-01, NFR-02, NFR-03, CMP-03, AUTH-01, STF-04, STF-05 | in progress |
 | 10a | New look, base: colours, type, buttons, fields, statuses, icons, page frame, sign-in pages of all three applications | NFR-01, NFR-02, NFR-03 | done |
 | 10b-1 | New look, residents: a header of two lines on a phone, the map with its panel and search | MAP, NFR-01, NFR-02, NFR-03 | done |
 | 10b-2 | New look, residents: object window and complaint form | MAP-04, MAP-07, CMP, HIS, NFR-02, NFR-03 | done |

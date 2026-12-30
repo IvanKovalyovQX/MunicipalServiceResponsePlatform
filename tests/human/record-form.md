@@ -44,6 +44,13 @@ Never here: names, the name of the Mac or of a network, passwords, keys, codes, 
 | B5   |        |              |
 | B6   |        |              |
 | B7   |        |              |
+| L1   |        |              |
+| L2   |        |              |
+| L3   |        |              |
+| L4   |        |              |
+| L5   |        |              |
+| L6   |        |              |
+| L7   |        |              |
 | C1   |        |              |
 | C2   |        |              |
 | C3   |        |              |
@@ -53,6 +60,7 @@ Never here: names, the name of the Mac or of a network, passwords, keys, codes, 
 | D2   |        |              |
 | D3   |        |              |
 | D4   |        |              |
+| D5   |        |              |
 | G1   |        |              |
 | G2   |        |              |
 | R1   |        |              |
