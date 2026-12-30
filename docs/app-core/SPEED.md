@@ -56,14 +56,16 @@ Not covered:
 
 ## 3. Latest full run
 
+This run was made on battery, although section 1 asks for mains power. It passed all the same.
+
 | What | Value |
 | --- | --- |
-| Date | 2026-12-28 08:27 UTC |
-| Commit | 4f272ec, with uncommitted changes |
+| Date | 2026-12-30 14:30 UTC |
+| Commit | 10f9756, with uncommitted changes |
 | Measured | everything |
 | Computer | Apple M5, 10 cores, 16 GB, darwin 27.3.0 |
-| Power | AC Power |
-| Load at the start and the end | 4.0 and 3.5 |
+| Power | Battery Power |
+| Load at the start and the end | 8.1 and 2.6 |
 | Complaints, all waiting | 100000 |
 | Complaints, main set | 100004 |
 
@@ -71,150 +73,151 @@ Not covered:
 
 | Read | Requests | p50 | p95 | Slowest | Errors |
 | --- | --- | --- | --- | --- | --- |
-| GET /staff/moderation, page 1 | 200 | 18.3 ms | 28.8 ms | 46.3 ms | 0 |
-| GET /staff/moderation, page 10 | 200 | 17.5 ms | 24.1 ms | 39 ms | 0 |
-| GET /cities | 200 | 3.6 ms | 8.8 ms | 27.2 ms | 0 |
-| GET /cities/{cityId}/districts | 200 | 3.2 ms | 7.1 ms | 10.7 ms | 0 |
-| GET /cities/{cityId}/units | 200 | 4.1 ms | 9.3 ms | 20.8 ms | 0 |
-| GET /cities/{cityId}/categories | 200 | 3.5 ms | 5.1 ms | 5.4 ms | 0 |
-| GET /cities/{cityId}/limits | 200 | 3.5 ms | 4.9 ms | 5.4 ms | 0 |
-| GET /cities/{cityId}/rejection-reasons | 200 | 3.2 ms | 5.2 ms | 6.6 ms | 0 |
-| GET /objects/search, "вулиця Хрещатик" | 200 | 54.1 ms | 97.1 ms | 176.4 ms | 0 |
-| GET /objects/search, "про" | 200 | 101.3 ms | 120.6 ms | 135.5 ms | 0 |
-| GET /objects/search, "садова 4" | 200 | 50.9 ms | 66.4 ms | 76.5 ms | 0 |
-| GET /objects/search, one-letter words | 200 | 251.3 ms | 311.2 ms | 387.6 ms | 0 |
-| GET /objects/search, "садова", page 5 | 200 | 69 ms | 81.8 ms | 101.3 ms | 0 |
-| GET /objects/search, no match | 200 | 47.6 ms | 61.9 ms | 75.1 ms | 0 |
-| GET /objects/{id} | 200 | 3.1 ms | 5.4 ms | 19.2 ms | 0 |
-| GET /objects/{id}/segments | 200 | 9.1 ms | 14.9 ms | 20.4 ms | 0 |
-| GET /objects/{id}/nearby | 200 | 8.8 ms | 15.7 ms | 24 ms | 0 |
-| GET /objects/{id}/complaints, page 1 | 200 | 7.3 ms | 12 ms | 23.6 ms | 0 |
-| GET /objects/{id}/complaints, page 10 | 200 | 6.7 ms | 14.8 ms | 20.3 ms | 0 |
-| GET /complaints/{id} | 200 | 12 ms | 22.6 ms | 34.7 ms | 0 |
-| GET /auth/providers | 200 | 2.3 ms | 3.5 ms | 3.7 ms | 0 |
-| GET /me | 200 | 6.7 ms | 9.6 ms | 18.5 ms | 0 |
-| GET /me/complaints | 200 | 9.2 ms | 13.4 ms | 17.3 ms | 0 |
-| GET /me/complaints/{id} | 200 | 12.7 ms | 18.1 ms | 21.5 ms | 0 |
-| GET /me/similar-complaints | 200 | 8.8 ms | 13.5 ms | 14.7 ms | 0 |
-| GET /complaints/{id}/subscription | 200 | 6.3 ms | 8.2 ms | 9.4 ms | 0 |
-| GET /me/followed-complaints/{id} | 200 | 5.9 ms | 8.1 ms | 8.7 ms | 0 |
-| GET /media | 200 | 23.8 ms | 27.9 ms | 33.5 ms | 0 |
-| GET /media/{id} | 200 | 5.8 ms | 7.6 ms | 8.6 ms | 0 |
-| GET /staff/me | 200 | 9.1 ms | 20.4 ms | 26.2 ms | 0 |
-| GET /staff/complaints, executor, page 1 | 200 | 10.7 ms | 17.9 ms | 41 ms | 0 |
-| GET /staff/complaints, executor, page 10 | 200 | 11.1 ms | 15.7 ms | 18.2 ms | 0 |
-| GET /staff/complaints, executor, only mine | 200 | 20.4 ms | 27.7 ms | 36.1 ms | 0 |
-| GET /staff/complaints, controller, page 1 | 200 | 10.2 ms | 15.4 ms | 19.5 ms | 0 |
-| GET /staff/complaints, portal admin, page 1 | 200 | 10.4 ms | 13.6 ms | 14.8 ms | 0 |
-| GET /staff/complaints, portal admin, page 10 | 200 | 10.5 ms | 13.6 ms | 15.9 ms | 0 |
-| GET /staff/complaints, OPEN | 200 | 11.1 ms | 17.6 ms | 22.7 ms | 0 |
-| GET /staff/complaints, IN_PROGRESS | 200 | 11.7 ms | 14.8 ms | 16 ms | 0 |
-| GET /staff/complaints, CLOSED | 200 | 10.8 ms | 14.9 ms | 18 ms | 0 |
-| GET /staff/complaints, REJECTED | 200 | 10.5 ms | 16 ms | 18.5 ms | 0 |
-| GET /staff/complaints, category | 200 | 10.3 ms | 13.9 ms | 17.7 ms | 0 |
-| GET /staff/complaints, district | 200 | 10.2 ms | 13.1 ms | 15.4 ms | 0 |
-| GET /staff/complaints, from | 200 | 11 ms | 15.1 ms | 17.1 ms | 0 |
-| GET /staff/complaints, to | 200 | 11.1 ms | 15.7 ms | 18.7 ms | 0 |
-| GET /staff/complaints, priority | 200 | 10.4 ms | 14.7 ms | 18.4 ms | 0 |
-| GET /staff/complaints, no priority | 200 | 10.4 ms | 14.7 ms | 16.4 ms | 0 |
-| GET /staff/complaints, unit | 200 | 10.1 ms | 15.7 ms | 17.4 ms | 0 |
-| GET /staff/complaints, five filters | 200 | 8.6 ms | 12.1 ms | 18.4 ms | 0 |
-| GET /staff/complaints, unrouted | 200 | 7.5 ms | 12.4 ms | 14.7 ms | 0 |
-| GET /staff/complaints, platform admin, page 1 | 200 | 10.7 ms | 14.3 ms | 15.8 ms | 0 |
-| GET /staff/complaints, platform admin, page 10 | 200 | 11.5 ms | 20.9 ms | 26.3 ms | 0 |
-| GET /staff/complaints, platform admin, city | 200 | 11.4 ms | 15.5 ms | 19.1 ms | 0 |
-| GET /staff/complaints/units | 200 | 7.2 ms | 10.7 ms | 11.4 ms | 0 |
-| GET /staff/complaints/{id} | 200 | 14.8 ms | 20.3 ms | 25.7 ms | 0 |
-| GET /staff/media | 200 | 24.2 ms | 34.5 ms | 100.2 ms | 0 |
-| GET /staff/media/{id} | 200 | 6 ms | 8.5 ms | 10.7 ms | 0 |
-| GET /staff/accounts, platform admin | 200 | 14.4 ms | 18.6 ms | 21.4 ms | 0 |
-| GET /staff/accounts, portal admin | 200 | 13.9 ms | 17.8 ms | 20.1 ms | 0 |
-| GET /staff/access-requests, platform admin | 200 | 8.8 ms | 11.4 ms | 12.7 ms | 0 |
-| GET /staff/access-requests, portal admin | 200 | 8.4 ms | 10.5 ms | 12.8 ms | 0 |
-| GET /admin/cities/{cityId}/categories | 200 | 5.7 ms | 9.6 ms | 13.1 ms | 0 |
-| GET /admin/cities/{cityId}/departments | 200 | 5.4 ms | 8.1 ms | 8.9 ms | 0 |
-| GET /admin/cities/{cityId}/routing-rules | 200 | 8 ms | 12.1 ms | 13.9 ms | 0 |
-| GET /admin/cities/{cityId}/units | 200 | 6.2 ms | 8.8 ms | 11.2 ms | 0 |
-| GET /admin/cities/{cityId}/settings | 200 | 5.9 ms | 8.3 ms | 8.9 ms | 0 |
-| GET /admin/cities/{cityId}/rejection-reasons | 200 | 5.4 ms | 7.8 ms | 8.6 ms | 0 |
+| GET /staff/moderation, page 1 | 200 | 18.9 ms | 37 ms | 52 ms | 0 |
+| GET /staff/moderation, page 10 | 200 | 17.5 ms | 24.2 ms | 28 ms | 0 |
+| GET /cities | 200 | 3.3 ms | 8.6 ms | 31.5 ms | 0 |
+| GET /cities/{cityId}/districts | 200 | 3.3 ms | 5.9 ms | 9 ms | 0 |
+| GET /cities/{cityId}/units | 200 | 4.4 ms | 9.5 ms | 14.4 ms | 0 |
+| GET /cities/{cityId}/categories | 200 | 3.4 ms | 4.9 ms | 6.4 ms | 0 |
+| GET /cities/{cityId}/limits | 200 | 3.6 ms | 5 ms | 5.5 ms | 0 |
+| GET /cities/{cityId}/rejection-reasons | 200 | 3.6 ms | 5.2 ms | 6.4 ms | 0 |
+| GET /objects/search, "вулиця Хрещатик" | 200 | 47.3 ms | 70 ms | 118.3 ms | 0 |
+| GET /objects/search, "про" | 200 | 104.8 ms | 141.2 ms | 195.6 ms | 0 |
+| GET /objects/search, "садова 4" | 200 | 49.9 ms | 62.2 ms | 79 ms | 0 |
+| GET /objects/search, one-letter words | 200 | 246.8 ms | 277.4 ms | 313.1 ms | 0 |
+| GET /objects/search, "садова", page 5 | 200 | 67.6 ms | 83.6 ms | 91.8 ms | 0 |
+| GET /objects/search, no match | 200 | 44.7 ms | 56.1 ms | 63.4 ms | 0 |
+| GET /objects/{id} | 200 | 3.2 ms | 5.5 ms | 21.8 ms | 0 |
+| GET /objects/{id}/segments | 200 | 10.3 ms | 20.1 ms | 24.3 ms | 0 |
+| GET /objects/{id}/nearby | 200 | 9.4 ms | 16 ms | 19.9 ms | 0 |
+| GET /objects/{id}/complaints, page 1 | 200 | 8 ms | 15.9 ms | 21.7 ms | 0 |
+| GET /objects/{id}/complaints, page 10 | 200 | 6.6 ms | 11.6 ms | 13.8 ms | 0 |
+| GET /complaints/{id} | 200 | 11.8 ms | 19.9 ms | 40.5 ms | 0 |
+| GET /auth/providers | 200 | 2.4 ms | 3.9 ms | 4.1 ms | 0 |
+| GET /me | 200 | 6.6 ms | 9.5 ms | 19.3 ms | 0 |
+| GET /me/complaints | 200 | 8.9 ms | 12.2 ms | 15.2 ms | 0 |
+| GET /me/complaints/{id} | 200 | 12.2 ms | 17.8 ms | 21.4 ms | 0 |
+| GET /me/similar-complaints | 200 | 9.3 ms | 13.2 ms | 16.3 ms | 0 |
+| GET /complaints/{id}/subscription | 200 | 5.8 ms | 8.3 ms | 9.2 ms | 0 |
+| GET /me/followed-complaints/{id} | 200 | 6.3 ms | 8.9 ms | 11.5 ms | 0 |
+| GET /media | 200 | 23.8 ms | 27.9 ms | 41.1 ms | 0 |
+| GET /media/{id} | 200 | 5.6 ms | 8 ms | 9.7 ms | 0 |
+| GET /staff/me | 200 | 8.5 ms | 12.9 ms | 17.1 ms | 0 |
+| GET /staff/complaints, executor, page 1 | 200 | 10.7 ms | 15.3 ms | 16.9 ms | 0 |
+| GET /staff/complaints, executor, page 10 | 200 | 10.5 ms | 14.1 ms | 16.2 ms | 0 |
+| GET /staff/complaints, executor, only mine | 200 | 21 ms | 29.2 ms | 37.7 ms | 0 |
+| GET /staff/complaints, controller, page 1 | 200 | 11.3 ms | 14.5 ms | 17.1 ms | 0 |
+| GET /staff/complaints, portal admin, page 1 | 200 | 11 ms | 17.8 ms | 23.8 ms | 0 |
+| GET /staff/complaints, portal admin, page 10 | 200 | 12.1 ms | 18.2 ms | 25.9 ms | 0 |
+| GET /staff/complaints, OPEN | 200 | 10.9 ms | 18.2 ms | 31 ms | 0 |
+| GET /staff/complaints, IN_PROGRESS | 200 | 11.6 ms | 16.6 ms | 21.5 ms | 0 |
+| GET /staff/complaints, CLOSED | 200 | 11 ms | 14.7 ms | 16.2 ms | 0 |
+| GET /staff/complaints, REJECTED | 200 | 10.7 ms | 14.1 ms | 16.9 ms | 0 |
+| GET /staff/complaints, category | 200 | 10.5 ms | 16.8 ms | 23.6 ms | 0 |
+| GET /staff/complaints, district | 200 | 12.7 ms | 17 ms | 23.5 ms | 0 |
+| GET /staff/complaints, from | 200 | 11.4 ms | 17.4 ms | 19.4 ms | 0 |
+| GET /staff/complaints, to | 200 | 11.4 ms | 16.3 ms | 19.7 ms | 0 |
+| GET /staff/complaints, priority | 200 | 11 ms | 15.1 ms | 18.3 ms | 0 |
+| GET /staff/complaints, no priority | 200 | 10.8 ms | 14.7 ms | 16.3 ms | 0 |
+| GET /staff/complaints, unit | 200 | 10.4 ms | 14.7 ms | 16.2 ms | 0 |
+| GET /staff/complaints, five filters | 200 | 8.9 ms | 11.8 ms | 14.1 ms | 0 |
+| GET /staff/complaints, unrouted | 200 | 7.5 ms | 11.5 ms | 13.9 ms | 0 |
+| GET /staff/complaints, platform admin, page 1 | 200 | 10.6 ms | 18.8 ms | 23.1 ms | 0 |
+| GET /staff/complaints, platform admin, page 10 | 200 | 11.3 ms | 15 ms | 16.5 ms | 0 |
+| GET /staff/complaints, platform admin, city | 200 | 9.9 ms | 13.7 ms | 17 ms | 0 |
+| GET /staff/complaints/units | 200 | 8.6 ms | 14.9 ms | 16.4 ms | 0 |
+| GET /staff/complaints/{id} | 200 | 14.5 ms | 20.1 ms | 26.3 ms | 0 |
+| GET /staff/media | 200 | 23.9 ms | 29.7 ms | 36.2 ms | 0 |
+| GET /staff/media/{id} | 200 | 5.7 ms | 8.4 ms | 15.8 ms | 0 |
+| GET /staff/accounts, platform admin | 200 | 14.8 ms | 21.7 ms | 25.3 ms | 0 |
+| GET /staff/accounts, portal admin | 200 | 13.8 ms | 16.8 ms | 19.7 ms | 0 |
+| GET /staff/access-requests, platform admin | 200 | 8.8 ms | 11.2 ms | 12.8 ms | 0 |
+| GET /staff/access-requests, portal admin | 200 | 8.9 ms | 12 ms | 15.9 ms | 0 |
+| GET /admin/cities/{cityId}/categories | 200 | 5.7 ms | 9.4 ms | 13.4 ms | 0 |
+| GET /admin/cities/{cityId}/departments | 200 | 5.7 ms | 8.8 ms | 10.1 ms | 0 |
+| GET /admin/cities/{cityId}/routing-rules | 200 | 7.4 ms | 10.4 ms | 12.3 ms | 0 |
+| GET /admin/cities/{cityId}/units | 200 | 5.7 ms | 7.6 ms | 9.6 ms | 0 |
+| GET /admin/cities/{cityId}/settings | 200 | 6 ms | 9.1 ms | 10.1 ms | 0 |
+| GET /admin/cities/{cityId}/rejection-reasons | 200 | 5.8 ms | 7.8 ms | 8.7 ms | 0 |
 
 **All reads mixed**, 30 at a time
 
 | Read | Requests | p50 | p95 | Slowest | Errors |
 | --- | --- | --- | --- | --- | --- |
-| GET /admin/cities/{cityId}/categories | 307 | 16.2 ms | 29.7 ms | 50.4 ms | 0 |
-| GET /admin/cities/{cityId}/departments | 307 | 16.6 ms | 30 ms | 43.9 ms | 0 |
-| GET /admin/cities/{cityId}/routing-rules | 307 | 18.3 ms | 32.6 ms | 52 ms | 0 |
-| GET /admin/cities/{cityId}/units | 307 | 16.9 ms | 29.6 ms | 45.2 ms | 0 |
-| GET /admin/cities/{cityId}/settings | 307 | 16.2 ms | 29.4 ms | 45 ms | 0 |
-| GET /admin/cities/{cityId}/rejection-reasons | 307 | 16 ms | 27 ms | 45.3 ms | 0 |
-| GET /me/complaints | 334 | 17.9 ms | 32.2 ms | 49.2 ms | 0 |
-| GET /me/complaints/{id} | 334 | 23.3 ms | 37.6 ms | 62 ms | 0 |
-| GET /me/similar-complaints | 334 | 19 ms | 32.9 ms | 65.4 ms | 0 |
-| GET /complaints/{id}/subscription | 334 | 16.5 ms | 29.6 ms | 49.4 ms | 0 |
-| GET /me/followed-complaints/{id} | 334 | 14.4 ms | 25.6 ms | 55.4 ms | 0 |
-| GET /staff/complaints | 334 | 23.5 ms | 43.7 ms | 116.1 ms | 0 |
-| GET /staff/complaints/units | 334 | 19.3 ms | 32.2 ms | 44.9 ms | 0 |
-| GET /staff/complaints/{id} | 334 | 33.7 ms | 52.2 ms | 87.8 ms | 0 |
-| GET /staff/moderation | 333 | 33.3 ms | 62.6 ms | 109.6 ms | 0 |
-| GET /me | 201 | 13.7 ms | 25.2 ms | 40.4 ms | 0 |
-| GET /media | 201 | 17.3 ms | 33.1 ms | 61.5 ms | 0 |
-| GET /media/{id} | 201 | 15.1 ms | 27.9 ms | 45.6 ms | 0 |
-| GET /staff/me | 201 | 20.9 ms | 35.7 ms | 60.2 ms | 0 |
-| GET /staff/media | 200 | 18.5 ms | 29.1 ms | 49.7 ms | 0 |
-| GET /staff/media/{id} | 200 | 15.9 ms | 27.3 ms | 41.2 ms | 0 |
-| GET /staff/accounts | 200 | 27.3 ms | 45.1 ms | 68.1 ms | 0 |
-| GET /staff/access-requests | 200 | 23.7 ms | 39.8 ms | 51.9 ms | 0 |
-| GET /cities | 204 | 5.8 ms | 13.1 ms | 39.8 ms | 0 |
-| GET /cities/{cityId}/districts | 204 | 8.2 ms | 17.1 ms | 44.3 ms | 0 |
-| GET /objects/search | 204 | 142.6 ms | 354.7 ms | 440 ms | 0 |
-| GET /objects/{id} | 204 | 5.6 ms | 12.8 ms | 96.5 ms | 0 |
-| GET /objects/{id}/segments | 204 | 11.8 ms | 23.9 ms | 47.6 ms | 0 |
-| GET /objects/{id}/nearby | 203 | 20.3 ms | 42.9 ms | 133.5 ms | 0 |
-| GET /cities/{cityId}/units | 214 | 7.9 ms | 16.8 ms | 23.1 ms | 0 |
-| GET /cities/{cityId}/categories | 214 | 6.9 ms | 14.4 ms | 31.4 ms | 0 |
-| GET /cities/{cityId}/limits | 214 | 6.9 ms | 15.3 ms | 24.4 ms | 0 |
-| GET /cities/{cityId}/rejection-reasons | 214 | 6.7 ms | 13.8 ms | 19.7 ms | 0 |
-| GET /objects/{id}/complaints | 214 | 9.5 ms | 18.3 ms | 33.3 ms | 0 |
-| GET /complaints/{id} | 214 | 14.4 ms | 24.8 ms | 34.1 ms | 0 |
-| GET /auth/providers | 213 | 2.6 ms | 5.1 ms | 13.2 ms | 0 |
-| All together (judges nothing) | 9171 | 16.7 ms | 42.6 ms | 440 ms | 0 |
+| GET /admin/cities/{cityId}/categories | 305 | 16 ms | 29 ms | 42.3 ms | 0 |
+| GET /admin/cities/{cityId}/departments | 305 | 15.4 ms | 33 ms | 61 ms | 0 |
+| GET /admin/cities/{cityId}/routing-rules | 305 | 18.6 ms | 34.2 ms | 50.8 ms | 0 |
+| GET /admin/cities/{cityId}/units | 304 | 16.5 ms | 30.6 ms | 127 ms | 0 |
+| GET /admin/cities/{cityId}/settings | 304 | 16.1 ms | 30.6 ms | 43 ms | 0 |
+| GET /admin/cities/{cityId}/rejection-reasons | 304 | 15.7 ms | 30.6 ms | 39.9 ms | 0 |
+| GET /me/complaints | 332 | 18.1 ms | 33.7 ms | 44.8 ms | 0 |
+| GET /me/complaints/{id} | 332 | 23.9 ms | 41.1 ms | 51 ms | 0 |
+| GET /me/similar-complaints | 332 | 18.9 ms | 35.1 ms | 76.2 ms | 0 |
+| GET /complaints/{id}/subscription | 332 | 16.5 ms | 31.5 ms | 45.5 ms | 0 |
+| GET /me/followed-complaints/{id} | 332 | 14.4 ms | 26.7 ms | 93.3 ms | 0 |
+| GET /staff/complaints | 332 | 23.1 ms | 43.8 ms | 68.7 ms | 0 |
+| GET /staff/complaints/units | 331 | 19 ms | 34.2 ms | 54.3 ms | 0 |
+| GET /staff/complaints/{id} | 331 | 35.2 ms | 56.7 ms | 85.3 ms | 0 |
+| GET /staff/moderation | 331 | 32.6 ms | 55.2 ms | 110.3 ms | 0 |
+| GET /me | 201 | 13.8 ms | 23.1 ms | 38 ms | 0 |
+| GET /media | 201 | 18.2 ms | 29.2 ms | 43.7 ms | 0 |
+| GET /media/{id} | 201 | 15.7 ms | 27.3 ms | 46.2 ms | 0 |
+| GET /staff/me | 201 | 21.2 ms | 36.7 ms | 72.9 ms | 0 |
+| GET /staff/media | 201 | 18.1 ms | 31.9 ms | 38.3 ms | 0 |
+| GET /staff/media/{id} | 200 | 15.4 ms | 30.1 ms | 42.9 ms | 0 |
+| GET /staff/accounts | 200 | 27.1 ms | 44 ms | 64.1 ms | 0 |
+| GET /staff/access-requests | 200 | 23.5 ms | 38.8 ms | 52.1 ms | 0 |
+| GET /cities | 217 | 5.6 ms | 12.2 ms | 87.6 ms | 0 |
+| GET /cities/{cityId}/districts | 217 | 8.6 ms | 17 ms | 42.2 ms | 0 |
+| GET /objects/search | 216 | 132.4 ms | 322.9 ms | 439.5 ms | 0 |
+| GET /objects/{id} | 216 | 5.6 ms | 12.3 ms | 32 ms | 0 |
+| GET /objects/{id}/segments | 216 | 13.1 ms | 22.5 ms | 52 ms | 0 |
+| GET /objects/{id}/nearby | 216 | 20 ms | 47.1 ms | 79 ms | 0 |
+| GET /cities/{cityId}/units | 209 | 8.7 ms | 18 ms | 30.8 ms | 0 |
+| GET /cities/{cityId}/categories | 208 | 7.3 ms | 16.2 ms | 30.5 ms | 0 |
+| GET /cities/{cityId}/limits | 208 | 7.1 ms | 14.5 ms | 29.6 ms | 0 |
+| GET /cities/{cityId}/rejection-reasons | 208 | 6.8 ms | 15.2 ms | 21.7 ms | 0 |
+| GET /objects/{id}/complaints | 208 | 10.1 ms | 18.3 ms | 23.3 ms | 0 |
+| GET /complaints/{id} | 208 | 13.8 ms | 26.3 ms | 40.8 ms | 0 |
+| GET /auth/providers | 208 | 2.5 ms | 4.3 ms | 6.7 ms | 0 |
+| All together (judges nothing) | 9172 | 16.7 ms | 42.9 ms | 439.5 ms | 0 |
 
-Most connections to the database at one moment: 76; 100 are allowed and 105 possible.
+Most connections to the database at one moment: 77; 100 are allowed and 105 possible.
 
 **District maps**, the middle one of five loads
 
 | District | Drawn | Usable | Slowest | kB | Weak connection |
 | --- | --- | --- | --- | --- | --- |
-| Shevchenkivskyi district | 2.03 s | 2.06 s | 2.20 s | 840 | 6.23 s |
-| Desnianskyi district | 1.85 s | 1.87 s | 1.88 s | 658 | 5.23 s |
-| Obolonskyi district | 1.91 s | 1.92 s | 1.94 s | 700 | 5.42 s |
-| Sviatoshynskyi district | 2.09 s | 2.11 s | 2.12 s | 871 | 6.28 s |
-| Pecherskyi district | 1.92 s | 1.94 s | 1.95 s | 716 | 5.53 s |
-| Solomianskyi district | 2.16 s | 2.18 s | 2.19 s | 935 | 6.70 s |
-| Darnytskyi district | 1.99 s | 2.01 s | 2.02 s | 782 | 5.88 s |
-| Holosiivskyi District | 1.99 s | 2.00 s | 2.00 s | 765 | 5.84 s |
-| Dniprovskyi district | 1.93 s | 1.95 s | 1.95 s | 719 | 5.54 s |
-| Podilskyi district | 2.03 s | 2.05 s | 2.06 s | 792 | 6.31 s |
+| Darnytskyi district | 2.00 s | 2.02 s | 2.10 s | 788 | 5.97 s |
+| Podilskyi district | 2.02 s | 2.04 s | 2.06 s | 797 | 5.51 s |
+| Solomianskyi district | 2.17 s | 2.19 s | 2.20 s | 940 | 6.70 s |
+| Desnianskyi district | 1.86 s | 1.88 s | 1.91 s | 663 | 5.27 s |
+| Obolonskyi district | 1.90 s | 1.92 s | 1.92 s | 705 | 5.48 s |
+| Holosiivskyi District | 1.98 s | 1.99 s | 2.01 s | 770 | 5.87 s |
+| Sviatoshynskyi district | 1.90 s | 1.92 s | 1.96 s | 725 | 5.58 s |
+| Pecherskyi district | 1.93 s | 1.95 s | 1.96 s | 722 | 5.56 s |
+| Dniprovskyi district | 1.93 s | 1.95 s | 1.96 s | 724 | 5.56 s |
+| Shevchenkivskyi district | 2.06 s | 2.07 s | 2.09 s | 845 | 6.25 s |
 
 **Time of each stage**
 
 | Stage | Time |
 | --- | --- |
 | checks | 0 s |
-| preparation | 56 s |
+| preparation | 52 s |
 | restart | 3 s |
-| waiting | 9 s |
+| waiting | 8 s |
 | data | 8 s |
 | reads | 31 s |
 | mix | 7 s |
-| map | 183 s |
+| map | 180 s |
 | removal | 1 s |
 
-Verdict: `SPEED: PASSED`
+SPEED: PASSED
 
 ## 4. Earlier runs
 
 | Date | Commit | Verdict |
 |---|---|---|
 | 2026-12-28 08:17 UTC | 4f272ec, with uncommitted changes | `SPEED: PASSED` |
+| 2026-12-28 08:27 UTC | 4f272ec, with uncommitted changes | `SPEED: PASSED` |

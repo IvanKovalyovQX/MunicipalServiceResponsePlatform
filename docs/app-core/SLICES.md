@@ -50,7 +50,7 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 9d-2 | Main journeys pass in WebKit (Firefox: tried by a person in 9e); all stories are used in both languages | NFR-01, NFR-02, NFR-03 | done |
 | 9e-1 | One command starts a system that a person can try in Safari and Firefox on this Mac, and removes it; a checklist is ready | NFR-01, NFR-02, NFR-03 | done |
 | 9e-1b | The same system can be opened to an iPhone in the home Wi-Fi, for an hour at a time | NFR-02, CMP-03 | cancelled, not built |
-| 9e-2 | A person has tried it with a screen reader, Safari, Firefox, an authenticator app and files from a phone | NFR-01, NFR-02, NFR-03, CMP-03, AUTH-01, STF-04, STF-05 | in progress |
+| 9e-2 | A person has tried it with a screen reader, Safari, Firefox, an authenticator app and files from a phone | NFR-01, NFR-02, NFR-03, CMP-03, AUTH-01, STF-04, STF-05 | closed with exceptions |
 | 10a | New look, base: colours, type, buttons, fields, statuses, icons, page frame, sign-in pages of all three applications | NFR-01, NFR-02, NFR-03 | done |
 | 10b-1 | New look, residents: a header of two lines on a phone, the map with its panel and search | MAP, NFR-01, NFR-02, NFR-03 | done |
 | 10b-2 | New look, residents: object window and complaint form | MAP-04, MAP-07, CMP, HIS, NFR-02, NFR-03 | done |
@@ -62,7 +62,7 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 10c-5 | Staff portal on a wide window: the complaint beside the list | PRT, NFR-02, NFR-03 | todo |
 | 10d-1 | New look, admin panel: tabs, cities, settings, help, marks on routes | ADM, NFR-02, NFR-03 | done |
 | 10d-2 | New look, admin panel: tables of categories, departments and rejection reasons | ADM, NFR-02, NFR-03 | done |
-| 9f | Snapshots of about 40 pages; every release rule is met or has a recorded exception | NFR-02 (appearance), `TESTING.md` 9 | todo |
+| 9f | Snapshots of about 40 pages; every release rule is met or has a recorded exception | NFR-02 (appearance), `TESTING.md` 9 | done |
 
 If the approved acceptance criteria of 6b differ from this table, the approved criteria win.
 
@@ -123,5 +123,9 @@ Compared on 2026-12-25 with the traceability files and the "Not verified" lists 
 - **Stage 3:** ADM-01, ADM-02, ADM-03, ADM-04, ADM-05, ADM-08 (email templates), ADM-09, ADM-10, ADM-11, STF-07.
 
 9e-1 (`stage1-human-check-system`) was accepted by the human on 2026-12-28, after they had tried it in real Safari and Firefox with a real authenticator app. 9e-1b (`stage1-human-check-phone`) was approved and then cancelled by the human on the same day, before it was built. A check on a real iPhone (NFR-02) stays open, to be done before the first real resident uses the product; 9f lists it.
+
+9e-2 was closed on 2026-12-30 without all its criteria: the human tried the residents' map, a complaint as a guest and the staff portal in Safari on the new look and then decided to skip the rest (admin panel and zoom in Safari, Firefox, files of a phone, screen reader, Ukrainian texts). These were not done, not passed; 9f lists them as exceptions.
+
+9f (`stage1-close`) was accepted by the human on 2026-12-30, and stage 1 was closed with the exceptions E-1 to E-7 and E-9 of its [release page](../specs/stage1-close/release.md). 10c-5 is optional and stays open.
 
 10a to 10d were added on 2026-12-28. While trying the product (9e-2) the human found the look of all applications unfinished, saw a clickable proposal (`docs/specs/stage1-look-base/proposal.html`) and agreed to the direction. They come before the rest of 9e-2 and before 9f, so that nothing is tried or photographed twice. 10b was cut into three slices on 2026-12-29 with the agreement of the human (`reviews/reconcile.stage1-look-residents.md`). The help pages get their layout in 10c (portal) and 10d (panel). 10c was cut into five slices on 2026-12-29 with the agreement of the human (`reviews/reconcile.stage1-look-portal.md`); 10c-5 can be left out. 10d was cut into two on 2026-12-30 with the agreement of the human (`reviews/reconcile.stage1-look-admin.md`); the panel keeps its header, without the side menu of the proposal.
