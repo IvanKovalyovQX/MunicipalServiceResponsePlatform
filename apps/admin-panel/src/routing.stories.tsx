@@ -27,7 +27,10 @@ import {
   units,
   west,
   WholePanel,
+  COMPUTER,
+  expectBlock,
   expectHelp,
+  SIZES,
   unreadable,
 } from './story-kit.tsx';
 
@@ -45,7 +48,7 @@ const meta: Meta<typeof RoutingPage> = {
   title: 'Admin/Routes',
   component: RoutingPage,
   decorators: [inPanel],
-  parameters: { path: PAGE, help: 'routes' },
+  parameters: { path: PAGE, help: 'routes', header: true, forced: true },
   afterEach: expectHelp,
   args: { person, cityId: cityA.id, cities: ready([cityA]), api: fakeRouting(city) },
 };
@@ -96,8 +99,35 @@ function open({ canvasElement, globals }: Pick<Context, 'canvasElement' | 'globa
 }
 const NONE = 'none';
 
+/** stage1-look-admin AC-05: what each mark says by its icon and colour. Only the word is read. */
+const RED = { color: 'rgb(155, 44, 28)', backgroundColor: 'rgb(251, 231, 227)' };
+const NEUTRAL = { color: 'rgb(82, 102, 110)', backgroundColor: 'rgb(243, 245, 244)' };
+async function expectMarks({ canvas, t }: ReturnType<typeof open>) {
+  for (const [text, icon, look, count] of [
+    ['admin.routes.missing', 'cross', RED, 2],
+    ['admin.disabled', 'cross', NEUTRAL, 1],
+    ['admin.routes.hidden', 'eye', NEUTRAL, 1],
+    ['admin.routes.differs', 'people', NEUTRAL, 2],
+  ] as const) {
+    const marks = canvas.getAllByText(t(text));
+    await expect(marks).toHaveLength(count);
+    for (const mark of marks) {
+      await expect(getComputedStyle(mark)).toMatchObject({ ...look, borderTopLeftRadius: '999px' });
+      const svg = mark.querySelector('svg');
+      await expect(svg).toHaveAttribute('data-icon', icon);
+      await expect(svg).toHaveAttribute('aria-hidden', 'true');
+    }
+  }
+  for (const category of canvas.getAllByRole('article')) {
+    await expectBlock(category);
+    for (const row of within(category).getAllByRole('listitem'))
+      await expect(getComputedStyle(row).borderTopWidth).toBe('1px');
+  }
+}
+
 /** AC-02, AC-06, AC-07: every route with its marks, in the order of the names. */
 export const List: Story = {
+  parameters: { windows: SIZES },
   play: async (context) => {
     const { t, canvas, locale, row, heading, missing } = open(context);
     await expect(heading()).toHaveTextContent(
@@ -138,8 +168,10 @@ export const List: Story = {
     await expect(link).toHaveAttribute('aria-current', 'page');
     const other = canvas.getByRole('link', { name: t('admin.departments.link') });
     await expect(other).not.toHaveAttribute('aria-current');
+    await expectMarks(open(context));
   },
 };
+export const ListOnComputer: Story = { ...List, parameters: COMPUTER };
 /** AC-06: also of a disabled category, which the number leaves out. */
 export const Filtered: Story = {
   play: async (context) => {
@@ -186,6 +218,7 @@ const LONGER = { uk: 'Ю'.repeat(80), en: 'M'.repeat(80) };
 const wide = { ...west, name: LONG };
 const longRoute = { ...road, name: LONG };
 export const LongTexts: Story = {
+  parameters: { windows: SIZES },
   args: {
     api: fakeRouting(
       [
@@ -203,6 +236,8 @@ export const LongTexts: Story = {
     await dialog();
   },
 };
+/** stage1-look-admin AC-NFR-02: the page itself with long names. */
+export const LongNames: Story = { args: LongTexts.args, parameters: { windows: SIZES } };
 const expectUnknown = async (context: Context) => {
   const { t, canvas, heading } = open(context);
   await waitFor(() => expect(heading()).toHaveTextContent(t('admin.unknownCity')));

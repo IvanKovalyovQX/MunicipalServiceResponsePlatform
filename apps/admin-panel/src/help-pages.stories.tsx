@@ -7,7 +7,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { expect, screen, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { panelRoutes } from './routes.tsx';
 import { api, queryClient } from './session.ts';
-import { admin, answerAs, cityA, never, texts } from './story-kit.tsx';
+import { admin, answerAs, cityA, expectBlock, never, SIZES, texts, WIDE } from './story-kit.tsx';
 
 type Router = ReturnType<typeof createMemoryRouter>;
 let router: Router;
@@ -39,6 +39,7 @@ const meta: Meta<typeof Panel> = {
   title: 'Admin/Help',
   component: Panel,
   args: { path: '/help' },
+  parameters: { header: true, forced: true },
   beforeEach: asPerson,
 };
 export default meta;
@@ -68,6 +69,51 @@ const noArticle = async (globals: Globals) => {
     await expect(document.body).not.toHaveTextContent(titleOf(globals, slug));
   }
   await expect(document.querySelector('a[href^="/help"]')).toBeNull();
+};
+
+/** stage1-look-admin AC-06: one column for reading, and blocks with an edge. */
+const expectReading = () =>
+  expect(screen.getByRole('main').getBoundingClientRect().width).toBeLessThanOrEqual(672);
+const listLook = (parameters: object): Story => ({
+  parameters,
+  play: async ({ globals }) => {
+    const t = texts(globals);
+    await heading(t('help.title'));
+    await expectReading();
+    const list = screen.getByRole('navigation', { name: t('help.list') });
+    await expect(hrefs(list)).toEqual(TEN);
+    await expectBlock(list.parentElement!);
+  },
+});
+export const HelpList = listLook({ windows: SIZES });
+export const HelpListOnWideScreen = listLook(WIDE);
+const articleLook = (parameters: object): Story => ({
+  args: { path: '/help/settings' },
+  parameters,
+  play: async ({ globals }) => {
+    await heading(titleOf(globals, 'settings'));
+    await expectReading();
+    const [table] = main().getAllByRole('table');
+    const frame = table!.closest('[role="group"]')!;
+    await expect(getComputedStyle(frame).overflowX).toBe('auto');
+    let block: Element = frame;
+    while (
+      block.parentElement!.tagName !== 'MAIN' &&
+      getComputedStyle(block).borderTopLeftRadius !== '14px'
+    )
+      block = block.parentElement!;
+    await expectBlock(block);
+  },
+});
+export const HelpArticle = articleLook({ windows: SIZES });
+export const HelpArticleOnWideScreen = articleLook(WIDE);
+export const HelpMissing: Story = {
+  args: { path: '/help/no-such-article' },
+  parameters: WIDE,
+  play: async ({ globals }) => {
+    await heading(texts(globals)('help.notFoundTitle'));
+    await expectReading();
+  },
 };
 
 /** stage1-help-admin AC-01 AC-NFR-01 DOC-01 P-1: from the first page by keyboard to a result. */
@@ -185,6 +231,7 @@ export const ArticleSessionEnds: Story = {
 let asked = 0;
 /** stage1-help-admin AC-03 */
 export const WhileChecking: Story = {
+  parameters: { card: false },
   args: { path: '/help/staff-access' },
   beforeEach: () => {
     const restore = answerAs(admin);
@@ -212,6 +259,7 @@ export const NoAccessOnHelp: Story = {
 };
 /** stage1-help-admin AC-03 P-7 */
 export const PageNotFound: Story = {
+  parameters: { card: false },
   args: { path: '/no-such-page' },
   play: async ({ globals }) => {
     await heading(texts(globals)('portal.notFound'));

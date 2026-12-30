@@ -1,9 +1,16 @@
 import type { AdminCategoryRouting, AdminRoutingRule } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Button } from '@msrp/ui';
+import { Badge, Button, type BadgeProps } from '@msrp/ui';
 import { useId } from 'react';
 import styles from '../panel.module.css';
 import { inOrder, marksOf } from '../route-state.ts';
+
+/** Only a route that is missing needs somebody to act. */
+const MARKS = {
+  missing: { tone: 'rejected', icon: 'cross' },
+  hidden: { tone: 'neutral', icon: 'eye' },
+  differs: { tone: 'neutral', icon: 'people' },
+} as const satisfies Record<string, Pick<BadgeProps, 'tone' | 'icon'>>;
 
 export interface RoutingBlockProps {
   /** With the rows to show. */
@@ -29,10 +36,14 @@ export function RoutingBlock({ category, department, onChange }: RoutingBlockPro
         });
   };
   return (
-    <article className={styles.card} aria-labelledby={headingId}>
+    <article className={`${styles.card} ${styles.routes}`} aria-labelledby={headingId}>
       <div className={styles.marked}>
         <h2 id={headingId}>{name}</h2>
-        {!category.enabled && <span className={styles.mark}>{t('admin.disabled')}</span>}
+        {!category.enabled && (
+          <Badge tone="neutral" icon="cross">
+            {t('admin.disabled')}
+          </Badge>
+        )}
       </div>
       {department !== undefined && (
         <p className={styles.line}>
@@ -52,12 +63,9 @@ export function RoutingBlock({ category, department, onChange }: RoutingBlockPro
                 <div className={styles.marked}>
                   <span>{unitText(rule)}</span>
                   {marksOf(category, rule).map((mark) => (
-                    <span
-                      key={mark}
-                      className={`${styles.mark} ${mark === 'missing' ? styles.missing : ''}`}
-                    >
+                    <Badge key={mark} {...MARKS[mark]}>
                       {t(`admin.routes.${mark}`)}
-                    </span>
+                    </Badge>
                   ))}
                 </div>
               </div>

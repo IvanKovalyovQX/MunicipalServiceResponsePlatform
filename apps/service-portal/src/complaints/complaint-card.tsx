@@ -1,8 +1,7 @@
 import type { StaffComplaint, StaffMe } from '@msrp/contracts';
-import { toLocale, useTranslation } from '@msrp/i18n';
-import { Actions, Alert, Announcement, Button, Details, focusHeading } from '@msrp/ui';
+import { useTranslation } from '@msrp/i18n';
+import { Actions, Alert, Button, focusHeading, LoneLink } from '@msrp/ui';
 import { Loaded, problemText, toLoadable } from '@msrp/ui/app';
-import { Description, EarlierEvidence, MediaGallery, useObjectName } from '@msrp/ui/complaints';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -18,12 +17,11 @@ import {
   type FormDraft,
 } from './action-form.ts';
 import { ActionForm } from './action-form-view.tsx';
+import { Earlier, Evidence, Rejection, Reported, State, type Refreshes } from './card-parts.tsx';
 import type { CardOrigin } from './complaint-list.tsx';
 import { ComplaintHistory } from './complaint-history.tsx';
 import { ComplaintMap, type ComplaintMapProps } from './complaint-map.tsx';
 import styles from './complaints.module.css';
-import { StateLine, useComplaintUnit } from './facts.tsx';
-import { districtOf } from './place-fields.tsx';
 import { keys, type ComplaintsPort } from './port.ts';
 import { useRefreshOnReturn } from './refresh.ts';
 import { dropAnd, Unsent } from './unsent.tsx';
@@ -31,13 +29,6 @@ import { isDecisionUnsent, isOutcomeUnknown } from '../moderation/decision.ts';
 import { DecisionSection, LeftDecision } from '../moderation/decision-form.tsx';
 import { useDecision, type Decision } from '../moderation/use-decision.ts';
 import { useActions, type Actions as ComplaintActions, type Notice } from './use-actions.ts';
-
-interface Refreshes {
-  readonly count: number;
-  readonly isRunning: boolean;
-  /** What the last one that a person asked for has brought. */
-  readonly found?: StaffComplaint;
-}
 
 export interface ComplaintCardProps {
   readonly me: StaffMe;
@@ -83,42 +74,56 @@ export function ComplaintCard({ me, id, port, map, onLanguage }: ComplaintCardPr
 
   return (
     <PortalPage
-      wide
+      reading
+      wideButtons
       me={me}
       onLanguage={onLanguage}
       help={helpFor(me.role, '/complaints')}
       isLoading={isLoading}
       title={number === undefined ? t('complaint.page') : t('complaint.pageNumber', { number })}
     >
-      {notice && <NoticeText key={notice.id} notice={notice} />}
-      <Actions>
-        <Link to={toPortalPath(from ?? '/complaints')}>{t('queue.card.back')}</Link>
-        {card && (
-          <Button variant="secondary" pending={refreshes.isRunning} onClick={() => void refresh()}>
-            {t('queue.refresh')}
-          </Button>
-        )}
-      </Actions>
-      {refreshError !== undefined && <Alert kind="error">{problemText(t, refreshError)}</Alert>}
-      {isUnavailable ? (
-        <Unavailable {...{ me, port, actions, decision }} />
-      ) : (
-        <Loaded value={toLoadable(found)}>
-          {(complaint) => (
-            <div className={styles.block}>
-              <Facts card={complaint} refreshes={refreshes} />
-              <DecisionSection card={complaint} decision={decision} />
-              <ActionList {...{ me, port, actions }} card={complaint} />
-              <ComplaintMap
-                key={complaint.objectId}
-                {...{ port, map }}
-                objectId={complaint.objectId}
-              />
-              <ComplaintHistory card={complaint} />
-            </div>
+      <div className={styles.parts}>
+        {notice && <NoticeText key={notice.id} notice={notice} />}
+        <Actions>
+          <LoneLink>
+            <Link to={toPortalPath(from ?? '/complaints')}>{t('queue.card.back')}</Link>
+          </LoneLink>
+          {card && (
+            <Button
+              variant="secondary"
+              pending={refreshes.isRunning}
+              onClick={() => void refresh()}
+            >
+              {t('queue.refresh')}
+            </Button>
           )}
-        </Loaded>
-      )}
+        </Actions>
+        {refreshError !== undefined && <Alert kind="error">{problemText(t, refreshError)}</Alert>}
+        {isUnavailable ? (
+          <Unavailable {...{ me, port, actions, decision }} />
+        ) : (
+          <Loaded value={toLoadable(found)}>
+            {(complaint) => (
+              // Each part keeps its place for every status: an open form, its files and the focus stay.
+              <>
+                <State card={complaint} refreshes={refreshes} />
+                <Rejection card={complaint} />
+                <Reported card={complaint} />
+                <ActionList {...{ me, port, actions }} card={complaint} />
+                <Evidence card={complaint} />
+                <Earlier card={complaint} />
+                <DecisionSection card={complaint} decision={decision} />
+                <ComplaintMap
+                  key={complaint.objectId}
+                  {...{ port, map }}
+                  objectId={complaint.objectId}
+                />
+                <ComplaintHistory card={complaint} />
+              </>
+            )}
+          </Loaded>
+        )}
+      </div>
     </PortalPage>
   );
 }
@@ -152,89 +157,6 @@ function NoticeText({ notice }: { notice: Notice }) {
     <Alert kind={notice.kind === 'done' ? 'success' : 'error'} takeFocus>
       {text}
     </Alert>
-  );
-}
-
-interface FactsProps {
-  readonly card: StaffComplaint;
-  /** Changes when the person has asked for the present state, which is then read out. */
-  readonly refreshes: Refreshes;
-}
-function Facts({ card, refreshes }: FactsProps) {
-  const { t, i18n } = useTranslation();
-  const locale = toLocale(i18n.language);
-  const nameOf = useObjectName();
-  const unitText = useComplaintUnit();
-  const { assignee, assigned, rejection, evidence, closingComment } = card;
-  const hiddenMark = t('moderation.state.HIDDEN');
-  let who = t('queue.assigned.NONE');
-  if (assigned === 'ME') who = t('queue.assigned.ME');
-  else if (assigned === 'OTHER') who = assignee?.name ?? t('queue.assigned.unknown');
-  return (
-    <>
-      <div className={styles.block} data-state>
-        <StateLine facts={card} />
-      </div>
-      <Announcement>
-        {/* Only what a person asked for, and only while it is true. After an action its result is
-            read out already. */}
-        {refreshes.found === card && (
-          <div key={refreshes.count}>
-            <StateLine facts={card} />
-          </div>
-        )}
-      </Announcement>
-      <Details
-        items={[
-          { term: t('queue.filter.category'), value: card.category.name[locale] },
-          { term: t('queue.label.object'), value: nameOf(card.object) },
-          { term: t('queue.filter.district'), value: districtOf(card)[locale] },
-          { term: t('queue.label.unit'), value: unitText(card.unit) },
-          { term: t('queue.label.assignee'), value: who },
-          {
-            term: t('queue.label.moderation'),
-            value: t(`queue.moderation.${card.moderationStatus}`),
-          },
-          { term: t('queue.label.subscribers'), value: card.subscriberCount },
-        ]}
-      />
-      {(card.namesUnavailable || card.unitsUnavailable) && (
-        <p className={styles.note}>{t('queue.card.noNames')}</p>
-      )}
-      <section className={styles.block}>
-        <h2>{t('queue.label.description')}</h2>
-        <Description text={card.description} />
-        {card.moderationStatus === 'TEXT_HIDDEN' && <p className={styles.mark}>{hiddenMark}</p>}
-      </section>
-      <section className={styles.block}>
-        <h2>{t('queue.label.files')}</h2>
-        <MediaGallery label={t('queue.label.files')} files={card.files} hiddenMark={hiddenMark} />
-      </section>
-      {card.filesUnavailable && <p className={styles.note}>{t('complaint.filesUnavailable')}</p>}
-      {(evidence.length > 0 || closingComment) && (
-        <section className={styles.block}>
-          <h2>{t('queue.label.evidence')}</h2>
-          {closingComment && <Description text={closingComment} />}
-          <MediaGallery
-            label={t('queue.label.evidence')}
-            files={evidence}
-            hiddenMark={hiddenMark}
-          />
-        </section>
-      )}
-      <EarlierEvidence
-        rounds={card.earlierEvidence}
-        closedAt={card.closedAt}
-        timeZone={card.timeZone}
-        hiddenMark={hiddenMark}
-      />
-      {rejection && (
-        <section className={styles.block}>
-          <p>{t('complaint.rejectionReason', { reason: rejection.reason.name[locale] })}</p>
-          <Description text={rejection.comment} />
-        </section>
-      )}
-    </>
   );
 }
 

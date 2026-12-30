@@ -1,23 +1,32 @@
 import type { AccessRequest } from '@msrp/contracts';
+import { toLocale } from '@msrp/i18n';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import {
   cities,
   cityA,
+  COMPUTER,
+  expectFacts,
   expectHelp,
+  expectPageWidth,
+  factOf,
   failsWith,
   inRouter,
   longName,
   petro,
+  PHONE,
   platformAdmin,
   portalAdmin,
   roadEast,
+  SIZES,
   texts,
   unavailable,
   unchecked,
   units,
+  unitsA,
   unitsWithoutEast,
+  withInactive,
 } from '../story-kit.tsx';
 import type { RequestDraft } from '../work.tsx';
 import { RequestsScreen } from './requests-screen.tsx';
@@ -43,7 +52,7 @@ const meta: Meta<typeof RequestsScreen> = {
   title: 'Portal/Requests',
   component: RequestsScreen,
   decorators: [inRouter],
-  parameters: { path: '/requests', windows: [[1024, 768]] },
+  parameters: { path: '/requests', header: true, forced: true, windows: SIZES },
   afterEach: ({ globals }) => expectHelp(globals, 'staff-management'),
   render: (args) => <Stateful {...args} />,
   args: {
@@ -77,6 +86,87 @@ export const Unavailable: Story = { args: { requests: unavailable } };
 const review: Play = async ({ canvasElement, globals }) => {
   const name = texts(globals)('portal.requests.review');
   await userEvent.click(within(canvasElement).getByRole('button', { name }));
+};
+
+const twoUnits = { ...petro, units: withInactive };
+const expectColumns: Play = async ({ canvasElement, globals }) => {
+  const t = texts(globals);
+  const locale = toLocale(String(globals.locale));
+  const [first, second] = within(canvasElement).getAllByRole('article');
+  await expect(first).toHaveAccessibleName(petro.name);
+  await expect(second).toHaveAccessibleName(longName.name);
+  const role = () => factOf(first!, t('portal.field.role'));
+  await expect(factOf(first!, t('field.email'))).toHaveTextContent(petro.email);
+  await expect(role()).toHaveTextContent(t('portal.roles.EXECUTOR'));
+  await expect(factOf(first!, t('portal.field.city'))).toHaveTextContent(cityA.name[locale]);
+  await expect(factOf(first!, t('portal.field.units'))).toHaveTextContent(/(неактивний|inactive)/);
+  await expect(factOf(first!, t('portal.field.requestedAt'))).toHaveTextContent(/23:30|11:30\sPM/);
+  await expectFacts(first!);
+  await expectPageWidth();
+  const card = within(first!);
+  const opener = card.getByRole('button', { name: t('portal.requests.review') });
+  await expect(opener).toHaveAttribute('aria-expanded', 'false');
+  await expect(opener).toHaveAccessibleDescription(petro.name);
+  await userEvent.click(opener);
+  await expect(opener).toHaveAttribute('aria-expanded', 'true');
+  const form = first!.querySelector('form')!;
+  const line = form.parentElement!;
+  const facts = first!.querySelector('dl')!.getBoundingClientRect();
+  await expect(line.getBoundingClientRect().top).toBeGreaterThan(facts.bottom);
+  await expect(getComputedStyle(line).borderTopWidth).toBe('1px');
+  await expect(form.offsetWidth).toBeLessThanOrEqual(480);
+  // What was asked for stays as it was asked for.
+  await userEvent.selectOptions(card.getByLabelText(t('portal.field.role')), 'CONTROLLER');
+  await expect(role()).toHaveTextContent(t('portal.roles.EXECUTOR'));
+  await userEvent.click(card.getByRole('button', { name: t('portal.requests.collapse') }));
+  await expect(first!.querySelector('form')).toBeNull();
+  await expect(opener).toHaveAttribute('aria-expanded', 'false');
+};
+const two = { requests: { status: 'ready', data: [twoUnits, longName] } } as const;
+/** stage1-look-decisions AC-01 AC-07 */
+export const ColumnsOnComputer: Story = { args: two, parameters: COMPUTER, play: expectColumns };
+export const ColumnsOnPhone: Story = { args: two, parameters: PHONE, play: expectColumns };
+export const ColumnsOnWideScreen: Story = {
+  args: two,
+  parameters: { windowSize: { width: 1920, height: 1080 } },
+  play: expectColumns,
+};
+const TURNS = [
+  [1023, 800],
+  [1024, 768],
+  [360, 640],
+  [1280, 720],
+];
+const long = { uk: 'W'.repeat(100), en: 'W'.repeat(100) };
+const longCity = { ...cityA, name: long };
+/** stage1-look-decisions AC-NFR-02: with an open review, also when the window is turned. */
+export const LongData: Story = {
+  parameters: { turns: TURNS },
+  args: {
+    me: { ...portalAdmin, city: longCity },
+    cities: [longCity],
+    requests: {
+      status: 'ready',
+      data: [
+        {
+          ...{ ...petro, name: long.uk, email: `${long.uk}@example.test`, city: longCity },
+          units: [{ ...withInactive[0]!, name: long }],
+        },
+      ],
+    },
+    units: new Map([[cityA.id, { status: 'ready', data: [{ ...unitsA[0]!, name: long }] }]]),
+  },
+  play: (context) => review(context),
+};
+/** AC-NFR-02: a typed reason stays when the window of the browser is turned. */
+export const TurnedWithReason: Story = {
+  parameters: { window: true, turns: TURNS },
+  play: async (context) => {
+    await openRejection(context);
+    const dialog = within(within(context.canvasElement).getByRole('dialog'));
+    const label = texts(context.globals)('portal.requests.reason');
+    await userEvent.type(dialog.getByLabelText(label), '444 / 4');
+  },
 };
 
 /** AC-35, AC-38: a portal admin changes the unit; admin roles and other cities are not offered. */

@@ -171,7 +171,12 @@ interface Stop {
   /** The content of a tab. The stops in it come after it, and stand inside it. */
   readonly isPanel: boolean;
   /** The list that scrolls, which stands for its content when the focus enters or leaves it. */
-  readonly list?: { readonly id: string; readonly box: Box };
+  readonly list?: {
+    readonly id: string;
+    readonly box: Box;
+    /** The window around it that scrolls as well. */
+    readonly outer?: string;
+  };
   readonly part: 'header' | 'main' | 'other';
   /** The header is a column, and the page stands to its right. */
   readonly isColumn: boolean;
@@ -236,24 +241,28 @@ function focusStop(seen: number): Stop | 'same' | undefined {
   }
   // Backwards the focus comes first to a button inside the player, which the browser draws.
   const isInPlayer = element.matches('video') && !element.matches(':focus-visible');
-  const scroller = [
+  const scrollers = [
     ...document.querySelectorAll(
       'header:not(main *), header:not(main *) *, main *, dialog:modal, dialog:modal *',
     ),
-  ].findLast(
+  ].filter(
     (at) =>
       at !== element &&
       at.contains(element) &&
       at.scrollHeight > at.clientHeight &&
       getComputedStyle(at).overflowY === 'auto',
   );
+  const scroller = scrollers.at(-1);
+  const outer = scrollers.slice(0, -1);
+  const down = (places: readonly Element[]) =>
+    places.reduce((sum, { scrollTop }) => sum + scrollTop, scrollY);
   const onPage = ({ left, right, top, bottom }: DOMRect, down: number) => ({
     left,
     right,
     top: top + down,
     bottom: bottom + down,
   });
-  if (scroller && !scroller.id) scroller.id = `list-${seen}`;
+  for (const [index, at] of scrollers.entries()) at.id ||= `list-${seen}-${index}`;
   const header = document.querySelector('header:not(main *)');
   const main = document.querySelector('main');
   const isColumn =
@@ -266,8 +275,12 @@ function focusStop(seen: number): Stop | 'same' | undefined {
     isPanel: element.matches('[role="tabpanel"]'),
     part: header?.contains(element) ? 'header' : main?.contains(element) ? 'main' : 'other',
     isColumn,
-    box: onPage(box, scrollY + (scroller?.scrollTop ?? 0)),
-    list: scroller && { id: scroller.id, box: onPage(scroller.getBoundingClientRect(), scrollY) },
+    box: onPage(box, down(scrollers)),
+    list: scroller && {
+      id: scroller.id,
+      box: onPage(scroller.getBoundingClientRect(), down(outer)),
+      outer: outer.at(-1)?.id,
+    },
   };
 }
 
@@ -320,6 +333,11 @@ function missedStops(): string[] {
   return missed;
 }
 
+/** Where a stop is, in the terms in which the other one is measured too. */
+function placeBeside({ box, list }: Stop, { list: other }: Stop): Box {
+  return !list || list.id === other?.id || list.id === other?.outer ? box : list.box;
+}
+
 /** R4: with the Tab key through the page or the open window, or back from its end. */
 async function checkFocus(page: Page, where: string, isBack = false): Promise<void> {
   await page.evaluate((isBack) => {
@@ -370,9 +388,8 @@ async function checkFocus(page: Page, where: string, isBack = false): Promise<vo
       if (last.part === 'header' && stop.part === 'main') return false;
       if (last.part === 'main' && stop.part === 'header') return true;
     }
-    const isSameList = stop.list?.id === last.list?.id;
-    const box = isSameList ? stop.box : (stop.list?.box ?? stop.box);
-    const before = isSameList ? last.box : (last.list?.box ?? last.box);
+    const box = placeBeside(stop, last);
+    const before = placeBeside(last, stop);
     const isBelow = box.top >= before.bottom - 2;
     const isBeside = box.left >= before.right - 2 && box.bottom > before.top;
     const isInside = last.isPanel && box.top >= before.top && box.bottom <= before.bottom;
@@ -452,15 +469,20 @@ function squeezed(): string[] {
     if (hit && !control.contains(hit))
       problems.push(`"${control.textContent}" is covered by ${hit.tagName}`);
   }
-  // Nor can a link in an entry of a list.
+  // Nor can a link in an entry of a list, a button of the page or a choice in a row. The buttons of
+  // the map are its own.
   const [scrolledX, scrolledY] = [scrollX, scrollY];
   for (const control of open ? [] : controls) {
-    if (!control.closest('main [data-list] [data-entry]')) continue;
+    const isButton =
+      control.matches('main button, main [data-row] input') && !control.closest('.maplibregl-map');
+    if (!isButton && !control.closest('main [data-list] [data-entry]')) continue;
     control.scrollIntoView({ block: 'center' });
     const { left, right, top, bottom } = control.getBoundingClientRect();
     const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
-    if (!hit || !control.contains(hit))
-      problems.push(`"${control.textContent}" is covered by ${hit?.tagName}`);
+    // A choice is pressed by its label as well.
+    const target = control.closest('[data-row] label') ?? control;
+    if (!hit || !target.contains(hit))
+      problems.push(`"${target.textContent}" is covered by ${hit?.tagName}`);
   }
   scrollTo(scrolledX, scrolledY);
   // Of a row in a list that scrolls, only the part that is in sight.
@@ -530,9 +552,12 @@ function forcedProblems(): string[] {
     if (edge(open, isPhone ? 'top' : 'right') < 1) problems.push('the window has no edge');
   }
   for (const card of all(
-    'dialog [class*="_cards_"] > li, main [class*="_cards_"] > [data-entry]',
+    'dialog [class*="_cards_"] > li, main [class*="_cards_"] > [data-entry], main [class*="_cards_"] > li > article',
   )) {
     if (edge(card, 'top') < 1) problems.push(`"${card.textContent}" is a card without an edge`);
+  }
+  for (const row of all('main [data-row]').slice(1)) {
+    if (edge(row, 'top') < 1) problems.push(`"${row.textContent}" is a row without a line`);
   }
   // Of a row only its cells draw a line, unless the lines of the table are one.
   for (const cell of all('main tr[data-entry] > *')) {
@@ -566,9 +591,9 @@ function forcedProblems(): string[] {
   probe.style.color = 'Canvas';
   const canvas = getComputedStyle(probe).color;
   probe.remove();
-  for (const tab of all('[role="tab"]')) {
+  for (const tab of all('[role="tab"], [data-tabs] a')) {
     const isLined = getComputedStyle(tab).borderBottomColor !== canvas;
-    if (isLined !== (tab.ariaSelected === 'true')) {
+    if (isLined !== tab.matches('[aria-selected="true"], [aria-current="page"]')) {
       problems.push(`the line under "${tab.textContent}" says the opposite`);
     }
   }

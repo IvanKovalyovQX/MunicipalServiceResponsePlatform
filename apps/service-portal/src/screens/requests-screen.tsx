@@ -54,7 +54,7 @@ export function RequestsScreen(props: RequestsScreenProps) {
       onLanguage={onLanguage}
       help={helpFor(me.role, '/requests')}
       title={t('portal.requests.title')}
-      wide
+      broad
     >
       {notice && (
         <Alert key={notice.id} kind={notice.kind === 'conflict' ? 'error' : 'success'} takeFocus>
@@ -129,43 +129,47 @@ function RequestCard(props: RequestCardProps) {
         </Button>
       </Actions>
       {draft.open && (
-        <Form
-          form={form}
-          onSubmit={() =>
-            void form.submit(checkAssignment(assignment, showCity), () =>
-              onApprove(request, assignment),
-            )
-          }
-        >
-          <AssignmentFields
-            value={assignment}
-            onChange={(value) => onDraft({ ...draft, assignment: value })}
-            roles={grantableRoles(me.role)}
-            cities={cityChoice}
-            units={units}
-            own={own}
-            reasons={form.reasons}
-            showCity={showCity}
-            problemId={problemId}
-          />
-          <Actions>
-            <Button
-              type="submit"
-              pending={form.pending}
-              unavailable={!canSave}
-              describedBy={canSave ? headingId : `${headingId} ${problemId}`}
-            >
-              {t('portal.requests.approve')}
-            </Button>
-            <Button
-              variant="danger"
-              describedBy={headingId}
-              onClick={() => onDraft({ ...draft, rejecting: true })}
-            >
-              {t('portal.requests.reject')}
-            </Button>
-          </Actions>
-        </Form>
+        <div className={styles.review}>
+          <Form
+            form={form}
+            onSubmit={() =>
+              void form.submit(checkAssignment(assignment, showCity), () =>
+                onApprove(request, assignment),
+              )
+            }
+          >
+            <AssignmentFields
+              value={assignment}
+              onChange={(value) => onDraft({ ...draft, assignment: value })}
+              roles={grantableRoles(me.role)}
+              cities={cityChoice}
+              units={units}
+              own={own}
+              reasons={form.reasons}
+              showCity={showCity}
+              problemId={problemId}
+            />
+            <Actions>
+              <Button
+                type="submit"
+                pending={form.pending}
+                unavailable={!canSave}
+                describedBy={canSave ? headingId : `${headingId} ${problemId}`}
+              >
+                {t('portal.requests.approve')}
+              </Button>
+              <Button
+                variant="danger"
+                // An answer on its way decides the request already.
+                unavailable={form.pending}
+                describedBy={headingId}
+                onClick={() => onDraft({ ...draft, rejecting: true })}
+              >
+                {t('portal.requests.reject')}
+              </Button>
+            </Actions>
+          </Form>
+        </div>
       )}
       {draft.open && draft.rejecting && (
         <RejectDialog

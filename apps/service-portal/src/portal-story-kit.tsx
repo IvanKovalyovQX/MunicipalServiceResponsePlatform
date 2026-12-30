@@ -35,6 +35,9 @@ export const becomes = (who: Visitor) => {
   visitor = who;
 };
 
+/** Answers of one story, by the end of the address. Without one the server answers as usual. */
+export const answers = new Map<string, () => Promise<Response>>();
+
 /** What the server answers. A problem has no more than its code. */
 function answer(path: string): Promise<Response> {
   const refusal = (status: number, code: string) =>
@@ -45,6 +48,8 @@ function answer(path: string): Promise<Response> {
     if (visitor === 'nobody') return refusal(401, 'UNAUTHENTICATED');
     return Promise.resolve(Response.json(visitor));
   }
+  const own = [...answers].find(([end]) => path.endsWith(end))?.[1];
+  if (own) return own();
   const list = [
     ['/staff/access-requests', [petro]],
     ['/staff/accounts', staff],
@@ -57,6 +62,7 @@ function answer(path: string): Promise<Response> {
 export const visitedBy = (who: Visitor) => () => {
   visitor = who;
   requested.length = 0;
+  answers.clear();
   queryClient.clear();
   sessionStorage.clear();
   const fetching = spyOn(globalThis, 'fetch').mockImplementation((input) => {

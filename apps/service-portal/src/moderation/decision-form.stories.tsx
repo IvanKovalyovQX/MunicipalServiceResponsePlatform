@@ -77,6 +77,12 @@ export const NothingChosen: Story = {
   play: async () => {
     for (const it of (await form()).getAllByRole('radio')) await expect(it).not.toBeChecked();
     await expect((await form()).getAllByText(t('moderation.state.NOT_DECIDED'))).toHaveLength(3);
+    // stage1-look-decisions AC-NFR-01: each group says its present state.
+    const names = [description(), photoName(1), photoName(2)];
+    for (const name of names)
+      await expect((await form()).getByRole('group', { name })).toHaveAccessibleDescription(
+        t('moderation.state.NOT_DECIDED'),
+      );
     await save();
     await expect(await errors()).toHaveLength(3);
     await expect(await radio(description(), 'SHOW')).toHaveFocus();

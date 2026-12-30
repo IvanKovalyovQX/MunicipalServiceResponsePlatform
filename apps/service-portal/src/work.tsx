@@ -58,6 +58,12 @@ export const settled = (
 export const claimed = (state: OwnedWork, staffId: string): OwnedWork =>
   state.owner === staffId || state.owner === '' ? state : NOBODYS;
 
+/** An answer closes the window that asked, and not one that was opened after it. */
+export const withoutDialog =
+  ({ id, action }: StaffDialog) =>
+  (work: Work): Work =>
+    work.dialog?.id === id && work.dialog.action === action ? { ...work, dialog: undefined } : work;
+
 const filesOf = ({ complaints }: Work) =>
   Object.values(complaints).flatMap((draft) =>
     formsOf(draft).flatMap(([, { files }]) => files ?? []),

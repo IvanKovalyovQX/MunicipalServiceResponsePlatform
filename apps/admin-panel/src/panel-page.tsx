@@ -26,6 +26,8 @@ export interface PanelPageProps {
   readonly title: string;
   /** For a page before sign-in. */
   readonly card?: boolean;
+  /** One column for reading, narrower than the other pages. */
+  readonly reading?: boolean;
   /** Absent before sign-in. */
   readonly person?: PersonActions;
   /** Whether this person may read the help: every signed-in person but those without access. */
@@ -36,7 +38,7 @@ export interface PanelPageProps {
 }
 
 export function PanelPage(props: PanelPageProps) {
-  const { title, card, person, hasHelp = !!person, help, children } = props;
+  const { title, card, reading = false, person, hasHelp = !!person, help, children } = props;
   const { t, i18n } = useTranslation();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>();
@@ -81,7 +83,14 @@ export function PanelPage(props: PanelPageProps) {
     </AppHeader>
   );
   return (
-    <PageLayout title={title} header={header} appName={t('admin.name')} wide={!!person} card={card}>
+    <PageLayout
+      title={title}
+      header={header}
+      appName={t('admin.name')}
+      wide={!!person && !reading}
+      reading={reading}
+      card={card}
+    >
       <Stack>
         {help && (
           // A new tab: what is typed on this page stays.

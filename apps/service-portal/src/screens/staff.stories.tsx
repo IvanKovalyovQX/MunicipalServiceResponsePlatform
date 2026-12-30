@@ -1,14 +1,21 @@
 import type { StaffAccount } from '@msrp/contracts';
+import { toLocale } from '@msrp/i18n';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import {
   cities,
   cityA,
+  COMPUTER,
+  expectFacts,
   expectHelp,
+  expectPageWidth,
+  factOf,
   failsWith,
   inRouter,
+  PHONE,
   platformAdmin,
+  SIZES,
   staff,
   texts,
   unavailable,
@@ -34,7 +41,7 @@ const meta: Meta<typeof StaffScreen> = {
   title: 'Portal/Staff',
   component: StaffScreen,
   decorators: [inRouter],
-  parameters: { path: '/staff', windows: [[1024, 768]] },
+  parameters: { path: '/staff', header: true, forced: true, windows: SIZES },
   afterEach: ({ globals }) => expectHelp(globals, 'staff-management'),
   render: (args) => <Stateful {...args} />,
   args: {
@@ -51,6 +58,77 @@ export default meta;
 type Story = StoryObj<typeof StaffScreen>;
 type Play = NonNullable<Story['play']>;
 type Button = 'block' | 'unblock' | 'changeRole' | 'resetTwoFactor';
+
+const PEOPLE = [staff[0]!, { ...staff[1]!, units: withInactive }, staff[2]!];
+const expectList: Play = async ({ canvasElement, globals }) => {
+  const t = texts(globals);
+  const locale = toLocale(String(globals.locale));
+  const cards = within(canvasElement).getAllByRole('article');
+  await expect(cards).toHaveLength(PEOPLE.length);
+  for (const [index, card] of cards.entries()) {
+    const person = PEOPLE[index]!;
+    await expect(card).toHaveAccessibleName(person.name);
+    const isBlocked = person.status === 'BLOCKED';
+    const badge = within(card).getByRole('heading', { level: 2 }).nextElementSibling!;
+    await expect(badge).toHaveTextContent(
+      new RegExp(`^${t(isBlocked ? 'portal.staff.blocked' : 'portal.staff.active')}$`),
+    );
+    await expect(badge.querySelector('svg')).toHaveAttribute(
+      'data-icon',
+      isBlocked ? 'cross' : 'check',
+    );
+    // Said once.
+    await expect(factOf(card, t('portal.field.status'))).toBeUndefined();
+    await expect(factOf(card, t('field.email'))).toHaveTextContent(person.email);
+    await expect(factOf(card, t('portal.field.role'))).toHaveTextContent(
+      t(`portal.roles.${person.role}`),
+    );
+    await expect(factOf(card, t('portal.staff.twoFactor'))).toHaveTextContent(
+      t(person.twoFactorEnabled ? 'portal.staff.twoFactorOn' : 'portal.staff.twoFactorOff'),
+    );
+    const city = factOf(card, t('portal.field.city'));
+    if (person.city) await expect(city).toHaveTextContent(person.city.name[locale]);
+    else await expect(city).toBeUndefined();
+    await expectFacts(card);
+    const isOwn = person.id === platformAdmin.id;
+    const names = within(card)
+      .queryAllByRole('button')
+      .map(({ textContent }) => textContent);
+    const first = t(isBlocked ? 'portal.staff.unblock' : 'portal.staff.block');
+    await expect(names).toEqual(
+      isOwn ? [] : [first, t('portal.staff.changeRole'), t('portal.staff.resetTwoFactor')],
+    );
+    if (isOwn) await expect(within(card).getByText(t('portal.staff.self'))).toBeVisible();
+    for (const button of within(card).queryAllByRole('button'))
+      await expect(button).toHaveAccessibleDescription(person.name);
+  }
+  const units = factOf(cards[1]!, t('portal.field.units'));
+  await expect(units).toHaveTextContent(/(неактивний|inactive)/);
+  await expectPageWidth();
+};
+const people = { staff: { status: 'ready', data: PEOPLE } } as const;
+/** stage1-look-decisions AC-03 AC-07 */
+export const ListOnComputer: Story = { args: people, parameters: COMPUTER, play: expectList };
+export const ListOnPhone: Story = { args: people, parameters: PHONE, play: expectList };
+export const ListOnWideScreen: Story = {
+  args: people,
+  parameters: { windowSize: { width: 1920, height: 1080 } },
+  play: expectList,
+};
+const long = { uk: 'W'.repeat(100), en: 'W'.repeat(100) };
+/** stage1-look-decisions AC-NFR-02 */
+export const LongData: Story = {
+  args: {
+    staff: {
+      status: 'ready',
+      data: staff.map((person) => ({
+        ...{ ...person, name: long.uk, email: `${long.uk}@example.test` },
+        city: { id: cityA.id, name: long },
+        units: [{ ...withInactive[0]!, name: long }, withInactive[1]!],
+      })),
+    },
+  },
+};
 
 /** AC-60: no actions on oneself. */
 export const List: Story = {
@@ -97,12 +175,50 @@ export const ResetTwoFactor: Story = { play: confirm(1, 'resetTwoFactor', '2fa-r
 
 export const BlockCancelled: Story = {
   play: async (context) => {
-    await open(1, 'block')(context);
     const canvas = within(context.canvasElement);
-    const name = texts(context.globals)('common.cancel');
-    await userEvent.click(within(canvas.getByRole('dialog')).getByRole('button', { name }));
-    await expect(canvas.queryByRole('dialog')).not.toBeInTheDocument();
+    const t = texts(context.globals);
+    for (const button of ['block', 'changeRole'] as const) {
+      await open(1, button)(context);
+      const cancel = { name: t('common.cancel') };
+      await userEvent.click(within(canvas.getByRole('dialog')).getByRole('button', cancel));
+      await expect(canvas.queryByRole('dialog')).not.toBeInTheDocument();
+      const opener = { name: t(`portal.staff.${button}`) };
+      const card = within(canvas.getAllByRole('article')[1]!);
+      await expect(card.getByRole('button', opener)).toHaveFocus();
+    }
     await expect(onConfirm).not.toHaveBeenCalled();
+  },
+};
+
+function Blocking(props: Props) {
+  const [dialog, setDialog] = useState<StaffDialog>();
+  const [isBlocked, setBlocked] = useState(false);
+  const data = staff.map((one, index) =>
+    index === 1 && isBlocked ? { ...one, status: 'BLOCKED' as const } : one,
+  );
+  return (
+    <StaffScreen
+      {...{ ...props, dialog, onDialog: setDialog, staff: { status: 'ready', data } }}
+      onConfirm={() => {
+        setBlocked(true);
+        setDialog(undefined);
+        return Promise.resolve();
+      }}
+    />
+  );
+}
+/** stage1-look-decisions AC-04: the badge of this person says so. */
+export const Blocked: Story = {
+  render: (args) => <Blocking {...args} />,
+  play: async (context) => {
+    const t = texts(context.globals);
+    const card = () => within(context.canvasElement).getAllByRole('article')[1]!;
+    await expect(card()).toHaveTextContent(t('portal.staff.active'));
+    await open(1, 'block')(context);
+    const dialog = within(within(context.canvasElement).getByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: t('portal.staff.block') }));
+    await waitFor(() => expect(card()).toHaveTextContent(t('portal.staff.blocked')));
+    await expect(card()).not.toHaveTextContent(t('portal.staff.active'));
   },
 };
 

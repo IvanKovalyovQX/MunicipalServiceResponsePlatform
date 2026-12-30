@@ -148,7 +148,7 @@ function Form({ card, draft, choose, comment, send }: FormProps) {
     );
   };
   const fileChoice = (item: FileItem, isDisabled = false) => (
-    <li key={item.key} className={styles.decision}>
+    <li key={item.key} className={styles.decision} data-row>
       {item.file.preview && <img src={item.file.preview.url} alt="" loading="lazy" />}
       {choice(item, fileName(item.key), isDisabled)}
     </li>
@@ -174,16 +174,24 @@ function Form({ card, draft, choose, comment, send }: FormProps) {
           {t('moderation.processing')}
         </p>
       )}
-      {choice(items.text, t('queue.label.description'), isBlocked)}
+      <div className={styles.decision} data-row>
+        {choice(items.text, t('queue.label.description'), isBlocked)}
+      </div>
       {items.files.length > 0 && (
-        <ul className={styles.list} aria-label={t('queue.label.files')}>
-          {items.files.map((item) => fileChoice(item, isBlocked))}
-        </ul>
+        <>
+          <h3>{t('queue.label.files')}</h3>
+          <ul className={styles.list} aria-label={t('queue.label.files')}>
+            {items.files.map((item) => fileChoice(item, isBlocked))}
+          </ul>
+        </>
       )}
       {items.evidence.length > 0 && (
-        <ul className={styles.list} aria-label={t('queue.label.evidence')}>
-          {items.evidence.map((item) => fileChoice(item))}
-        </ul>
+        <>
+          <h3>{t('queue.label.evidence')}</h3>
+          <ul className={styles.list} aria-label={t('queue.label.evidence')}>
+            {items.evidence.map((item) => fileChoice(item))}
+          </ul>
+        </>
       )}
       {available.some(({ chosen }) => chosen === 'HIDE') && (
         <p className={styles.note}>{t('moderation.oldLinks')}</p>

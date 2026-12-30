@@ -3,7 +3,7 @@ import { createI18n, toLocale } from '@msrp/i18n';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { StatusBadge } from './complaints/index.ts';
-import { Actions } from './index.ts';
+import { Actions, Badge } from './index.ts';
 
 const meta: Meta = { title: 'UI/Badge' };
 export default meta;
@@ -43,5 +43,21 @@ export const Statuses: Story = {
         fontWeight: '700',
       });
     }
+  },
+};
+
+/** stage1-look-admin AC-05: a mark that is neither good nor bad. */
+export const Neutral: Story = {
+  parameters: { forced: true },
+  render: () => (
+    <Badge tone="neutral" icon="eye">
+      1024
+    </Badge>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(getComputedStyle(within(canvasElement).getByText('1024'))).toMatchObject({
+      color: 'rgb(82, 102, 110)',
+      backgroundColor: 'rgb(243, 245, 244)',
+    });
   },
 };

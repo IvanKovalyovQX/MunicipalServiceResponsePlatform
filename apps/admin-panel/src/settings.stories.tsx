@@ -18,7 +18,9 @@ import {
   storedForAll,
   texts,
   WholePanel,
+  expectBlock,
   expectHelp,
+  SIZES,
   unreadable,
 } from './story-kit.tsx';
 
@@ -27,7 +29,7 @@ const meta: Meta<typeof SettingsPage> = {
   title: 'Admin/Settings',
   component: SettingsPage,
   decorators: [inPanel],
-  parameters: { path: PAGE, help: 'settings' },
+  parameters: { path: PAGE, help: 'settings', header: true, forced: true },
   afterEach: expectHelp,
   args: { person, cityId: cityA.id, cities: ready([cityA]), api: fakeSettings() },
 };
@@ -95,8 +97,9 @@ const INITIAL = ['14', '7', '10', '5', '10', '1', '100'];
 
 /** AC-02: three groups, each with its sentence, and every field with its unit and range. */
 export const Shown: Story = {
+  parameters: { windows: SIZES },
   play: async (context) => {
-    const { t, canvas, locale, city, field, range, values, heading } = open(context);
+    const { t, canvas, locale, city, field, range, values, heading, saveButton } = open(context);
     await expect(heading()).toHaveTextContent(t('admin.settings.title', { city }));
     await expect(await values()).toEqual(INITIAL);
     const groups = within(canvas.getByRole('main')).getAllByRole('group');
@@ -130,9 +133,39 @@ export const Shown: Story = {
     await expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([
       ...[null, null, null, null, null, 'page', null],
     ]);
+    // stage1-look-admin AC-04: a block for each group, and "Save" once, below them.
+    const blocks = groups.map((group) => group.closest('section')!);
+    await expect(new Set(blocks).size).toBe(3);
+    for (const block of blocks) await expectBlock(block);
+    const last = blocks[2]!.getBoundingClientRect();
+    await expect((await saveButton()).getBoundingClientRect().top).toBeGreaterThan(last.bottom);
+    for (const name of SETTING_FIELDS)
+      await expect((await field(name)).offsetWidth).toBeLessThanOrEqual(192);
+    // What is said about a field has the width of the block.
+    const [note] = blocks[0]!.querySelectorAll('p');
+    await expect(note!.offsetWidth).toBeGreaterThan(Math.min(window.innerWidth, 960) - 100);
   },
 };
+export const ShownOnPhone: Story = { ...Shown, parameters: PHONE };
+/** stage1-look-admin AC-NFR-02: turned with a value half typed. */
+const HOURS = '[name="resolutionHours"]';
+export const AcrossWidths: Story = {
+  parameters: {
+    turns: [
+      [360, 640],
+      [1280, 800],
+    ],
+    across: [
+      {
+        ...{ focus: HOURS, from: [1280, 800], to: [360, 640], then: HOURS },
+        on: [{ to: [1280, 800], then: HOURS }],
+      },
+    ],
+  },
+  play: (context) => open(context).type('resolutionHours', '2'),
+};
 export const Loading: Story = {
+  parameters: { card: false },
   args: { api: fakeSettings(initialSettings, { getSettings: never }) },
 };
 export const CitiesLoading: Story = { args: { cities: { status: 'loading' } } };
@@ -141,7 +174,8 @@ export const CitiesFailed: Story = { args: { cities: unreadable } };
 const expectUnknown = async (context: Context) => {
   const { t, canvas, heading } = open(context);
   await waitFor(() => expect(heading()).toHaveTextContent(t('admin.unknownCity')));
-  await expect(canvas.getByRole('link', { name: t('admin.allCities') })).toBeVisible();
+  const back = canvas.getByRole('link', { name: t('admin.allCities') });
+  await expect(back.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   await expect(canvas.queryByRole('textbox')).toBeNull();
 };
 export const UnknownCity: Story = {
@@ -392,6 +426,8 @@ export const NotSaved: Story = {
     await expectInWindow(alert);
     await expect(await saveButton()).toHaveFocus();
     await expectInWindow(await saveButton());
+    const button = (await saveButton()).getBoundingClientRect();
+    await expect(button.top).toBeGreaterThanOrEqual(alert.getBoundingClientRect().bottom);
     await expect(await values()).toEqual(['14', '7', '10', '6', '10', '1', '100']);
     // The message does not cover the fields on the way back.
     for (const name of SETTING_FIELDS.toReversed()) {

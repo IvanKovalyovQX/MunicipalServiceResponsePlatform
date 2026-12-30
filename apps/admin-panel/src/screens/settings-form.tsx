@@ -1,7 +1,7 @@
 import type { CitySettings } from '@msrp/contracts';
 import { SETTING_RANGES, type SettingField } from '@msrp/contracts/city-settings';
 import { useTranslation } from '@msrp/i18n';
-import { Actions, Button, FieldGroup, revealFocus, TextField } from '@msrp/ui';
+import { Actions, Block, Button, FieldGroup, revealFocus, TextField } from '@msrp/ui';
 import { fieldText, Form, useForm } from '@msrp/ui/app';
 import { useEffect, useState } from 'react';
 import styles from '../panel.module.css';
@@ -54,26 +54,24 @@ export function SettingsForm({ stored, onStart, onSave }: SettingsFormProps) {
     <div className={styles.longForm}>
       <Form form={form} onSubmit={submit}>
         {GROUPS.map(({ id, fields }) => (
-          <FieldGroup
-            key={id}
-            title={t(`admin.settings.${id}`)}
-            note={t(`admin.settings.${id}Note`)}
-          >
-            {fields.map((field) => (
-              <TextField
-                key={field}
-                label={t(`admin.settings.${field}`)}
-                name={field}
-                inputMode="numeric"
-                // Empty means that an odd value stays.
-                optional={isOdd(field, seen[field])}
-                value={texts[field]}
-                onChange={(text) => setTexts((last) => ({ ...last, [field]: text }))}
-                hint={hint(field)}
-                error={error(field)}
-              />
-            ))}
-          </FieldGroup>
+          <Block key={id}>
+            <FieldGroup title={t(`admin.settings.${id}`)} note={t(`admin.settings.${id}Note`)}>
+              {fields.map((field) => (
+                <TextField
+                  key={field}
+                  label={t(`admin.settings.${field}`)}
+                  name={field}
+                  inputMode="numeric"
+                  // Empty means that an odd value stays.
+                  optional={isOdd(field, seen[field])}
+                  value={texts[field]}
+                  onChange={(text) => setTexts((last) => ({ ...last, [field]: text }))}
+                  hint={hint(field)}
+                  error={error(field)}
+                />
+              ))}
+            </FieldGroup>
+          </Block>
         ))}
         <Actions>
           <Button type="submit" pending={form.pending}>

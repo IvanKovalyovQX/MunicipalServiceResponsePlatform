@@ -24,7 +24,7 @@
   max-width: 42rem;
 }
 @media (max-width: 767px) {
-  .wideButtons button:not(.dialog *) {
+  .wideButtons button:not(.dialog *, :global(.maplibregl-map) *) {
     width: 100%;
   }
 }
@@ -345,6 +345,8 @@
   max-height: calc(100dvh - 2rem);
   padding: 1.25rem;
   overflow-y: auto;
+  /* The frame of what gets the focus stays whole. */
+  scroll-padding: 0.5rem;
   overflow-wrap: anywhere;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);

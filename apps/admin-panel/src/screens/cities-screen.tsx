@@ -1,6 +1,6 @@
 import type { City } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { LinkList, StateMessage } from '@msrp/ui';
+import { Block, LinkList, StateMessage } from '@msrp/ui';
 import { Loaded, type Loadable } from '@msrp/ui/app';
 import { Link } from 'react-router';
 import { PanelPage, type PersonActions } from '../panel-page.tsx';
@@ -21,13 +21,15 @@ export function CitiesScreen({ person, cities }: CitiesScreenProps) {
           list.length === 0 ? (
             <StateMessage kind="empty" text={t('admin.noCities')} />
           ) : (
-            <LinkList
-              label={t('cities')}
-              items={list.toSorted(byName).map(({ id, name }) => ({
-                id,
-                link: <Link to={`/cities/${id}`}>{name[locale]}</Link>,
-              }))}
-            />
+            <Block>
+              <LinkList
+                label={t('cities')}
+                items={list.toSorted(byName).map(({ id, name }) => ({
+                  id,
+                  link: <Link to={`/cities/${id}`}>{name[locale]}</Link>,
+                }))}
+              />
+            </Block>
           )
         }
       </Loaded>

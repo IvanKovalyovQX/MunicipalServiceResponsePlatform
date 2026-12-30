@@ -1,6 +1,6 @@
 import type { City } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { LinkList } from '@msrp/ui';
+import { LinkList, LoneLink } from '@msrp/ui';
 import { Loaded, type Loadable } from '@msrp/ui/app';
 import type { HelpSlug } from '@msrp/ui/help';
 import { ApiError } from '@msrp/ui/http';
@@ -49,8 +49,17 @@ export function UnknownCity({ person }: { person: PersonActions }) {
   const { t } = useTranslation();
   return (
     <PanelPage title={t('admin.unknownCity')} person={person}>
-      <Link to="/">{t('admin.allCities')}</Link>
+      <AllCities />
     </PanelPage>
+  );
+}
+
+function AllCities() {
+  const { t } = useTranslation();
+  return (
+    <LoneLink>
+      <Link to="/">{t('admin.allCities')}</Link>
+    </LoneLink>
   );
 }
 
@@ -67,8 +76,9 @@ export function CityLinks({ cityId, cityName }: ShownCity) {
   ];
   return (
     <>
-      <Link to="/">{t('admin.allCities')}</Link>
+      <AllCities />
       <LinkList
+        tabs
         label={cityName}
         items={links.map(({ id, to, text }) => ({
           id,

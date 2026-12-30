@@ -1,6 +1,6 @@
 import type { Locale, StaffAccount, StaffMe } from '@msrp/contracts';
 import { useTranslation } from '@msrp/i18n';
-import { Actions, Alert, Button, Dialog, StateMessage } from '@msrp/ui';
+import { Actions, Alert, Badge, Button, Dialog, StateMessage } from '@msrp/ui';
 import { Form, Loaded, useForm, type Loadable } from '@msrp/ui/app';
 import { useId } from 'react';
 import { grantableRoles, helpFor } from '../access.ts';
@@ -41,7 +41,7 @@ export function StaffScreen(props: StaffScreenProps) {
       onLanguage={onLanguage}
       help={helpFor(me.role, '/staff')}
       title={t('portal.staff.title')}
-      wide
+      broad
     >
       {notice && (
         <Alert key={notice.id} kind={notice.kind === 'done' ? 'success' : 'error'} takeFocus>
@@ -107,13 +107,12 @@ function StaffCard({ account, own, onDialog }: StaffCardProps) {
   return (
     <article className={styles.card} aria-labelledby={headingId}>
       <h2 id={headingId}>{name}</h2>
+      <Badge tone={blocked ? 'rejected' : 'resolved'} icon={blocked ? 'cross' : 'check'}>
+        {blocked ? t('portal.staff.blocked') : t('portal.staff.active')}
+      </Badge>
       <HolderDetails
         holder={account}
         more={[
-          {
-            term: t('portal.field.status'),
-            value: blocked ? t('portal.staff.blocked') : t('portal.staff.active'),
-          },
           {
             term: t('portal.staff.twoFactor'),
             value: twoFactorEnabled

@@ -57,10 +57,10 @@ This list is an expectation, not a check. Compare it **once** with the traceabil
 | 10b-3 | New look, residents: complaint pages, reopening and the account page | HIS, LIF-09, PRV-07, NFR-02, NFR-03 | done |
 | 10c-1 | New look, staff portal: side menu, menu on a phone, "My profile", help | PRT, DOC, ROLE, NFR-02, NFR-03 | done |
 | 10c-2 | New look, staff portal: lists of complaints, unrouted and waiting for moderation, filters | PRT-01, PRT-02, NFR-02, NFR-03 | done |
-| 10c-3 | New look, staff portal: the complaint and its actions | PRT-03, LIF, NFR-02, NFR-03 | in progress |
-| 10c-4 | New look, staff portal: moderation decision, access requests, staff | LIF, STF, NFR-02, NFR-03 | todo |
+| 10c-3 | New look, staff portal: the complaint and its actions | PRT-03, LIF, NFR-02, NFR-03 | done |
+| 10c-4 | New look, staff portal: moderation decision, access requests, staff | LIF, STF, NFR-02, NFR-03 | done |
 | 10c-5 | Staff portal on a wide window: the complaint beside the list | PRT, NFR-02, NFR-03 | todo |
-| 10d-1 | New look, admin panel: tabs, cities, settings, help, marks on routes | ADM, NFR-02, NFR-03 | todo |
+| 10d-1 | New look, admin panel: tabs, cities, settings, help, marks on routes | ADM, NFR-02, NFR-03 | done |
 | 10d-2 | New look, admin panel: tables of categories, departments and rejection reasons | ADM, NFR-02, NFR-03 | todo |
 | 9f | Snapshots of about 40 pages; every release rule is met or has a recorded exception | NFR-02 (appearance), `TESTING.md` 9 | todo |
 

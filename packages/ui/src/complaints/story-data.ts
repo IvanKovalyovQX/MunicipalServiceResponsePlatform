@@ -59,14 +59,19 @@ export const TYPED = '2026-12-20: 15 / 40 / 7';
 /** As long as a description can be, without a place to break the line. */
 export const UNBROKEN = '0'.repeat(2000);
 
-const picture = (colour: string) =>
+const picture = (colour: string, width = 400, height = 300) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="${colour}"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="${colour}"/></svg>`,
   )}`;
 const link = (url: string): SignedLink => ({ url, expiresAt: '2026-12-25T12:00:00Z' });
 export const photo = (colour = '#7c9a92') => ({
   ...{ kind: 'PHOTO' as const, preview: link(picture(colour)), file: link(picture(colour)) },
 });
+/** Higher than wide, as a phone takes it. */
+export const portrait = {
+  ...{ kind: 'PHOTO' as const, preview: link(picture('#46708a', 300, 400)) },
+  file: link(picture('#46708a', 300, 400)),
+};
 export const video = {
   ...{ kind: 'VIDEO' as const, preview: link(picture('#334')), file: link('data:video/mp4,') },
 };

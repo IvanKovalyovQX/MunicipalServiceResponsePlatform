@@ -24,7 +24,7 @@ import {
   wasSignedIn,
 } from './session.ts';
 import { SessionWarning } from './session-warning.tsx';
-import { useWork } from './work.tsx';
+import { useWork, withoutDialog } from './work.tsx';
 
 const hasCode = (error: unknown, ...codes: string[]) =>
   error instanceof ApiError && error.code !== undefined && codes.includes(error.code);
@@ -121,7 +121,7 @@ function useNotice<N extends { readonly id: number }>() {
 }
 
 function Requests({ me }: { me: StaffMe }) {
-  const { work, update } = useWork();
+  const { work, update, settle } = useWork();
   const { drafts } = work(me.id);
   const [notice, show] = useNotice<RequestsNotice>();
   const requests = useQuery({
@@ -142,7 +142,7 @@ function Requests({ me }: { me: StaffMe }) {
       if (!hasCode(error, 'CONFLICT', 'NOT_FOUND')) throw error;
       show({ kind: 'conflict', name });
     }
-    update(me.id, (current) => ({
+    settle(me.id, (current) => ({
       ...current,
       drafts: Object.fromEntries(Object.entries(current.drafts).filter(([key]) => key !== id)),
     }));
@@ -172,7 +172,7 @@ function Requests({ me }: { me: StaffMe }) {
 }
 
 function Staff({ me }: { me: StaffMe }) {
-  const { work, update } = useWork();
+  const { work, update, settle } = useWork();
   const { dialog } = work(me.id);
   const [notice, show] = useNotice<StaffNotice>();
   const staff = useQuery({
@@ -206,7 +206,7 @@ function Staff({ me }: { me: StaffMe }) {
           else if (hasCode(error, 'NOT_FOUND')) show({ kind: 'notFound', name });
           else throw error;
         }
-        update(me.id, (current) => ({ ...current, dialog: undefined }));
+        settle(me.id, withoutDialog(confirmed));
         void queryClient.invalidateQueries({ queryKey: listKey('accounts', me.id) });
       }}
     />

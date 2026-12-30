@@ -1,5 +1,6 @@
 import type { StaffComplaint, StaffComplaintLogEntry } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
+import { Block } from '@msrp/ui';
 import { Description, formatTime } from '@msrp/ui/complaints';
 import styles from './complaints.module.css';
 import { useComplaintUnit, useFileName } from './facts.tsx';
@@ -21,7 +22,7 @@ export function ComplaintHistory({ card }: { card: StaffComplaint }) {
     return actor === 'SYSTEM' ? t('queue.log.system') : (name ?? t('queue.log.staff'));
   };
   return (
-    <section className={styles.block}>
+    <Block>
       <h2>{t('queue.label.history')}</h2>
       <ol className={styles.history} aria-label={t('queue.label.history')}>
         {log.map((entry, index) => {
@@ -76,6 +77,6 @@ export function ComplaintHistory({ card }: { card: StaffComplaint }) {
           );
         })}
       </ol>
-    </section>
+    </Block>
   );
 }

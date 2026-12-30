@@ -19,6 +19,10 @@
   margin: 0;
   font-size: var(--text-subheading);
 }
+/* As the other blocks of the product. */
+.routes {
+  border-radius: var(--radius-card);
+}
 .names {
   display: grid;
   gap: 0.25rem;
@@ -35,16 +39,6 @@
 }
 .marked > * {
   min-width: 0;
-}
-.mark {
-  padding: 0 0.5rem;
-  border: 1px solid var(--ink-soft);
-  border-radius: var(--radius);
-  font-size: var(--text-note);
-}
-.missing {
-  border-color: var(--danger);
-  color: var(--danger);
 }
 .line {
   margin: 0;
@@ -84,6 +78,10 @@
   position: sticky;
   z-index: 1;
   top: 0.5rem;
+}
+/* As wide as a number needs. */
+.longForm input {
+  max-width: 12rem;
 }
 /* So that the message does not cover what has the focus. */
 .longForm input,

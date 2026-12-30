@@ -157,8 +157,15 @@ export const Everything: Story = {
   },
 };
 
+const PHONE_AND_COMPUTER = {
+  windows: [
+    [360, 640],
+    [1280, 800],
+  ],
+};
 /** AC-52: a hidden object is not on the map, but its address is known. */
 export const ObjectHidden: Story = {
+  parameters: PHONE_AND_COMPUTER,
   beforeEach: prepare(mine, ({ port }) =>
     port.getObject.mockImplementation(() => refuse(404, 'NOT_FOUND')),
   ),
@@ -170,6 +177,7 @@ export const ObjectHidden: Story = {
 
 /** spec 4.8: what cannot be shown right now is said, and the rest is there. */
 export const PartsMissing: Story = {
+  parameters: PHONE_AND_COMPUTER,
   beforeEach: prepare(
     {
       ...{ ...theirs, assignee: { isMe: false }, unit: { id: 'west-road' } },
@@ -186,6 +194,23 @@ export const PartsMissing: Story = {
       await expect(await page().findByText(t(key))).toBeVisible();
     }
     await expect(fact(t('queue.label.assignee'))).toHaveTextContent(t('queue.assigned.unknown'));
+    await expect(fact(t('queue.label.unit'))).toHaveTextContent(t('queue.assigned.unknown'));
+  },
+};
+
+/** stage1-look-staff-complaint AC-03: without a unit, or with one that works no more. */
+export const NoUnit: Story = {
+  beforeEach: prepare({ ...waiting, unit: null }),
+  play: async () => {
+    await page().findByRole('heading', { name: t('queue.label.history') });
+    await expect(fact(t('queue.label.unit'))).toHaveTextContent(t('queue.log.noUnit'));
+  },
+};
+export const InactiveUnit: Story = {
+  beforeEach: prepare({ ...waiting, unit: { ...waiting.unit!, active: false } }),
+  play: async () => {
+    await page().findByRole('heading', { name: t('queue.label.history') });
+    await expect(fact(t('queue.label.unit'))).toHaveTextContent(/\((неактивний|inactive)\)$/);
   },
 };
 

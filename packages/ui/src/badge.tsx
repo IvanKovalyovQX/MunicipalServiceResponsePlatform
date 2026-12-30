@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Icon, type IconName } from './icon.tsx';
 import styles from './ui.module.css';
 
-export type BadgeTone = 'waiting' | 'progress' | 'resolved' | 'rejected';
+export type BadgeTone = 'waiting' | 'progress' | 'resolved' | 'rejected' | 'neutral';
 
 export interface BadgeProps {
   readonly tone: BadgeTone;

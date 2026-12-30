@@ -2,7 +2,16 @@ import type { StaffComplaint } from '@msrp/contracts';
 import type { DraftFiles } from '@msrp/ui/complaints';
 import { expect, test } from 'vitest';
 import { EMPTY } from './complaints/action-form.ts';
-import { claimed, filesIn, isUnfinished, settled, updated, workOf, type Work } from './work.tsx';
+import {
+  claimed,
+  filesIn,
+  isUnfinished,
+  settled,
+  updated,
+  withoutDialog,
+  workOf,
+  type Work,
+} from './work.tsx';
 
 const nobody = { owner: '', work: { drafts: {}, complaints: {}, decisions: {} } };
 const card = {} as StaffComplaint;
@@ -42,6 +51,17 @@ test('AC-61: a late answer changes the work of its own person only', () => {
   const state = updated(nobody, 'ex-1', typing('a'));
   expect(Object.keys(settled(state, 'ex-1', typing('b')).work.complaints)).toEqual(['a', 'b']);
   expect(settled(state, 'ex-2', typing('b'))).toBe(state);
+});
+
+test('stage1-look-decisions AC-04: a late answer closes only the window that asked', () => {
+  const dialog = { id: 'ex-1', action: 'block' } as const;
+  const open: Work = { ...nobody.work, dialog };
+  expect(withoutDialog(dialog)(open).dialog).toBeUndefined();
+  for (const other of [
+    { id: 'ex-2', action: 'block' },
+    { id: 'ex-1', action: '2fa-reset' },
+  ] as const)
+    expect(withoutDialog(other)(open)).toBe(open);
 });
 
 test('AC-59: the files of every unfinished closing are known', () => {

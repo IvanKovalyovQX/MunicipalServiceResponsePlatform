@@ -13,8 +13,8 @@ export const HelpRoute = () => <Protected>{(person) => <Help person={person} />}
 function Help({ person }: { person: PersonActions }) {
   const { t } = useTranslation();
   return (
-    <PanelPage title={t('help.title')} person={person}>
-      <HelpSearch role={READER} link={linkTo} />
+    <PanelPage title={t('help.title')} person={person} reading>
+      <HelpSearch role={READER} link={linkTo} framed />
     </PanelPage>
   );
 }
@@ -28,12 +28,12 @@ function Article({ person, slug }: { person: PersonActions; slug: string }) {
   const { t, i18n } = useTranslation();
   const article = findArticle(toLocale(i18n.language), READER, slug);
   return (
-    <PanelPage title={article?.title ?? t('help.notFoundTitle')} person={person}>
+    <PanelPage title={article?.title ?? t('help.notFoundTitle')} person={person} reading>
       {!article && <p>{t('help.notFound')}</p>}
       <p>
         <Link to="/help">{t('help.all')}</Link>
       </p>
-      {article && <ArticleView article={article} link={linkTo} />}
+      {article && <ArticleView article={article} link={linkTo} framed />}
     </PanelPage>
   );
 }

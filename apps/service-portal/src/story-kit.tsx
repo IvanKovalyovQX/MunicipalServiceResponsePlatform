@@ -155,6 +155,38 @@ export const staff = [
 export const texts = (globals: Record<string, unknown>) =>
   createI18n(toLocale(String(globals.locale))).t;
 
+/** The sizes of stage1-look-decisions that the runner does not take by itself. */
+export const SIZES = [
+  [768, 800],
+  [1023, 800],
+  [1024, 768],
+  [1920, 1080],
+  [640, 400],
+  [1280, 400],
+  [360, 400],
+] as const;
+export const PHONE = { windowSize: { width: 360, height: 640 } } as const;
+export const COMPUTER = { windowSize: { width: 1280, height: 800 } } as const;
+const boxOf = (element: Element) => element.getBoundingClientRect();
+const values = (card: Element) => [...card.querySelectorAll('dl > div')];
+/** Facts of a person side by side on a computer, and one under another on a phone. */
+export async function expectFacts(card: Element) {
+  const columns = new Set(values(card).map((value) => Math.round(boxOf(value).left)));
+  if (innerWidth >= 1024) await expect(columns.size).toBeGreaterThanOrEqual(2);
+  else await expect(columns.size).toBe(1);
+  const texts = values(card).map((value) => value.textContent);
+  await expect(new Set(texts).size).toBe(texts.length);
+}
+export const factOf = (card: Element, term: string) =>
+  [...card.querySelectorAll('dt')].find(({ textContent }) => textContent === term)
+    ?.nextElementSibling;
+export async function expectPageWidth() {
+  const { width } = boxOf(document.querySelector('main')!);
+  if (innerWidth < 1900) return;
+  await expect(width).toBeGreaterThan(960);
+  await expect(width).toBeLessThanOrEqual(1200);
+}
+
 /** The article about complaints for each role. */
 export const COMPLAINT_HELP = {
   EXECUTOR: 'complaints-executor',

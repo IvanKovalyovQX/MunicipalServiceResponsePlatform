@@ -24,7 +24,7 @@ import type { Decorator } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { MemoryRouter, useRoutes } from 'react-router';
-import { expect, fn, spyOn } from 'storybook/test';
+import { expect, fn, spyOn, waitFor } from 'storybook/test';
 import type { CategoriesApi } from './categories.tsx';
 import type { DepartmentsApi } from './departments.tsx';
 import type { PersonActions } from './panel-page.tsx';
@@ -112,12 +112,16 @@ interface Shown {
 export async function expectHelp({ globals, parameters }: Shown) {
   const help = parameters.help as HelpLinks;
   const t = texts(globals);
-  const inHeader = [...document.querySelectorAll('header a[href^="/help"]')];
-  await expect(inHeader.map(({ textContent }) => textContent)).toEqual(
-    help === 'none' ? [] : [t('help.title')],
+  const links = (place: string) => [...document.querySelectorAll(`${place} a[href^="/help"]`)];
+  // The whole panel first asks who is there.
+  await waitFor(() =>
+    expect(links('header').map(({ textContent }) => textContent)).toEqual(
+      help === 'none' ? [] : [t('help.title')],
+    ),
   );
+  const inHeader = links('header');
   for (const link of inHeader) await expect(link).not.toHaveAttribute('target');
-  const onPage = [...document.querySelectorAll('main a[href^="/help"]')];
+  const onPage = links('main');
   if (help === 'none' || help === 'header') {
     await expect(onPage).toEqual([]);
     return;
@@ -126,6 +130,26 @@ export async function expectHelp({ globals, parameters }: Shown) {
   const { title } = helpArticle(toLocale(String(globals.locale)), help);
   await expect(onPage[0]).toHaveTextContent(t('help.link', { title }));
   await expect(onPage[0]).toHaveAttribute('target', '_blank');
+}
+
+/** The sizes of stage1-look-admin that the runner does not take by itself. */
+export const SIZES = [
+  [360, 640],
+  [768, 800],
+  [1023, 768],
+  [1024, 768],
+  [640, 400],
+  [360, 400],
+] as const;
+export const COMPUTER = { windowSize: { width: 1280, height: 800 } } as const;
+export const WIDE = { windowSize: { width: 1920, height: 1080 } } as const;
+export const longName = { uk: 'Щ'.repeat(80), en: 'W'.repeat(80) };
+/** A block of the product: rounded, with an edge that is seen. */
+export async function expectBlock(element: Element) {
+  const { borderTopStyle, borderTopWidth, borderTopLeftRadius } = getComputedStyle(element);
+  await expect([borderTopStyle, borderTopWidth, borderTopLeftRadius]).toEqual([
+    ...['solid', '1px', '14px'],
+  ]);
 }
 
 /** A server that keeps what it is told. Each operation can be replaced by a refusal. */
