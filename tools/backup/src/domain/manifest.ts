@@ -1,6 +1,8 @@
-import { DATABASES, type Database } from './databases.ts';
+import { DATABASES, OLD_DATABASES, type Database, type OldDatabase } from './databases.ts';
 
-export const MANIFEST_VERSION = 1;
+/** Version 1 was written before there was an `analytics` database. Each holds exactly its list. */
+const CONTENTS = { 1: OLD_DATABASES, 2: DATABASES } as const;
+export const MANIFEST_VERSION = 2;
 
 /** Sizes and SHA-256 of a file before and after encryption. */
 export interface Sealed {
@@ -39,13 +41,17 @@ export interface FileEntry extends ObjectId, Sealed {
   readonly storedName: string;
 }
 
+/** `analytics` is missing in version 1. */
+export type DatabaseEntries = Readonly<Record<OldDatabase, DatabaseEntry>> &
+  Partial<Readonly<Record<Database, DatabaseEntry>>>;
+
 export interface Manifest {
-  readonly version: typeof MANIFEST_VERSION;
+  readonly version: keyof typeof CONTENTS;
   readonly set: string;
   readonly startedAt: string;
   readonly finishedAt: string;
   readonly git: { readonly commit: string; readonly hasLocalChanges: boolean } | null;
-  readonly databases: Readonly<Record<Database, DatabaseEntry>>;
+  readonly databases: DatabaseEntries;
   readonly files: readonly FileEntry[];
   /** Files that nobody needed any more when their turn came. */
   readonly removed: readonly ObjectId[];
@@ -69,6 +75,12 @@ export interface CheckRecord {
 }
 
 export const objectName = ({ bucket, key }: ObjectId) => `${bucket}/${key}`;
+/** The databases that this backup holds, in their order. */
+export const databasesOf = ({ databases }: Pick<Manifest, 'databases'>) =>
+  DATABASES.flatMap((name) => {
+    const entry = databases[name];
+    return entry ? [{ name, entry }] : [];
+  });
 export const dumpName = (database: Database) => `${database}.dump.enc`;
 
 const STORED_NAME = /^[0-9a-f]{32}\.enc$/;
@@ -109,11 +121,14 @@ const isDatabase = (value: unknown, database: Database) =>
 /** Null when the text is not a manifest of this set. File names in it can never leave the folder. */
 export function parseManifest(text: string, set: string): Manifest | null {
   const value = parseJson(text);
-  if (!isFields(value) || value.version !== MANIFEST_VERSION || value.set !== set) return null;
+  if (!isFields(value) || value.set !== set) return null;
+  if (value.version !== 1 && value.version !== 2) return null;
+  const expected: readonly Database[] = CONTENTS[value.version];
   const { databases, files, removed, missing, buckets } = value;
   const isValid =
     isFields(databases) &&
-    DATABASES.every((name) => isDatabase(databases[name], name)) &&
+    Object.keys(databases).length === expected.length &&
+    expected.every((name) => isDatabase(databases[name], name)) &&
     Array.isArray(files) &&
     files.every(isFile) &&
     [removed, missing].every((list) => Array.isArray(list) && list.every(isObjectId)) &&

@@ -4,6 +4,7 @@ import { verifySource } from './adapters/source-databases.ts';
 import type { Context } from './context.ts';
 import { findListSources, readDeletedAccounts, sourceLine } from './deletion-list.ts';
 import { refuse, type ExitCode } from './domain/failure.ts';
+import { compareStatistics } from './domain/statistics.ts';
 import { dataTimeOf, requireSetName } from './restore.ts';
 
 const SHOWN = 20;
@@ -33,18 +34,44 @@ export async function verify(context: Context, set: string): Promise<ExitCode> {
     const system = new RunningSystem(source, signal);
     const linked = await system.countLinked(deleted.map(({ id }) => id));
     const files = await system.hangingFiles(dataTimeOf(manifest));
-    if (linked === 0 && files.length === 0) {
-      print(`Verified: ${deleted.length} deleted accounts are unlinked, no file hangs`);
+    step('comparing the statistics');
+    const statistics = compareStatistics(await system.statistics());
+    // One event that can never be counted must not keep the whole platform closed.
+    if (statistics.kind === 'INCOMPLETE') {
+      print(
+        'WARNING: the statistics are incomplete: analytics-service refused events of the history. ' +
+          `Statistics differ or are missing for ${statistics.ids.length} complaints. ` +
+          'Its log names the event IDs',
+      );
+    }
+    const isBlocked = statistics.kind === 'BUILDING' || statistics.kind === 'DIFFER';
+    if (linked === 0 && files.length === 0 && !isBlocked) {
+      const agreed =
+        statistics.kind === 'AGREE'
+          ? `, the statistics agree with ${statistics.complaints} complaints`
+          : '';
+      print(`Verified: ${deleted.length} deleted accounts are unlinked, no file hangs${agreed}`);
       return 0;
     }
-    print(
-      `Not finished: ${linked} accounts still linked, ${files.length} files still processing. ` +
-        'Start the services and run this again in a few minutes',
-    );
-    for (const { mediaId, complaintId } of files.slice(0, SHOWN)) {
-      print(`  file ${mediaId}${complaintId ? ` of complaint ${complaintId}` : ''}`);
+    const parts = [`${linked} accounts still linked`, `${files.length} files still processing`];
+    if (statistics.kind === 'BUILDING') parts.push('the statistics are still being built');
+    if (statistics.kind === 'DIFFER') {
+      parts.push(`statistics differ or are missing for ${statistics.ids.length} complaints`);
     }
-    if (files.length > SHOWN) print(`  and ${files.length - SHOWN} more`);
+    print(
+      `Not finished: ${parts.join(', ')}. Start the services and run this again in a few minutes`,
+    );
+    const list = (lines: readonly string[]) => {
+      for (const line of lines.slice(0, SHOWN)) print(`  ${line}`);
+      if (lines.length > SHOWN) print(`  and ${lines.length - SHOWN} more`);
+    };
+    list(
+      files.map(
+        ({ mediaId, complaintId }) =>
+          `file ${mediaId}${complaintId ? ` of complaint ${complaintId}` : ''}`,
+      ),
+    );
+    if (statistics.kind === 'DIFFER') list(statistics.ids.map((id) => `complaint ${id}`));
     return 1;
   } finally {
     await folder.release();

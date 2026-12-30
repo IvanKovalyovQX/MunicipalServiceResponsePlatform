@@ -1149,6 +1149,9 @@ importers:
       amqplib:
         specifier: ^2.4.4
         version: 2.4.4
+      analytics-service:
+        specifier: workspace:*
+        version: link:../../services/analytics-service
       catalog-service:
         specifier: workspace:*
         version: link:../../services/catalog-service

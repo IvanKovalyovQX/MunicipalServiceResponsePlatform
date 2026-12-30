@@ -1,7 +1,7 @@
 import type { BackupKey } from './crypto.ts';
-import { DATABASES, type Database } from './databases.ts';
+import type { Database } from './databases.ts';
 import { refuse } from './failure.ts';
-import type { CheckRecord, Manifest } from './manifest.ts';
+import { databasesOf, type CheckRecord, type Manifest } from './manifest.ts';
 
 export interface TotpSettings {
   readonly key: string;
@@ -30,10 +30,8 @@ export function requireKnownMigrations(
   manifest: Manifest,
   known: Readonly<Record<Database, readonly string[]>>,
 ): void {
-  for (const name of DATABASES) {
-    const isKnown = manifest.databases[name].migrations.every((it) =>
-      known[name].includes(it.hash),
-    );
+  for (const { name, entry } of databasesOf(manifest)) {
+    const isKnown = entry.migrations.every((it) => known[name].includes(it.hash));
     if (!isKnown) {
       const commit = manifest.git?.commit ?? 'that made it';
       throw refuse(`Refused: this backup was made by newer code (${name}). Use commit ${commit}`);

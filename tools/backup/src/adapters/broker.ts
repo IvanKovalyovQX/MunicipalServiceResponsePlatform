@@ -1,4 +1,5 @@
 import {
+  ANALYTICS_COMPLAINTS_QUEUE,
   COMPLAINT_ACCOUNTS_QUEUE,
   COMPLAINT_MEDIA_QUEUE,
   COMPLAINT_STAFF_QUEUE,
@@ -14,6 +15,7 @@ import type { Activity } from '../domain/target.ts';
 const QUEUES = [
   ...[COMPLAINT_ACCOUNTS_QUEUE, COMPLAINT_MEDIA_QUEUE, COMPLAINT_STAFF_QUEUE, MEDIA_QUEUE],
   ...[NOTIFICATION_ACCOUNTS_QUEUE, NOTIFICATION_COMPLAINTS_QUEUE, NOTIFICATION_QUEUE],
+  ANALYTICS_COMPLAINTS_QUEUE,
 ].flatMap(({ name, deadLetterName }) => [name, deadLetterName]);
 
 /** Every queue of the platform that exists. Only asks: nothing is declared, read or deleted. */

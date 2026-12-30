@@ -2,10 +2,15 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { cityTilesKey, districtTilesKey } from 'geo-service/tiles';
 import pg from 'pg';
 import type { Clock } from '../domain/clock.ts';
-import { DATABASES, OWN_TABLE, UNSAVED_SCHEMA, type Database } from '../domain/databases.ts';
+import { DATABASES, OWN_TABLES, UNSAVED_SCHEMA, type Database } from '../domain/databases.ts';
 import { Failure, refuse } from '../domain/failure.ts';
 import type { DatabaseEntry, Migration, Sealed } from '../domain/manifest.ts';
-import { classifyChildError, isConnectionLimit, NO_CONNECTION_FREE } from '../domain/messages.ts';
+import {
+  classifyChildError,
+  isConnectionLimit,
+  isNoDatabase,
+  NO_CONNECTION_FREE,
+} from '../domain/messages.ts';
 import type { Source } from '../domain/settings.ts';
 import { ChildError, docker, dockerOutput, WHILE_INPUT_IS_OPEN } from './docker.ts';
 
@@ -45,14 +50,36 @@ async function rows<T extends pg.QueryResultRow>(
 
 export const SERVER_ID = 'SELECT system_identifier::text AS id FROM pg_control_system()';
 
-/** The addresses, the container and the six services must belong together. */
-export async function verifySource(source: Source, signal: AbortSignal): Promise<void> {
+/** The repair removes the whole database, so a table of anybody else forbids it. */
+async function holdsOnlyStatistics(client: pg.Client): Promise<boolean> {
+  const others = await rows(
+    client,
+    `SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE c.relkind IN ('r', 'p', 'm', 'f') AND n.nspname !~ '^pg_'
+       AND n.nspname <> 'information_schema'
+       AND n.nspname || '.' || c.relname <> ALL ($1::text[]) LIMIT 1`,
+    [[...OWN_TABLES.analytics, 'drizzle.__drizzle_migrations']],
+  );
+  return others.length === 0;
+}
+
+/**
+ * The addresses, the container and the services must belong together. Tells whether the database of
+ * the statistics may be made new when something fails later.
+ */
+export async function verifySource(
+  source: Source,
+  signal: AbortSignal,
+  noStatistics = () => refuse('ANALYTICS_DATABASE_URL is not a migrated analytics database'),
+): Promise<boolean> {
+  let isRepairable = false;
   const expected = await serverOfContainer(source, signal);
   for (const name of DATABASES) {
     const setting = `${name.toUpperCase()}_DATABASE_URL`;
     const client = await connect(source.databases[name], signal).catch((error: unknown) => {
       signal.throwIfAborted();
       if (isConnectionLimit(error)) throw error;
+      if (name === 'analytics' && isNoDatabase(error)) throw noStatistics();
       throw refuse(`${setting}: the database does not answer or refuses the login`);
     });
     try {
@@ -62,14 +89,19 @@ export async function verifySource(source: Source, signal: AbortSignal): Promise
       }
       const [own] = await rows<{ is_here: boolean }>(
         client,
-        'SELECT to_regclass($1) IS NOT NULL AS is_here',
-        [OWN_TABLE[name]],
+        'SELECT bool_and(to_regclass(name) IS NOT NULL) AS is_here FROM unnest($1::text[]) AS name',
+        [OWN_TABLES[name]],
       );
-      if (!own?.is_here) throw refuse(`${setting} is not a migrated ${name} database`);
+      if (name === 'analytics') isRepairable = await holdsOnlyStatistics(client);
+      if (!own?.is_here) {
+        if (isRepairable) throw noStatistics();
+        throw refuse(`${setting} is not a migrated ${name} database`);
+      }
     } finally {
       await client.end();
     }
   }
+  return isRepairable;
 }
 
 /** Asked inside the container, so that a wrong address and a wrong container are both noticed. */
@@ -196,7 +228,7 @@ export class Snapshots {
 
   /**
    * The server closes a connection a moment after its program has ended. Without this wait the next
-   * dump could need one connection more than the seven that are promised.
+   * dump could need one connection more than the eight that are promised.
    */
   private async dumpHasLeft(name: Database): Promise<void> {
     const deadline = performance.now() + LEAVE_MS;

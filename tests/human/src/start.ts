@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { PutBucketVersioningCommand } from '@aws-sdk/client-s3';
 import { hostOfDocker } from 'backup/test/support/run.ts';
 import { Scenario } from 'backup/test/support/scenario.ts';
-import { freePort, portSetting, WITH_ANALYTICS } from 'backup/test/support/services.ts';
+import { freePort, portSetting, SERVICES } from 'backup/test/support/services.ts';
 import type { SystemWorld } from 'backup/test/support/system.ts';
 import type { Env } from 'backup/test/support/targets.ts';
 import { databaseSettings } from 'perf-tests/speed/checks.ts';
@@ -87,7 +87,7 @@ export class Start {
       {
         ...{ id: ID, isKept: true, isScannerNamed: true, database: await databaseSettings() },
         ...{ password, publicHosts: PUBLIC_HOSTS, title: titleOf('seeding') },
-        ...{ settings: webSettings(web), withAnalytics: true },
+        ...{ settings: webSettings(web) },
       },
       (world) => {
         this.world = world;
@@ -134,7 +134,7 @@ export class Start {
       system: {
         ...{ web, cityId, complaintId, mailbox: mail.httpPort },
         services: Object.fromEntries(
-          WITH_ANALYTICS.map((name) => [name, Number(source.env[portSetting(name)])]),
+          SERVICES.map((name) => [name, Number(source.env[portSetting(name)])]),
         ),
         storage: { endpoint, accessKeyId, secretAccessKey, uploads },
       },
@@ -194,7 +194,7 @@ export class Start {
       ...{ name: 'front', folder: 'tests/human', file: 'src/front-main.ts', args: [frontFile] },
       ...{ env: {}, isReady: is200(url(web.citizen, '/')) },
     });
-    for (const name of WITH_ANALYTICS) {
+    for (const name of SERVICES) {
       const folder = `services/${name === 'gateway' ? 'api-gateway' : `${name}-service`}`;
       await start({
         // The usual program of `identity` refuses every sign-in service but the real Google.

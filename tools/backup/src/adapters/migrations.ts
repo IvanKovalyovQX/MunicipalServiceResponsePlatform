@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { migrateAnalyticsDatabase } from 'analytics-service/migrate';
 import { migrateCatalogDatabase } from 'catalog-service/migrate';
 import { migrateComplaintDatabase } from 'complaint-service/migrate';
 import { migrateGeoDatabase } from 'geo-service/migrate';
@@ -16,6 +17,7 @@ export const MIGRATE: Readonly<Record<Database, (url: string) => Promise<void>>>
   geo: migrateGeoDatabase,
   media: migrateMediaDatabase,
   notification: migrateNotificationDatabase,
+  analytics: migrateAnalyticsDatabase,
 };
 
 /** The hashes that a database gets from this code, made as drizzle makes them. */

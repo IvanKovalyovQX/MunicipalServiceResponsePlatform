@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import type { Database } from '../src/domain/databases.ts';
+import { DATABASES, type Database } from '../src/domain/databases.ts';
 import { checkedSet } from './support/restored.ts';
 import type { Result } from './support/run.ts';
 import { World, type Case, type Target } from './support/world.ts';
@@ -244,7 +244,7 @@ test.each(['complaint', 'identity'] as const)(
 /** Ends what is left on the server: only this file has made it. */
 async function clean(it: Case, name: string): Promise<void> {
   expect(await it.sets()).toContain(name);
-  for (const database of ['complaint', 'identity', 'catalog', 'geo', 'media', 'notification']) {
+  for (const database of DATABASES) {
     await world.administer(`DROP DATABASE IF EXISTS msrp_restore_${database} WITH (FORCE)`);
   }
   await world.administer('DROP DATABASE msrp_restore');

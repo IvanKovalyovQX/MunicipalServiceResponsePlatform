@@ -11,12 +11,22 @@ import {
   leftOn,
   programsOf,
 } from './support/restored.ts';
+import {
+  addF,
+  buildFacts,
+  factsIn,
+  factsOfF,
+  NO_FACTS,
+  StatisticsService,
+  type DataF,
+} from './support/statistics.ts';
 import type { Env, Running } from './support/run.ts';
 import { objectKeys, World, type Case, type Target } from './support/world.ts';
 
 let world: World;
 let source: Case;
 let [set, other] = ['', ''];
+let f: DataF;
 let clean: Awaited<ReturnType<typeof stateOf>>;
 /** Every restore of this file happens at the same moment, so that the results can be compared. */
 const now = new Date(Date.now() + 3_600_000);
@@ -30,6 +40,9 @@ const stateOf = async ({ data }: Target) => ({
 beforeAll(async () => {
   world = await World.create({ hasBroker: true });
   source = await world.case();
+  f = await addF(source);
+  await buildFacts(source);
+  expect(await factsIn(source.data.sql)).toMatchObject({ isComplete: true, closings: 3 });
   set = await checkedSet(source);
   // Another backup, with a photo more and one less.
   await source.data.addPhoto();
@@ -38,6 +51,7 @@ beforeAll(async () => {
   const target = await world.target(source);
   const { code, output } = await target.restore(set, { now });
   expect(code, output).toBe(0);
+  expect(await factsIn(target.data.sql)).toEqual(NO_FACTS);
   clean = await stateOf(target);
   expect(Object.keys(clean.media ?? {}).length).toBeGreaterThan(4);
 });
@@ -50,6 +64,22 @@ async function expectRepeat(target: Target): Promise<void> {
   expect(code, output).toBe(0);
   expect(await stateOf(target)).toEqual(clean);
   await expectNothingLeft(target);
+}
+
+/** The service starts on the restored system and builds the facts of its complaints. */
+async function expectFactsOfF(target: Target): Promise<void> {
+  const service = await StatisticsService.beside(target);
+  try {
+    await service.start(target);
+    expect(await factsIn(target.data.sql)).toEqual({
+      ...{ complaints: factsOfF(f), closings: 3, events: 0, isComplete: true, isRead: true },
+    });
+    const { code, output } = await target.run(['verify', '--set', set]);
+    expect(output).toContain('no file hangs, the statistics agree with 5 complaints');
+    expect(code).toBe(0);
+  } finally {
+    await service.close();
+  }
 }
 
 async function kill(running: Running): Promise<void> {
@@ -138,7 +168,7 @@ async function killedBefore(target: Target, statement: string): Promise<void> {
   await gate.close();
 }
 
-test('AC-09 NFR-07: (c) SIGKILL when four of six databases have their names', async () => {
+test('AC-09 NFR-07: (c) SIGKILL when four of seven databases have their names', async () => {
   const target = await world.target(source);
   await killedBefore(target, `RENAME TO "${target.name}_media"`);
   const left = await leftOn(world);
@@ -147,11 +177,13 @@ test('AC-09 NFR-07: (c) SIGKILL when four of six databases have their names', as
   }
   expect(left).toContain('msrp_restore_media (closed)');
   expect(left).toContain('msrp_restore_notification (closed)');
+  expect(left).toContain('msrp_restore_analytics (closed)');
   await expectClosed(target);
   await expectRepeat(target);
+  await expectFactsOfF(target);
 });
 
-test('AC-09 NFR-07: (d) SIGKILL when all six have their names and two are open: the repeat only opens the rest', async () => {
+test('AC-09 NFR-07: (d) SIGKILL when all seven have their names and two are open: the repeat only opens the rest', async () => {
   const target = await world.target(source);
   await killedBefore(target, `"${target.name}_catalog" WITH ALLOW_CONNECTIONS true`);
   await expectClosed(target);
@@ -169,6 +201,7 @@ test('AC-09 NFR-07: (d) SIGKILL when all six have their names and two are open: 
   await target.data.sql('complaint', 'DROP TABLE by_hand');
   expect(await stateOf(target)).toEqual(clean);
   await expectNothingLeft(target);
+  await expectFactsOfF(target);
 });
 
 test('AC-09 AC-02: an interruption at the question changes nothing', async () => {

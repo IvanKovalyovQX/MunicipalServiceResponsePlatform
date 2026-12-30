@@ -66,7 +66,7 @@ At the end `backup:check` prints one line for each proof:
 
 | Proof            | Passes when                                                                 |
 | ---------------- | --------------------------------------------------------------------------- |
-| Databases        | All six databases restore without an error                                  |
+| Databases        | All seven databases restore without an error (six in an older backup)       |
 | Rows, Migrations | Every table has as many rows as when it was saved, with the same migrations |
 | Files, Map       | Every photo, video and map archive is there and undamaged                   |
 | Evidence         | Every closed complaint has its evidence                                     |
@@ -106,8 +106,9 @@ These can be in `.env` or in the environment. The environment wins. The addresse
 
 - **Photos and videos that were still being processed**, and unfinished sign-ins and message queues.
 - **`.env` and the two keys.** After the loss of the computer, put the kept 2FA key into the new `.env` **before** the first `pnpm infra:up` (section 9). Otherwise that command makes a new 2FA key under the same ID, and no staff member can sign in.
-- **The statistics** (database of `analytics-service`). They are built again from the restored complaints (section 5, step 8).
 - **Rows of the last map import** (`osm_import`). A new import makes them again. The published map is saved.
+
+The statistics (database of `analytics-service`) are in the backup, but a restore empties them and the service builds them again from the restored complaints when it starts. Backups made before 30 December 2026 have no statistics. They can be checked and restored in the same way.
 
 A deleted account stays in older backups until they are removed: for the retention period and until the next `backup:prune`, **and longer while no newer backup has passed the check.** The command warns then. A restore deletes these accounts again, from the lists in all backups that it can read. **Deletions made after the last backup are lost** with everything else of that time, so a person who deleted an account then would have to be deleted again.
 
@@ -118,7 +119,7 @@ A deleted account stays in older backups until they are removed: for the retenti
 **A restore replaces the whole platform with the state of one backup. Everything after it is lost** (section 7). It works only into an empty system, and only from a backup that has passed `backup:check`.
 
 1. Have ready: the backup folder on a local disk, this repository, Docker, and the two keys.
-2. **Does the old system still answer?** Then run `pnpm backup:create` first, whatever is wrong with it. It holds the latest deletions of accounts, and a restore of an older backup uses them. The restore takes the deleted accounts from **all** backups in the folder that it can read, so leave the other backups there too.
+2. **Does the old system still answer?** Then run `pnpm backup:create` first, whatever is wrong with it. It holds the latest deletions of accounts, and a restore of an older backup uses them. The restore takes the deleted accounts from **all** backups in the folder that it can read, so leave the other backups there too. When it says that the analytics database is missing or damaged, run the three commands that it prints and start it again (section 11).
 3. Is old data still there? Keep it aside (section 6).
 4. Run `pnpm install`. Put the kept `TOTP_ENCRYPTION_KEY` and `TOTP_KEY_ID` into `.env` **before** the next step, and fill in the rest (section 9). On a new computer there is no `.env`: make a new text file with this name in the repository, with these two lines and those of section 9 that you need, each as `NAME=value`. The next step adds everything else.
 5. Run `pnpm infra:up`. **Not `pnpm env:start`:** it adds a test city and imports a map, and the system is then not empty.
@@ -130,28 +131,14 @@ A deleted account stays in older backups until they are removed: for the retenti
 
    It prints the container, databases and storage that it will fill, the time of the data and what will be lost. **Compare this with what you expect**, then type the name of the backup. Until then nothing is changed.
 
-7. Make the tables of the statistics, which the restore does not do:
-
-   ```bash
-   pnpm --filter analytics-service db:migrate
-   ```
-
-   Then start the platform with `pnpm dev`. In another terminal with `BACKUP_KEY` set, repeat this until it says `Verified`, usually within five minutes:
+7. Start the platform with `pnpm dev`. In another terminal with `BACKUP_KEY` set, repeat this until it says `Verified`, usually within five minutes. It also compares the statistics with the restored complaints:
 
    ```bash
    pnpm backup:verify --set <name>
    ```
 
-8. Build the statistics again. The database of `analytics-service` is not in a backup yet, so its facts can be newer than the restored complaints:
-
-   ```bash
-   pnpm --filter analytics-service facts:rebuild
-   ```
-
-   **Not before `Verified`:** messages of the old system may still wait in its queue, and the rebuild removes what came from them. During the restore itself `analytics-service` must be stopped like every other service.
-
-9. Set the kept 2FA key in the terminal too, as in section 1: the check does not take it from `.env`. Then run `pnpm backup:create` and `pnpm backup:check` **at once**. Only then are the new complaint numbers and the full list of deleted accounts saved.
-10. Let the admins check the system (section 8). Only after that give others the address.
+8. Set the kept 2FA key in the terminal too, as in section 1: the check does not take it from `.env`. Then run `pnpm backup:create` and `pnpm backup:check` **at once**. Only then are the new complaint numbers and the full list of deleted accounts saved.
+9. Let the admins check the system (section 8). Only after that give others the address.
 
 What the restore changes in the saved data:
 
@@ -160,7 +147,7 @@ What the restore changes in the saved data:
 - Emails that were waiting for more than 24 hours are not sent. Newer ones are, and a few people may get one twice.
 - The next complaints get numbers at least 10,000 higher than the highest number in any backup that can be read, so no number is given twice.
 
-**After an interruption or a failure, run the same command again.** Until a restore is complete, nobody can connect to the databases, so a half-restored system cannot be used by accident. If `backup:verify` still says `Not finished` after ten minutes, look at the log of `pnpm dev`: a service does not run or cannot do its work.
+**After an interruption or a failure, run the same command again**, with the same version of the code that began the restore. Until a restore is complete, nobody can connect to the databases, so a half-restored system cannot be used by accident. If `backup:verify` still says `Not finished` after ten minutes, look at the log of `pnpm dev`: a service does not run or cannot do its work. For the statistics see section 11.
 
 | Refusal                                             | What to do                                                                                                          |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -244,7 +231,7 @@ The operator tells a platform admin the lost period, from the data time of the b
 | Portal admins   | Moderation, hiding of files, decisions about access                                                                                                                         |
 | Platform admins | Blocks, roles and 2FA resets. Changes of categories, departments, routes, settings and reasons                                                                              |
 
-Old passwords and used recovery codes work again.
+Old passwords and used recovery codes work again. **Statistics for the lost period are lower than people saw them before,** because they count only the restored complaints.
 
 ## 8. What the admins check before others get the address
 
@@ -283,26 +270,59 @@ This works only for a backup that has passed the check, and the check needs the 
 
 ## 11. When something goes wrong
 
-| Message                                                             | What to do                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Refused: this backup was made with another key`                    | Set the key that was in use when the backup was made. The message shows the IDs of both keys, not the keys                                                                                                                                                                                                 |
-| `Refused: … is damaged or was altered`, `the backup is incomplete`  | Do not trust this backup. Check an older one with `--set`, and make a new one                                                                                                                                                                                                                              |
-| `Another backup command is running`                                 | Wait for it. After a crash the next command removes the old lock itself. When it cannot tell, the message names the lock file: remove that file only if no backup command runs                                                                                                                             |
-| `there is no space left. For a check, raise BACKUP_CHECK_MEMORY_MB` | The restored data does not fit into the given memory                                                                                                                                                                                                                                                       |
-| `identity does not restore: …. Backup <name>`                       | The list of deleted accounts in this backup cannot be loaded, and nothing was changed. Try once more. If it stays, copy the whole backup folder, remove the folder of the named backup from `sets/` **in the copy**, and set `BACKUP_DIR` to the copy. Deletions that only this backup knows are then lost |
-| `Interrupted`                                                       | Nothing was finished. Start the command again, also a restore                                                                                                                                                                                                                                              |
+| Message                                                                                                        | What to do                                                                                                                                                                                                                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Refused: this backup was made with another key`                                                               | Set the key that was in use when the backup was made. The message shows the IDs of both keys, not the keys                                                                                                                                                                                                 |
+| `Refused: … is damaged or was altered`, `the backup is incomplete`                                             | Do not trust this backup. Check an older one with `--set`, and make a new one                                                                                                                                                                                                                              |
+| `Another backup command is running`                                                                            | Wait for it. After a crash the next command removes the old lock itself. When it cannot tell, the message names the lock file: remove that file only if no backup command runs                                                                                                                             |
+| `there is no space left. For a check, raise BACKUP_CHECK_MEMORY_MB`                                            | The restored data does not fit into the given memory                                                                                                                                                                                                                                                       |
+| `identity does not restore: …. Backup <name>`                                                                  | The list of deleted accounts in this backup cannot be loaded, and nothing was changed. Try once more. If it stays, copy the whole backup folder, remove the folder of the named backup from `sets/` **in the copy**, and set `BACKUP_DIR` to the copy. Deletions that only this backup knows are then lost |
+| `the analytics database is missing or damaged`                                                                 | See "Repairing the statistics" below                                                                                                                                                                                                                                                                       |
+| `ANALYTICS_DATABASE_URL is not a migrated analytics database`, `Two of the seven databases have the same name` | An address in `.env` names a wrong database. Correct it. Remove nothing                                                                                                                                                                                                                                    |
+| `Not finished: …` with `statistics` after ten minutes                                                          | See "Statistics that stay unfinished" below                                                                                                                                                                                                                                                                |
+| `WARNING: the statistics are incomplete`                                                                       | An event of the history holds a wrong value, so some complaints are missing in the statistics. The platform can be opened. The log of `analytics-service` names the event IDs: give them to a developer                                                                                                    |
+| `Interrupted`                                                                                                  | Nothing was finished. Start the command again, also a restore                                                                                                                                                                                                                                              |
+
+### Repairing the statistics
+
+`backup:create` saves nothing while the statistics database is missing or damaged, not even the newest list of deleted accounts, so repair it at once. It holds only what can be built again from the complaints. The first command removes the database that it names: **check that this is the one of the statistics**, usually `analytics`. Then run the three commands exactly as `backup:create` prints them. With the usual names they are:
+
+```bash
+docker exec msrp-postgres-1 sh -c 'dropdb -U "$POSTGRES_USER" --if-exists --force analytics'
+pnpm infra:up
+pnpm --filter analytics-service db:migrate
+```
+
+Then run `pnpm backup:create` again. Does the platform run? Restart it afterwards: `analytics-service` reads the earlier complaints only when it starts.
+
+### Statistics that stay unfinished
+
+1. Look at the log of `pnpm dev` for `analytics-service` and `complaint-service`. The statistics need both. Restart the platform if one of them does not run.
+2. Run `pnpm backup:verify` once more: a complaint that changes at that moment is counted too.
+3. Does it still name complaints? Build the statistics again while the platform runs, and no backup does (the rebuild fails then):
+
+   ```bash
+   pnpm --filter analytics-service facts:rebuild
+   ```
+
+4. Does it name the same complaints again? Then their events are missing. Give the printed IDs to a developer.
+
+### Backups and older code
+
+Use the present code for all backups, old and new. Code from before 30 December 2026 calls a newer backup damaged, and its `backup:check` then marks it as not checked. Nothing is lost: run `backup:check` with the present code.
 
 ## 12. Recovery tests
 
 A backup that was never restored is a hope, not a backup. Record each recovery test here.
 
-| Date       | Backup             | Data                                                                                                                                                                           | Age of the data | Duration                                                   | Result                        |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- | ---------------------------------------------------------- | ----------------------------- |
-| 2026-12-27 | `20261227T132404Z` | A disposable copy with invented data: the Kyiv map (132,602 objects), 5,002 complaints, 1,001 of them closed with evidence, 3,013 photos and videos, 21 staff with 2FA. 1.7 GB | 58 s            | Create 45 s, check 12 s with `BACKUP_CHECK_MEMORY_MB=2048` | Passed, all eight proofs      |
-| 2026-12-27 | `20261227T161031Z` | A disposable copy of the whole platform with invented people: 7 complaints, 3 of them closed with evidence, 25 files, a small map, one deleted account                         | 46 s            | Restore 4 s, `Verified` 2 s after the start                | Passed. `verify` ended with 0 |
-| 2026-12-27 | `20261227T162648Z` | A disposable copy with invented data: the Kyiv map (132,602 objects), 5,002 complaints, 3,013 photos and videos, 21 staff with 2FA. 1.7 GB, no events to send again            | 4 min           | Restore 48 s, `Verified` 9 s after the start               | Passed. `verify` ended with 0 |
+| Date       | Backup             | Data                                                                                                                                                                                                                       | Age of the data | Duration                                                   | Result                                                                     |
+| ---------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 2026-12-27 | `20261227T132404Z` | A disposable copy with invented data: the Kyiv map (132,602 objects), 5,002 complaints, 1,001 of them closed with evidence, 3,013 photos and videos, 21 staff with 2FA. 1.7 GB                                             | 58 s            | Create 45 s, check 12 s with `BACKUP_CHECK_MEMORY_MB=2048` | Passed, all eight proofs                                                   |
+| 2026-12-27 | `20261227T161031Z` | A disposable copy of the whole platform with invented people: 7 complaints, 3 of them closed with evidence, 25 files, a small map, one deleted account                                                                     | 46 s            | Restore 4 s, `Verified` 2 s after the start                | Passed. `verify` ended with 0                                              |
+| 2026-12-27 | `20261227T162648Z` | A disposable copy with invented data: the Kyiv map (132,602 objects), 5,002 complaints, 3,013 photos and videos, 21 staff with 2FA. 1.7 GB, no events to send again                                                        | 4 min           | Restore 48 s, `Verified` 9 s after the start               | Passed. `verify` ended with 0                                              |
+| 2026-12-30 | `20261230T203249Z` | A disposable copy of the whole platform with invented people and the statistics: the Kyiv map (132,586 objects), 12 complaints, 5 closings, 17 photos, two deleted accounts. A newer backup was in the folder too. 73.6 MB | 99 s            | Restore 7 s, `Verified` 5 s after the start                | Passed. `verify` ended with 0. The statistics agreed with no step for them |
 
-Not run as written in the two restores: the services were started without the web applications, and section 6 was tried with the volumes of the copy instead of `msrp_postgres` and `msrp_minio`. The databases started from the copied volume. `pnpm infra:down`, `pnpm infra:up` and `docker volume rm` on the real names were not run.
+Not run as written in the two restores of 2026-12-27: the services were started without the web applications, and section 6 was tried with the volumes of the copy instead of `msrp_postgres` and `msrp_minio`. The databases started from the copied volume. `pnpm infra:down`, `pnpm infra:up` and `docker volume rm` on the real names were not run. On 2026-12-30 `pnpm dev`, `pnpm infra:down`, `pnpm infra:up` and section 6 were run as written, but with the project name `msrp-recovery`, so with its volumes. The three repair commands of section 11 were run as printed.
 
 ## 13. Before launch
 

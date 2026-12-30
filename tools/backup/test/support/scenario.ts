@@ -119,9 +119,6 @@ export class Scenario {
     for (const name of DATABASES) {
       await MIGRATE[name](this.world.parts.postgres.url(`src_${name}`));
     }
-    if (processes.env.ANALYTICS_DATABASE_URL) {
-      await processes.command('services/analytics-service/src/infrastructure/migrate-cli.ts');
-    }
     await oneAtATime(() => processes.command('tools/osm-import/src/seed.ts'));
     const admin = ['--email', ROOT, '--name', 'Root', '--locale', 'uk'];
     const create = 'services/identity-service/src/cli/create-admin.ts';

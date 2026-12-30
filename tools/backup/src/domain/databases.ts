@@ -1,9 +1,10 @@
 /**
  * The order of the snapshots. `media` comes after `complaint`: a closing is saved after its files
  * are attached, so every closing in the backup finds its evidence attached (invariant 1).
- * `notification` is last, so that it is never older than what its emails speak about.
+ * `notification` is after them, so that it is never older than what its emails speak about.
+ * They are all that a backup of version 1 holds.
  */
-export const DATABASES = [
+export const OLD_DATABASES = [
   'complaint',
   'identity',
   'catalog',
@@ -11,16 +12,26 @@ export const DATABASES = [
   'media',
   'notification',
 ] as const;
+/** The place of `analytics` does not matter: its facts are built again after a restore. */
+export const DATABASES = [...OLD_DATABASES, 'analytics'] as const;
+export type OldDatabase = (typeof OLD_DATABASES)[number];
 export type Database = (typeof DATABASES)[number];
 
-/** A table that only this database has, so that a mixed-up address is noticed. */
-export const OWN_TABLE: Readonly<Record<Database, string>> = {
-  complaint: 'public.complaint_log',
-  identity: 'public.staff',
-  catalog: 'public.routing_rule',
-  geo: 'public.geo_object',
-  media: 'public.media',
-  notification: 'public.delivery',
+/**
+ * Tables that only this database has, so that a mixed-up address is noticed. All of `analytics`,
+ * because a damaged one is made new instead of saved.
+ */
+export const OWN_TABLES: Readonly<Record<Database, readonly string[]>> = {
+  complaint: ['public.complaint_log'],
+  identity: ['public.staff'],
+  catalog: ['public.routing_rule'],
+  geo: ['public.geo_object'],
+  media: ['public.media'],
+  notification: ['public.delivery'],
+  analytics: [
+    ...['public.complaint_fact', 'public.complaint_closing'],
+    ...['public.history_state', 'public.processed_event'],
+  ],
 };
 
 /** Its rows can be made again by an import, and they are most of the map database. */

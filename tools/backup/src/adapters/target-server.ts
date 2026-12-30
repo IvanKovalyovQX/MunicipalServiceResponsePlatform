@@ -53,7 +53,7 @@ export class TargetServer {
     ) as Record<Database, string>;
   }
 
-  /** The six addresses and the container must name one server. */
+  /** The seven addresses and the container must name one server. */
   static async open(target: Source, signal: AbortSignal): Promise<TargetServer> {
     const expected = await serverOfContainer(target, signal, ADMINISTRATION);
     const clients: pg.Client[] = [];
@@ -192,9 +192,14 @@ export class TargetServer {
     }
   }
 
+  /** For the statistics of a backup that has none. The migrations fill it with tables. */
+  async makeEmpty(name: Database): Promise<void> {
+    await this.admin.query(`CREATE DATABASE ${quote(temporaryName(name))} TEMPLATE template0`);
+  }
+
   async restore(name: Database, dump: AsyncIterable<Buffer>, tables: readonly string[]) {
     const database = temporaryName(name);
-    await this.admin.query(`CREATE DATABASE ${quote(database)} TEMPLATE template0`);
+    await this.makeEmpty(name);
     const user = userOf(this.target.databases[name]);
     const into = { container: this.target.container, user, database };
     await pgRestore(into, name, dump, tables, this.signal);

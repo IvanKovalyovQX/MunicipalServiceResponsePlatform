@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test } from 'vitest';
 import { BackupKey } from './crypto.ts';
-import { DATABASES, type Database } from './databases.ts';
+import { DATABASES, OLD_DATABASES, type Database } from './databases.ts';
 import type { CheckRecord, Manifest } from './manifest.ts';
 import { requireKnownMigrations, requireSameTotpKey } from './restore-keys.ts';
 import { Settings } from './settings.ts';
@@ -54,6 +54,10 @@ test('AC-03: a migration that the code does not have is refused with the commit 
       git: { commit: 'abc123', hasLocalChanges: false },
     }) as unknown as Manifest;
   const known = each(() => ['a', 'b']);
+  const { analytics, ...databases } = made('b').databases;
+  expect(Object.keys(databases)).toEqual([...OLD_DATABASES]);
+  expect(analytics).toBeDefined();
+  expect(() => requireKnownMigrations({ ...made('b'), databases }, known)).not.toThrow();
   expect(() => requireKnownMigrations(made('b'), known)).not.toThrow();
   expect(() => requireKnownMigrations(made('c'), known)).toThrow(
     'Refused: this backup was made by newer code (media). Use commit abc123',

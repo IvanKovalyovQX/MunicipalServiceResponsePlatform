@@ -6,6 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { SETTINGS } from '../../services/complaint-service/src/domain/fixtures.ts';
+import { transition } from '../../services/complaint-service/src/domain/transitions.ts';
 import { build, env, save } from './complaint-data.mjs';
 
 const DAY = 86_400_000;
@@ -73,7 +75,50 @@ function make(place, number, index) {
   };
 }
 
-export async function fillHistory(db, place, total) {
+/**
+ * For a backup, whose check wants every file of a complaint to be stored: 99 of 100 are taken,
+ * closed and reopened and have no files; the others stay closed with one evidence photo, which the
+ * caller has to store. Five events each, or three.
+ */
+export function makeForBackup(place, number, index) {
+  const isClosed = index % 100 === 0;
+  const made = make(place, number, isClosed ? 1 : index * 10 + 1);
+  const { log, files } = made.built;
+  const complaint = { ...made.built.complaint, version: 3 };
+  const evidence = files.filter(({ kind }) => kind === 'EVIDENCE');
+  const pick = (from, ...types) =>
+    types.map((type) => from.find((event) => event.type === `complaint.${type}.v1`));
+  const [created, taken, closed] = pick(made.events, 'created', 'taken', 'closed');
+  const first = [created, taken, { ...closed, payload: { ...closed.payload, version: 3 } }];
+  if (isClosed) return { built: { complaint, log, files: evidence }, events: first };
+  const at = new Date(complaint.closedAt.getTime() + DAY / 2);
+  const reopened = transition(...[complaint, { action: 'reopen', reason: 'Generated reason' }], {
+    ...{ actor: { type: 'RESIDENT', id: complaint.authorId }, settings: SETTINGS },
+    ...{ expectedVersion: complaint.version, clock: { now: () => at } },
+  });
+  const { slaStartedAt, dueAt } = complaint;
+  const times = { slaStartedAt, dueAt };
+  const { payload } = taken;
+  const next = (type, more, occurredAt) => ({
+    ...{ ...closed, id: randomUUID(), type, payload: { ...payload, ...more } },
+    ...{ occurred_at: occurredAt, published_at: occurredAt },
+  });
+  const events = [
+    ...first,
+    next('complaint.overdue.v1', { version: 2, ...times }, new Date(at.getTime() - DAY)),
+    next(
+      'complaint.reopened.v1',
+      { version: 4, resolutionNo: 1, closedAt: complaint.closedAt, ...times },
+      at,
+    ),
+  ];
+  // The deadline is ahead, or the job for overdue complaints would mark all of them.
+  const open = { ...reopened.complaint, dueAt: new Date(Date.now() + 14 * DAY) };
+  return { built: { complaint: open, log: [...log, reopened.log], files: [] }, events };
+}
+
+/** `shape` makes one complaint. Told of each page: `onFiles`. Returns the number of events. */
+export async function fillHistory(db, place, total, shape = make, onFiles = () => undefined) {
   let events = 0;
   for (let from = 0; from < total; from += PAGE) {
     const count = Math.min(PAGE, total - from);
@@ -81,11 +126,12 @@ export async function fillHistory(db, place, total) {
       "SELECT nextval('complaint_number')::int AS number FROM generate_series(1, $1)",
       [count],
     );
-    const page = rows.map(({ number }, index) => make(place, number, from + index));
+    const page = rows.map(({ number }, index) => shape(place, number, from + index));
     await save(
       db,
       page.map(({ built }) => built),
     );
+    await onFiles(page.map(({ built }) => built));
     const stored = page.flatMap((it) => it.events);
     await db.query(
       `INSERT INTO outbox (id, type, payload, correlation_id, occurred_at, published_at)

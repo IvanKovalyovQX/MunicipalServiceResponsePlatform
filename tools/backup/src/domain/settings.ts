@@ -29,6 +29,7 @@ export interface Target extends Source {
 const PORTS = [
   ...['API_GATEWAY_PORT', 'GEO_SERVICE_PORT', 'IDENTITY_SERVICE_PORT', 'NOTIFICATION_SERVICE_PORT'],
   ...['CATALOG_SERVICE_PORT', 'MEDIA_SERVICE_PORT', 'COMPLAINT_SERVICE_PORT'],
+  'ANALYTICS_SERVICE_PORT',
 ];
 
 /**
@@ -122,8 +123,6 @@ export class Settings {
   }
 
   get target(): Target {
-    const names = new Set(Object.values(this.source.databases).map((it) => new URL(it).pathname));
-    if (names.size < DATABASES.length) throw refuse('Two of the six databases have the same name');
     const { media, tiles } = this.source.buckets;
     const uploads = this.require('MEDIA_UPLOAD_BUCKET');
     if (new Set([media, tiles, uploads]).size < 3) {
@@ -162,6 +161,11 @@ export class Settings {
         this.address(`${name.toUpperCase()}_DATABASE_URL`, ['postgres:', 'postgresql:'], true),
       ]),
     ) as Record<Database, string>;
+    // Each is told what to do with its database by name, up to removing the one of the statistics.
+    const names = Object.values(databases).map((it) => new URL(it).pathname);
+    if (new Set(names).size < DATABASES.length) {
+      throw refuse('Two of the seven databases have the same name');
+    }
     return {
       databases,
       container,

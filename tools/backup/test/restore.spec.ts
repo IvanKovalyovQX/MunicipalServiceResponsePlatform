@@ -8,6 +8,7 @@ import { publicReadPolicy } from '../src/domain/content-types.ts';
 import { DATABASES } from '../src/domain/databases.ts';
 import { allRows, bytesOnly, databasesOf, objectsOf, treeOf } from './support/compare.ts';
 import { allPassBut, verdicts } from './support/lines.ts';
+import { buildFacts, factsIn, NO_FACTS } from './support/statistics.ts';
 import { World, type Case, type Target } from './support/world.ts';
 import type { Result } from './support/run.ts';
 
@@ -31,6 +32,11 @@ beforeAll(async () => {
   video = await addVideo(source);
   // A complaint number as in the criteria.
   await source.data.sql('complaint', `SELECT setval('complaint_number', 100007)`);
+  await buildFacts(source);
+  await source.data.sql(
+    'analytics',
+    'INSERT INTO processed_event (event_id, processed_at) VALUES (gen_random_uuid(), now())',
+  );
   expect((await source.run('create')).code).toBe(0);
   expect((await source.run('check')).code).toBe(0);
   [set = ''] = await source.sets();
@@ -78,6 +84,17 @@ test('AC-01 invariant 7: every row is as it was saved, but for what a restore ha
       }));
     }
   }
+  // The facts are built again from the restored complaints.
+  expect(await factsIn(source.data.sql)).toMatchObject({
+    ...{ closings: 1, events: 1, isComplete: true, isRead: true },
+  });
+  expect(await factsIn(target.data.sql)).toEqual(NO_FACTS);
+  for (const table of ['complaint_fact', 'complaint_closing', 'processed_event']) {
+    want.analytics[`public.${table}`] = [];
+  }
+  want.analytics['public.history_state'] = (want.analytics['public.history_state'] ?? []).map(
+    (row) => ({ ...(row as object), completed_at: null, last_read_at: null }),
+  );
   const numbers = (rows: typeof want) =>
     (rows.complaint.sequences as { name: string; value: string }[]).find(
       ({ name }) => name === 'public.complaint_number',

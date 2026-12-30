@@ -1,7 +1,13 @@
 import { expect, test } from 'vitest';
 import { CryptoError } from './crypto.ts';
 import { Failure, refuse } from './failure.ts';
-import { childMessage, classifyChildError, describeFailure } from './messages.ts';
+import {
+  childMessage,
+  classifyChildError,
+  describeFailure,
+  isDamage,
+  repairOfStatistics,
+} from './messages.ts';
 import { ageLines, formatDuration, formatSize, proofLine, type Proof } from './proofs.ts';
 
 const CANARY = 'canary-text backup';
@@ -29,12 +35,36 @@ test('AC-NFR-01 invariant 8: a code that is not a code is left out', () => {
 test('AC-06 AC-NFR-02: a full disk, a full server and a huge file are named', () => {
   const coded = (code: string) => Object.assign(new Error('x'), { code });
   expect(describeFailure(coded('ENOSPC'), 's').message).toContain('disk is full');
-  expect(describeFailure(coded('53300'), 's').message).toContain('no free connection');
+  expect(describeFailure(coded('53300'), 's').message).toContain(
+    'no free connection. A backup needs eight at a time',
+  );
   expect(describeFailure(new CryptoError('TOO_LARGE'), 's').message).toContain('64 GiB');
   expect(describeFailure(refuse('own words'), 's')).toMatchObject({
     ...{ message: 'own words', exitCode: 2 },
   });
   expect(describeFailure(new Failure('own words'), 's').exitCode).toBe(1);
+});
+
+test('AC-02 B-5 (text only): the repair names the container and the database, ready to be copied', () => {
+  expect(repairOfStatistics('msrp-postgres-1', 'analytics').split('\n')).toEqual([
+    'ANALYTICS_DATABASE_URL: the analytics database is missing or damaged, so nothing was saved. It holds nothing that cannot be built again. Repair it, then run pnpm backup:create again:',
+    `  docker exec msrp-postgres-1 sh -c 'dropdb -U "$POSTGRES_USER" --if-exists --force analytics'`,
+    '  pnpm infra:up',
+    '  pnpm --filter analytics-service db:migrate',
+  ]);
+});
+
+test.each<readonly [string, boolean]>([
+  ['42P01', true],
+  ['3F000', true],
+  ['58P01', true],
+  ['XX001', true],
+  // A right is missing, no connection is free, a table is locked, the server stops, no login.
+  ...(['42501', '53300', '55P03', '57P01', '28P01', 'ENOSPC'] as const).map(
+    (code) => [code, false] as const,
+  ),
+])('B-5: with the code %s the statistics are damaged: %s', (code, expected) => {
+  expect(isDamage(Object.assign(new Error('x'), { code }))).toBe(expected);
 });
 
 test('AC-NFR-01 invariant 8: a table name is said only when it is in our own list', () => {

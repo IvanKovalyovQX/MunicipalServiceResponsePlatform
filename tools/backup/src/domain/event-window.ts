@@ -19,7 +19,8 @@ const TREATMENT: Readonly<Record<EventType, Treatment>> = {
   'complaint.created.v1': 'EMAIL',
   'complaint.closed.v1': 'EMAIL',
   'complaint.rejected.v1': 'EMAIL',
-  // Nobody receives these.
+  // Only `analytics-service` receives these, and it reads the whole history when it starts.
+  // Nobody receives `staff.blocked.v1`.
   'staff.blocked.v1': 'NOTHING',
   'complaint.taken.v1': 'NOTHING',
   'complaint.released.v1': 'NOTHING',

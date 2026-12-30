@@ -53,6 +53,50 @@ async function expectRefused(it: Case, wanted: string, code: number, options: Ru
   }
 }
 
+/** With the key of the run, so that only its content tells that it is wrong. */
+async function sealManifest(it: Case, name: string, manifest: object): Promise<void> {
+  const key = new BackupKey(Buffer.from(world.backupKey, 'base64'));
+  const path = join(it.folder, 'sets', name, 'manifest.enc');
+  await rm(path);
+  await seal(path, Readable.from([Buffer.from(JSON.stringify(manifest))]), {
+    ...{ key, role: ROLES.manifest(name) },
+  });
+}
+
+const lacking: [string, (it: Case) => Promise<unknown>, string][] = [
+  [
+    '(a) its manifest does not name them',
+    async (it) => {
+      const manifest = await it.manifest(set);
+      expect(manifest.version).toBe(2);
+      const { analytics, ...databases } = manifest.databases;
+      expect(analytics).toBeDefined();
+      await sealManifest(it, set, { ...manifest, databases });
+    },
+    'Refused: the manifest is damaged or was altered.',
+  ],
+  [
+    '(b) their dump is gone',
+    (it) => rm(inSet(it, 'analytics.dump.enc')),
+    'Refused: the backup is incomplete (analytics.dump.enc).',
+  ],
+];
+test.each(lacking)(
+  'stage2-facts-backup AC-03 D-03: a new backup without the statistics is damaged: %s',
+  async (_, damage, wanted) => {
+    const [checked, restored] = [await good.copy(), await good.copy()];
+    for (const it of [checked, restored]) {
+      expect(existsSync(inSet(it, 'checked.enc'))).toBe(true);
+      await damage(it);
+    }
+    const { code, output } = await checked.run(['check', '--set', set]);
+    expect(output).toContain(`${wanted} Set ${set}`);
+    expect(code).toBe(1);
+    expect(existsSync(inSet(checked, 'checked.enc'))).toBe(false);
+    await expectRefused(restored, `${wanted} Set ${set}`, 1);
+  },
+);
+
 test('AC-03 invariant 1: (a) a set that failed its check is refused', async () => {
   const it = await world.case();
   const { closed } = world.d;
@@ -230,13 +274,9 @@ test('AC-04 PRV-07: a list that does not load stops the restore before anything 
   await rm(dump);
   const sealed = await seal(dump, Readable.from([Buffer.from('not a dump')]), { key, role });
   const changed = { ...identity, ...sealed };
-  const text = JSON.stringify({
+  await sealManifest(it, newest, {
     ...manifest,
     databases: { ...manifest.databases, identity: changed },
-  });
-  await rm(join(folder, 'manifest.enc'));
-  await seal(join(folder, 'manifest.enc'), Readable.from([Buffer.from(text)]), {
-    ...{ key, role: ROLES.manifest(newest) },
   });
 
   const target = await world.target(it);

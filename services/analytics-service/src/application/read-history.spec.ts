@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { InvalidEventError } from '@msrp/contracts/events';
 import { EVENTS } from '../../test/fixtures/reference-dataset.ts';
 import type { ComplaintEvent } from '../domain/complaint-facts.ts';
 import type { FactStore, HistoryPage } from './ports.ts';
@@ -104,6 +105,39 @@ test('AC-05 (order only): a rebuild removes nothing before the first answer', as
     ...{ isComplete: true, complaints: 1, closings: 2 },
   });
   expect(store.cleared).toBe(1);
+});
+
+const closed = EVENTS.find(({ type }) => type === 'complaint.closed.v1') as ComplaintEvent;
+const at = (field: string, time: string) =>
+  field === 'occurredAt'
+    ? { ...closed, occurredAt: time }
+    : { ...closed, data: { ...closed.data, [field]: time } };
+const FIELDS = ['occurredAt', 'slaStartedAt', 'dueAt', 'closedAt'];
+
+test.each(
+  [
+    '2026-13-01T00:00:00Z',
+    '2026-02-30T00:00:00Z',
+    '2026-02-29T00:00:00.000Z',
+    '2026-01-01T24:00:00Z',
+    '2026-01-01T23:60:00Z',
+    '2026-01-01T23:59:60Z',
+    '0000-01-01T00:00:00Z',
+    '2026-01-01T1.5:00Z',
+  ].flatMap((time) => FIELDS.map((field) => [time, field] as const)),
+)('AC-10 D-11 (which values): %s in %s is refused', (time, field) => {
+  expect(() => toComplaintEvent(at(field, time))).toThrow(InvalidEventError);
+});
+
+test.each(
+  [
+    '2028-02-29T23:59:59Z',
+    '2028-02-29T23:59:59.999999Z',
+    '2026-12-31T00:00:00.000Z',
+    '0001-01-01T00:00:00Z',
+  ].flatMap((time) => FIELDS.map((field) => [time, field] as const)),
+)('AC-10 D-11 (which values): %s in %s is taken as it is', (time, field) => {
+  expect(toComplaintEvent(at(field, time))).toEqual(at(field, time));
 });
 
 test('only events about complaints are facts', () => {

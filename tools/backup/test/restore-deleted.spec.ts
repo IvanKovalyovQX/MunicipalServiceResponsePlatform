@@ -9,6 +9,7 @@ import { allRows, objectsOf } from './support/compare.ts';
 import { MIGRATE, type DataD } from './support/data-d.ts';
 import { checkedSet } from './support/restored.ts';
 import type { Result } from './support/run.ts';
+import { buildFacts } from './support/statistics.ts';
 import { World, type Case, type Target } from './support/world.ts';
 
 /** Takes back the newest migration, so that a database is really one behind the code. */
@@ -128,7 +129,7 @@ test('AC-04 PRV-07: verify says "Not finished" before the services have started,
   const before = await state();
   const { code, output } = await verify();
   expect(output).toContain(
-    'Not finished: 1 accounts still linked, 0 files still processing. Start the services and run this again in a few minutes',
+    'Not finished: 1 accounts still linked, 0 files still processing, the statistics are still being built. Start the services and run this again in a few minutes',
   );
   expect(output).not.toContain(resident);
   expect(code).toBe(1);
@@ -145,6 +146,7 @@ const places: [string, Database, string][] = [
   ['the owner of a file', 'media', 'UPDATE media SET owner_id = NULL WHERE owner_id = $1'],
 ];
 test('AC-04 PRV-07: verify counts an account until the last place has forgotten it', async () => {
+  await buildFacts(target);
   for (const [place, database, forget] of places) {
     const { code, output } = await verify();
     expect(output, place).toContain('Not finished: 1 accounts');
@@ -152,7 +154,9 @@ test('AC-04 PRV-07: verify counts an account until the last place has forgotten 
     await target.data.sql(database, forget, [resident]);
   }
   const { code, output } = await verify();
-  expect(output).toContain('Verified: 2 deleted accounts are unlinked, no file hangs');
+  expect(output).toContain(
+    'Verified: 2 deleted accounts are unlinked, no file hangs, the statistics agree with 2 complaints',
+  );
   expect(code).toBe(0);
 });
 

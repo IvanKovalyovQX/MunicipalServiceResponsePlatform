@@ -15,8 +15,11 @@ const codeOf = (error: unknown): string | null => {
 };
 
 export const NO_CONNECTION_FREE =
-  'the database server has no free connection. A backup needs seven at a time';
+  'the database server has no free connection. A backup needs eight at a time';
 export const isConnectionLimit = (error: unknown) => codeOf(error) === '53300';
+/** Something of the database is not there or cannot be read. Not a lock, a limit or a missing right. */
+export const isDamage = (error: unknown) => /^(3F|42(?!501)|58|XX)/.test(codeOf(error) ?? '');
+export const isNoDatabase = (error: unknown) => codeOf(error) === '3D000';
 const DISK_CODES = new Set(['ENOSPC', 'EDQUOT']);
 export const isDiskFull = (error: unknown) => DISK_CODES.has(codeOf(error) ?? '');
 
@@ -33,6 +36,18 @@ export function describeFailure(error: unknown, step: string): Failure {
   const code = codeOf(error);
   if (isConnectionLimit(error)) return new Failure(`Failed: ${step}: ${NO_CONNECTION_FREE}`);
   return new Failure(`Failed: ${step}${code ? ` (${code})` : ''}`);
+}
+
+/** Its facts can be built again, so the database is made new. Printed to be copied as it is. */
+export function repairOfStatistics(container: string, database: string): string {
+  const name = database.replaceAll('$', '\\$');
+  return [
+    'ANALYTICS_DATABASE_URL: the analytics database is missing or damaged, so nothing was saved. ' +
+      'It holds nothing that cannot be built again. Repair it, then run pnpm backup:create again:',
+    `  docker exec ${container} sh -c 'dropdb -U "$POSTGRES_USER" --if-exists --force ${name}'`,
+    '  pnpm infra:up',
+    '  pnpm --filter analytics-service db:migrate',
+  ].join('\n');
 }
 
 export type ChildProblem =

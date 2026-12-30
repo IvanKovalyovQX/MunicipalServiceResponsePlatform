@@ -3,9 +3,8 @@ import { CheckContainer } from './adapters/check-container.ts';
 import { unseal } from './adapters/sealed-files.ts';
 import type { Context } from './context.ts';
 import { ROLES, type BackupKey } from './domain/crypto.ts';
-import { DATABASES } from './domain/databases.ts';
 import { Failure, refuse, RefusedSet, type ExitCode } from './domain/failure.ts';
-import type { Manifest } from './domain/manifest.ts';
+import { databasesOf, type Manifest } from './domain/manifest.ts';
 import {
   ageLines,
   formatDuration,
@@ -126,15 +125,16 @@ interface Parts extends Restored {
 async function restoreAndProve(context: Context, parts: Parts): Promise<Proof[]> {
   const { signal, step } = context;
   const { folder, container, manifest, key } = parts;
+  const databases = databasesOf(manifest);
   const restored: Proof = {
     name: 'Databases',
-    checked: DATABASES.length,
+    checked: databases.length,
     unit: 'restored',
     problems: [],
   };
-  for (const name of DATABASES) {
+  for (const { name, entry } of databases) {
     step(`restoring ${name}`);
-    const { dump, rows } = manifest.databases[name];
+    const { dump, rows } = entry;
     const content = unseal(folder.inSet(manifest.set, dump), key, ROLES.dump(manifest.set, name));
     try {
       await container.restore(name, content, Object.keys(rows));

@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { PutObjectCommand, type S3Client } from '@aws-sdk/client-s3';
 import {
+  addEvent,
   complaint,
   ComplaintFixture,
   insertComplaint,
@@ -116,6 +117,7 @@ export class DataD {
     await this.use('complaint', async (pool) => {
       const client = await pool.connect();
       try {
+        await client.query('BEGIN');
         await insertComplaint(client, row);
         await insertLog(client, {
           ...{ complaintId: id, actor: { type: 'RESIDENT' }, action: 'submit' },
@@ -128,13 +130,31 @@ export class DataD {
             [id, mediaId, index + 1],
           );
         }
+        const { cityId, districtId, categoryId, unitId } = row;
+        const data = { complaintId: id, cityId, districtId, categoryId, unitId };
+        await addEvent(client, { type: 'complaint.created.v1', data }, randomUUID(), row.createdAt);
+        await client.query('COMMIT');
       } finally {
-        client.release();
+        // After a failure it still has an open transaction.
+        client.release(true);
       }
     });
     for (const mediaId of report) await this.attach(mediaId, id, null);
     return id;
   }
+
+  /** Work by the domain of complaint-service that needs no files, with its events. */
+  private work = (change: (fixture: ComplaintFixture) => Promise<unknown>, mediaUrl = '') =>
+    this.use('complaint', (pool) =>
+      change(new ComplaintFixture({ pool, mediaUrl, mediaToken: 'token', hasEvents: true })),
+    );
+  take = (id: string) => this.work((it) => it.take(id, { staffId: STAFF }));
+  reopen = (id: string) => this.work((it) => it.reopen(id, 'Not solved at all'));
+  reject = (id: string) =>
+    this.work(async (it) => {
+      await it.take(id, { staffId: STAFF });
+      await it.reject(id, { staffId: STAFF, reason: 'SPAM', comment: 'Not of the city' });
+    });
 
   /** Taken and closed by the domain of complaint-service, with one new evidence photo. */
   async close(id: string): Promise<string> {
@@ -158,12 +178,11 @@ export class DataD {
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     try {
-      await this.use('complaint', async (pool) => {
-        const mediaUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-        const fixture = new ComplaintFixture({ pool, mediaUrl, mediaToken: 'token' });
+      const mediaUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      await this.work(async (fixture) => {
         await fixture.take(id, { staffId: STAFF });
         await fixture.close(id, { staffId: STAFF, mediaIds: [mediaId] });
-      });
+      }, mediaUrl);
     } finally {
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));

@@ -5,22 +5,28 @@ import { promisify } from 'node:util';
 import { BackupFolder } from './adapters/backup-folder.ts';
 import { ChildError, childEnv } from './adapters/docker.ts';
 import { measureStored, seal } from './adapters/sealed-files.ts';
-import { isStillNeeded, Snapshots, verifySource } from './adapters/source-databases.ts';
+import { isStillNeeded, nameOf, Snapshots, verifySource } from './adapters/source-databases.ts';
 import { ObjectStorage, type StoredObject } from './adapters/storage.ts';
 import type { Context } from './context.ts';
 import { ROLES, type BackupKey } from './domain/crypto.ts';
 import { DATABASES, type Database } from './domain/databases.ts';
-import { Failure, type ExitCode } from './domain/failure.ts';
+import { Failure, refuse, type ExitCode } from './domain/failure.ts';
 import {
   dumpName,
   isSameObject,
+  MANIFEST_VERSION,
   objectName,
   type DatabaseEntry,
   type FileEntry,
   type Manifest,
   type ObjectId,
 } from './domain/manifest.ts';
-import { childMessage, classifyChildError } from './domain/messages.ts';
+import {
+  childMessage,
+  classifyChildError,
+  isDamage,
+  repairOfStatistics,
+} from './domain/messages.ts';
 import { formatDuration, formatSize } from './domain/proofs.ts';
 import { PARTIAL, setName } from './domain/set-name.ts';
 import type { Source } from './domain/settings.ts';
@@ -38,7 +44,7 @@ export async function create(context: Context): Promise<ExitCode> {
   print(`Source: container ${container}, databases ${names}`);
   print(`Storage: ${new URL(storage.endpoint).host}, buckets ${buckets.media}, ${buckets.tiles}`);
   step('connecting to the databases');
-  await verifySource(source, signal);
+  const isRepairable = await verifySource(source, signal, () => refuse(repairOf(source)));
   step('opening the backup folder');
   const folder = await BackupFolder.open(place, 'create', print);
   try {
@@ -46,11 +52,14 @@ export async function create(context: Context): Promise<ExitCode> {
       await folder.removeSet(partial);
       print(`Removed the unfinished backup ${partial}`);
     }
-    return await new Creation(context, folder, source, key).run();
+    return await new Creation(context, folder, source, key, isRepairable).run();
   } finally {
     await folder.release();
   }
 }
+
+const repairOf = ({ container, databases }: Source) =>
+  repairOfStatistics(container, nameOf(databases.analytics));
 
 /** The files of one set as they are collected. */
 class Creation {
@@ -67,6 +76,8 @@ class Creation {
     private readonly folder: BackupFolder,
     private readonly source: Source,
     private readonly key: BackupKey,
+    /** False when the database of the statistics holds something else too: then it is never removed. */
+    private readonly isRepairable: boolean,
   ) {}
 
   async run(): Promise<ExitCode> {
@@ -80,7 +91,11 @@ class Creation {
       const facts = {} as Record<Database, Awaited<ReturnType<Snapshots['facts']>>>;
       for (const name of DATABASES) {
         step(`counting the rows of ${name}`);
-        facts[name] = await snapshots.facts(name);
+        facts[name] = await snapshots.facts(name).catch((error: unknown) => {
+          const isBroken = error instanceof Failure || isDamage(error);
+          const isOurs = name === 'analytics' && this.isRepairable;
+          throw isOurs && isBroken ? refuse(repairOf(this.source)) : error;
+        });
       }
       const name = setName(new Date(facts[DATABASES[0]].takenAt));
       if ((await this.folder.sets()).some((it) => it.name === name)) {
@@ -100,7 +115,7 @@ class Creation {
       step('finishing the backup');
       signal.throwIfAborted();
       const manifest: Manifest = {
-        ...{ version: 1, set: name },
+        ...{ version: MANIFEST_VERSION, set: name },
         ...{ startedAt: startedAt.toISOString(), finishedAt: clock.now().toISOString() },
         git: await gitState(this.context.repository),
         ...{ databases, files: this.files, removed: this.removed, missing: this.missing },
@@ -166,7 +181,10 @@ class Creation {
         if (!(error instanceof ChildError)) throw error;
         const problem = classifyChildError(error.stderr, Object.keys(facts[name].rows));
         const reason = childMessage(problem, error.exitCode);
-        throw new Failure(`Failed: saving the database ${name}: ${reason}`);
+        const isBroken = problem.kind === 'TABLE' || problem.kind === 'OTHER';
+        const isOurs = name === 'analytics' && this.isRepairable;
+        const repair = isOurs && isBroken ? `\n${repairOf(this.source)}` : '';
+        throw new Failure(`Failed: saving the database ${name}: ${reason}${repair}`);
       }
     }
     return entries;

@@ -7,6 +7,7 @@ import { CANARY } from './support/data-d.ts';
 import { DatabaseGate, StorageGate } from './support/gates.ts';
 import { allPassBut, verdicts } from './support/lines.ts';
 import { filesOf } from './support/needles.ts';
+import { addF, buildFacts } from './support/statistics.ts';
 import { World } from './support/world.ts';
 
 let world: World;
@@ -17,8 +18,10 @@ afterAll(() => world?.close());
 
 const modeOf = async (path: string) => ((await stat(path)).mode & 0o777).toString(8);
 
-test('AC-01 NFR-07: a set with six dumps, the files and the map archives, private under any umask', async () => {
+test('AC-01 NFR-07: a set with seven dumps, the files and the map archives, private under any umask', async () => {
   const it = await world.case();
+  await addF(it);
+  await buildFacts(it);
   const gate = await StorageGate.open(world.minio.port, 'nothing is held');
   world.ports.add(gate.port);
   const umask = process.umask(0);
@@ -28,22 +31,36 @@ test('AC-01 NFR-07: a set with six dumps, the files and the map archives, privat
   const { code, output } = await running.done;
   await gate.close();
 
+  expect(output).toMatch(/^Source: container .*, databases .*_analytics$/m);
   expect(output).toContain('Run: pnpm backup:check');
   expect(code).toBe(0);
   const [set = ''] = await it.sets();
   expect(set).toMatch(/^\d{8}T\d{6}Z$/);
   expect(output).toMatch(new RegExp(`Backup ${set} finished in \\d+ s\\. Data time .* UTC\\.`));
-  expect(output).toMatch(/Databases 6, files 8 \(0 reused\), .* Folder /);
+  expect(output).toMatch(/Databases 7, files 12 \(0 reused\), .* Folder /);
 
   const { report, evidence, unattached, mapKeys } = world.d;
-  const expected = [report, evidence, unattached].flatMap((id) => [
-    ...[`${id}/1/file`, `${id}/1/preview`],
-  ]);
+  const more = (await it.data.sql('media', 'SELECT id FROM media WHERE id <> ALL ($1)', [
+    [report, evidence, unattached],
+  ])) as { id: string }[];
+  expect(more).toHaveLength(2);
+  const ids = [report, evidence, unattached, ...more.map(({ id }) => id)];
+  const expected = ids.flatMap((id) => [...[`${id}/1/file`, `${id}/1/preview`]]);
   const manifest = await it.manifest();
   expect(manifest.files.map(({ key }) => key).sort()).toEqual([...expected, ...mapKeys].sort());
-  expect(await it.storedFiles()).toHaveLength(8);
+  expect(await it.storedFiles()).toHaveLength(12);
   const files = await filesOf(it.folder);
-  expect(files.filter((path) => path.endsWith('.dump.enc'))).toHaveLength(6);
+  expect(files.filter((path) => path.endsWith('.dump.enc'))).toHaveLength(7);
+  expect(files).toContain(join(it.folder, 'sets', set, 'analytics.dump.enc'));
+  const { rows } = manifest.databases.analytics ?? {};
+  expect(rows).toMatchObject({
+    ...{ 'public.complaint_fact': 5, 'public.complaint_closing': 3, 'public.history_state': 1 },
+  });
+
+  const checked = await it.run('check');
+  expect(verdicts(checked.output)).toEqual(allPassBut());
+  expect(checked.output).toContain('PASS Databases (7');
+  expect(checked.code).toBe(0);
 
   for (const path of files) expect(await modeOf(path), path).toBe('600');
   for (const name of ['', 'files', 'sets', `sets/${set}`]) {
@@ -64,7 +81,7 @@ test('AC-01 4.7: the manifest records what a later restore needs', async () => {
   const manifest = await it.manifest();
   expect(manifest.git?.commit).toMatch(/^[0-9a-f]{40}$/);
   expect(manifest).toMatchObject({
-    ...{ version: 1, totpKeyId: '1', removed: [], missing: [] },
+    ...{ version: 2, totpKeyId: '1', removed: [], missing: [] },
     deletedAccounts: { count: 1, latest: '2026-12-01T00:00:00.000Z' },
   });
   const { complaint, geo } = manifest.databases;
@@ -73,7 +90,9 @@ test('AC-01 4.7: the manifest records what a later restore needs', async () => {
   expect(complaint.migrations.length).toBeGreaterThan(1);
   expect(complaint.sequences['public.complaint_log_id_seq']).toBeGreaterThan(0);
   expect(geo.extensions.postgis).toMatch(/^3\.6/);
-  const times = DATABASES.map((name) => manifest.databases[name].takenAt);
+  const times = DATABASES.map((name) => manifest.databases[name]?.takenAt);
+  expect(times).toHaveLength(7);
+  expect(times).not.toContain(undefined);
   expect(times).toEqual([...times].sort());
 });
 

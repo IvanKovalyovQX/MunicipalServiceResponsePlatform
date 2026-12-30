@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import type { Database } from '../domain/databases.ts';
 import type { Source } from '../domain/settings.ts';
+import type { HistoryState, StateOf, Statistics } from '../domain/statistics.ts';
 import { connect } from './source-databases.ts';
 
 /** Every place that can name a resident. Each query gives the IDs of the list that it finds. */
@@ -64,6 +65,42 @@ export class RunningSystem {
       for (const { id } of await this.rows<{ id: string }>(database, select, [ids])) linked.add(id);
     }
     return linked.size;
+  }
+
+  /** The history state first: a reading that ends meanwhile is not taken for an old one. */
+  async statistics(): Promise<Statistics> {
+    const [history] = await this.rows<HistoryState>(
+      'analytics',
+      'SELECT completed_at AS "completedAt", last_read_at AS "lastReadAt" FROM history_state',
+      [],
+    );
+    const complaints = {
+      saved: await this.rows<StateOf>('complaint', 'SELECT id, status AS state FROM complaint', []),
+      facts: await this.rows<StateOf>(
+        'analytics',
+        `SELECT complaint_id AS id, CASE WHEN submitted_at IS NOT NULL THEN state END AS state
+         FROM complaint_fact`,
+        [],
+      ),
+    };
+    // Read as text: a time that does not exist would fail the whole query.
+    const saved = await this.rows<{ id: string; resolutionNo: number; closedAt: string }>(
+      'complaint',
+      `SELECT payload->>'complaintId' AS id, (payload->>'resolutionNo')::int AS "resolutionNo",
+         payload->>'closedAt' AS "closedAt" FROM outbox WHERE type = 'complaint.closed.v1'`,
+      [],
+    );
+    const facts = await this.rows<Statistics['closings']['facts'][number]>(
+      'analytics',
+      `SELECT complaint_id AS id, resolution_no AS "resolutionNo", closed_at AS "closedAt"
+       FROM complaint_closing`,
+      [],
+    );
+    const closings = {
+      saved: saved.map((it) => ({ ...it, closedAt: new Date(it.closedAt) })),
+      facts,
+    };
+    return { history: history ?? null, complaints, closings };
   }
 
   /** Files whose processing should have ended: their upload was complete before the backup. */

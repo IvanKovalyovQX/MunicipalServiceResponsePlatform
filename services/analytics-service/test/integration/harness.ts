@@ -64,7 +64,7 @@ export class Harness {
 
   constructor(
     readonly pool: pg.Pool,
-    private readonly databaseUrl: string,
+    readonly databaseUrl: string,
     private readonly vhost: VirtualHost,
     readonly channel: ConfirmChannel,
     readonly database: TcpProxy,

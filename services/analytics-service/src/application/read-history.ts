@@ -1,6 +1,7 @@
 import { InvalidEventError, parseEvent } from '@msrp/contracts/events';
 import { isUuid, type Clock } from '@msrp/service-kit';
 import { isComplaintEvent, type ComplaintEvent } from '../domain/complaint-facts.ts';
+import { impossibleTime } from '../domain/event-times.ts';
 import { logError } from './log.ts';
 import { pause } from './pause.ts';
 import type { FactStore, HistoryPage, HistorySource } from './ports.ts';
@@ -17,6 +18,9 @@ export interface History {
 export function toComplaintEvent(value: unknown): ComplaintEvent {
   const event = parseEvent(value);
   if (!isComplaintEvent(event)) throw new InvalidEventError('not about a complaint');
+  // Such an event can never be saved, and would hold up all later ones.
+  const name = impossibleTime(event);
+  if (name) throw new InvalidEventError(`${name} is no real time`);
   return event;
 }
 

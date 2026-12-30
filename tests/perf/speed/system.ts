@@ -8,7 +8,7 @@ import { newAddress, type Person, type StaffPerson } from 'backup/test/support/c
 import { docker, PREFIX, until } from 'backup/test/support/containers.ts';
 import { MIGRATE } from 'backup/test/support/data-d.ts';
 import { CITY, Scenario } from 'backup/test/support/scenario.ts';
-import { freePort, WITH_ANALYTICS } from 'backup/test/support/services.ts';
+import { freePort, SERVICES } from 'backup/test/support/services.ts';
 import { downSystem } from 'backup/test/support/stack-system.ts';
 import type { SystemWorld } from 'backup/test/support/system.ts';
 import type { Env } from 'backup/test/support/targets.ts';
@@ -63,7 +63,7 @@ export class SpeedSystem {
       await readFile(join(REPOSITORY, 'tools/osm-import/cities/kyiv.json'), 'utf8'),
     ) as { id: string };
     this.cityId = city.id;
-    const wish = { id: this.name, isKept: true, isScannerNamed: true, withAnalytics: true };
+    const wish = { id: this.name, isKept: true, isScannerNamed: true };
     const database = await databaseSettings();
     this.scenario = await Scenario.build({}, { ...wish, database }, (world) => {
       this.world = world;
@@ -169,7 +169,7 @@ export class SpeedSystem {
   async restart(): Promise<void> {
     const { processes } = this.scenario.source;
     await processes.stopAll();
-    await processes.startAll(WITH_ANALYTICS, await this.env());
+    await processes.startAll(SERVICES, await this.env());
     await this.cityInComplaints();
   }
 
@@ -211,7 +211,7 @@ export class SpeedSystem {
   async logs(): Promise<{ database: string; services: Record<string, string> }> {
     const { folder, parts } = this.scenario.world;
     const services: Record<string, string> = {};
-    for (const name of WITH_ANALYTICS) {
+    for (const name of SERVICES) {
       services[name] = await readFile(join(folder, 'src', `${name}.log`), 'utf8');
     }
     // The server writes to the other stream.

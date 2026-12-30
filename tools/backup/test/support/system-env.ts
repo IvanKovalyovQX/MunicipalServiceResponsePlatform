@@ -33,11 +33,6 @@ export const NOT_USED: Readonly<Record<string, string>> = {
     ]),
   ),
   OVERPASS_URL: 'the test city is not downloaded',
-  ...Object.fromEntries(
-    ['ANALYTICS_DATABASE_URL', 'ANALYTICS_TEST_DATABASE_URL', 'ANALYTICS_SERVICE_PORT'].map(
-      (name) => [name, 'analytics-service is not in a backup yet, see `withAnalytics`'],
-    ),
-  ),
 };
 
 export interface Places {

@@ -82,3 +82,34 @@ test('spec 4.3: a wrong event of the history is named, the rest is applied', asy
   expect(program.errors()).toMatchObject([{ eventId: wrong.eventId }]);
   expect(program.output).not.toContain('MARKER-4471');
 });
+
+test('AC-10 (b) D-11: an impossible time in the history is named, the rest is applied', async () => {
+  const { h } = suite;
+  const closed = EVENTS.find(({ type }) => type === 'complaint.closed.v1') as ComplaintEvent;
+  const wrong = [
+    ['slaStartedAt', '2026-13-01T00:00:00Z'],
+    ['dueAt', '2026-02-30T00:00:00Z'],
+    ['closedAt', '2026-01-01T24:00:00Z'],
+    ['closedAt', '0000-01-01T00:00:00Z'],
+  ].map(([field = '', time]) => ({
+    ...{ ...closed, eventId: randomUUID() },
+    data: { ...closed.data, [field]: time },
+  }));
+  h.history.events = [...EVENTS, ...wrong];
+  const program = await h.start();
+  await expect.poll(async () => (await h.state()).last_read_at, PATIENCE).not.toBeNull();
+  expect((await h.state()).completed_at).toBeNull();
+  expectDataset(await h.facts());
+  expect(
+    program
+      .errors()
+      .map(({ eventId }) => eventId)
+      .sort(),
+  ).toEqual(wrong.map(({ eventId }) => eventId).sort());
+  for (const { data } of wrong) {
+    expect(program.output).not.toContain(data.complaintId);
+    for (const time of ['2026-13-01', '2026-02-30', 'T24:00', '0000-01-01']) {
+      expect(program.output).not.toContain(time);
+    }
+  }
+});

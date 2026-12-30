@@ -20,6 +20,7 @@ import { DATABASES } from '../domain/databases.ts';
 import { refuse, RefusedSet } from '../domain/failure.ts';
 import { decideFolder, type FolderFacts } from '../domain/folder.ts';
 import {
+  databasesOf,
   dumpName,
   isStoredName,
   parseCheckRecord,
@@ -206,12 +207,12 @@ export class BackupFolder {
 
   /** Every file of the set is there with the bytes that were written. */
   async verifyStored(manifest: Manifest, signal: AbortSignal): Promise<void> {
-    const { set, databases, files } = manifest;
+    const { set, files } = manifest;
     const parts: { name: string; path: string; entry: Sealed }[] = [
-      ...DATABASES.map((name) => ({
-        name: databases[name].dump,
-        path: this.inSet(set, databases[name].dump),
-        entry: databases[name],
+      ...databasesOf(manifest).map(({ entry }) => ({
+        name: entry.dump,
+        path: this.inSet(set, entry.dump),
+        entry,
       })),
       ...files.map((entry) => ({
         name: entry.storedName,

@@ -193,10 +193,12 @@ const rows = <T extends object>(...args: Parameters<ReturnType<typeof sqlOf>>) =
 test('AC-04 AC-06 PRV-07: verify is not finished before the start, and finished within 5 minutes after it', () => {
   expect(result.code, result.output).toBe(0);
   expect(early?.output).toContain(
-    'Not finished: 1 accounts still linked, 2 files still processing',
+    'Not finished: 1 accounts still linked, 2 files still processing, the statistics are still being built.',
   );
   expect(early?.code).toBe(1);
-  expect(late?.output).toContain('Verified: 1 deleted accounts are unlinked, no file hangs');
+  expect(late?.output).toContain(
+    'Verified: 1 deleted accounts are unlinked, no file hangs, the statistics agree with 7 complaints',
+  );
   expect(late?.code).toBe(0);
 });
 

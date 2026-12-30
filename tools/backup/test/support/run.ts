@@ -21,6 +21,8 @@ export interface RunOptions {
   readonly isBrokenAddress?: boolean;
   /** What a person types. Without it the input stays open until the test writes or ends it. */
   readonly input?: string;
+  /** The package of the tool in another version. Ours when missing. */
+  readonly tool?: string;
 }
 export interface Result {
   readonly code: number | null;
@@ -68,7 +70,15 @@ export class Running {
     args: readonly string[],
     settings: Env,
     ports: ReadonlySet<number>,
-    { env, envFile = '', now, rules = [], input, isBrokenAddress = false }: RunOptions = {},
+    {
+      env,
+      envFile = '',
+      now,
+      rules = [],
+      input,
+      isBrokenAddress = false,
+      tool = PACKAGE,
+    }: RunOptions = {},
   ): Promise<Running> {
     const all = { ...settings, ...env };
     assertOwnTargets(all, ports);
@@ -87,11 +97,11 @@ export class Running {
         'tsx',
         '--import',
         pathToFileURL(here('probe.mjs')).href,
-        here('launcher.ts'),
+        join(tool, 'test/support/launcher.ts'),
         ...args,
       ],
       {
-        cwd: PACKAGE,
+        cwd: tool,
         env: {
           ...{ PATH: `${shim.folder}:${process.env.PATH}`, DOCKER_HOST: await hostOfDocker() },
           ...{ HOME: join(folder, 'home'), TMPDIR: join(folder, 'tmp'), TSX_DISABLE_CACHE: '1' },

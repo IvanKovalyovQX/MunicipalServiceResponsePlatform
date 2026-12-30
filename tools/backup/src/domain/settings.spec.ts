@@ -6,9 +6,14 @@ import { Settings, type Values } from './settings.ts';
 const KEY = randomBytes(32).toString('base64');
 const SOURCE = {
   ...Object.fromEntries(
-    ['COMPLAINT', 'IDENTITY', 'CATALOG', 'GEO', 'MEDIA', 'NOTIFICATION'].map((name) => [
-      ...[`${name}_DATABASE_URL`, `postgres://user:very-secret@127.0.0.1:1/${name.toLowerCase()}`],
-    ]),
+    ['COMPLAINT', 'IDENTITY', 'CATALOG', 'GEO', 'MEDIA', 'NOTIFICATION', 'ANALYTICS'].map(
+      (name) => [
+        ...[
+          `${name}_DATABASE_URL`,
+          `postgres://user:very-secret@127.0.0.1:1/${name.toLowerCase()}`,
+        ],
+      ],
+    ),
   ),
   ...{ S3_ENDPOINT: 'http://127.0.0.1:2', S3_REGION: 'r', S3_ACCESS_KEY: 'a', S3_SECRET_KEY: 's' },
   ...{ MEDIA_BUCKET: 'm', TILES_BUCKET: 't', TOTP_KEY_ID: '1' },

@@ -195,3 +195,11 @@ test('stage1-emails D-16 stage2-facts D-02: two queues take complaint events, an
     queues.map(({ name }) => `${name}.dlq`),
   );
 });
+
+test('stage2-facts-backup AC-10 (accounts only): a deletion is never refused for its time', () => {
+  // Only the statistics refuse impossible times. An account must be forgotten in any case.
+  for (const occurredAt of ['2026-02-30T00:00:00Z', '2026-13-01T00:00:00Z']) {
+    const deleted = event('citizen.deleted.v1', { citizenId: ID }, { occurredAt });
+    expect(parseEvent(deleted)).toEqual(deleted);
+  }
+});

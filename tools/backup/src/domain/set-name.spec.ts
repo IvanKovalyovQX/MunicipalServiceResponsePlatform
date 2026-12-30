@@ -32,6 +32,14 @@ test('AC-07 NFR-07: a .partial or foreign name is not a finished set', () => {
   }
 });
 
-test('AC-01 NFR-07: snapshots are planned in the order complaint, identity, catalog, geo, media, notification', () => {
-  expect(DATABASES).toEqual(['complaint', 'identity', 'catalog', 'geo', 'media', 'notification']);
+test('AC-01 NFR-07: snapshots are planned in the order complaint, identity, catalog, geo, media, notification, analytics', () => {
+  expect(DATABASES).toEqual([
+    'complaint',
+    'identity',
+    'catalog',
+    'geo',
+    'media',
+    'notification',
+    'analytics',
+  ]);
 });

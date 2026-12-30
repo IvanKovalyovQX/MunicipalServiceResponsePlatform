@@ -6,6 +6,7 @@ import { CANARY } from './support/data-d.ts';
 import { findIn, inspectFolder } from './support/needles.ts';
 import { checkedSet, leftOn, programsOf } from './support/restored.ts';
 import type { Running } from './support/run.ts';
+import { StatisticsService } from './support/statistics.ts';
 import { checkContainers, World, type Case } from './support/world.ts';
 
 let world: World;
@@ -60,6 +61,13 @@ test('AC-NFR-01 invariant 8: a restore and a verify show no canary, key or passw
   const rows = JSON.stringify(await target.data.sql('identity', 'SELECT email, name FROM staff'));
   expect(findIn('rows', rows, world.needles)).toEqual(['staffName in rows']);
 
+  const service = await StatisticsService.beside(target);
+  try {
+    await service.start(target);
+  } finally {
+    await service.close();
+  }
+  expect(findIn('the log of analytics-service', service.output, world.needles)).toEqual([]);
   const verified = await target.start(['verify', '--set', set]);
   expect((await verified.done).code, verified.output).toBe(0);
   expect(await leaksOf(target, verified)).toEqual([]);

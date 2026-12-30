@@ -11,8 +11,14 @@ import {
 } from './adapters/source-databases.ts';
 import type { Context } from './context.ts';
 import { CryptoError, ROLES, type BackupKey } from './domain/crypto.ts';
-import { APPEND_ONLY, DATABASES, type Database } from './domain/databases.ts';
-import { objectName, type FileEntry, type Manifest, type Migration } from './domain/manifest.ts';
+import { APPEND_ONLY, type Database } from './domain/databases.ts';
+import {
+  databasesOf,
+  objectName,
+  type FileEntry,
+  type Manifest,
+  type Migration,
+} from './domain/manifest.ts';
 import type { Proof } from './domain/proofs.ts';
 
 /** Restored databases, wherever they are, and what is known about the files. */
@@ -66,8 +72,7 @@ const READY_MEDIA = `
 const rows: Prove = async ({ container, manifest }) => {
   const problems: string[] = [];
   let checked = 0;
-  for (const name of DATABASES) {
-    const expected = manifest.databases[name];
+  for (const { name, entry: expected } of databasesOf(manifest)) {
     const found = new Map<string, number>();
     for (const { name: table, quoted } of await container.query<{ name: string; quoted: string }>(
       name,
@@ -101,8 +106,8 @@ const rows: Prove = async ({ container, manifest }) => {
 const migrations: Prove = async ({ container, manifest }) => {
   const problems: string[] = [];
   let checked = 0;
-  for (const name of DATABASES) {
-    const expected = manifest.databases[name].migrations;
+  for (const { name, entry } of databasesOf(manifest)) {
+    const expected = entry.migrations;
     const found = await container.query<Migration>(name, MIGRATIONS);
     checked += expected.length;
     const list = (items: readonly Migration[]) => items.map(({ hash }) => hash).join();

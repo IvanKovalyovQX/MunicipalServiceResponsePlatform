@@ -1,3 +1,4 @@
+import { emptyRestoredFacts } from 'analytics-service/restore';
 import { cleanRestoredIdentity } from 'identity-service/restore';
 import { BackupFolder } from './adapters/backup-folder.ts';
 import { readQueues } from './adapters/broker.ts';
@@ -265,7 +266,13 @@ class Restoration {
     const { context, folder, key, manifest, server } = this.parts;
     for (const name of DATABASES) {
       context.step(`restoring ${name}`);
-      const { dump, rows } = manifest.databases[name];
+      const entry = manifest.databases[name];
+      if (!entry) {
+        await server.makeEmpty(name);
+        context.print(`Made ${name} new: this backup was made before it existed`);
+        continue;
+      }
+      const { dump, rows } = entry;
       const content = unseal(folder.inSet(manifest.set, dump), key, ROLES.dump(manifest.set, name));
       await server.restore(name, content, Object.keys(rows));
       context.print(`Restored ${name}`);
@@ -368,6 +375,9 @@ class Restoration {
       ({ databases }) => databases.complaint.sequences[`public.${COMPLAINT_NUMBER}`] ?? 0,
     );
     const next = await server.inRestored('complaint', (client) => skipNumbers(client, saved));
+    // Reading the history cannot take back what is newer than the restored complaints.
+    step('emptying the statistics');
+    await emptyRestoredFacts(server.addressOfRestored('analytics'));
 
     step('preparing the databases for use');
     for (const name of DATABASES) {

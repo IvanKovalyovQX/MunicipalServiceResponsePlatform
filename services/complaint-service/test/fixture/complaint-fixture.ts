@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import type { MediaFacts, MediaFactsList } from '@msrp/contracts/internal';
 import { SERVICE_TOKEN_HEADER } from '@msrp/service-kit';
 import type pg from 'pg';
+import { toChangeEvent } from '../../src/application/change-event.ts';
 import { SETTINGS } from '../../src/domain/fixtures.ts';
 import { transition, type Change, type Command } from '../../src/domain/transitions.ts';
 import {
@@ -10,15 +12,19 @@ import {
   type ComplaintRow,
 } from '../../src/infrastructure/complaint-rows.ts';
 import { inTransaction } from '../../src/infrastructure/database.ts';
+import { addEvent } from '../../src/infrastructure/outbox.ts';
 
 /** Rows of a new complaint, for tests of other packages. */
 export { complaint } from '../../src/domain/fixtures.ts';
+export { addEvent } from '../../src/infrastructure/outbox.ts';
 export { insertComplaint, insertLog } from '../../src/infrastructure/complaint-rows.ts';
 
 export interface FixtureOptions {
   readonly pool: pg.Pool;
   readonly mediaUrl: string;
   readonly mediaToken: string;
+  /** Every change also writes its event, as the service does. */
+  readonly hasEvents?: boolean;
 }
 interface Who {
   readonly staffId: string;
@@ -29,7 +35,8 @@ interface Who {
 /**
  * Staff work for tests of what residents see, also at another time. Tests of staff actions use the
  * actions themselves. The domain
- * decides every status, and evidence is attached by media-service. It publishes no event.
+ * decides every status, and evidence is attached by media-service. It writes no
+ * event unless asked.
  */
 export class ComplaintFixture {
   constructor(private readonly options: FixtureOptions) {}
@@ -98,6 +105,9 @@ export class ComplaintFixture {
         ...Object.values(columns),
       ]);
       await insertLog(client, change.log);
+      if (this.options.hasEvents) {
+        await addEvent(client, toChangeEvent(change), randomUUID(), change.log.createdAt);
+      }
       await also(client, change);
       return change;
     });

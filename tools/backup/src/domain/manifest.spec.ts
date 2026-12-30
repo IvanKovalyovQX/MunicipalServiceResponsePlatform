@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import { DATABASES, type Database } from './databases.ts';
+import { DATABASES, OLD_DATABASES, type Database } from './databases.ts';
 import {
+  databasesOf,
   isSameObject,
   parseCheckRecord,
   parseManifest,
@@ -22,11 +23,11 @@ const FILE: FileEntry = {
   ...sealed,
   ...{ bucket: 'media', key: 'id/1/file', tag: '"t"', storedName: `${'0'.repeat(32)}.enc` },
 };
+const entries = (names: readonly Database[]) =>
+  Object.fromEntries(names.map((name) => [name, entry(name)])) as Manifest['databases'];
 const manifest = (over: object = {}): Manifest => ({
-  ...{ version: 1, set: SET, startedAt: NOW, finishedAt: NOW, git: null },
-  databases: Object.fromEntries(
-    DATABASES.map((name) => [name, entry(name)]),
-  ) as Manifest['databases'],
+  ...{ version: 2, set: SET, startedAt: NOW, finishedAt: NOW, git: null },
+  databases: entries(DATABASES),
   ...{ files: [FILE], removed: [], missing: [], buckets: { media: 'media', tiles: 'tiles' } },
   ...{ backupKeyId: 'k', totpKeyId: '1', deletedAccounts: { count: 0, latest: null } },
   ...over,
@@ -38,8 +39,22 @@ test('AC-04 NFR-07: a manifest of this format opens unchanged', () => {
   expect(parse(manifest())).toEqual(manifest());
 });
 
+test('AC-05 D-03 (reading only): version 1 opens with its six databases, and only those are read', () => {
+  const old = manifest({ version: 1, databases: entries(OLD_DATABASES) });
+  expect(parse(old)).toEqual(old);
+  expect(databasesOf(old).map(({ name }) => name)).toEqual([...OLD_DATABASES]);
+  expect(databasesOf(manifest()).map(({ name }) => name)).toEqual([...DATABASES]);
+});
+
 test.each([
-  ['another version', manifest({ version: 2 })],
+  ['another version', manifest({ version: 3 })],
+  ['version 2 and no statistics', manifest({ databases: entries(OLD_DATABASES) })],
+  ['version 1 and seven databases', manifest({ version: 1 })],
+  [
+    'version 1 and one database less',
+    manifest({ version: 1, databases: entries(OLD_DATABASES.slice(1)) }),
+  ],
+  ['an unknown database', manifest({ databases: { ...entries(DATABASES), other: entry('geo') } })],
   ['another set', manifest({ set: '20261227T101501Z' })],
   ['no databases', without('databases')],
   ['a missing database', manifest({ databases: { geo: entry('geo') } })],

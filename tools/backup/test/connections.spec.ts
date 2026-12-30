@@ -22,14 +22,14 @@ async function takeAll(): Promise<pg.Client[]> {
       await client.connect();
     } catch (error) {
       if ((error as { code?: string }).code !== '53300') throw error;
-      expect(clients.length).toBeGreaterThan(6);
+      expect(clients.length).toBeGreaterThan(8);
       return clients;
     }
     clients.push(client);
   }
 }
 
-test('AC-NFR-02 NFR-07: six connections before each dump, never more than seven', async () => {
+test('AC-NFR-02 NFR-07: seven connections before each dump, never more than eight', async () => {
   const it = await world.case();
   const matches = DATABASES.map(
     (name) => `--dbname=${new URL(it.data.urls[name]).pathname.slice(1)}`,
@@ -46,23 +46,23 @@ test('AC-NFR-02 NFR-07: six connections before each dump, never more than seven'
       );
       return rows.map(({ name }) => name);
     });
-    expect(open, match).toEqual(Array(6).fill('msrp-backup'));
+    expect(open, match).toEqual(Array(7).fill('msrp-backup'));
     await running.shim.release(match);
   }
   expect((await running.done).code).toBe(0);
 });
 
-test('AC-NFR-02 NFR-07: seven free connections are enough for the whole run', async () => {
+test('AC-NFR-02 NFR-07: eight free connections are enough for the whole run', async () => {
   const it = await world.case();
   const clients = await takeAll();
-  for (const client of clients.splice(0, 7)) await client.end();
+  for (const client of clients.splice(0, 8)) await client.end();
   const { code, output } = await it.run('create');
   for (const client of clients) await client.end();
   expect(output).toContain('Run: pnpm backup:check');
   expect(code).toBe(0);
 });
 
-test.each([0, 6])(
+test.each([0, 7])(
   'AC-NFR-02 NFR-07: with only %i free connections the run fails with a message',
   async (free) => {
     const it = await world.case();

@@ -77,7 +77,7 @@ flowchart TB
 
 ### Rules
 
-1. Each service has its own database. Reading another service's database is forbidden. An operator tool may read several service databases. It is not a service. Only a restore writes to them: it replaces the six databases of the other services together while no service runs (not yet the one of `analytics-service`, whose facts can be built again), and then applies the steps that a restore needs; accounts, sessions and links are changed by code of `identity-service`.
+1. Each service has its own database. Reading another service's database is forbidden. An operator tool may read several service databases. It is not a service. Only a restore writes to them: it replaces all seven databases together while no service runs, and then applies the steps that a restore needs: it empties the facts of `analytics-service`, which are built again from the restored complaints; accounts, sessions and links are changed by code of `identity-service`.
 2. Only `complaint-service` owns the state of a complaint. The resident application and the portal read the same data, so no synchronisation between them is needed.
 3. Services use HTTP between themselves only when an immediate answer is needed. Everything else goes through events.
 4. Events are published through a transactional outbox: the database change and the event are saved in one transaction.

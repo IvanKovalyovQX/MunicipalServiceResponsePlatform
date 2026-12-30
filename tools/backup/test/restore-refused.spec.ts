@@ -1,7 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { CreateBucketCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { MEDIA_QUEUE, NOTIFICATION_QUEUE, type EventQueue } from '@msrp/contracts/events';
+import {
+  ANALYTICS_COMPLAINTS_QUEUE,
+  MEDIA_QUEUE,
+  NOTIFICATION_QUEUE,
+  type EventQueue,
+} from '@msrp/contracts/events';
 import { connect } from 'amqplib';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -57,7 +62,7 @@ const object =
     await world.minio.s3.send(new PutObjectCommand(wanted));
   };
 const sql =
-  (database: 'identity' | 'geo' | 'media', text: string): Arrange =>
+  (database: 'identity' | 'geo' | 'media' | 'analytics', text: string): Arrange =>
   async ({ data }) => {
     await data.sql(database, text);
   };
@@ -143,6 +148,53 @@ const cases: [string, Arrange, (target: Target) => string][] = [
     message(NOTIFICATION_QUEUE.name, NOTIFICATION_QUEUE.arguments),
     () =>
       'Refused: the queue notification.events holds 1 messages. Empty the message broker as BACKUP.md says',
+  ],
+  [
+    'stage2-facts-backup AC-07 (a) analytics-service answers and reads its queue',
+    async (target) => {
+      const { connection, channel } = await queue(target, ANALYTICS_COMPLAINTS_QUEUE);
+      await channel.consume(ANALYTICS_COMPLAINTS_QUEUE.name, () => undefined);
+      const server = createServer((socket) => socket.end());
+      await new Promise<void>((resolve) =>
+        server.listen(Number(target.env.ANALYTICS_SERVICE_PORT), '127.0.0.1', resolve),
+      );
+      return async () => {
+        await connection.close();
+        await new Promise((resolve) => server.close(resolve));
+      };
+    },
+    ({ env }) =>
+      `Refused: the platform is running (1 consumers on analytics.complaints, port ${env.ANALYTICS_SERVICE_PORT}). Stop every service`,
+  ],
+  [
+    'stage2-facts-backup AC-07 (b) analytics.complaints holds a message',
+    message(ANALYTICS_COMPLAINTS_QUEUE.name, ANALYTICS_COMPLAINTS_QUEUE.arguments),
+    () =>
+      'Refused: the queue analytics.complaints holds 1 messages. Empty the message broker as BACKUP.md says',
+  ],
+  [
+    'stage2-facts-backup AC-07 (c) analytics.complaints.dlq holds a message',
+    message(
+      ANALYTICS_COMPLAINTS_QUEUE.deadLetterName,
+      ANALYTICS_COMPLAINTS_QUEUE.deadLetterArguments,
+    ),
+    () =>
+      'Refused: the queue analytics.complaints.dlq holds 1 messages. Empty the message broker as BACKUP.md says',
+  ],
+  [
+    'stage2-facts-backup AC-07 (d) a connection to analytics is open',
+    async ({ data }) => {
+      const client = new pg.Client({ connectionString: data.urls.analytics });
+      await client.connect();
+      return () => client.end();
+    },
+    (it) =>
+      `Refused: the platform is running (1 connections to ${it.name}_analytics). Stop every service`,
+  ],
+  [
+    'stage2-facts-backup AC-07 (e) analytics has a table',
+    sql('analytics', 'CREATE TABLE t (id int)'),
+    (it) => NOT_EMPTY(`${it.name}_analytics`),
   ],
 ];
 

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { emptyRestoredFacts } from '../../src/application/restore.ts';
 import { complaintId, EVENTS } from '../fixtures/reference-dataset.ts';
 import { expectDataset, PATIENCE, useHarness } from './harness.ts';
 
@@ -118,4 +119,33 @@ test('spec 4.4: a rebuild waits until the reading of the service has ended', asy
   expect(await rebuild.exited, rebuild.output).toBe(0);
   expect(h.history.mostAtOnce).toBe(2);
   expectDataset(await h.facts());
+});
+
+test('spec 4.2 D-06: the restore empties the facts and the history fields, all or nothing', async () => {
+  const { h } = suite;
+  h.history.events = EVENTS;
+  const program = await h.start();
+  await h.untilComplete();
+  await h.publish(EVENTS.slice(0, 3));
+  await h.untilProcessed(3);
+  await program.end();
+  await h.rows('CREATE TABLE by_hand AS SELECT 1 AS id');
+  try {
+    // The last statement fails, after the facts were removed.
+    await h.rows('ALTER TABLE history_state ADD CONSTRAINT stay CHECK (last_read_at IS NOT NULL)');
+    await expect(emptyRestoredFacts(h.databaseUrl)).rejects.toThrow('stay');
+    expectDataset(await h.facts());
+    expect(await h.count('processed_event')).toBe(3);
+    expect((await h.state()).completed_at).not.toBeNull();
+
+    await h.rows('ALTER TABLE history_state DROP CONSTRAINT stay');
+    await emptyRestoredFacts(h.databaseUrl);
+    expect(await h.facts()).toEqual({ complaints: [], closings: [] });
+    expect(await h.count('processed_event')).toBe(0);
+    expect(await h.state()).toEqual({ completed_at: null, last_read_at: null });
+    expect(await h.count('by_hand')).toBe(1);
+  } finally {
+    await h.rows('ALTER TABLE history_state DROP CONSTRAINT IF EXISTS stay');
+    await h.rows('DROP TABLE by_hand');
+  }
 });

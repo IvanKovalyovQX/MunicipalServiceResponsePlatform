@@ -8,7 +8,7 @@ export const temporaryName = (database: Database) => `${MARKER_DATABASE}_${datab
 /** What the marker says. Nothing yet when the restore ended between making and filling it. */
 export interface Marker {
   readonly set: string;
-  /** `IN_PLACE`: all six databases are restored and have their real names. */
+  /** `IN_PLACE`: all seven databases are restored and have their real names. */
   readonly phase: 'RESTORING' | 'IN_PLACE';
 }
 
