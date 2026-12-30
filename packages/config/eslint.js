@@ -12,6 +12,8 @@ export default tseslint.config(
       '**/.cache/**',
       '**/coverage/**',
       '.claude/**',
+      '.playwright-mcp/**',
+      'reviews/**',
     ],
   },
   js.configs.recommended,
