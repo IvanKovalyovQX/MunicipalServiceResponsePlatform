@@ -165,9 +165,40 @@ Decisions, approved by the human on 2026-12-30 with the plan:
 | S2-4 | New service and database | `analytics-service`, as in `ARCHITECTURE.md` |
 | S2-5 | Libraries for XLSX and PDF | XLSX: own writer (11f). PDF: own writer, no library, with a committed font (11g) |
 
-## Later stages (cut into slices when stage 2 is accepted)
+## Stage 3: full admin panel (approved by the human on 2027-01-01)
 
-- **Stage 3:** ADM-01, ADM-02, ADM-03, ADM-04, ADM-05, ADM-08 (email templates), ADM-09, ADM-10, ADM-11, STF-07.
+| Slice | Result | Requirements | Status |
+|---|---|---|---|
+| 12a | The platform admin edits, disables and enables cities; each change is logged | ADM-01 (name, time zone, default language, status), ADM-10 | in progress |
+| 12b-1 | The map of a city is updated from the panel: import, report, confirmation, publishing | ADM-01 | todo |
+| 12b-2 | A new city is added from the panel, ready for its first complaint | ADM-01 | todo |
+| 12c-1 | Boundary drafts; the server refuses self-intersecting ones and finds gaps and overlaps | ADM-03, ADM-11 | todo |
+| 12c-2 | City and district boundaries are edited on the map, also without a mouse | ADM-01, ADM-02, ADM-03, NFR-03 | todo |
+| 12c-3 | The admin sees which objects change district, then publishes; old complaints keep their district | ADM-04, ADM-11 | todo |
+| 12d-1 | Map objects are renamed and hidden | ADM-05 | todo |
+| 12d-2 | Objects are split and merged, courtyards are added; complaint history is kept | ADM-05, MAP-03 | todo |
+| 12e | Page of the audit log | ADM-10 | todo |
+| 12f | All staff and roles of every city in the panel | ADM-09 | todo |
+| 12g | Email templates of a city | ADM-08 (email templates) | todo |
+| 12h-1 | Help articles come from the database | DOC-06 | todo |
+| 12h-2 | The platform admin edits help articles | DOC-06 | todo |
+| 12i | Staff sign in with SSO | STF-07 | todo |
+| 12j-1 | Trials: a second city with the panel only, update, going back, recovery, speed | "Done when" of stage 3; NFR-04, NFR-05, NFR-07 | todo |
+| 12j-2 | Release page: every release rule of stage 3 is met or has a recorded exception | `TESTING.md` 9 | todo |
+
+12a to 12d-2 are built in this order. 12e to 12i do not depend on the map and can move earlier. Each slice brings its own help texts (DOC-05), translations and log entries. The runs of 12j-1 go beyond the usual tests, so the human is asked before them.
+
+Decisions, approved by the human on 2027-01-01 with the plan:
+
+| No. | Question | Decision |
+|---|---|---|
+| S3-1 | Where does a map import started in the panel run? | In a separate background process of `geo-service`. No new service |
+| S3-2 | How does SSO work? | OpenID Connect, with only a stand-in provider for now. It creates no accounts, and the two-step verification of MSRP stays |
+| S3-3 | What are the "languages" of a city (ADM-01)? | Its default language, `uk` or `en`. Both languages stay available |
+| S3-4 | What of staff management moves to the panel (ADM-09)? | The panel gets the staff of all cities for the platform admin. The staff portal stays as it is for portal admins |
+| S3-5 | Which emails can a city change (ADM-08)? | Those about complaints, with a preview and a reset. Emails about accounts and alerts stay fixed |
+
+A library for drawing on the map, if one is needed, is decided in 12c-2.
 
 9e-1 (`stage1-human-check-system`) was accepted by the human on 2026-12-28, after they had tried it in real Safari and Firefox with a real authenticator app. 9e-1b (`stage1-human-check-phone`) was approved and then cancelled by the human on the same day, before it was built. A check on a real iPhone (NFR-02) stays open, to be done before the first real resident uses the product; 9f lists it.
 
