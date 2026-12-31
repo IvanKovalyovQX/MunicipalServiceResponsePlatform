@@ -130,8 +130,8 @@ Compared on 2026-12-25 with the traceability files and the "Not verified" lists 
 | 11e-2 | `analytics-service` notices when a unit goes above its threshold or is normal again, remembers it and publishes one event | ANL-05 (state), NFR-06 | done; release with 11e-3 |
 | 11e-3 | Controllers of the city get one email, in their language, and no second one until the figure was normal again. `analytics-service` declares the new queue before its first event | ANL-05 (email), NOT-04, NOT-07, NOT-08 | done |
 | 11f | A report with the current filters is exported to CSV and XLSX | ANL-06 (CSV, XLSX), ANL-07 | done |
-| 11g | The same report as PDF, in Ukrainian and English | ANL-06 (PDF), ANL-07 | todo |
-| 11h | Closing: dashboard and all exports match on the reference dataset (the files hold no alert list and no thresholds, which is not a mismatch); help articles, pictures, speed, recovery and rollback with the new service; release page | "Done when" of stage 2, DOC, NFR-02, NFR-04, NFR-07 | todo |
+| 11g | The same report as PDF, in Ukrainian and English | ANL-06 (PDF), ANL-07 | done |
+| 11h | Closing: dashboard and all exports (CSV, XLSX, PDF) match on the reference dataset (the files hold no alert list and no thresholds, which is not a mismatch); help articles, also on the downloads; pictures, speed, recovery and rollback with the new service; release page | "Done when" of stage 2, DOC, NFR-02, NFR-04, NFR-07 | todo |
 
 11a was split into 11a-1 (`stage2-facts`) and 11a-2 (`stage2-facts-backup`) on 2026-12-30, agreed by the human together with ten decisions (`reviews/reconcile.stage2-facts.md`): together they exceed 12 criteria. Both come before 11b, and there is no release between them.
 
@@ -155,7 +155,7 @@ Decisions, approved by the human on 2026-12-30 with the plan:
 | S2-2 | Which department counts a complaint that was transferred? | Submitted: the first one. Closed and rejected: the one that did it. Overdue: the one that has it now |
 | S2-3 | What is a period, and what is an unfinished one compared with? | Calendar month, quarter and year. An unfinished one is compared with the same number of days at the start of the period before |
 | S2-4 | New service and database | `analytics-service`, as in `ARCHITECTURE.md` |
-| S2-5 | Libraries for XLSX and PDF | Chosen in 11f and 11g and shown to the human before they are added |
+| S2-5 | Libraries for XLSX and PDF | XLSX: own writer (11f). PDF: own writer, no library, with a committed font (11g) |
 
 ## Later stages (cut into slices when stage 2 is accepted)
 

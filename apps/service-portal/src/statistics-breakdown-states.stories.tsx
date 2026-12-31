@@ -153,9 +153,9 @@ export const Keyboard: Story = {
     await partTable(globals, 'statistics.byDistrict');
     screen.getByRole('combobox', { name: texts(globals)('statistics.kind.month') }).focus();
     const buttons = main().getAllByRole('button');
-    await expect(buttons).toHaveLength(9);
-    // Two files come after "Refresh" since stage2-report-export.
-    const files = buttons.splice(-2);
+    await expect(buttons).toHaveLength(10);
+    // Three files come after "Refresh" (stage2-report-export, stage2-report-pdf).
+    const files = buttons.splice(-3);
     await expectStops([field(globals, 'district'), field(globals, 'department'), ...buttons]);
     await expect(refresh(globals)).toHaveFocus();
     await expectStops(files);
@@ -175,7 +175,7 @@ export const KeyboardUnavailable: Story = {
     await table(globals);
     screen.getByRole('combobox', { name: t('statistics.kind.month') }).focus();
     const retry = main().getByRole('button', { name: t('state.retry') });
-    const files = [button(globals, 'Csv'), button(globals, 'Xlsx')];
+    const files = [button(globals, 'Csv'), button(globals, 'Xlsx'), button(globals, 'Pdf')];
     await expectStops([retry, refresh(globals), ...files]);
     retry.focus();
     await userEvent.keyboard('{Enter}');

@@ -233,6 +233,7 @@ const expectChoices = async (globals: Globals) => {
     texts(globals)('statistics.refresh'),
     texts(globals)('statistics.export.downloadCsv'),
     texts(globals)('statistics.export.downloadXlsx'),
+    texts(globals)('statistics.export.downloadPdf'),
   ]);
 };
 

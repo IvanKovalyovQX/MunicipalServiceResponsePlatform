@@ -65,6 +65,9 @@ export const ukStatistics = {
   export: {
     downloadCsv: 'Завантажити CSV',
     downloadXlsx: 'Завантажити XLSX',
+    downloadPdf: 'Завантажити PDF',
+    preparingPdf: 'PDF-файл створюється.',
+    page: 'Сторінка {{page}} з {{pages}}',
     failed: 'Не вдалося створити файл. Спробуйте ще раз.',
     createdAt: 'Файл створено {{time}}',
     nameUnavailable: 'Назва недоступна',

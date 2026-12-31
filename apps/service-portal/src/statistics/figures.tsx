@@ -1,53 +1,10 @@
 import type { AnalyticsFigures, AnalyticsSummary } from '@msrp/contracts';
-import {
-  formatAverage,
-  formatAverageDifference,
-  formatCountDifference,
-  formatShare,
-  formatShareDifference,
-  NO_FIGURE,
-} from '@msrp/contracts/statistics';
-import { toLocale, useTranslation, type Locale } from '@msrp/i18n';
+import { formatShare, NO_FIGURE } from '@msrp/contracts/statistics';
+import { toLocale, useTranslation } from '@msrp/i18n';
 import { DataList, Details, Spoken } from '@msrp/ui';
 import { useRef } from 'react';
-import { measuresOf, METRICS, type Metric } from './parts.ts';
+import { rowsOf, type Metric } from './parts.ts';
 import styles from './statistics.module.css';
-
-interface Row {
-  readonly id: Metric;
-  readonly current: string;
-  readonly previous: string;
-  readonly difference: string;
-}
-
-/** The values of one period, in the order of the metrics. */
-export function valuesOf(figures: AnalyticsFigures, locale: Locale): Record<Metric, string> {
-  const { rejected, average, onTime, reopened } = measuresOf(figures);
-  return {
-    submitted: String(figures.submitted),
-    resolved: String(figures.closed),
-    rejected: formatShare(rejected, locale),
-    average: formatAverage(average, locale),
-    onTime: formatShare(onTime, locale),
-    reopened: formatShare(reopened, locale),
-  };
-}
-
-function rowsOf(current: AnalyticsFigures, previous: AnalyticsFigures, locale: Locale): Row[] {
-  const [now, before] = [measuresOf(current), measuresOf(previous)];
-  const share = (id: 'rejected' | 'onTime' | 'reopened') =>
-    formatShareDifference(now[id], before[id], locale);
-  const differences: Record<Metric, string> = {
-    submitted: formatCountDifference(current.submitted, previous.submitted),
-    resolved: formatCountDifference(current.closed, previous.closed),
-    ...{ rejected: share('rejected'), onTime: share('onTime'), reopened: share('reopened') },
-    average: formatAverageDifference(now.average, before.average, locale),
-  };
-  const [values, valuesBefore] = [valuesOf(current, locale), valuesOf(previous, locale)];
-  return METRICS.map((id) => ({
-    ...{ id, current: values[id], previous: valuesBefore[id], difference: differences[id] },
-  }));
-}
 
 export function Figure({ text }: { text: string }) {
   const { t } = useTranslation();

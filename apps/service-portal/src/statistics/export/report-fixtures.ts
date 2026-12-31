@@ -120,6 +120,21 @@ const SPACES = /[\u00a0\u202f]/g;
 /** `Intl` writes no-break spaces in some versions. They are plain ones here. */
 export const plain = (text: string) => text.replaceAll(SPACES, ' ');
 
+/** January with other departments, for reports of several pages. */
+export const withDepartments = (names: readonly string[]): AnalyticsSummary => ({
+  ...january,
+  breakdown: {
+    districts: january.breakdown?.districts ?? [],
+    departments: names.map((name, index) =>
+      named(`e0000000-0000-4000-8000-${String(index).padStart(12, '0')}`, name),
+    ),
+    alerts: [],
+  },
+});
+/** `Department 01`, `Department 02` and so on. */
+export const numbered = (count: number, name = 'Department') =>
+  Array.from({ length: count }, (_, index) => `${name} ${String(index + 1).padStart(3, '0')}`);
+
 /** The names of AC-06, and some of the test plan. */
 export const hostile: AnalyticsSummary = {
   ...january,

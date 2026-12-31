@@ -249,9 +249,13 @@ const byKeyboard = (parameters: object): Story => ({
       // The names of the districts and departments, then the row at the end (stage2-statistics-breakdown).
       ...main().getAllByRole('button'),
     ];
-    await expect(stops).toHaveLength(13);
-    const files = stops.splice(-2);
-    await expect(files).toEqual([button(globals, 'Csv'), button(globals, 'Xlsx')]);
+    await expect(stops).toHaveLength(14);
+    const files = stops.splice(-3);
+    await expect(files).toEqual([
+      button(globals, 'Csv'),
+      button(globals, 'Xlsx'),
+      button(globals, 'Pdf'),
+    ]);
     await expectStops(stops);
     await expect(refresh(globals)).toHaveFocus();
     const before = asked().length;

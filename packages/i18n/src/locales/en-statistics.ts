@@ -66,6 +66,9 @@ export const enStatistics: typeof ukStatistics = {
   export: {
     downloadCsv: 'Download CSV',
     downloadXlsx: 'Download XLSX',
+    downloadPdf: 'Download PDF',
+    preparingPdf: 'The PDF is being made.',
+    page: 'Page {{page}} of {{pages}}',
     failed: 'The file could not be made. Try again.',
     createdAt: 'File created {{time}}',
     nameUnavailable: 'Name unavailable',

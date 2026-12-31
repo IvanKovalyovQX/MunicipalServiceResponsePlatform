@@ -95,7 +95,7 @@ These tests run in a Docker Compose environment with real PostgreSQL, RabbitMQ a
 | API-14 | A disabled category is unavailable; old complaints are preserved | ADM-07 |
 | API-15 | A staff member without approval or 2FA gets no access | STF-02, STF-04 |
 | API-16 | An email failure does not prevent closing; the email is sent later, once | NOT-07 |
-| API-17 | Not an API test: the CSV and XLSX export is made in the staff portal. Unit and Storybook tests of `service-portal` prove that the file matches the page and holds no resident data; the access and content tests of the summary stay | ANL-06, ANL-07 |
+| API-17 | Not an API test: the CSV, XLSX and PDF export is made in the staff portal. Unit and Storybook tests of `service-portal` prove that each file matches the page and holds no resident data; the access and content tests of the summary stay | ANL-06, ANL-07 |
 | API-18 | A processed file contains no geotags | PRV-05 |
 | API-19 | Subscribing to a complaint again does not create a duplicate | CMP-06 |
 | API-20 | Deleting an account unlinks its complaints from the resident | PRV-07 |

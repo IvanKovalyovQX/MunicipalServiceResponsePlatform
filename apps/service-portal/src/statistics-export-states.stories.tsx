@@ -2,7 +2,7 @@ import type { AnalyticsSummary } from '@msrp/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor } from 'storybook/test';
 import { answers, heading, main, Portal, type Globals } from './portal-story-kit.tsx';
-import { bothButtons, button, noButtons } from './statistics/export-story-kit.tsx';
+import { allButtons, button, noButtons } from './statistics/export-story-kit.tsx';
 import { ActionRow } from './statistics/export/report-actions.tsx';
 import {
   CITIES,
@@ -27,7 +27,7 @@ import {
 } from './statistics/story-kit.tsx';
 import { executor, platformAdmin, texts } from './story-kit.tsx';
 
-/** stage2-report-export AC-09 AC-NFR-01: when the statistics can be saved as a file. */
+/** stage2-report-export AC-09 AC-NFR-01, stage2-report-pdf AC-07 AC-NFR-01: when files can be saved. */
 const PATH = '/statistics?period=2026-01';
 const meta: Meta<typeof Portal> = {
   title: 'Portal/Statistics export states',
@@ -58,14 +58,14 @@ export const CityListLoading: Story = {
     await expect(refresh(globals)).toBeVisible();
     await noButtons(globals);
     release();
-    await bothButtons(globals);
+    await allButtons(globals);
   },
 };
 
 export const FilterLoading: Story = {
   beforeEach: visit((query) => (query.has('districtId') ? never() : ok(january))),
   play: async ({ globals }) => {
-    await bothButtons(globals);
+    await allButtons(globals);
     await userEvent.selectOptions(field(globals, 'district'), NORTH);
     await expect(main().getByText(texts(globals)('common.loading'))).toBeVisible();
     await noButtons(globals);
@@ -111,18 +111,18 @@ export const Executor: Story = {
 };
 
 const expectRow = async (globals: Globals) => {
-  const names = main().getAllByRole('button').slice(-3).map(textOf);
+  const names = main().getAllByRole('button').slice(-4).map(textOf);
   await expect(names).toEqual(
     globals.locale === 'en'
-      ? ['Refresh', 'Download CSV', 'Download XLSX']
-      : ['Оновити', 'Завантажити CSV', 'Завантажити XLSX'],
+      ? ['Refresh', 'Download CSV', 'Download XLSX', 'Download PDF']
+      : ['Оновити', 'Завантажити CSV', 'Завантажити XLSX', 'Завантажити PDF'],
   );
 };
 /** AC-09 E-6: what the page shows can be saved, whatever is said about it. */
 const savable = (summary: AnalyticsSummary): Story => ({
   beforeEach: visit(() => ok(summary)),
   play: async ({ globals }) => {
-    await bothButtons(globals);
+    await allButtons(globals);
     await expectRow(globals);
   },
 });
@@ -143,29 +143,42 @@ export const Buttons: Story = {
   },
   beforeEach: visit(byPart),
   play: async ({ globals }) => {
-    await bothButtons(globals);
+    await allButtons(globals);
     await expectRow(globals);
-    const row = [refresh(globals), button(globals, 'Csv'), button(globals, 'Xlsx')];
-    const before = main().getAllByRole('button').at(-4);
+    const files = (['Csv', 'Xlsx', 'Pdf'] as const).map((format) => button(globals, format));
+    const row = [refresh(globals), ...files];
+    const before = main().getAllByRole('button').at(-5);
     before?.focus();
     await waitFor(() => expect(before).toHaveFocus());
     await expectStops(row);
   },
 };
 
-/** AC-NFR-01 AC-10: the row alone, because an error made by a press is not repeated here. */
+/** AC-NFR-01 AC-10: the row alone, because what a press does is not repeated here. */
+const rowAlone = (state: { failure?: number; isMaking: boolean }) => (
+  <main>
+    <h1>CSV</h1>
+    <ActionRow
+      {...state}
+      isRefreshing={false}
+      onRefresh={() => undefined}
+      onSave={() => undefined}
+    />
+  </main>
+);
+/** stage2-report-pdf AC-08 AC-NFR-01 */
+export const PreparingShown: Story = {
+  render: () => rowAlone({ isMaking: true }),
+  play: async ({ globals }) => {
+    await expectRow(globals);
+    await expect(button(globals, 'Pdf')).toHaveAttribute('aria-busy', 'true');
+    await expect(main().getByRole('status')).toHaveTextContent(
+      texts(globals)('statistics.export.preparingPdf'),
+    );
+  },
+};
 export const FailedShown: Story = {
-  render: () => (
-    <main>
-      <h1>CSV</h1>
-      <ActionRow
-        failure={1}
-        isRefreshing={false}
-        onRefresh={() => undefined}
-        onSave={() => undefined}
-      />
-    </main>
-  ),
+  render: () => rowAlone({ failure: 1, isMaking: false }),
   play: async ({ globals }) => {
     await expect(main().getByRole('alert')).toHaveTextContent(
       texts(globals)('statistics.export.failed'),

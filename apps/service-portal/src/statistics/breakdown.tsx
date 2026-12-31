@@ -1,10 +1,18 @@
 import type { AnalyticsBreakdown, AnalyticsPart } from '@msrp/contracts';
-import { formatShare, inOrder } from '@msrp/contracts/statistics';
+import { inOrder } from '@msrp/contracts/statistics';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import { Button, DataList, Details, SelectField } from '@msrp/ui';
 import { useRef } from 'react';
-import { Figure, valuesOf } from './figures.tsx';
-import { canBeChosen, DIMENSIONS, METRICS, nameOf, NAMES, type Dimension } from './parts.ts';
+import { Figure } from './figures.tsx';
+import {
+  canBeChosen,
+  DIMENSIONS,
+  METRICS,
+  nameOf,
+  NAMES,
+  partValuesOf,
+  type Dimension,
+} from './parts.ts';
 import type { Choice } from './periods.ts';
 import styles from './statistics.module.css';
 
@@ -59,13 +67,8 @@ function PartTable({ dimension, breakdown, onChoose }: PartsProps & { dimension:
     );
   };
   const metrics = [...METRICS, 'overdue' as const].map((id) => t(`statistics.name.${id}`));
-  const values = ({ current, overdueNow: { active, overdue } }: AnalyticsPart) => {
-    const own = valuesOf(current, locale);
-    return [
-      ...METRICS.map((id) => own[id]),
-      formatShare({ part: overdue, whole: active }, locale),
-    ].map((text) => <Figure text={text} />);
-  };
+  const values = (part: AnalyticsPart) =>
+    partValuesOf(part, locale).map((text) => <Figure text={text} />);
   return (
     <section className={styles.parts}>
       <h2>{t(table)}</h2>

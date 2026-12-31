@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { answers, main, Portal, requested } from './portal-story-kit.tsx';
 import {
-  bothButtons,
+  allButtons,
   breakNext,
   button,
   createdLines,
@@ -53,7 +53,7 @@ export const JanuaryFile: Story = {
   beforeEach: saving(visit(byPart, olena)),
   play: async ({ globals }) => {
     const t = texts(globals);
-    await bothButtons(globals);
+    await allButtons(globals);
     await expect(screen.getAllByText(olena.name, { exact: false })[0]).toBeInTheDocument();
     const rows = await shownRows(globals, ['statistics.byDistrict', 'statistics.byDepartment']);
     await expect(rows).toHaveLength(9);
@@ -101,7 +101,7 @@ export const FilteredFile: Story = {
   beforeEach: saving(visit(byPart)),
   play: async ({ globals }) => {
     const t = texts(globals);
-    await bothButtons(globals);
+    await allButtons(globals);
     const rows = await shownRows(globals, []);
     await userEvent.click(button(globals, 'Csv'));
     const lines = await csvLines(saved[0]);
@@ -128,14 +128,14 @@ export const NewPeriod: Story = {
   ),
   play: async ({ globals }) => {
     const t = texts(globals);
-    await bothButtons(globals);
+    await allButtons(globals);
     const months = screen.getByRole('combobox', { name: t('statistics.kind.month') });
     await userEvent.selectOptions(months, '2026-03');
     await expect(main().getByText(t('common.loading'))).toBeVisible();
     await noButtons(globals);
     await waitFor(() => expect(asked()).toHaveLength(2));
     release();
-    await bothButtons(globals);
+    await allButtons(globals);
     await userEvent.click(button(globals, 'Csv'));
     await expect(saved[0]?.name).toBe('msrp-statistics-2026-03.csv');
     const lines = await csvLines(saved[0]);
@@ -153,7 +153,7 @@ export const CityListFailed: Story = {
   }),
   play: async ({ globals }) => {
     const t = texts(globals);
-    await bothButtons(globals);
+    await allButtons(globals);
     await userEvent.click(button(globals, 'Csv'));
     const lines = await csvLines(saved[0]);
     await expect(lines[1]).toBe(
@@ -166,7 +166,7 @@ export const CityListFailed: Story = {
     const alert = main().getByRole('alert');
     await userEvent.click(within(alert).getByRole('button', { name: t('state.retry') }));
     await waitFor(() => expect(requested.length).toBeGreaterThan(before));
-    await bothButtons(globals);
+    await allButtons(globals);
   },
 };
 
@@ -175,7 +175,7 @@ const ofOtherCity = (path: string, me: StaffMe, en: string, uk: string): Story =
   args: { path },
   beforeEach: saving(visit(() => ok({ ...january, cityId: OTHER_CITY }), me)),
   play: async ({ globals }) => {
-    await bothButtons(globals);
+    await allButtons(globals);
     await userEvent.click(button(globals, 'Csv'));
     const lines = await csvLines(saved[0]);
     const name = isEnglish(globals) ? en : uk;
@@ -196,10 +196,10 @@ export const AfterFailedRefresh: Story = {
   beforeEach: saving(visit(() => (asked().length > 1 ? down() : ok(january)))),
   play: async ({ globals }) => {
     const t = texts(globals);
-    await bothButtons(globals);
+    await allButtons(globals);
     await userEvent.click(refresh(globals));
     await main().findByRole('alert', undefined, PATIENCE);
-    await bothButtons(globals);
+    await allButtons(globals);
     await userEvent.click(button(globals, 'Csv'));
     const lines = await csvLines(saved[0]);
     await expect(lines[6]).toMatch(/15:00$/);
@@ -212,7 +212,7 @@ export const AfterFailedRefresh: Story = {
 export const Presses: Story = {
   beforeEach: saving(visit(byPart)),
   play: async ({ globals }) => {
-    await bothButtons(globals);
+    await allButtons(globals);
     await expect(asked()).toHaveLength(1);
     const before = requested.length;
     await expect(saved).toHaveLength(0);
@@ -245,7 +245,7 @@ export const Presses: Story = {
 export const FailedAndGood: Story = {
   beforeEach: saving(visit(byPart)),
   play: async ({ globals }) => {
-    await bothButtons(globals);
+    await allButtons(globals);
     const figures = rowsOf(await table(globals));
     await expect(main().queryByRole('alert')).toBeNull();
     breakNext(2);
@@ -277,14 +277,14 @@ export const FailureGoneWithPeriod: Story = {
   beforeEach: saving(visit((query) => ok(query.get('period') === '2026-01' ? january : march))),
   play: async ({ globals }) => {
     const t = texts(globals);
-    await bothButtons(globals);
+    await allButtons(globals);
     breakNext(1);
     await userEvent.click(button(globals, 'Xlsx'));
     await expect(main().getByRole('alert')).toHaveTextContent(t('statistics.export.failed'));
     const months = screen.getByRole('combobox', { name: t('statistics.kind.month') });
     await userEvent.selectOptions(months, '2026-03');
     await waitFor(() => expect(asked()).toHaveLength(2));
-    await bothButtons(globals);
+    await allButtons(globals);
     await expect(main().queryByRole('alert')).toBeNull();
   },
 };

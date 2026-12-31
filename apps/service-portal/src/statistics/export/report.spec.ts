@@ -206,9 +206,16 @@ test('stage2-report-export AC-08 ANL-07: names of files, and no ID in any cell',
     'msrp-statistics-2026.csv',
   ]);
   expect(fileNameOf('2026-01', 'xlsx')).toBe('msrp-statistics-2026-01.xlsx');
+  // stage2-report-pdf AC-03
+  expect(['2026-01', '2026-Q1', '2026'].map((period) => fileNameOf(period, 'pdf'))).toEqual([
+    'msrp-statistics-2026-01.pdf',
+    'msrp-statistics-2026-Q1.pdf',
+    'msrp-statistics-2026.pdf',
+  ]);
   expect(TYPES).toEqual({
     csv: 'text/csv;charset=utf-8',
     xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    pdf: 'application/pdf',
   });
   expect(JSON.stringify(january)).toMatch(UUID);
   expect(linesFor(inputOf(january)).join()).not.toMatch(UUID);

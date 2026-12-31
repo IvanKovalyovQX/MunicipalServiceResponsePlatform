@@ -1,7 +1,8 @@
-/** The formats of ANL-06 with their types. PDF is slice 11g. */
+/** The formats of ANL-06 with their types. */
 export const TYPES = {
   csv: 'text/csv;charset=utf-8',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pdf: 'application/pdf',
 } as const;
 export type Format = keyof typeof TYPES;
 

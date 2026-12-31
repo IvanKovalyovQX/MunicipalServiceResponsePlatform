@@ -1,8 +1,11 @@
 import { formatTime } from '@msrp/ui/dates';
 import type { Locale } from '@msrp/i18n';
 import { expect, screen, spyOn, waitFor } from 'storybook/test';
-import type { Globals } from '../portal-story-kit.tsx';
+import { answers, requested, type Globals } from '../portal-story-kit.tsx';
 import { texts } from '../story-kit.tsx';
+import fontAddress from './export/pdf/font/Roboto-Regular-cut.ttf?url';
+import { forgetFont } from './export/pdf/load-font.ts';
+import { readPdf } from './export/pdf/pdf-reader.ts';
 import { partRows, partTable, rowsOf, table, textOf, PATIENCE } from './story-kit.tsx';
 
 /** What the page saves in a story. Nothing reaches the disk. */
@@ -20,9 +23,39 @@ export const breakNext = (times: number) => {
   failures = times;
 };
 
+/** How the server answers the request for the font of the PDF. */
+type FontAnswer = 'serve' | 'hold' | 'offline' | 'missing' | 'page';
+let fontAnswer: FontAnswer = 'serve';
+export const answerFont = (next: FontAnswer) => {
+  fontAnswer = next;
+};
+const readReally = globalThis.fetch.bind(globalThis);
+const held: (() => void)[] = [];
+/** The held requests get the font, in their order. */
+export const releaseFont = () => {
+  for (const release of held.splice(0)) release();
+};
+export const fontRequests = () => requested.filter((path) => path.endsWith('.ttf')).length;
+function answerWithFont(): Promise<Response> {
+  if (fontAnswer === 'offline') return Promise.reject(new TypeError('Failed to fetch'));
+  if (fontAnswer === 'missing') return Promise.resolve(new Response('', { status: 404 }));
+  if (fontAnswer === 'page') return Promise.resolve(new Response('<!doctype html><p>MSRP</p>'));
+  if (fontAnswer === 'serve') return readReally(fontAddress);
+  return new Promise((resolve) => {
+    held.push(() => resolve(readReally(fontAddress)));
+  });
+}
+const resetFont = () => {
+  fontAnswer = 'serve';
+  held.length = 0;
+  forgetFont();
+};
+
 /** Adds the capture of downloads to what a story sets up. */
 export const saving = (visit: () => () => void) => () => {
   const restore = visit();
+  answers.set('.ttf', answerWithFont);
+  resetFont();
   saved.length = 0;
   revoked.length = 0;
   failures = 0;
@@ -54,22 +87,23 @@ export const saving = (visit: () => () => void) => () => {
   ];
   return () => {
     for (const spy of spies) spy.mockRestore();
+    resetFont();
     restore();
   };
 };
 
-type Format = 'Csv' | 'Xlsx';
+const FORMATS = ['Csv', 'Xlsx', 'Pdf'] as const;
+type Format = (typeof FORMATS)[number];
 const nameOf = (globals: Globals, format: Format) =>
   texts(globals)(`statistics.export.download${format}`);
 export const button = (globals: Globals, format: Format) =>
   screen.getByRole('button', { name: nameOf(globals, format) });
-export const bothButtons = async (globals: Globals) => {
+export const allButtons = async (globals: Globals) => {
   await screen.findByRole('button', { name: nameOf(globals, 'Csv') }, PATIENCE);
-  await expect(button(globals, 'Csv')).toBeVisible();
-  await expect(button(globals, 'Xlsx')).toBeVisible();
+  for (const format of FORMATS) await expect(button(globals, format)).toBeVisible();
 };
 export const noButtons = async (globals: Globals) => {
-  for (const format of ['Csv', 'Xlsx'] as const) {
+  for (const format of FORMATS) {
     await expect(screen.queryByRole('button', { name: nameOf(globals, format) })).toBeNull();
   }
 };
@@ -84,6 +118,10 @@ export async function csvLines(file: Saved | undefined): Promise<string[]> {
   await expect(text.charCodeAt(0)).toBe(0xfeff);
   return text.slice(1).split('\r\n');
 }
+export const pdfIn = async (file: Saved | undefined) =>
+  readPdf(new Uint8Array((await file?.blob.arrayBuffer()) ?? new ArrayBuffer(0)));
+export const expectSaved = (count: number) =>
+  waitFor(() => expect(saved).toHaveLength(count), PATIENCE);
 export const expectReleased = (file: Saved | undefined) =>
   waitFor(() => expect(revoked).toContain(file?.href), PATIENCE);
 

@@ -24,7 +24,7 @@ export type Line = readonly Cell[];
 export interface Report {
   readonly title: string;
   /** Of what these figures are: city, periods, filters and times. */
-  readonly facts: readonly Line[];
+  readonly facts: readonly (readonly string[])[];
   readonly warnings: readonly string[];
   readonly columns: readonly string[];
   readonly rows: readonly Line[];

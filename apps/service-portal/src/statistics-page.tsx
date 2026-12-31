@@ -173,6 +173,7 @@ function Statistics({ me }: { me: StaffMe }) {
                   />
                 )}
                 <ReportActions
+                  key={address}
                   isReady={data.history !== 'PREPARING' && !isCityAwaited}
                   isRefreshing={summary.isFetching}
                   onRefresh={refetch}

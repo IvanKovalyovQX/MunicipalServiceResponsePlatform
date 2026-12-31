@@ -1,9 +1,12 @@
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Actions, Alert, Button } from '@msrp/ui';
-import { useState } from 'react';
+import { Actions, Alert, Announcement, Button } from '@msrp/ui';
+import { useEffect, useRef, useState } from 'react';
 import type { Choice } from '../periods.ts';
 import { toCsv } from './csv.ts';
 import { download, fileNameOf, type Format } from './download.ts';
+import { documentOf } from './pdf/document.ts';
+import { loadFont } from './pdf/load-font.ts';
+import { toPdf } from './pdf/write.ts';
 import { reportOf, type ReportInput } from './report.ts';
 import { toXlsx } from './xlsx.ts';
 
@@ -20,7 +23,10 @@ interface ReportActionsProps
   readonly choice: Choice;
 }
 
-/** "Refresh", and the figures on the screen as a file (ANL-06). No request is sent for it. */
+/**
+ * "Refresh", and the figures on the screen as a file (ANL-06). The server is not asked for it. The
+ * page gives another choice a new row, so a failure and a file in the making end with their choice.
+ */
 export function ReportActions({
   isReady,
   isRefreshing,
@@ -29,24 +35,55 @@ export function ReportActions({
   ...shown
 }: ReportActionsProps) {
   const { t, i18n } = useTranslation();
-  // Each failure has a number, because repeated news is read out only in a new element. Another
-  // choice is read first, so its figures come with a new row and without the failure.
+  // Each failure has a number, because repeated news is read out only in a new element.
+  const failures = useRef(0);
   const [failure, setFailure] = useState<number>();
-  const save = (format: Format) => {
+  const fail = () => {
+    failures.current += 1;
+    setFailure(failures.current);
+  };
+  const [isMaking, setIsMaking] = useState(false);
+  const isShown = useRef(true);
+  useEffect(() => {
+    isShown.current = true;
+    return () => {
+      isShown.current = false;
+    };
+  }, []);
+  const contentNow = () => {
+    const locale = toLocale(i18n.language);
+    return { ...shown, choice, locale, t, createdAt: new Date() };
+  };
+  const nameIn = (format: Format) => fileNameOf(shown.summary.period.id, format);
+  const save = (format: keyof typeof WRITERS) => {
     try {
-      const locale = toLocale(i18n.language);
-      const report = reportOf({ ...shown, choice, locale, t, createdAt: new Date() });
-      download(fileNameOf(shown.summary.period.id, format), WRITERS[format](report), format);
+      download(nameIn(format), WRITERS[format](reportOf(contentNow())), format);
       setFailure(undefined);
     } catch {
-      setFailure((last = 0) => last + 1);
+      fail();
     }
+  };
+  // The font is read first, but the file has what the page shows at the press.
+  const savePdf = async () => {
+    setFailure(undefined);
+    setIsMaking(true);
+    try {
+      const [name, content] = [nameIn('pdf'), documentOf(contentNow())];
+      const font = await loadFont();
+      if (isShown.current) download(name, toPdf(content, font), 'pdf');
+    } catch {
+      if (isShown.current) fail();
+    }
+    setIsMaking(false);
   };
   return (
     <ActionRow
       isRefreshing={isRefreshing}
       onRefresh={onRefresh}
-      {...(isReady && { onSave: save })}
+      isMaking={isMaking}
+      {...(isReady && {
+        onSave: (format: Format) => (format === 'pdf' ? void savePdf() : save(format)),
+      })}
       {...(failure !== undefined && { failure })}
     />
   );
@@ -55,11 +92,13 @@ export function ReportActions({
 export interface ActionRowProps extends RefreshProps {
   /** Absent when there is nothing to save. */
   readonly onSave?: (format: Format) => void;
+  /** A PDF file is being made. */
+  readonly isMaking: boolean;
   /** The number of the failure that is shown. */
   readonly failure?: number;
 }
 
-export function ActionRow({ isRefreshing, onRefresh, onSave, failure }: ActionRowProps) {
+export function ActionRow({ isRefreshing, onRefresh, onSave, isMaking, failure }: ActionRowProps) {
   const { t } = useTranslation();
   return (
     <>
@@ -80,9 +119,13 @@ export function ActionRow({ isRefreshing, onRefresh, onSave, failure }: ActionRo
             <Button variant="secondary" onClick={() => onSave('xlsx')}>
               {t('statistics.export.downloadXlsx')}
             </Button>
+            <Button variant="secondary" pending={isMaking} onClick={() => onSave('pdf')}>
+              {t('statistics.export.downloadPdf')}
+            </Button>
           </>
         )}
       </Actions>
+      <Announcement>{isMaking && t('statistics.export.preparingPdf')}</Announcement>
     </>
   );
 }
