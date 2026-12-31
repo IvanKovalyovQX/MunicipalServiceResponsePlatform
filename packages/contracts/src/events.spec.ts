@@ -28,6 +28,10 @@ const place = { ...created, version: 2 };
 const TIME = '2026-12-24T11:00:00.000Z';
 const closed = { ...place, resolutionNo: 1, slaStartedAt: TIME, dueAt: TIME, closedAt: TIME };
 const overdue = { ...place, version: 1, slaStartedAt: TIME, dueAt: TIME };
+const above = {
+  ...{ cityId: ID, districtId: ID, departmentId: ID, unitId: ID },
+  ...{ active: 4, overdue: 1, thresholdPercent: 20 },
+};
 const access = {
   ...{ staffId: ID, revision: 2, active: true, role: 'EXECUTOR', cityId: ID, unitIds: [ID] },
 };
@@ -145,6 +149,21 @@ test('invariant 8: event data has only IDs and fixed values', () => {
     for (const [name, property] of Object.entries(properties)) {
       expect(isFixed(property), `${type} ${name}`).toBe(true);
     }
+  }
+});
+
+test('stage2-threshold-state AC-08 (the schema) ANL-05 ANL-07 invariant 8: seven fields say which unit is above', () => {
+  const type = 'threshold.exceeded.v1';
+  for (const data of [above, { ...above, thresholdPercent: 1 }, { ...above, overdue: 4 }]) {
+    expect(parseEvent(event(type, data))).toEqual(event(type, data));
+  }
+  for (const wrong of [
+    ...[{ name: 'Roads' }, { active: 0 }, { overdue: 0 }, { unitId: 'a@example.test' }],
+    ...[{ unitId: null }, { thresholdPercent: 0 }, { thresholdPercent: 100 }],
+    ...[{ thresholdPercent: 19.5 }, { departmentId: undefined }],
+  ]) {
+    const refused = () => parseEvent(event(type, { ...above, ...wrong }));
+    expect(refused, JSON.stringify(wrong)).toThrow(InvalidEventError);
   }
 });
 

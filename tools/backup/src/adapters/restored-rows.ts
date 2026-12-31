@@ -26,7 +26,7 @@ export async function requireKnownEvents(client: pg.Client): Promise<void> {
   if (rowCount) throw new Failure('Failed: the backup holds events of a type that is not known');
 }
 
-/** Which saved events of `complaint` and `media` are sent again, and which never. */
+/** Which saved events of `complaint`, `media` and `analytics` are sent again, and which never. */
 export const markEvents = (client: pg.Client, { dataFrom, emailsFrom, now }: EventTimes) =>
   inTransaction(client, async () => {
     await requireKnownEvents(client);

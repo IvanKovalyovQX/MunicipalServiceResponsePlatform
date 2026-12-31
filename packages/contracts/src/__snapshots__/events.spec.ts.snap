@@ -544,5 +544,51 @@ exports[`event schemas are unchanged 1`] = `
     ],
     "type": "object",
   },
+  "threshold.exceeded.v1": {
+    "additionalProperties": false,
+    "properties": {
+      "active": {
+        "maximum": 2147483647,
+        "minimum": 1,
+        "type": "integer",
+      },
+      "cityId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "departmentId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "districtId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+      "overdue": {
+        "maximum": 2147483647,
+        "minimum": 1,
+        "type": "integer",
+      },
+      "thresholdPercent": {
+        "maximum": 99,
+        "minimum": 1,
+        "type": "integer",
+      },
+      "unitId": {
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+        "type": "string",
+      },
+    },
+    "required": [
+      "cityId",
+      "districtId",
+      "departmentId",
+      "unitId",
+      "active",
+      "overdue",
+      "thresholdPercent",
+    ],
+    "type": "object",
+  },
 }
 `;

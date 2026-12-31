@@ -36,6 +36,7 @@ export default defineConfig({
         'analytics-breakdown.spec.ts',
         'analytics-outage.spec.ts',
         'analytics-statistics.spec.ts',
+        'analytics-thresholds.spec.ts',
         'log-scan.spec.ts',
         'root.setup.ts',
       ],
@@ -47,10 +48,17 @@ export default defineConfig({
       // Each file makes its city once. Split over groups, a worker would make it twice.
       fullyParallel: false,
     },
+    // Before anything moves the clock of analytics-service: late figures are not judged.
+    {
+      name: 'analytics-thresholds',
+      dependencies: ['api'],
+      testMatch: 'analytics-thresholds.spec.ts',
+      fullyParallel: false,
+    },
     // They move the clock of analytics-service. The last leaves its figures incomplete.
     {
       name: 'analytics-breakdown',
-      dependencies: ['catalog-sync'],
+      dependencies: ['catalog-sync', 'analytics-thresholds'],
       testMatch: 'analytics-breakdown.spec.ts',
       fullyParallel: false,
     },

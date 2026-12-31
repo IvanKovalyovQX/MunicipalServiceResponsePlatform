@@ -14,15 +14,19 @@ export interface UnitAlert extends AnalyticsAlert {
 export const isAbove = ({ active, overdue }: AnalyticsOverdue, thresholdPercent: number): boolean =>
   overdue * 100 > thresholdPercent * active;
 
+export interface JudgedUnit extends UnitAlert {
+  readonly isExceeded: boolean;
+}
+
 /**
- * The units above their threshold now, of the whole city. A unit can have several counts, because
+ * Every unit of the city that can be judged now. One without complaints has 0 of 0. A unit can have several counts, because
  * a complaint also names a district of its own. One that the structure does not have, or whose
  * district or department it does not have, is not judged.
  */
-export function unitsAbove(
+export function judgeUnits(
   counts: readonly UnitCounts[],
   { units, districts, departments }: CityStructure,
-): UnitAlert[] {
+): JudgedUnit[] {
   const totals = new Map<string, AnalyticsOverdue>();
   for (const { unitId, active, overdue } of counts) {
     if (unitId === null) continue;
@@ -31,10 +35,24 @@ export function unitsAbove(
   }
   const known = new Set([...districts, ...departments].map(({ id }) => id));
   return units.flatMap(({ id, districtId, departmentId, overdueThresholdPercent }) => {
-    const total = totals.get(id);
-    if (!total || !isAbove(total, overdueThresholdPercent)) return [];
     if (!known.has(districtId) || !known.has(departmentId)) return [];
+    const total = totals.get(id) ?? { active: 0, overdue: 0 };
     const thresholdPercent = overdueThresholdPercent;
-    return [{ unitId: id, districtId, departmentId, ...total, thresholdPercent }];
+    const unit = { unitId: id, districtId, departmentId, ...total, thresholdPercent };
+    return [{ ...unit, isExceeded: isAbove(total, thresholdPercent) }];
   });
 }
+
+/** The units above their threshold now, of the whole city. */
+export const unitsAbove = (counts: readonly UnitCounts[], structure: CityStructure): UnitAlert[] =>
+  judgeUnits(counts, structure)
+    .filter(({ isExceeded }) => isExceeded)
+    .map(({ unitId, districtId, departmentId, active, overdue, thresholdPercent }) => ({
+      ...{ unitId, districtId, departmentId, active, overdue, thresholdPercent },
+    }));
+
+/** The units whose result differs from what is remembered. An unknown unit was not above. */
+export const changedUnits = (
+  judged: readonly JudgedUnit[],
+  exceeded: ReadonlySet<string>,
+): JudgedUnit[] => judged.filter(({ unitId, isExceeded }) => isExceeded !== exceeded.has(unitId));

@@ -78,3 +78,25 @@ test('stage2-statistics-breakdown spec 5.4: requests share a question, but only 
   expect([one, two, other]).toEqual([structure(A), structure(A), structure(B)]);
   expect(read.mock.calls).toEqual([[A], [B]]);
 });
+
+test('stage2-threshold-state AC-03 (one question) D-07: the check asks for a fresh structure too, by the same rules', async () => {
+  const structures = start();
+  await structures.structureOf(A);
+  read.mockResolvedValue(structure('second'));
+  seconds(5);
+  expect(await structures.newestOf(A)).toEqual(structure('second'));
+  expect(read).toHaveBeenCalledTimes(2);
+  // The page has it at once.
+  expect(await structures.structureOf(A)).toEqual(structure('second'));
+  await Promise.all([structures.newestOf(A), structures.newestOf(A), structures.structureOf(A)]);
+  expect(read).toHaveBeenCalledTimes(3);
+
+  read.mockRejectedValue(new Error('down'));
+  expect(await structures.newestOf(A)).toEqual(structure('second'));
+  seconds(29);
+  expect(await structures.newestOf(A)).toEqual(structure('second'));
+  expect(read).toHaveBeenCalledTimes(4);
+  read.mockResolvedValue(structure('third'));
+  seconds(1);
+  expect(await structures.newestOf(A)).toEqual(structure('third'));
+});

@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { afterEach, expect, test, vi } from 'vitest';
-import { MOST_CONNECTIONS } from './infrastructure/database.ts';
+import { MOST_CONNECTIONS, openPool } from './infrastructure/database.ts';
 import { readSettings, readSources } from './settings.ts';
 
 const NAMES = [
@@ -42,8 +42,36 @@ test('stage2-facts D-09: the rebuild needs neither a port nor the broker', () =>
   expect(readSources().databaseUrl).toBe('x');
 });
 
-test('stage2-facts D-19: the service opens at most five connections', () => {
-  expect(MOST_CONNECTIONS).toBe(5);
+test('stage2-facts D-19 stage2-threshold-state D-14: the service opens at most seven connections', () => {
+  expect(MOST_CONNECTIONS).toBe(7);
+});
+
+test('stage2-threshold-state AC-NFR-01 (the setting only) NFR-04: statements run without parallel workers', async () => {
+  const pool = openPool('postgres://localhost/none');
+  expect(pool.options).toMatchObject({
+    ...{ max: 7, options: '-c max_parallel_workers_per_gather=0' },
+  });
+  await pool.end();
+});
+
+test('stage2-threshold-state AC-07 (the setting) D-01 invariant 9: the pause between two checks', () => {
+  all();
+  expect(readSettings().thresholdSeconds).toBe(60);
+  for (const [value, seconds] of [
+    ...([['', 60] as const, ['1', 1] as const, ['5', 5] as const] as const),
+    ['86400', 86_400] as const,
+  ]) {
+    vi.stubEnv('ANALYTICS_THRESHOLD_SECONDS', value);
+    expect(readSettings().thresholdSeconds, value).toBe(seconds);
+  }
+  for (const value of ['0', '1.5', '86401', '-5', 'often']) {
+    vi.stubEnv('ANALYTICS_THRESHOLD_SECONDS', value);
+    expect(() => readSettings(), value).toThrow(
+      'ANALYTICS_THRESHOLD_SECONDS must be a whole number from 1 to 86400',
+    );
+    // The rebuild does not read it.
+    expect(readSources().databaseUrl).toBe('x');
+  }
 });
 
 test('stage2-statistics-breakdown AC-07 S-3 (settings only): three different credentials, two of them only for figures', () => {

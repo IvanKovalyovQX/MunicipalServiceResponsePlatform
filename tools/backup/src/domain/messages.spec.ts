@@ -45,9 +45,9 @@ test('AC-06 AC-NFR-02: a full disk, a full server and a huge file are named', ()
   expect(describeFailure(new Failure('own words'), 's').exitCode).toBe(1);
 });
 
-test('AC-02 B-5 (text only): the repair names the container and the database, ready to be copied', () => {
+test('AC-02 B-5 (text only) stage2-threshold-state AC-10 (the repair): the repair names the container and the database, ready to be copied', () => {
   expect(repairOfStatistics('msrp-postgres-1', 'analytics').split('\n')).toEqual([
-    'ANALYTICS_DATABASE_URL: the analytics database is missing or damaged, so nothing was saved. It holds nothing that cannot be built again. Repair it, then run pnpm backup:create again:',
+    'ANALYTICS_DATABASE_URL: the analytics database is missing or damaged, so nothing was saved. Its facts can be built again. The state of the overdue alerts is lost, so every unit above its threshold is reported once more. Repair it, then run pnpm backup:create again:',
     `  docker exec msrp-postgres-1 sh -c 'dropdb -U "$POSTGRES_USER" --if-exists --force analytics'`,
     '  pnpm infra:up',
     '  pnpm --filter analytics-service db:migrate',

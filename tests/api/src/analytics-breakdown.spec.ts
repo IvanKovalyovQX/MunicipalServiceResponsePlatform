@@ -301,12 +301,6 @@ test('stage2-statistics-breakdown AC-05 (the answer only) ADM-04 ADM-06 D-3 D-4:
   expect(snowUnit).toBeDefined();
   const at = (districtId: string, unitId: string) =>
     created({ cityId: changed.id, districtId, unitId });
-  await apply([
-    at(districts.North, snowUnit?.id ?? ''),
-    at(districts.South, unit(departments.Roads, districts.South)),
-    at(districts.North, unit(departments.Roads, districts.North)),
-    at(randomUUID(), randomUUID()),
-  ]);
   await remove(snow);
   const newSnow = await add('Snow', 'Сніг');
   const empty = await add('Empty', 'Порожня');
@@ -318,6 +312,13 @@ test('stage2-statistics-breakdown AC-05 (the answer only) ADM-04 ADM-06 D-3 D-4:
   await admin.call('PUT', roads, { version: 1, name }, 200);
   await showDistrict(districts.South, false);
   await expect.poll(() => isKnown(changed.id), { timeout: 20_000 }).toEqual([1, 2]);
+  // Only now: a check of the thresholds reads the structure of every city with active complaints.
+  await apply([
+    at(districts.North, snowUnit?.id ?? ''),
+    at(districts.South, unit(departments.Roads, districts.South)),
+    at(districts.North, unit(departments.Roads, districts.North)),
+    at(randomUUID(), randomUUID()),
+  ]);
 
   const query = { cityId: changed.id, period: '2026-01' };
   const summary = await read(root, query);

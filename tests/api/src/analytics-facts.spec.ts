@@ -1,12 +1,12 @@
 import type { AdminCategoryRouting, AdminRoutingRule, Unit } from '@msrp/contracts';
-import { photo } from 'media-service/test-files';
 import { closingsOf, factOf, untilFact } from './fixtures/analytics.ts';
-import { categoryIn, complaintRows, photoInCity, submitted } from './fixtures/complaints.ts';
+import { complaintRows } from './fixtures/complaints.ts';
 import { reopened, resolved } from './fixtures/moderation.ts';
 import { ownCity, unitCount, type OwnCity } from './fixtures/own-city.ts';
 import { listAll, rootVisitor, unitsOf } from './fixtures/people.ts';
 import { authors, done, member, note } from './fixtures/staff-work.ts';
 import { expect, test } from './fixtures/test.ts';
+import { reportIn } from './fixtures/thresholds.ts';
 import type { Visitor } from './fixtures/visitor.ts';
 
 let city: OwnCity;
@@ -48,12 +48,8 @@ async function setRoute(name: string, index: number, unitId: string | null) {
   const path = `/admin/categories/${id}/routing-rules/${districtId(index)}`;
   return admin.json<AdminRoutingRule>(admin.call('PUT', path, { seenUnitId, unitId }, 200));
 }
-async function report(author: Visitor, name: string, index: number): Promise<string> {
-  const mediaIds = [await photoInCity(author, city.id, await photo('png', 80, 60))];
-  const categoryId = await categoryIn(author, city.id, name);
-  const objectId = city.places[index]?.objectId ?? '';
-  return (await submitted(author, { categoryId, mediaIds, objectId })).id;
-}
+const report = (author: Visitor, name: string, index: number) =>
+  reportIn(city, author, name, index);
 const timesOf = async (id: string) =>
   (
     await complaintRows<Record<'created_at' | 'sla_started_at' | 'due_at', Date>>(

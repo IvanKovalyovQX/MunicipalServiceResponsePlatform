@@ -5,7 +5,15 @@ import { EVENT_EXCHANGE } from '@msrp/contracts/events';
 import { management } from '@msrp/test-kit';
 import pg from 'pg';
 import { S3Storage } from 'media-service/storage';
-import { assertSeparate, COMPLAINT_EVENTS, LOGS, ROOT, stackEnv, VHOST } from './env.ts';
+import {
+  assertSeparate,
+  COMPLAINT_EVENTS,
+  LOGS,
+  ROOT,
+  stackEnv,
+  THRESHOLD_EVENTS,
+  VHOST,
+} from './env.ts';
 
 const stack = stackEnv();
 assertSeparate(stack, process.env);
@@ -49,10 +57,13 @@ const user = new URL(stack.RABBITMQ_URL).username;
 const all = { configure: '.*', write: '.*', read: '.*' };
 await management('PUT', `permissions/${VHOST}/${user}`, all);
 await management('PUT', `exchanges/${VHOST}/${EVENT_EXCHANGE}`, { type: 'topic', durable: true });
-await management('PUT', `queues/${VHOST}/${COMPLAINT_EVENTS}`, { durable: true });
-await management('POST', `bindings/${VHOST}/e/${EVENT_EXCHANGE}/q/${COMPLAINT_EVENTS}`, {
-  routing_key: 'complaint.#',
-});
+for (const [queue, routing_key] of [
+  [COMPLAINT_EVENTS, 'complaint.#'],
+  [THRESHOLD_EVENTS, 'threshold.exceeded.v1'],
+] as const) {
+  await management('PUT', `queues/${VHOST}/${queue}`, { durable: true });
+  await management('POST', `bindings/${VHOST}/e/${EVENT_EXCHANGE}/q/${queue}`, { routing_key });
+}
 
 // Files of earlier runs belong to records that no longer exist.
 const { S3_ENDPOINT = '', S3_REGION = '', S3_ACCESS_KEY = '', S3_SECRET_KEY = '' } = process.env;

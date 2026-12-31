@@ -1,6 +1,6 @@
 import type { CityStructure } from '@msrp/contracts/internal';
 import { expect, test } from 'vitest';
-import { isAbove, unitsAbove } from './alerts.ts';
+import { changedUnits, isAbove, judgeUnits, unitsAbove } from './alerts.ts';
 import { NONE, partsOf, type Pair } from './breakdown.ts';
 
 const counts = {
@@ -101,3 +101,47 @@ test('stage2-overdue-alert AC-04 (filters only) D-03: a filter changes no alert'
     expect(breakdown?.alerts, JSON.stringify(choice)).toEqual([ROADS, LIGHTING]);
   }
 });
+
+const judged = (pairs: readonly Pair[], structure = city()) =>
+  new Map(judgeUnits(pairs, structure).map((unit) => [unit.unitId, unit]));
+
+test('stage2-threshold-state AC-02 (no count) AC-05 (the rule) D-05: every known unit is judged, one without complaints too', () => {
+  const pairs = [
+    ...[pair('N', 'PH', 1, 2), pair('N', 'GN', 1, 2), pair('N', null, 1, 1)],
+    ...[pair('N', 'new', 1, 1), pair('S', 'RS', 1, 4), pair('N', 'RS', 0, 1)],
+  ];
+  const units = judged(pairs);
+  expect([...units.keys()]).toEqual(['RN', 'RS', 'LN', 'LS', 'PN', 'PH', 'GN']);
+  expect(units.get('RN')).toEqual({
+    ...{ unitId: 'RN', districtId: 'N', departmentId: 'roads', active: 0, overdue: 0 },
+    ...{ thresholdPercent: 20, isExceeded: false },
+  });
+  // 1 of 4 in one district and 0 of 1 in the other: together not above 20%.
+  expect(units.get('RS')).toMatchObject({ active: 5, overdue: 1, isExceeded: false });
+  expect([...units.values()].filter((it) => it.isExceeded).map((it) => it.unitId)).toEqual([
+    ...['PH', 'GN'],
+  ]);
+  const { districts, departments, ...rest } = city();
+  const withoutDistrict = judged(pairs, { ...rest, departments, districts: districts.slice(0, 2) });
+  expect([withoutDistrict.has('PH'), withoutDistrict.has('GN')]).toEqual([false, true]);
+  const withoutDepartment = judged(pairs, {
+    ...{ ...rest, districts, departments: departments.slice(0, 3) },
+  });
+  expect([withoutDepartment.has('PH'), withoutDepartment.has('GN')]).toEqual([true, false]);
+});
+
+test.each([
+  ['not remembered', 'above', false, [1, 4], true],
+  ['above', 'above', true, [2, 4], undefined],
+  ['above', 'normal', true, [0, 3], false],
+  ['not remembered', 'normal', false, [0, 3], undefined],
+] as const)(
+  'stage2-threshold-state AC-01 AC-02 (the transitions) D-03: %s, then %s',
+  (_before, _now, isRemembered, [overdue, active], expected) => {
+    const exceeded = new Set(isRemembered ? ['RS', 'elsewhere'] : ['elsewhere']);
+    const changed = changedUnits(judgeUnits([pair('S', 'RS', overdue, active)], city()), exceeded);
+    expect(changed.map(({ unitId, isExceeded }) => [unitId, isExceeded])).toEqual(
+      expected === undefined ? [] : [['RS', expected]],
+    );
+  },
+);

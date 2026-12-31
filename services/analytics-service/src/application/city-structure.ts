@@ -31,6 +31,12 @@ export class CityStructures {
     return this.known.get(cityId)?.structure ?? null;
   }
 
+  /** Asks whatever the age of the remembered structure. Null while nothing is known. */
+  async newestOf(cityId: string): Promise<CityStructure | null> {
+    await this.ask(cityId);
+    return this.known.get(cityId)?.structure ?? null;
+  }
+
   /**
    * For a value that the remembered structure does not have: it may be new. At most once a minute
    * for each city, however many ask.

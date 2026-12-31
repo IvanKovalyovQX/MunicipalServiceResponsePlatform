@@ -108,7 +108,7 @@ These can be in `.env` or in the environment. The environment wins. The addresse
 - **`.env` and the two keys.** After the loss of the computer, put the kept 2FA key into the new `.env` **before** the first `pnpm infra:up` (section 9). Otherwise that command makes a new 2FA key under the same ID, and no staff member can sign in.
 - **Rows of the last map import** (`osm_import`). A new import makes them again. The published map is saved.
 
-The statistics (database of `analytics-service`) are in the backup, but a restore empties them and the service builds them again from the restored complaints when it starts. Backups made before 30 December 2026 have no statistics. They can be checked and restored in the same way.
+The statistics (database of `analytics-service`) are in the backup. A restore empties the facts, and the service builds them again from the restored complaints when it starts. It keeps the state of the overdue alerts as saved. Backups made before 30 December 2026 have no statistics. They can be checked and restored in the same way. A backup without the state of the overdue alerts, such a one included, makes every unit above its threshold be reported once more.
 
 A deleted account stays in older backups until they are removed: for the retention period and until the next `backup:prune`, **and longer while no newer backup has passed the check.** The command warns then. A restore deletes these accounts again, from the lists in all backups that it can read. **Deletions made after the last backup are lost** with everything else of that time, so a person who deleted an account then would have to be deleted again.
 
@@ -145,6 +145,7 @@ What the restore changes in the saved data:
 - Accounts that were deleted after the backup are erased again, from the lists in all backups that can be read. The command names the newest one, says how many older ones it uses, and warns about each backup that it cannot read.
 - Everybody is signed out, and old links in emails do not work. Passwords stay.
 - Emails that were waiting for more than 24 hours are not sent. Newer ones are, and a few people may get one twice.
+- Events about units above their threshold that are at most 24 hours old are sent again, with the same ID; older waiting ones are not sent. A unit that went above after the backup can be reported a second time.
 - The next complaints get numbers at least 10,000 higher than the highest number in any backup that can be read, so no number is given twice.
 
 **After an interruption or a failure, run the same command again**, with the same version of the code that began the restore. Until a restore is complete, nobody can connect to the databases, so a half-restored system cannot be used by accident. If `backup:verify` still says `Not finished` after ten minutes, look at the log of `pnpm dev`: a service does not run or cannot do its work. For the statistics see section 11.
@@ -278,6 +279,7 @@ This works only for a backup that has passed the check, and the check needs the 
 | `there is no space left. For a check, raise BACKUP_CHECK_MEMORY_MB`                                            | The restored data does not fit into the given memory                                                                                                                                                                                                                                                       |
 | `identity does not restore: …. Backup <name>`                                                                  | The list of deleted accounts in this backup cannot be loaded, and nothing was changed. Try once more. If it stays, copy the whole backup folder, remove the folder of the named backup from `sets/` **in the copy**, and set `BACKUP_DIR` to the copy. Deletions that only this backup knows are then lost |
 | `the analytics database is missing or damaged`                                                                 | See "Repairing the statistics" below                                                                                                                                                                                                                                                                       |
+| `the analytics database is not migrated. Do not remove it` | The database is healthy and only waits for its newest tables. Run the command that the message names, then the backup command again |
 | `ANALYTICS_DATABASE_URL is not a migrated analytics database`, `Two of the seven databases have the same name` | An address in `.env` names a wrong database. Correct it. Remove nothing                                                                                                                                                                                                                                    |
 | `Not finished: …` with `statistics` after ten minutes                                                          | See "Statistics that stay unfinished" below                                                                                                                                                                                                                                                                |
 | `WARNING: the statistics are incomplete`                                                                       | An event of the history holds a wrong value, so some complaints are missing in the statistics. The platform can be opened. The log of `analytics-service` names the event IDs: give them to a developer                                                                                                    |
@@ -285,7 +287,7 @@ This works only for a backup that has passed the check, and the check needs the 
 
 ### Repairing the statistics
 
-`backup:create` saves nothing while the statistics database is missing or damaged, not even the newest list of deleted accounts, so repair it at once. It holds only what can be built again from the complaints. The first command removes the database that it names: **check that this is the one of the statistics**, usually `analytics`. Then run the three commands exactly as `backup:create` prints them. With the usual names they are:
+`backup:create` saves nothing while the statistics database is missing or damaged, not even the newest list of deleted accounts, so repair it at once. Its facts can be built again from the complaints. The state of the overdue alerts cannot: after this repair every unit above its threshold is reported once more. If the command says that the database is not migrated, do not remove it: run `pnpm --filter analytics-service db:migrate`. The first command removes the database that it names: **check that this is the one of the statistics**, usually `analytics`. Then run the three commands exactly as `backup:create` prints them. With the usual names they are:
 
 ```bash
 docker exec msrp-postgres-1 sh -c 'dropdb -U "$POSTGRES_USER" --if-exists --force analytics'
@@ -304,6 +306,8 @@ Then run `pnpm backup:create` again. Does the platform run? Restart it afterward
    ```bash
    pnpm --filter analytics-service facts:rebuild
    ```
+
+   The rebuild keeps the state of the overdue alerts.
 
 4. Does it name the same complaints again? Then their events are missing. Give the printed IDs to a developer.
 

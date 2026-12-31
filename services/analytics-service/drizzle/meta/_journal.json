@@ -8,6 +8,13 @@
       "when": 1798660800000,
       "tag": "0000_analytics",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798747200000,
+      "tag": "0001_thresholds",
+      "breakpoints": true
     }
   ]
 }

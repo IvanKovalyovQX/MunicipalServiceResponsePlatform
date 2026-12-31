@@ -368,6 +368,7 @@ class Restoration {
     step('marking events and emails');
     const complaint = await server.inRestored('complaint', (client) => markEvents(client, times));
     const media = await server.inRestored('media', (client) => markEvents(client, times));
+    const alerts = await server.inRestored('analytics', (client) => markEvents(client, times));
     const cancelled = await server.inRestored('notification', (client) =>
       cancelOldEmails(client, times.emailsFrom),
     );
@@ -386,8 +387,9 @@ class Restoration {
     }
     this.report([await proveEvidence(this.restored, context)]);
 
-    const events = identity.events + complaint.events + media.events;
-    const neverSent = identity.droppedEmailEvents + complaint.droppedEmailEvents;
+    const events = identity.events + complaint.events + media.events + alerts.events;
+    const neverSent =
+      identity.droppedEmailEvents + complaint.droppedEmailEvents + alerts.droppedEmailEvents;
     return [
       `Deleted accounts: ${deleted.length} on the list, ${identity.erased} erased again, ${identity.remembered} unknown to this backup`,
       `Ended: ${identity.sessions} sessions, ${identity.links} links`,

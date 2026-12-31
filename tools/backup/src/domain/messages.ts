@@ -38,12 +38,18 @@ export function describeFailure(error: unknown, step: string): Failure {
   return new Failure(`Failed: ${step}${code ? ` (${code})` : ''}`);
 }
 
+/** The database is healthy, so nothing here may tell anybody to remove it. */
+export const NOT_MIGRATED =
+  'ANALYTICS_DATABASE_URL: the analytics database is not migrated. Do not remove it. ' +
+  'Run pnpm --filter analytics-service db:migrate, then run the command again.';
+
 /** Its facts can be built again, so the database is made new. Printed to be copied as it is. */
 export function repairOfStatistics(container: string, database: string): string {
   const name = database.replaceAll('$', '\\$');
   return [
     'ANALYTICS_DATABASE_URL: the analytics database is missing or damaged, so nothing was saved. ' +
-      'It holds nothing that cannot be built again. Repair it, then run pnpm backup:create again:',
+      'Its facts can be built again. The state of the overdue alerts is lost, so every unit above ' +
+      'its threshold is reported once more. Repair it, then run pnpm backup:create again:',
     `  docker exec ${container} sh -c 'dropdb -U "$POSTGRES_USER" --if-exists --force ${name}'`,
     '  pnpm infra:up',
     '  pnpm --filter analytics-service db:migrate',

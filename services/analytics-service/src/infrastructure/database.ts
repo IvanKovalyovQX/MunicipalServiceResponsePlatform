@@ -1,8 +1,8 @@
 import pg from 'pg';
 
 const LIMIT_MS = 5_000;
-/** Shared by the queue, the history and the health check. */
-export const MOST_CONNECTIONS = 5;
+/** The history (2), the queue, the outbox, the check of the thresholds, and health with the page. */
+export const MOST_CONNECTIONS = 7;
 
 export function openPool(connectionString: string): pg.Pool {
   const pool = new pg.Pool({
@@ -10,6 +10,10 @@ export function openPool(connectionString: string): pg.Pool {
     max: MOST_CONNECTIONS,
     connectionTimeoutMillis: 2_000,
     statement_timeout: LIMIT_MS,
+    // Parallel workers share memory of the server, 64 MB in the container. A few large summaries at
+    // once used it up, and a page or a check failed (53100). Without workers a year of
+    // 100,000 complaints still takes a small part of its 500 ms.
+    options: '-c max_parallel_workers_per_gather=0',
     // For a connection that was lost silently: the server cannot answer then.
     query_timeout: LIMIT_MS + 500,
   });

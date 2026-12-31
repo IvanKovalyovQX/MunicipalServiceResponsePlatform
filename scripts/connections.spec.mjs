@@ -23,7 +23,7 @@ const POOLS = [
     ['catalog-service/src/main.ts', 'openWritePool', 1, 1],
     ['media-service/src/start.ts', 'openPool', 1, 10],
     ['complaint-service/src/start.ts', 'openPool', 1, 10],
-    ['analytics-service/src/start.ts', 'openPool', 1, 5],
+    ['analytics-service/src/start.ts', 'openPool', 1, 7],
   ].map(([file, opener, times, size]) => ({ file: `services/${file}`, opener, times, size })),
 ];
 /** Not beside the others for long: migrations, and commands that a person runs. */
@@ -94,11 +94,11 @@ test('stage2-facts AC-NFR-03 (its table): the sizes are those of the code', () =
   }
 });
 
-test('stage2-facts AC-NFR-03 D-19: PostgreSQL has room for all of them and a backup', () => {
+test('stage2-facts AC-NFR-03 stage2-threshold-state AC-NFR-02 D-14: PostgreSQL has room for all of them and a backup', () => {
   const compose = read('infra/compose/docker-compose.yml');
   const limit = Number(/max_connections=(\d+)/.exec(compose)?.[1] ?? 100);
   const sum = POOLS.reduce((total, { times, size }) => total + times * size, BACKUP);
   assert.equal(limit, 200);
-  assert.equal(sum, 118);
+  assert.equal(sum, 120);
   assert.ok(sum <= limit, `${sum} of ${limit}`);
 });

@@ -5,6 +5,8 @@
 export const VHOST = 'msrp-api';
 /** Keeps a copy of every event about a complaint. No service reads it. */
 export const COMPLAINT_EVENTS = 'api-tests.complaint-events';
+/** Keeps a copy of every event about a unit above its threshold. No service reads it. */
+export const THRESHOLD_EVENTS = 'api-tests.threshold-events';
 export const PORTS = {
   gateway: 4000,
   geo: 4002,
@@ -116,6 +118,7 @@ export function stackEnv() {
     ANALYTICS_SERVICE_PORT: String(PORTS.analytics),
     ANALYTICS_SERVICE_URL: url('analytics'),
     ANALYTICS_GATEWAY_TOKEN: 'api-tests-analytics-gateway',
+    ANALYTICS_THRESHOLD_SECONDS: '5',
     ANALYTICS_TEST_CLOCK_PORT: String(PORTS.analyticsClock),
     NOTIFICATION_SERVICE_PORT: String(PORTS.notification),
     CITIZEN_WEB_URL: url('citizenWeb'),

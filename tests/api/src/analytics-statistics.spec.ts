@@ -4,6 +4,7 @@ import { ownCity, type OwnCity } from './fixtures/own-city.ts';
 import { CITY_A, signedInResident, unitsOf } from './fixtures/people.ts';
 import { member, note, unitNamed, UNKNOWN } from './fixtures/staff-work.ts';
 import {
+  apply,
   emptyCity,
   fillCity,
   loadDataset,
@@ -17,6 +18,7 @@ import {
   submitAndClose,
 } from './fixtures/statistics.ts';
 import { expect, test } from './fixtures/test.ts';
+import { stateOf, UnitComplaints, untilState, untilWritten } from './fixtures/thresholds.ts';
 import { Visitor } from './fixtures/visitor.ts';
 import { expectSchema } from './openapi.ts';
 
@@ -223,14 +225,25 @@ test('stage2-city-statistics AC-04 (a running service only) D-2: refused periods
   expect(rowOf(old.previous)).toEqual(NOTHING);
 });
 
-test('stage2-city-statistics AC-NFR-01, stage2-statistics-breakdown AC-NFR-01 NFR-04: a year of 100,000 complaints is read in time', async ({
+test('stage2-city-statistics AC-NFR-01, stage2-statistics-breakdown AC-NFR-01, stage2-threshold-state AC-NFR-01 NFR-04: a year of 100,000 complaints is read in time', async ({
   root,
 }) => {
   test.setTimeout(240_000);
   await setClock(null);
   try {
-    const { districts, departments } = await partsOf(large);
+    const { districts, departments, unit } = await partsOf(large);
     await fillCity(large.id);
+    // Nothing of this city is overdue, so only a whole check makes this unit normal.
+    const probe = unit(departments.Roads, districts.North);
+    const setProbe = () =>
+      analyticsRows(
+        `INSERT INTO threshold_state VALUES ($1, $2, true, to_timestamp(0))
+         ON CONFLICT (unit_id) DO UPDATE SET is_exceeded = true, changed_at = to_timestamp(0)`,
+        [probe, large.id],
+      );
+    await setProbe();
+    // The clock has jumped: until the queue was seen empty again nothing is judged.
+    await untilState(probe, false);
     const query = { cityId: large.id, period: '2026' };
     const part = { ...query, districtId: districts.North, departmentId: departments.Roads };
     const { current, previous } = await read(root, query);
@@ -250,24 +263,30 @@ test('stage2-city-statistics AC-NFR-01, stage2-statistics-breakdown AC-NFR-01 NF
       ['the whole city', query],
       ['a district and a department', part],
     ] as const) {
-      const times: number[] = [];
-      const statuses = new Set<number>();
-      const reader = async () => {
-        for (let count = 0; count < 20; count++) {
-          const start = performance.now();
-          statuses.add((await root.get(toPath(asked))).status());
-          times.push(performance.now() - start);
-        }
-      };
-      await Promise.all(Array.from({ length: 5 }, reader));
-      expect([...statuses], name).toEqual([200]);
-      expect(times, name).toHaveLength(100);
-      times.sort((one, other) => one - other);
-      const description = `${name}: ${Math.round(times[94] ?? 0)}`;
-      test.info().annotations.push({ type: '95 of 100 in ms', description });
-      expect(times[94], name).toBeLessThan(500);
+      await setProbe();
+      const begun = performance.now();
+      do {
+        const times: number[] = [];
+        const statuses = new Set<number>();
+        const reader = async () => {
+          for (let count = 0; count < 20; count++) {
+            const start = performance.now();
+            statuses.add((await root.get(toPath(asked))).status());
+            times.push(performance.now() - start);
+          }
+        };
+        await Promise.all(Array.from({ length: 5 }, reader));
+        expect([...statuses], name).toEqual([200]);
+        expect(times, name).toHaveLength(100);
+        times.sort((one, other) => one - other);
+        const description = `${name}: ${Math.round(times[94] ?? 0)}`;
+        test.info().annotations.push({ type: '95 of 100 in ms', description });
+        expect(times[94], name).toBeLessThan(500);
+      } while (performance.now() - begun < 10_000);
+      expect((await stateOf(probe))?.is_exceeded, `a check ran beside ${name}`).toBe(false);
     }
   } finally {
+    await analyticsRows('DELETE FROM threshold_state WHERE city_id = $1', [large.id]);
     await emptyCity(large.id);
   }
 });
@@ -296,7 +315,7 @@ test('stage2-city-statistics AC-07 (before a reading only) D-1: no figures until
 });
 
 // The last one: the mark stays until the service starts again, in `analytics-outage.spec.ts`.
-test('stage2-city-statistics AC-07 (c) D-1: a refused message marks the figures incomplete', async ({
+test('stage2-city-statistics AC-07 (c) D-1 stage2-threshold-state AC-04 (incomplete) D-05: a refused message marks the figures incomplete, and units are still judged', async ({
   root,
 }) => {
   const query = { cityId: a.id, period: '2026-01' };
@@ -308,4 +327,22 @@ test('stage2-city-statistics AC-07 (c) D-1: a refused message marks the figures 
     .toBe('INCOMPLETE');
   expect(rowOf((await read(root, query)).current)).toEqual(EXPECTED[0]?.[1]);
   await removeRefused(unreadable);
+
+  const { districts, departments, unit } = await partsOf(c);
+  const unitId = unit(departments.Roads, districts.North);
+  const complaints = new UnitComplaints({ cityId: c.id, districtId: districts.North, unitId });
+  // The other reason to be incomplete: a reading of the history that has left out an event.
+  const [state] = await analyticsRows<{ at: string }>(
+    'SELECT completed_at::text AS at FROM history_state',
+  );
+  expect(state?.at).toEqual(expect.any(String));
+  await analyticsRows('UPDATE history_state SET completed_at = NULL');
+  try {
+    await apply(complaints.add(1));
+    await apply([complaints.overdue(0)]);
+    await untilWritten(unitId, 1);
+    expect((await read(root, { cityId: c.id })).history).toBe('INCOMPLETE');
+  } finally {
+    await analyticsRows('UPDATE history_state SET completed_at = $1::timestamptz', [state?.at]);
+  }
 });

@@ -2,7 +2,7 @@ import { EVENT_TYPES } from '@msrp/contracts/events';
 import { expect, test } from 'vitest';
 import { dataEventsFrom, emailsFrom, KNOWN_EVENTS, typesOf } from './event-window.ts';
 
-test('AC-06 AC-07 P-3: every type of event has its treatment', () => {
+test('AC-06 AC-07 P-3 stage2-threshold-state AC-10 (the event) D-11: every type of event has its treatment', () => {
   expect([...KNOWN_EVENTS].sort()).toEqual([...EVENT_TYPES].sort());
   expect(typesOf('ALWAYS')).toEqual(['citizen.deleted.v1']);
   expect(typesOf('DATA')).toEqual(['media.ready.v1', 'media.failed.v1', 'staff.access-changed.v1']);
@@ -12,6 +12,7 @@ test('AC-06 AC-07 P-3: every type of event has its treatment', () => {
     'complaint.created.v1',
     'complaint.closed.v1',
     'complaint.rejected.v1',
+    'threshold.exceeded.v1',
   ]);
 });
 

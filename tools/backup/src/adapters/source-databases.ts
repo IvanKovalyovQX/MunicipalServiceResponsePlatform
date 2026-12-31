@@ -2,7 +2,13 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { cityTilesKey, districtTilesKey } from 'geo-service/tiles';
 import pg from 'pg';
 import type { Clock } from '../domain/clock.ts';
-import { DATABASES, OWN_TABLES, UNSAVED_SCHEMA, type Database } from '../domain/databases.ts';
+import {
+  awaitsAlerts,
+  DATABASES,
+  OWN_TABLES,
+  UNSAVED_SCHEMA,
+  type Database,
+} from '../domain/databases.ts';
 import { Failure, refuse } from '../domain/failure.ts';
 import type { DatabaseEntry, Migration, Sealed } from '../domain/manifest.ts';
 import {
@@ -10,6 +16,7 @@ import {
   isConnectionLimit,
   isNoDatabase,
   NO_CONNECTION_FREE,
+  NOT_MIGRATED,
 } from '../domain/messages.ts';
 import type { Source } from '../domain/settings.ts';
 import { ChildError, docker, dockerOutput, WHILE_INPUT_IS_OPEN } from './docker.ts';
@@ -63,6 +70,14 @@ async function holdsOnlyStatistics(client: pg.Client): Promise<boolean> {
   return others.length === 0;
 }
 
+async function countMigrations(client: pg.Client): Promise<number> {
+  const [journal] = await rows<{ is_here: boolean }>(
+    client,
+    `SELECT to_regclass('drizzle.__drizzle_migrations') IS NOT NULL AS is_here`,
+  );
+  return journal?.is_here ? (await rows(client, MIGRATIONS)).length : 0;
+}
+
 /**
  * The addresses, the container and the services must belong together. Tells whether the database of
  * the statistics may be made new when something fails later.
@@ -87,13 +102,18 @@ export async function verifySource(
       if (server?.id !== expected) {
         throw refuse(`${setting} and BACKUP_POSTGRES_CONTAINER name different servers`);
       }
-      const [own] = await rows<{ is_here: boolean }>(
+      const present = await rows<{ name: string }>(
         client,
-        'SELECT bool_and(to_regclass(name) IS NOT NULL) AS is_here FROM unnest($1::text[]) AS name',
+        'SELECT name FROM unnest($1::text[]) AS name WHERE to_regclass(name) IS NOT NULL',
         [OWN_TABLES[name]],
       );
       if (name === 'analytics') isRepairable = await holdsOnlyStatistics(client);
-      if (!own?.is_here) {
+      if (present.length < OWN_TABLES[name].length) {
+        const tables = present.map((it) => it.name);
+        // First: this database is healthy, and the repair would remove it.
+        if (name === 'analytics' && awaitsAlerts(tables, await countMigrations(client))) {
+          throw refuse(NOT_MIGRATED);
+        }
         if (isRepairable) throw noStatistics();
         throw refuse(`${setting} is not a migrated ${name} database`);
       }

@@ -63,6 +63,16 @@ export interface EventData {
   };
   /** Its `version` is that of the change before it: becoming a priority does not raise it. */
   'complaint.overdue.v1': ComplaintPlace & { slaStartedAt: string; dueAt: string };
+  /** A unit went above its threshold. Nothing is published when it is no longer above. */
+  'threshold.exceeded.v1': {
+    cityId: string;
+    districtId: string;
+    departmentId: string;
+    unitId: string;
+    active: number;
+    overdue: number;
+    thresholdPercent: number;
+  };
 }
 export type EventType = keyof EventData;
 
@@ -163,6 +173,10 @@ export const eventDataSchemas: Record<EventType, object> = {
     ...{ ...place, resolutionNo: count, closedAt: time, slaStartedAt: time, dueAt: time },
   }),
   'complaint.overdue.v1': object({ ...place, slaStartedAt: time, dueAt: time }),
+  'threshold.exceeded.v1': object({
+    ...{ cityId: id, districtId: id, departmentId: id, unitId: id, active: count, overdue: count },
+    thresholdPercent: { type: 'integer', minimum: 1, maximum: 99 },
+  }),
 };
 export const EVENT_TYPES = Object.keys(eventDataSchemas) as EventType[];
 

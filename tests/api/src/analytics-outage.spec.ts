@@ -10,15 +10,17 @@ import {
   stopAnalytics,
   untilFact,
 } from './fixtures/analytics.ts';
+import { ownCity, unitCount } from './fixtures/own-city.ts';
 import { complaintRows, eventsOf, MARKER } from './fixtures/complaints.ts';
 import { newestEmail } from './fixtures/mail.ts';
 import { accountId } from './fixtures/media.ts';
 import { reopened } from './fixtures/moderation.ts';
 import { CITY_A, signedInResident } from './fixtures/people.ts';
 import { remember, remembered } from './fixtures/secrets.ts';
-import { done, member, note, unitNamed } from './fixtures/staff-work.ts';
+import { authors, done, member, note, unitNamed } from './fixtures/staff-work.ts';
 import { DEAD, publish, submitAndClose, waiting } from './fixtures/statistics.ts';
 import { expect, test } from './fixtures/test.ts';
+import { expectSent, reportIn, stateOf, untilWritten, writtenFor } from './fixtures/thresholds.ts';
 
 test.describe.configure({ mode: 'serial' });
 let again: ChildProcess | undefined;
@@ -41,7 +43,7 @@ async function fill(count: number): Promise<void> {
   }
 }
 
-test('stage2-facts AC-NFR-01 NFR-06: people notice nothing while the statistics are stopped', async ({
+test('stage2-facts AC-NFR-01 stage2-threshold-state AC-09 (a) NFR-06: people notice nothing while the statistics are stopped', async ({
   root,
 }) => {
   test.setTimeout(420_000);
@@ -72,7 +74,7 @@ test('stage2-facts AC-NFR-01 NFR-06: people notice nothing while the statistics 
   expect(await waiting(DEAD)).toBe(0);
 });
 
-test('stage2-facts AC-NFR-02 ANL-07 invariant 8: the facts hold no text and no person, live and rebuilt', async ({
+test('stage2-facts AC-NFR-02 stage2-threshold-state O-1 ANL-07 invariant 8: the facts hold no text and no person, live and rebuilt', async ({
   root,
 }) => {
   test.setTimeout(240_000);
@@ -109,18 +111,26 @@ test('stage2-facts AC-NFR-02 ANL-07 invariant 8: the facts hold no text and no p
       .map(({ value }) => value),
   ];
   const everything = async () => {
-    const [row] = await analyticsRows<{ facts: string; closings: string; rest: string }>(
+    const [row] = await analyticsRows<{
+      facts: string;
+      closings: string;
+      rest: string;
+      alerts: string;
+    }>(
       `SELECT (SELECT string_agg(f::text, ' ') FROM complaint_fact f) AS facts,
          (SELECT string_agg(c::text, ' ') FROM complaint_closing c) AS closings,
-         (SELECT string_agg(p::text, ' ') FROM processed_event p) AS rest`,
+         (SELECT string_agg(p::text, ' ') FROM processed_event p) AS rest,
+         (SELECT string_agg(o::text, ' ') FROM outbox o)
+           || (SELECT string_agg(s::text, ' ') FROM threshold_state s) AS alerts`,
     );
     return row;
   };
   const expectNothingHidden = async () => {
-    const { facts = '', closings = '', rest = '' } = (await everything()) ?? {};
+    const { facts = '', closings = '', rest = '', alerts = '' } = (await everything()) ?? {};
     expect(facts).toContain(id);
     expect(closings).toContain(id);
-    const text = [facts, closings, rest].join(' ');
+    expect(alerts).toContain('threshold.exceeded.v1');
+    const text = [facts, closings, rest, alerts].join(' ');
     // Names no value in the report.
     expect(hidden.filter((value) => text.includes(value)).length).toBe(0);
     // The number is short, so it is looked for as a whole value.
@@ -152,4 +162,53 @@ test('stage2-city-statistics AC-04 (stopped service only) NFR-06: stopped statis
   expect(await refused.json()).toMatchObject({ code: 'UPSTREAM_UNAVAILABLE' });
   again = await startAnalytics();
   expect((await ask()).status()).toBe(200);
+});
+
+test('stage2-threshold-state AC-06 D-02 D-11: neither a restart nor a rebuild reports a unit again', async () => {
+  test.setTimeout(300_000);
+  const city = await ownCity();
+  try {
+    await expect.poll(() => unitCount(city.id), { timeout: 20_000 }).toBe(10);
+    const [resident] = await authors(1);
+    if (!resident) throw new Error('No resident');
+    const ids: string[] = [];
+    for (const category of ['Road surfacing', 'Electrical problems']) {
+      for (const index of [0, 1]) ids.push(await reportIn(city, resident, category, index));
+    }
+    const units: string[] = [];
+    for (const id of ids) {
+      await untilFact(id, 'OPEN', 1);
+      units.push((await factOf(id))?.unit_id ?? '');
+    }
+    expect(new Set(units).size).toBe(4);
+    const [first = '', second = '', third = '', fourth = ''] = units;
+    /** The only complaint of its unit, so the unit goes above. The next check shows that it ran. */
+    const passDeadline = async (index: number) => {
+      const text = `UPDATE complaint SET due_at = now() - interval '1 second' WHERE id = $1`;
+      await complaintRows(text, [ids[index]]);
+      await untilWritten(units[index] ?? '', 1);
+    };
+    const reported = (unitIds: string[]) =>
+      Promise.all(unitIds.map(async (id) => [await stateOf(id), await writtenFor(id)]));
+
+    await passDeadline(0);
+    await passDeadline(1);
+    const before = await reported([first, second]);
+    expect(before.map(([state]) => state)).toMatchObject([
+      ...[{ is_exceeded: true }, { is_exceeded: true }],
+    ]);
+    await stopAnalytics();
+    again = await startAnalytics();
+    await passDeadline(2);
+    expect(await reported([first, second])).toEqual(before);
+
+    const three = await reported([first, second, third]);
+    expect(rebuildFacts()).toContain('Facts were built again');
+    await passDeadline(3);
+    expect(await reported([first, second, third])).toEqual(three);
+    expect(await writtenFor(fourth)).toHaveLength(1);
+    await expectSent(city.id);
+  } finally {
+    await city.close();
+  }
 });

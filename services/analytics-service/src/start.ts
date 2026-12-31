@@ -1,7 +1,8 @@
 import { ANALYTICS_COMPLAINTS_QUEUE } from '@msrp/contracts/events';
 import { systemClock, type Clock } from '@msrp/service-kit';
-import { EventConsumer } from '@msrp/service-kit/events';
+import { EventConsumer, OutboxRelay } from '@msrp/service-kit/events';
 import { createAnalyticsApp } from './app.ts';
+import { keepCheckingThresholds, ThresholdCheck } from './application/check-thresholds.ts';
 import { CityStructures } from './application/city-structure.ts';
 import { CityZones } from './application/city-zones.ts';
 import { Completeness } from './application/completeness.ts';
@@ -11,8 +12,10 @@ import { openPool } from './infrastructure/database.ts';
 import { HttpCatalog } from './infrastructure/http-catalog.ts';
 import { HttpCities } from './infrastructure/http-cities.ts';
 import { HttpHistory } from './infrastructure/http-history.ts';
+import { outboxStore } from './infrastructure/outbox.ts';
 import { PostgresFactStore } from './infrastructure/postgres-fact-store.ts';
 import { PostgresSummaryStore } from './infrastructure/postgres-summary-store.ts';
+import { PostgresThresholdStore } from './infrastructure/postgres-threshold-store.ts';
 import type { Settings } from './settings.ts';
 
 /** Starts without the database, the broker and complaint-service, and waits for each of them. */
@@ -40,6 +43,13 @@ export async function startAnalyticsService(settings: Settings, clock: Clock) {
   const catalog = new HttpCatalog(settings.catalogUrl, settings.catalogToken);
   const structures = new CityStructures(catalog, clock);
   const figures = new PostgresSummaryStore(pool);
+  const thresholds = new PostgresThresholdStore(pool);
+  const check = new ThresholdCheck(thresholds, structures, completeness, clock);
+  const relay = new OutboxRelay({
+    ...{ service: 'analytics-service', store: outboxStore(pool, clock) },
+    // Nobody receives its event yet. The queue of the emails comes with slice 11e-3.
+    ...{ rabbitUrl: settings.rabbitUrl, queues: [] },
+  });
   const app = await createAnalyticsApp({
     store,
     summaries: new Summaries(figures, zones, structures, completeness, clock),
@@ -55,10 +65,13 @@ export async function startAnalyticsService(settings: Settings, clock: Clock) {
     throw error;
   }
   consumer.start();
+  relay.start();
+  const everyMs = settings.thresholdSeconds * 1_000;
+  const watching = keepCheckingThresholds(check, everyMs, stopping.signal);
   return {
     stop: async () => {
       stopping.abort();
-      await Promise.all([app.close(), consumer.stop(), reading, checking]);
+      await Promise.all([app.close(), consumer.stop(), relay.stop(), reading, checking, watching]);
       await pool.end();
     },
   };

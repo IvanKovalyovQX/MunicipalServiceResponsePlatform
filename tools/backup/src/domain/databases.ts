@@ -12,10 +12,17 @@ export const OLD_DATABASES = [
   'media',
   'notification',
 ] as const;
-/** The place of `analytics` does not matter: its facts are built again after a restore. */
+/** The place of `analytics` does not matter: its facts are built again, and its alerts judged again. */
 export const DATABASES = [...OLD_DATABASES, 'analytics'] as const;
 export type OldDatabase = (typeof OLD_DATABASES)[number];
 export type Database = (typeof DATABASES)[number];
+
+const FIRST_STATISTICS = [
+  ...['public.complaint_fact', 'public.complaint_closing'],
+  ...['public.history_state', 'public.processed_event'],
+];
+/** Of the second migration of `analytics-service`. */
+const ALERTS = ['public.threshold_state', 'public.outbox'];
 
 /**
  * Tables that only this database has, so that a mixed-up address is noticed. All of `analytics`,
@@ -28,11 +35,14 @@ export const OWN_TABLES: Readonly<Record<Database, readonly string[]>> = {
   geo: ['public.geo_object'],
   media: ['public.media'],
   notification: ['public.delivery'],
-  analytics: [
-    ...['public.complaint_fact', 'public.complaint_closing'],
-    ...['public.history_state', 'public.processed_event'],
-  ],
+  analytics: [...FIRST_STATISTICS, ...ALERTS],
 };
+
+/** The statistics as they were before the alerts: healthy, and one migration behind. */
+export const awaitsAlerts = (present: readonly string[], migrations: number): boolean =>
+  migrations === 1 &&
+  FIRST_STATISTICS.every((table) => present.includes(table)) &&
+  !ALERTS.some((table) => present.includes(table));
 
 /** Its rows can be made again by an import, and they are most of the map database. */
 export const UNSAVED_SCHEMA = 'osm_import';

@@ -16,7 +16,9 @@ const COLUMNS = {
     ...['state_version', 'submitted_at', 'unit_id'],
   ],
   history_state: ['completed_at', 'last_read_at'],
+  outbox: ['correlation_id', 'id', 'occurred_at', 'payload', 'published_at', 'type'],
   processed_event: ['event_id', 'processed_at'],
+  threshold_state: ['changed_at', 'city_id', 'is_exceeded', 'unit_id'],
 };
 
 test('AC-NFR-02 (columns only) ANL-07 D-11: the database keeps nothing else', async () => {
