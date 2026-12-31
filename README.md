@@ -2,7 +2,7 @@
 
 Municipal Service Response Platform. Product, architecture and testing documents are in [docs/app-core/](docs/app-core/README.md).
 
-**Current stage: 2, Analytics.** Stages 0 (Foundation) and 1 (MVP) are complete. So far the staff portal shows the statistics of a city and the units above their overdue threshold, and the controllers of the city get an email when a unit goes above. The statistics can be saved as CSV, XLSX and PDF.
+**Stages 0 (Foundation), 1 (MVP) and 2 (Analytics) are complete,** with the exceptions in the release pages of [stage 1](docs/specs/stage1-close/release.md) and [stage 2](docs/specs/stage2-close/release.md). Stage 3 has not started. So far the staff portal shows the statistics of a city and the units above their overdue threshold, and the controllers of the city get an email when a unit goes above. The statistics can be saved as CSV, XLSX and PDF.
 
 ## Start
 
