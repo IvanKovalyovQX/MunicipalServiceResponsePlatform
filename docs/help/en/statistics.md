@@ -37,7 +37,7 @@ A transferred complaint counts as submitted where it first arrived, as resolved 
 
 ## Units above their overdue threshold
 
-A unit is a department in one district. When too large a share of its active complaints is overdue, it appears at the top of the page. This list always shows the present state of the whole city, whatever you have chosen below it.
+A unit is a department in one district. When too large a share of its active complaints is overdue, it appears at the top of the page. This list always shows the present state of the whole city, whatever you have chosen.
 
 A platform administrator sets the threshold of each unit. The controllers of the city also get an email when a unit goes above its threshold.
 

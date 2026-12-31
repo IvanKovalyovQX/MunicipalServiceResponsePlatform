@@ -47,4 +47,4 @@ Every changed picture is looked at. One that differs for another reason is a fin
 - 34 pictures changed: 24 of the six admin stories with city tabs (one more tab, on a phone one more row of 44 px) and 10 of the portal at 1280 px (one more menu entry). The lists of help articles in the pictures belong to an executor and did not change. 12 pictures are new.
 - The page without units above their threshold is the story `NoneAbove`; `January`, named here at first, has two such units.
 - One apostrophe of the Ukrainian text was made typographic after the approval.
-- **Known slip in the approved text:** the article says "whatever you have chosen below it" ("що ви обрали нижче"), but the fields are above the list. Left as approved; the owner is asked about it.
+- After the acceptance the owner approved the removal of "below it" ("нижче") from the article: the fields are above the list, not below it.
