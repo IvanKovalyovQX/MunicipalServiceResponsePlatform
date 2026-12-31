@@ -1,6 +1,7 @@
 /* The stages as the command runs them, with stand-ins for the system and the programs. */
 import { EventEmitter } from 'node:events';
 import { describe, expect, test, vi } from 'vitest';
+import type { Reading } from './history.ts';
 import { orchestrate } from './orchestrate.ts';
 import { verdictOf, type Part } from './plan.ts';
 import { WORKERS, type Group, type ReadyRead } from './reads.ts';
@@ -8,9 +9,11 @@ import { Run, type Tools } from './run.ts';
 import { ENOUGH, healthy, healthyMap } from './stand-in.ts';
 
 const PAGES = ['page 1', 'page 10'].map((it) => `GET /staff/moderation, ${it}`);
+const AMOUNTS = { complaints: 100_004, closings: 40_000, overdue: 500 };
 interface Fault {
   readonly check?: string;
   readonly mainSet?: number;
+  readonly history?: Partial<Reading>;
   readonly waiting?: { readonly complaints: number; readonly figures: object[] };
   readonly slowRead?: number;
   readonly answers?: { readonly alone?: string; readonly mixed?: string };
@@ -69,6 +72,11 @@ function toolsWith(fault: Fault): Tools {
     ...{ system, programs },
     checkAll: () => Promise.resolve(fault.check ? [fault.check] : []),
     makeMainSet: () => Promise.resolve({ facts: {}, count: fault.mainSet ?? ENOUGH }),
+    readHistory: () =>
+      Promise.resolve({
+        ...{ wanted: AMOUNTS, found: AMOUNTS, history: 'complete', seconds: 27 },
+        ...fault.history,
+      }),
     objectOf: () => Promise.resolve({ id: 'x' }),
     readyReads: () => Promise.resolve(ready),
     withPool: (_url: string, work: (it: unknown) => Promise<unknown>) => {
@@ -91,7 +99,7 @@ describe('stage1-speed: the command as a whole', () => {
     expect(lines).toEqual(['SPEED: PASSED']);
     expect(code).toBe(0);
     expect(Object.keys(found).sort()).toEqual(
-      ['mainSet', 'map', 'mix', 'reads', 'waiting', 'weak'].sort(),
+      ['mainSet', 'map', 'mix', 'reads', 'statistics', 'waiting', 'weak'].sort(),
     );
     expect(found.mix?.connections).toBe(60);
   });
@@ -133,9 +141,29 @@ describe('stage1-speed: the command as a whole', () => {
     expect(lines[0]).toMatch(reason);
   });
 
+  test.each<[string, Partial<Reading>, RegExp]>([
+    [
+      'a missing complaint',
+      { found: { ...AMOUNTS, complaints: 100_003 } },
+      /100003 complaints in the facts instead of 100004/,
+    ],
+    ['a missing closing', { found: { ...AMOUNTS, closings: 39_999 } }, /39999 closings/],
+    ['a missing overdue one', { found: { ...AMOUNTS, overdue: 0 } }, /0 overdue/],
+    ['a refused event', { history: 'incomplete' }, /history is incomplete/],
+    ['a history not read in time', { history: 'not read' }, /history is not read/],
+  ])('stage2-speed AC-02 NFR-04 %s ends the run unmeasured', async (_, history, reason) => {
+    const { lines, code, found } = await verdictWith({ history });
+    expect(code).toBe(1);
+    expect(lines[0]).toMatch(reason);
+    expect(lines).toHaveLength(2);
+    expect(lines.at(-1)).toBe('SPEED: FAILED');
+    expect(found).not.toHaveProperty('reads');
+    expect(found).not.toHaveProperty('mix');
+  });
+
   test('AC-07 one part measures only that part', async () => {
     const { found, code } = await verdictWith({}, 'mix');
-    expect(Object.keys(found).sort()).toEqual(['mainSet', 'mix']);
+    expect(Object.keys(found).sort()).toEqual(['mainSet', 'mix', 'statistics']);
     expect(code).toBe(2);
   });
 });

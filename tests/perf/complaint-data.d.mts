@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import type { Change } from '../../services/complaint-service/src/domain/transitions.ts';
 
 export interface Place {
   readonly city: { readonly id: string; readonly timezone: string };
@@ -18,9 +19,11 @@ export interface Wish {
   readonly isOverdue?: boolean;
 }
 export interface Built {
-  readonly complaint: { readonly id: string; readonly isPriority: boolean };
+  readonly complaint: Change['complaint'];
   readonly log: readonly object[];
   readonly files: readonly object[];
+  /** The submission, then each change. */
+  readonly steps: readonly Change[];
 }
 export function env(name: string): string;
 export function build(wish: Wish): Built;

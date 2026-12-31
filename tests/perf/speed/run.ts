@@ -2,7 +2,8 @@
 import { withPool } from 'backup/test/support/data-d.ts';
 import { checkAll } from './checks.ts';
 import { makeMainSet, objectOf } from './data.ts';
-import { judgeCount, judgeLogs, judgeMap, judgeReads } from './judge.ts';
+import { readHistory } from './history.ts';
+import { judgeCount, judgeFacts, judgeLogs, judgeMap, judgeReads } from './judge.ts';
 import { BUILD, openMaps } from './maps.ts';
 import { alone, mixed, timed, type Figures } from './measure.ts';
 import type { Stage } from './orchestrate.ts';
@@ -15,7 +16,9 @@ import { SpeedSystem } from './system.ts';
 /** Without these there is nothing to measure. */
 const NEEDED: readonly StageName[] = ['checks', 'preparation', 'restart', 'data'];
 type Found = {
-  -readonly [Key in 'waiting' | 'mainSet' | 'reads' | 'mix' | 'map' | 'weak']?: Report[Key];
+  -readonly [
+    Key in 'waiting' | 'mainSet' | 'statistics' | 'reads' | 'mix' | 'map' | 'weak'
+  ]?: Report[Key];
 };
 
 /** What a run is made of, so that a test can put stand-ins in the place of a real system. */
@@ -24,13 +27,14 @@ export interface Tools {
   readonly programs: Programs;
   readonly checkAll: typeof checkAll;
   readonly makeMainSet: typeof makeMainSet;
+  readonly readHistory: typeof readHistory;
   readonly objectOf: typeof objectOf;
   readonly readyReads: typeof readyReads;
   readonly withPool: typeof withPool;
 }
 const realTools = (): Tools => ({
   ...{ system: new SpeedSystem(), programs: new Programs() },
-  ...{ checkAll, makeMainSet, objectOf, readyReads, withPool },
+  ...{ checkAll, makeMainSet, readHistory, objectOf, readyReads, withPool },
 });
 
 export class Run {
@@ -68,7 +72,9 @@ export class Run {
       const { facts, count } = await this.tools.makeMainSet(this.system);
       this.facts = facts;
       this.found.mainSet = count;
-      return judgeCount('main set', count);
+      const { wanted, found, history, seconds } = await this.tools.readHistory(this.system);
+      this.found.statistics = { ...found, seconds };
+      return [...judgeCount('main set', count), ...judgeFacts(wanted, found, history)];
     },
     reads: () => this.reads(),
     mix: () => this.mix(),

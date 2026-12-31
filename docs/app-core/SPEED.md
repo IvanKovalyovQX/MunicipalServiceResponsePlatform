@@ -45,6 +45,7 @@ Measured:
 
 - each public read of the API on its own, 200 times, 10 at a time. A read that is new in the contract and missing here makes the command fail;
 - all reads mixed, 30 at a time, each with its own verdict;
+- the statistics in six forms: the present month, a quarter, a year, a year of one district, of one district and department, and a year for the platform admin. The 100,000 complaints have their events, `analytics-service` reads them as after an installation, and nothing is measured before it knows every complaint, closing and overdue complaint. In the mix the forms take turns and are judged together;
 - the ten district maps of Kyiv, five loads each with an empty cache at 9 Mbit/s and 170 ms. The connection at 1.6 Mbit/s is only written down.
 
 Not covered:
@@ -52,7 +53,7 @@ Not covered:
 - writing: only reads are judged. The database runs without `fsync`, and a small stand-in replaces the virus scanner;
 - a real phone, a real network, and the time to set up a connection. The browser runs at the speed of this computer;
 - the mix does not fill the connection pools of `media-service` and `notification-service`, and that of `geo-service` only with the map reads. The peak below is therefore no upper bound. At the time of that run the services together could open 105 connections and PostgreSQL allowed 100. Since stage 2 they can open 110, a backup 8 more, and PostgreSQL allows 200; `scripts/connections.spec.mjs` adds them up;
-- the statistics: the data of this measurement is written without events, so `analytics-service` runs beside it with almost no facts;
+- the history of the statistics as a limit: the time that `analytics-service` needs to read it is only written down;
 - more than one city with a full map, and more than 100,000 complaints.
 
 ## 3. Latest full run

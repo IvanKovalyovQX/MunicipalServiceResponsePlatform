@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { cpus, loadavg, platform, release, totalmem } from 'node:os';
 import { promisify } from 'node:util';
 import { REPOSITORY } from './checks.ts';
-import { median, MOST_CONNECTIONS, shown, slowest, type MapResult } from './judge.ts';
+import { median, MOST_CONNECTIONS, shown, slowest, type Amounts, type MapResult } from './judge.ts';
 import type { Figures, Measured } from './measure.ts';
 import type { Part, Verdict } from './plan.ts';
 
@@ -39,6 +39,8 @@ export interface Report {
   readonly load: { readonly before: string; readonly after: string };
   readonly waiting?: { readonly complaints: number; readonly figures: readonly Figures[] };
   readonly mainSet?: number;
+  /** What the statistics knew, and how long reading the history took. */
+  readonly statistics?: Amounts & { readonly seconds: number };
   readonly reads?: readonly Figures[];
   readonly mix?: {
     readonly figures: readonly Figures[];
@@ -90,7 +92,18 @@ function districts({ map, weak }: Report) {
 
 /** In Markdown, so that the same text is the summary and the record. */
 export function reportOf(report: Report): string {
-  const { computer, startedAt, load, waiting, mainSet, reads, mix, map, verdict } = report;
+  const {
+    computer,
+    startedAt,
+    load,
+    waiting,
+    mainSet,
+    statistics: facts,
+    reads,
+    mix,
+    map,
+    verdict,
+  } = report;
   const date = startedAt.toISOString().slice(0, 16).replace('T', ' ');
   const changes = computer.isChanged ? 'with uncommitted changes' : 'no uncommitted changes';
   const parts = [
@@ -105,6 +118,13 @@ export function reportOf(report: Report): string {
         ['Load at the start and the end', `${load.before} and ${load.after}`],
         ['Complaints, all waiting', waiting?.complaints ?? 'not made'],
         ['Complaints, main set', mainSet ?? 'not made'],
+        [
+          'Facts of the statistics',
+          facts
+            ? `${facts.complaints} complaints, ${facts.closings} closings, ${facts.overdue} overdue`
+            : 'not read',
+        ],
+        ['Reading the history, no limit', facts ? `${facts.seconds.toFixed(1)} s` : 'not read'],
       ],
     ),
   ];

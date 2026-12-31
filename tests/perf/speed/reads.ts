@@ -1,4 +1,5 @@
 /* The 37 public reads of the API: who asks, what a good answer holds, and the place in the mix. */
+import { forms } from './statistics.ts';
 import type { Check, Json, MixGroup, Send } from './measure.ts';
 
 export type Who =
@@ -20,6 +21,7 @@ export interface Facts {
   readonly districtId: string;
   readonly categoryId: string;
   readonly unitId: string;
+  readonly departmentId: string;
   readonly house: string;
   readonly street: string;
   readonly publicId: string;
@@ -293,11 +295,7 @@ export const READS: readonly Read[] = [
   {
     path: '/staff/analytics/summary',
     group: 'B',
-    variants: one(
-      'portalAdmin',
-      () => '/staff/analytics/summary',
-      () => has('period', 'overdueNow', 'upToDateAt'),
-    ),
+    variants: (facts) => forms(facts),
   },
   {
     path: '/staff/complaints/{id}',

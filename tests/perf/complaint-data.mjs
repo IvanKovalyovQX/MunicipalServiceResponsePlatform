@@ -90,7 +90,7 @@ export function build(wish) {
   // Otherwise complaint-service would make most of them a priority while something is measured.
   const isWaiting = !isOverdue && (status === 'OPEN' || status === 'IN_PROGRESS');
   const dueAt = isWaiting ? new Date(Date.now() + 14 * DAY) : complaint.dueAt;
-  return { complaint: { ...complaint, dueAt }, log: steps.map((step) => step.log), files };
+  return { complaint: { ...complaint, dueAt }, log: steps.map((step) => step.log), files, steps };
 }
 
 const insert = (client, table, columns, rows) =>

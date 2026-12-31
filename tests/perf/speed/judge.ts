@@ -54,6 +54,25 @@ export function judgeReads(names: readonly string[], figures: readonly Figures[]
 export const judgeCount = (where: string, found: number) =>
   found >= COMPLAINTS ? [] : [`${where}: ${found} complaints instead of ${COMPLAINTS}`];
 
+/** How much there is: in `complaint-service`, or as `analytics-service` knows it. */
+export interface Amounts {
+  readonly complaints: number;
+  readonly closings: number;
+  readonly overdue: number;
+}
+export type HistoryState = 'not read' | 'incomplete' | 'complete';
+
+/** Statistics without all their facts would be read too fast. */
+export function judgeFacts(wanted: Amounts, found: Amounts, history: HistoryState): string[] {
+  const names = ['complaints', 'closings', 'overdue'] as const;
+  return [
+    ...(history === 'complete' ? [] : [`statistics: the history is ${history}`]),
+    ...names
+      .filter((name) => found[name] !== wanted[name])
+      .map((name) => `statistics: ${found[name]} ${name} in the facts instead of ${wanted[name]}`),
+  ];
+}
+
 export function median(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[sorted.length >> 1] ?? NaN;

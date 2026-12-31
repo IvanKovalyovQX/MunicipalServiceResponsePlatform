@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { Person } from 'backup/test/support/client.ts';
 import pg from 'pg';
 import { build, readyFiles, save, type Place } from '../complaint-data.mjs';
+import { saveEvents } from './history.ts';
 import { COMPLAINTS } from './judge.ts';
 import type { Facts, Who } from './reads.ts';
 import type { SpeedSystem } from './system.ts';
@@ -128,6 +129,7 @@ async function fill(system: SpeedSystem, client: pg.Client, object: MapObject, r
       return isPriority ? { ...item, complaint: { ...item.complaint, isPriority } } : item;
     });
     await save(client, built);
+    await saveEvents(client, built);
   }
   if (unrouted !== UNROUTED || rare !== RARE || about !== ABOUT_OBJECT) {
     throw new Error('the complaints are not as planned');
@@ -226,7 +228,7 @@ export async function makeMainSet(system: SpeedSystem): Promise<{ facts: Facts; 
   const facts: Facts = {
     ...{ cityId, page, rareDay, rare: RARE, ...made },
     ...{ residentId: crowd.resident.id, executorId: crowd.executor.id },
-    ...{ objectId: object.id, unitId: unit.id },
+    ...{ objectId: object.id, unitId: unit.id, departmentId: unit.departmentId },
     ...{ districtId: unit.districtId, categoryId: unit.categoryId },
     house: found.items.find(({ kind }) => kind === 'OBJECT')?.id ?? '',
     street: await busiestStreet(system),

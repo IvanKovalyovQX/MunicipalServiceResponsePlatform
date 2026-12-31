@@ -1125,6 +1125,9 @@ importers:
       '@msrp/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@msrp/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12

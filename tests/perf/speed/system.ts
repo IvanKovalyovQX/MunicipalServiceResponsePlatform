@@ -37,6 +37,7 @@ export interface Crowd {
 export interface Unit {
   readonly id: string;
   readonly districtId: string;
+  readonly departmentId: string;
   readonly categoryId: string;
 }
 
@@ -82,7 +83,8 @@ export class SpeedSystem {
     await this.cityIsKnown();
     const [unit] = await sql<Unit>(
       'catalog',
-      `SELECT u.id, u.district_id AS "districtId", r.category_id AS "categoryId"
+      `SELECT u.id, u.district_id AS "districtId", u.department_id AS "departmentId",
+         r.category_id AS "categoryId"
        FROM routing_rule r JOIN unit u ON u.id = r.unit_id JOIN category c ON c.id = r.category_id
        WHERE c.city_id = $1 AND u.district_id = r.district_id ORDER BY r.category_id, u.id LIMIT 1`,
       [this.cityId],
@@ -182,6 +184,19 @@ export class SpeedSystem {
     await MIGRATE.complaint(world.parts.postgres.url('src_complaint'));
     await source.processes.start('complaint', await this.env());
     await this.cityInComplaints();
+  }
+
+  /** Its facts come from the history only, as after an installation. Returns when it was started. */
+  async emptyStatistics(): Promise<number> {
+    const { source, world } = this.scenario;
+    await source.processes.stop('analytics');
+    await world.administer('DROP DATABASE src_analytics WITH (FORCE)');
+    await world.administer('CREATE DATABASE src_analytics');
+    await MIGRATE.analytics(world.parts.postgres.url('src_analytics'));
+    const env = await this.env();
+    const started = performance.now();
+    await source.processes.start('analytics', env);
+    return started;
   }
 
   get ports(): Set<number> {

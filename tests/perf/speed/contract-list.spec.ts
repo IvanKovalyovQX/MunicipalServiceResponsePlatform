@@ -1,5 +1,8 @@
+import { TOKENS } from 'backup/test/support/system-env.ts';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { checkContract, checkDocker, databaseSettings } from './checks.ts';
+import { checkContract, checkDocker, databaseSettings, REPOSITORY } from './checks.ts';
 import { compareWithContract, NOT_READS, READS } from './reads.ts';
 
 const contract = Object.fromEntries(
@@ -25,6 +28,13 @@ test('stage1-speed the database gets the settings of the compose file', async ()
   for (const name of ['shared_buffers', 'work_mem', 'max_wal_size']) {
     expect(settings.some((it) => it.startsWith(`${name}=`))).toBe(true);
   }
+});
+
+test('stage2-speed the disposable system has every credential between the services', async () => {
+  const example = await readFile(join(REPOSITORY, '.env.example'), 'utf8');
+  const wanted = [...example.matchAll(/^(\w+)_TOKEN=/gm)].map(([, name]) => name);
+  expect(wanted.length).toBeGreaterThan(10);
+  expect([...TOKENS].sort()).toEqual(wanted.sort());
 });
 
 test('stage1-speed AC-06 another running system, a missing image or a full disk stops the run', async () => {
