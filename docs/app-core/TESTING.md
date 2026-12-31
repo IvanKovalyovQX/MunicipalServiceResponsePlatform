@@ -146,7 +146,7 @@ In snapshots, the map is replaced with a static background; otherwise the tests 
 
 - A small fictional city: 2 districts, 20 buildings, 10 street segments, 3 areas. It is faster than Kyiv and does not change.
 - For OSM import: a saved fragment of real Kyiv data, with checks on the number and validity of geometries.
-- For analytics: a [reference dataset](../specs/stage2-facts/reference-dataset.md) with facts and metrics calculated by hand. The tests read it from this document. A change to it needs the owner.
+- For analytics: a [reference dataset](../specs/stage2-facts/reference-dataset.md) with facts and metrics calculated by hand. The tests read it from this document: those of `analytics-service` and the API compare the answer of the server with it, and those of `service-portal` (`src/statistics/reference`) the page and the CSV, XLSX and PDF files. A change to it needs the owner.
 - Real personal data is forbidden in tests.
 
 ## 7. CI

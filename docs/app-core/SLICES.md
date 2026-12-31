@@ -131,7 +131,11 @@ Compared on 2026-12-25 with the traceability files and the "Not verified" lists 
 | 11e-3 | Controllers of the city get one email, in their language, and no second one until the figure was normal again. `analytics-service` declares the new queue before its first event | ANL-05 (email), NOT-04, NOT-07, NOT-08 | done |
 | 11f | A report with the current filters is exported to CSV and XLSX | ANL-06 (CSV, XLSX), ANL-07 | done |
 | 11g | The same report as PDF, in Ukrainian and English | ANL-06 (PDF), ANL-07 | done |
-| 11h | Closing: dashboard and all exports (CSV, XLSX, PDF) match on the reference dataset (the files hold no alert list and no thresholds, which is not a mismatch); help articles, also on the downloads; pictures, speed, recovery and rollback with the new service; release page | "Done when" of stage 2, DOC, NFR-02, NFR-04, NFR-07 | todo |
+| 11h-1 | The figures of the statistics page and of its CSV, XLSX and PDF files equal the reference dataset (the files hold no alert list and no thresholds, which is not a mismatch) | "Done when" of stage 2; ANL-01, ANL-02, ANL-06 | done |
+| 11h-2 | A help article about the statistics, the alerts and the downloads, linked from the page; new pictures of the pages | DOC-01 to DOC-05, NFR-02 | todo |
+| 11h-3 | The speed run measures the statistics with facts in the database | NFR-04, NFR-05 | todo |
+| 11h-4 | Going back one version and recovery from a backup are tried with the new service | NFR-07, `TESTING.md` 9 | todo |
+| 11h-5 | Release page: every release rule of stage 2 is met or has a recorded exception | `TESTING.md` 9 | todo |
 
 11a was split into 11a-1 (`stage2-facts`) and 11a-2 (`stage2-facts-backup`) on 2026-12-30, agreed by the human together with ten decisions (`reviews/reconcile.stage2-facts.md`): together they exceed 12 criteria. Both come before 11b, and there is no release between them.
 
@@ -139,7 +143,9 @@ Compared on 2026-12-25 with the traceability files and the "Not verified" lists 
 
 11d to 11e-3 are released together. At the first start every unit already above its threshold is reported, one email for each unit and controller. On a development system that ran 11e-2 alone, `TRUNCATE threshold_state` in the `analytics` database makes units be reported again.
 
-Order: 11a-1, 11a-2, 11b, 11c, 11d, 11e-1, 11e-2, 11e-3, 11f, 11g, 11h. 11f needs only 11c and can come before 11d.
+11h was split into 11h-1 (`stage2-reference-match`), 11h-2 (`stage2-help-statistics`), 11h-3 (`stage2-speed`), 11h-4 (`stage2-rollback`) and 11h-5 (`stage2-close`) on 2026-12-31, agreed by the human. 11h-1 comes first and 11h-5 last; the three between do not depend on each other. The human allowed, for these slices only: `pnpm test:look` in 11h-2 and once more before the release; one full `pnpm test:speed` in 11h-3; in 11h-4 one trial by hand each of going back and of recovery, on a temporary system. The integration suites stay not run.
+
+Order: 11a-1, 11a-2, 11b, 11c, 11d, 11e-1, 11e-2, 11e-3, 11f, 11g, 11h-1 to 11h-5. 11f needs only 11c and can come before 11d.
 
 What the code already gives (looked up on 2026-12-30, checked in the analysis of 11a):
 

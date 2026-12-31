@@ -3,7 +3,7 @@ import { createI18n, type Locale } from '@msrp/i18n';
 import type { ReportInput } from './report.ts';
 
 /** Answers for the unit tests, typed by hand from the reference dataset (test plan 2.1). */
-type Row = readonly [
+export type Row = readonly [
   ...[submitted: number, closed: number, rejected: number],
   ...[onTime: number, reopened: number, seconds: number],
 ];
@@ -18,8 +18,8 @@ export const CITY = 'aaaaaaaa-0000-4000-8000-00000000000a';
 export const NORTH = 'd0000000-0000-4000-8000-000000000001';
 export const SOUTH = 'd0000000-0000-4000-8000-000000000002';
 export const ROADS = 'e0000000-0000-4000-8000-000000000001';
-const LIGHTING = 'e0000000-0000-4000-8000-000000000002';
-const PARKS = 'e0000000-0000-4000-8000-000000000003';
+export const LIGHTING = 'e0000000-0000-4000-8000-000000000002';
+export const PARKS = 'e0000000-0000-4000-8000-000000000003';
 const NAMES: Record<string, { uk: string; en: string }> = {
   [NORTH]: { uk: 'Північний', en: 'North' },
   [SOUTH]: { uk: 'Південний', en: 'South' },
@@ -27,7 +27,7 @@ const NAMES: Record<string, { uk: string; en: string }> = {
   [LIGHTING]: { uk: 'Освітлення', en: 'Lighting' },
   [PARKS]: { uk: 'Парки', en: 'Parks' },
 };
-const part = (
+export const part = (
   id: string,
   row: Row,
   [overdue, active]: readonly [number, number],
