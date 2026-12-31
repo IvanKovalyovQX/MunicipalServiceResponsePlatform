@@ -51,8 +51,9 @@ Tier: fast. Only `tests/perf`, its tests and documents change; no product code. 
 - The check compares overdue complaints too, not only complaints and closings.
 - By default a unit is above its threshold at 20%, and the executor's unit has 4.9% overdue. The run sets the threshold of this unit to 1% through the API; the complaints, and so the other 36 reads, stay as they were.
 - After the reading the planner statistics of the facts are renewed (`ANALYZE`), as `VACUUM ANALYZE` is done for the complaints. A real system does this by itself within minutes.
-- **Found on the way:** the disposable system could not start since slice 11f, because it lacked the new `CATALOG_NOTIFICATION_TOKEN`. That also stopped the integration tests of the backup, which are not run by the owner's rule. The token is added (`tools/backup/test/support/system-env.ts`), and a unit test compares the list with `.env.example`.
+- **Found on the way:** the disposable system could not start since slice 11e-3, because it lacked the new `CATALOG_NOTIFICATION_TOKEN`. That also stopped the integration tests of the backup, which are not run by the owner's rule. The token is added (`tools/backup/test/support/system-env.ts`), and a unit test compares the list with `.env.example`.
 - In the mix the six forms take turns and are judged as one read, as the forms of every other read.
 - The full run must not go over midnight in Kyiv at the end of a month: the new month would have no complaints yet, and the form "present month" would fail.
 - `perf-tests` names `@msrp/contracts` as a dependency (a package of this repository).
 - Partial runs on battery, no release result: 95% of the six forms on their own within 140 to 231 ms, in the mix 376 ms; the history is read in 9 s.
+- **The full run** of 2026-12-31 20:32 UTC on `fcbbc0c`, on mains power, made once: `SPEED: PASSED`. The six forms on their own within 166 to 220 ms, the statistics in the mix 413 ms, the history read in 10.5 s. Containers and volumes of the computer were the same before and after.
