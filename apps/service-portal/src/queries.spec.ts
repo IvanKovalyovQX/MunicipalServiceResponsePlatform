@@ -31,6 +31,9 @@ test('stage2-city-statistics AC-10 D-4 (options only): read on opening and on re
     statisticsQuery('other', { period: '2026-01' }).queryKey,
     statisticsQuery('me', { period: '2026-02' }).queryKey,
     statisticsQuery('me', { period: '2026-01', cityId: 'a' }).queryKey,
+    // stage2-statistics-breakdown AC-10: and so has each part of the city.
+    statisticsQuery('me', { period: '2026-01', districtId: 'a' }).queryKey,
+    statisticsQuery('me', { period: '2026-01', departmentId: 'a' }).queryKey,
   ];
-  expect(new Set(keys.map((key) => JSON.stringify(key))).size).toBe(4);
+  expect(new Set(keys.map((key) => JSON.stringify(key))).size).toBe(6);
 });

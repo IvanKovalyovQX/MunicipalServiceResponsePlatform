@@ -174,6 +174,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/cities/{cityId}/structure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Districts, departments and units of a city, also hidden and deleted ones. Called by analytics-service */
+        get: operations["getCityStructure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/cities/{cityId}/file-limits": {
         parameters: {
             query?: never;
@@ -489,6 +506,28 @@ export interface components {
                 en: string;
             };
             active: boolean;
+        };
+        CityPart: {
+            /** Format: uuid */
+            id: string;
+            name: {
+                uk: string;
+                en: string;
+            };
+            /** @description False for a hidden district and a deleted department, whatever the city is */
+            active: boolean;
+        };
+        CityStructure: {
+            districts: components["schemas"]["CityPart"][];
+            departments: components["schemas"]["CityPart"][];
+            units: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                departmentId: string;
+                /** Format: uuid */
+                districtId: string;
+            }[];
         };
         /** @enum {string} */
         AccountType: "RESIDENT" | "STAFF";
@@ -948,6 +987,49 @@ export interface operations {
                 content?: never;
             };
             /** @description The units of the city are not known yet */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getCityStructure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Everything, not paged. The same for a disabled city */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityStructure"];
+                };
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown city */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The districts of the city are not known yet */
             503: {
                 headers: {
                     [name: string]: unknown;

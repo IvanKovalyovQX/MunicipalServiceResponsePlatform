@@ -18,11 +18,26 @@
   display: grid;
   gap: 0.25rem;
 }
-.overdue h2 {
+.parts {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.overdue h2,
+.parts h2 {
   margin: 0;
   font-size: var(--text-heading);
 }
 .note {
   color: var(--ink-soft);
   font-size: var(--text-note);
+}
+/* Eight columns: long words of a heading are divided by their syllables. */
+.parts table th,
+.parts table td {
+  padding-inline: 0.5rem;
+  hyphens: auto;
+}
+.parts table button {
+  padding-inline: 0.5rem;
 }

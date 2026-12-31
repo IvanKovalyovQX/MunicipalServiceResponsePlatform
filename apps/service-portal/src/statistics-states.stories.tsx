@@ -6,6 +6,8 @@ import { CITY, january, march, preparing, withoutComplaints } from './statistics
 import {
   asked,
   down,
+  expectStops,
+  field,
   never,
   ok,
   PATIENCE,
@@ -229,10 +231,7 @@ export const ChangePeriod: Story = {
   },
 };
 
-const outlineOf = (element: Element | null) =>
-  element ? getComputedStyle(element).outlineStyle : 'none';
-
-/** AC-NFR-02: city, period and "Refresh" by the keyboard, in the order of the page. */
+/** AC-NFR-02: city, period, parts and "Refresh" by the keyboard, in the order of the page. */
 const byKeyboard = (parameters: object): Story => ({
   args: { path: `/statistics?cityId=${CITY}` },
   parameters,
@@ -245,13 +244,13 @@ const byKeyboard = (parameters: object): Story => ({
     const stops = [
       screen.getByRole('radio', { name: t('statistics.kind.month') }),
       screen.getByRole('combobox', { name: t('statistics.kind.month') }),
-      refresh(globals),
+      ...[field(globals, 'district'), field(globals, 'department')],
+      // The names of the districts and departments, then "Refresh" (stage2-statistics-breakdown).
+      ...main().getAllByRole('button'),
     ];
-    for (const stop of stops) {
-      await userEvent.tab();
-      await expect(stop).toHaveFocus();
-      await expect(outlineOf(document.activeElement)).not.toBe('none');
-    }
+    await expect(stops).toHaveLength(11);
+    await expectStops(stops);
+    await expect(refresh(globals)).toHaveFocus();
     const before = asked().length;
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(asked()).toHaveLength(before + 1));

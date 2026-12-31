@@ -37,6 +37,7 @@ export const TOKENS = {
   identity: 'identity-token',
   media: 'media-token',
   complaint: 'complaint-token',
+  analytics: 'analytics-token',
 };
 /** What complaint-service expects from this service. */
 export const USAGE_TOKEN = 'usage-token';

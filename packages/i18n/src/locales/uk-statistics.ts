@@ -1,4 +1,4 @@
-/** stage2-city-statistics 4.8 and 4.9. */
+/** stage2-city-statistics 4.8 and 4.9, stage2-statistics-breakdown 4.6. */
 export const ukStatistics = {
   title: 'Статистика',
   period: 'Період',
@@ -16,6 +16,20 @@ export const ukStatistics = {
   difference: 'Різниця',
   refresh: 'Оновити',
   noData: 'немає даних',
+  district: 'Район',
+  allDistricts: 'Усі райони',
+  byDistrict: 'За районами',
+  unknownDistrict: 'Невідомий район',
+  inactiveDistrict: '{{name}} (неактивний)',
+  department: 'Служба',
+  allDepartments: 'Усі служби',
+  byDepartment: 'За службами',
+  noDepartment: 'Без служби',
+  unknownDepartment: 'Невідома служба',
+  inactiveDepartment: '{{name}} (неактивна)',
+  transferred:
+    'Передане звернення рахується як подане там, куди надійшло спочатку, як вирішене чи відхилене там, де це зроблено, і як прострочене там, де воно зараз.',
+  partsUnavailable: 'Райони та служби тимчасово недоступні.',
   preparing: 'Статистика готується. Спробуйте пізніше.',
   incomplete: 'Частини даних бракує. Показники можуть бути неповними.',
   late: 'Дані можуть бути застарілими.',

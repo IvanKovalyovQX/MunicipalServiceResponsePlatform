@@ -1,6 +1,6 @@
 import { createI18n } from '@msrp/i18n';
 import { expect, test } from 'vitest';
-import { periodAt, periodName, periodsOf, readChoice, toQuery } from './periods.ts';
+import { inCity, periodAt, periodName, periodsOf, readChoice, toQuery } from './periods.ts';
 
 const CITY = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const calendar = { today: '2026-03-30', firstDay: '2024-02-29' };
@@ -41,4 +41,25 @@ test('stage2-city-statistics AC-09 (address only): only what can be meant is rea
   expect(read(`cityId=${CITY.toUpperCase()}&period=2026-Q1`)).toBe(`period=2026-Q1&cityId=${CITY}`);
   expect(read('period=2026-13&cityId=abc')).toBe('');
   expect(read(`period=2026&cityId=${CITY}&x=1`, 'CONTROLLER')).toBe('period=2026');
+});
+
+const DISTRICT = 'd0000000-0000-4000-8000-000000000001';
+const UNIT = 'e0000000-0000-4000-8000-000000000001';
+test.each([
+  [`departmentId=none&districtId=${DISTRICT}`, `districtId=${DISTRICT}&departmentId=none`],
+  [
+    `districtId=${DISTRICT.toUpperCase()}&departmentId=${UNIT}`,
+    `districtId=${DISTRICT}&departmentId=${UNIT}`,
+  ],
+  // Each is left out alone.
+  [`districtId=none&departmentId=${UNIT}&period=2026`, `period=2026&departmentId=${UNIT}`],
+  [`districtId=${DISTRICT}&departmentId=unknown`, `districtId=${DISTRICT}`],
+  ['districtId=&departmentId=abc', ''],
+])('stage2-statistics-breakdown AC-09 (address only): %s is read as "%s"', (query, kept) => {
+  expect(toQuery(readChoice(new URLSearchParams(query), 'CONTROLLER'))).toBe(kept);
+});
+
+test('stage2-statistics-breakdown AC-09 A-3 (address only): another city drops both filters', () => {
+  const choice = { period: '2026', cityId: 'b', districtId: DISTRICT, departmentId: 'none' };
+  expect(inCity(choice, CITY)).toEqual({ period: '2026', cityId: CITY });
 });

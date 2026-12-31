@@ -60,13 +60,13 @@ export async function withFreshUnits<T>(action: Promise<T>, ...more: string[][])
 }
 
 /**
- * Statistics of one city and period, for one person. Read on opening and when the person comes back
+ * Statistics of one city, period and part, for one person. Read on opening and when the person comes back
  * to the window, never by a timer (stage2-city-statistics D-4).
  */
-export const statisticsQuery = (staffId: string, { cityId, period }: Choice) =>
+export const statisticsQuery = (staffId: string, choice: Choice) =>
   queryOptions({
-    queryKey: ['staff', 'statistics', staffId, cityId ?? null, period ?? null],
-    queryFn: ({ signal }) => api.getStatistics({ cityId, period }, signal),
+    queryKey: ['staff', 'statistics', staffId, choice],
+    queryFn: ({ signal }) => api.getStatistics(choice, signal),
     refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: false,

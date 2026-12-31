@@ -1,15 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, within } from 'storybook/test';
-import {
-  answers,
-  becomes,
-  heading,
-  hrefs,
-  main,
-  now,
-  Portal,
-  type Globals,
-} from './portal-story-kit.tsx';
+import { heading, hrefs, main, now, Portal, type Globals } from './portal-story-kit.tsx';
 import { CITY, january, march, OTHER_CITY, thirdQuarter } from './statistics/story-data.ts';
 import {
   asked,
@@ -17,6 +8,7 @@ import {
   ok,
   refusal,
   rowsOf,
+  signInAgain,
   table,
   textOf,
   visit,
@@ -184,7 +176,7 @@ export const Choices: Story = {
 const becomesDefault = (path: string, more: readonly string[]): Story => ({
   args: { path },
   beforeEach: visit((query) =>
-    query.has('period') ? refusal(400, 'VALIDATION_FAILED') : ok(march),
+    query.has('period') ? refusal(400, 'VALIDATION_FAILED', ['period']) : ok(march),
   ),
   play: async ({ globals }) => {
     const t = texts(globals);
@@ -260,21 +252,10 @@ export const SignInKeepsChoice: Story = {
   args: { path: `/statistics?period=2026-Q1&cityId=${CITY}` },
   beforeEach: visit(anyPeriod, platformAdmin),
   play: async ({ globals }) => {
-    const t = texts(globals);
     await table(globals);
-    becomes('nobody');
-    window.dispatchEvent(new Event('visibilitychange'));
-    await heading(t('auth.signInTitle'));
     const chosen = `/statistics?period=2026-Q1&cityId=${CITY}`;
-    await expect(new URL(now(), location.href).searchParams.get('returnTo')).toBe(chosen);
-    answers.set('/staff/auth/login', () => Promise.resolve(Response.json({ next: 'VERIFY' })));
-    answers.set('/staff/auth/2fa', () => Promise.resolve(Response.json(platformAdmin)));
-    await userEvent.type(screen.getByLabelText(t('field.email')), platformAdmin.email);
-    await userEvent.type(screen.getByLabelText(t('field.password')), 'example-password');
-    await userEvent.click(screen.getByRole('button', { name: t('auth.signIn') }));
-    await heading(t('portal.verify.title'));
-    becomes(platformAdmin);
-    await userEvent.type(screen.getByRole('textbox'), '123456{Enter}');
+    await expect(now()).toBe(chosen);
+    await signInAgain(globals, platformAdmin);
     await table(globals);
     await expect(now()).toBe(chosen);
   },

@@ -73,10 +73,14 @@ test.each([
   ['/statistics', '/statistics'],
   ['/statistics?period=2026-Q1', '/statistics?period=2026-Q1'],
   [`/statistics?period=2026&cityId=${CARD}`, `/statistics?period=2026&cityId=${CARD}`],
+  [
+    `/statistics?districtId=${CARD}&departmentId=none`,
+    `/statistics?districtId=${CARD}&departmentId=none`,
+  ],
   ['/statistics/x?period=2026', '/'],
   ['https://evil.example/statistics?period=2026', '/'],
 ])(
-  'stage2-city-statistics AC-09 (address only): returns after sign-in from %s to %s',
+  'stage2-city-statistics AC-09, stage2-statistics-breakdown AC-09 (address only): returns after sign-in from %s to %s',
   (value, path) => {
     expect(toPortalPath(value)).toBe(path);
   },

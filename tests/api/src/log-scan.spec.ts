@@ -24,6 +24,7 @@ function serviceSecrets() {
     { kind: 'service token', value: env.CATALOG_IDENTITY_TOKEN },
     { kind: 'service token', value: env.CATALOG_MEDIA_TOKEN },
     { kind: 'service token', value: env.CATALOG_COMPLAINT_TOKEN },
+    { kind: 'service token', value: env.CATALOG_ANALYTICS_TOKEN },
     { kind: 'service token', value: env.COMPLAINT_GATEWAY_TOKEN },
     { kind: 'service token', value: env.COMPLAINT_NOTIFICATION_TOKEN },
     { kind: 'service token', value: env.COMPLAINT_CATALOG_TOKEN },

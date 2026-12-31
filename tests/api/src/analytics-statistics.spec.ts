@@ -1,16 +1,19 @@
-import type { AnalyticsFigures } from '@msrp/contracts';
 import { analyticsRows } from './fixtures/analytics.ts';
 import { complaintRows } from './fixtures/complaints.ts';
-import { ownCity, unitCount, type OwnCity } from './fixtures/own-city.ts';
+import { ownCity, type OwnCity } from './fixtures/own-city.ts';
 import { CITY_A, signedInResident, unitsOf } from './fixtures/people.ts';
 import { member, note, unitNamed, UNKNOWN } from './fixtures/staff-work.ts';
 import {
   emptyCity,
   fillCity,
   loadDataset,
+  NOTHING,
+  partsOf,
   publish,
   removeRefused,
+  rowOf,
   setClock,
+  structureOf,
   submitAndClose,
 } from './fixtures/statistics.ts';
 import { expect, test } from './fixtures/test.ts';
@@ -82,12 +85,6 @@ test('stage2-city-statistics AC-06 (the chain only) ANL-08: a closed complaint i
 });
 
 type Row = readonly [number, number, number, number, number, number];
-const rowOf = (figures: AnalyticsFigures | null) =>
-  figures && [
-    ...[figures.submitted, figures.closed, figures.rejected, figures.onTime, figures.reopened],
-    figures.resolutionSeconds,
-  ];
-const NOTHING: Row = [0, 0, 0, 0, 0, 0];
 /** Typed from the criterion, which the owner approved. */
 const EXPECTED: readonly (readonly [period: string, current: Row, previous: Row])[] = [
   ['2026-01', [3, 3, 1, 1, 0, 6_652_829], [3, 3, 1, 3, 2, 1_425_599]],
@@ -103,7 +100,7 @@ test('stage2-city-statistics AC-01 ANL-01 ANL-02 ANL-03 LIF-11: the figures of t
 }) => {
   test.setTimeout(120_000);
   await setClock(NOW);
-  complaints = await loadDataset({ a: a.id, b: b.id, c: c.id });
+  complaints = await loadDataset({ a, b, c });
   for (const [period, current, previous] of EXPECTED) {
     const summary = await read(root, { cityId: a.id, period });
     expect.soft(rowOf(summary.current), period).toEqual(current);
@@ -140,16 +137,18 @@ test('stage2-city-statistics AC-02 (the answer only) ANL-03: without a period, t
   });
 });
 
+/** March 2026, from section 5.9 of the dataset. */
+const NORTH_ROADS: Row = [1, 0, 0, 0, 0, 0];
 const FIELDS = [
   ...['cityId', 'timezone', 'today', 'firstDay', 'period', 'previousPeriod', 'current'],
-  ...['previous', 'overdueNow', 'upToDateAt', 'isLate', 'history'],
+  ...['previous', 'overdueNow', 'breakdown', 'upToDateAt', 'isLate', 'history'],
 ].sort();
 
-test('stage2-city-statistics AC-03 (through the gateway only) ROLE-01 ROLE-02 ANL-07: each role reads what it may', async ({
+test('stage2-city-statistics AC-03 (through the gateway only) stage2-statistics-breakdown AC-03 ROLE-01 ROLE-02 ANL-07: each role reads what it may', async ({
   root,
 }) => {
   test.setTimeout(120_000);
-  await expect.poll(() => unitCount(a.id), { timeout: 20_000 }).toBe(10);
+  const { districts, departments } = await partsOf(a);
   const wish = { cityId: a.id };
   const [executor, controller, portalAdmin, { visitor: resident }, guest] = await Promise.all([
     member(root, 'EXECUTOR', { ...wish, units: (await unitsOf(a.id)).slice(0, 1) }),
@@ -158,30 +157,48 @@ test('stage2-city-statistics AC-03 (through the gateway only) ROLE-01 ROLE-02 AN
     signedInResident(),
     Visitor.open('servicePortal'),
   ]);
-  const queries: Record<string, string>[] = [{}, { cityId: a.id }, { cityId: b.id }];
+  const part = { districtId: districts.North, departmentId: departments.Roads };
+  const queries: Record<string, string>[] = [
+    ...[{}, { cityId: a.id }, { cityId: b.id }, part, { ...part, cityId: a.id }],
+  ];
   const statuses = async (person: Visitor) => {
     const answers = [];
     for (const query of queries) answers.push((await person.get(toPath(query))).status());
     return answers;
   };
-  expect(await statuses(guest)).toEqual([401, 401, 401]);
-  expect(await statuses(resident)).toEqual([401, 401, 401]);
-  expect(await statuses(executor.visitor)).toEqual([403, 403, 403]);
-  expect(await statuses(controller.visitor)).toEqual([200, 400, 400]);
-  expect(await statuses(portalAdmin.visitor)).toEqual([200, 400, 400]);
-  expect(await statuses(root)).toEqual([400, 200, 200]);
+  expect(await statuses(guest)).toEqual([401, 401, 401, 401, 401]);
+  expect(await statuses(resident)).toEqual([401, 401, 401, 401, 401]);
+  expect(await statuses(executor.visitor)).toEqual([403, 403, 403, 403, 403]);
+  expect(await statuses(controller.visitor)).toEqual([200, 400, 400, 200, 400]);
+  expect(await statuses(portalAdmin.visitor)).toEqual([200, 400, 400, 200, 400]);
+  expect(await statuses(root)).toEqual([400, 200, 200, 400, 200]);
 
-  const response = await controller.visitor.get(PATH, 200);
-  expect(response.headers()['cache-control']).toBe('no-store');
-  const text = await response.text();
-  const summary = expectSchema('AnalyticsSummary', JSON.parse(text));
-  expect(summary.cityId).toBe(a.id);
-  expect(rowOf(summary.current)).toEqual(EXPECTED[3]?.[1]);
-  expect(Object.keys(summary).sort()).toEqual(FIELDS);
-  const counts = ['closed', 'onTime', 'rejected', 'reopened', 'resolutionSeconds', 'submitted'];
-  expect(Object.keys(summary.current ?? {}).sort()).toEqual(counts);
-  // The only ID is the one of the city.
-  expect(new Set(text.match(/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/g))).toEqual(new Set([a.id]));
+  const { departments: known } = await structureOf(a.id);
+  const own = [a.id, ...Object.values(districts), ...known.map(({ id }) => id)];
+  expect(own).toHaveLength(8);
+  for (const query of [{}, part]) {
+    const response = await controller.visitor.get(toPath(query), 200);
+    expect(response.headers()['cache-control']).toBe('no-store');
+    const text = await response.text();
+    const summary = expectSchema('AnalyticsSummary', JSON.parse(text));
+    expect(summary.cityId).toBe(a.id);
+    expect(rowOf(summary.current)).toEqual(query === part ? NORTH_ROADS : EXPECTED[3]?.[1]);
+    expect(Object.keys(summary).sort()).toEqual(FIELDS);
+    const counts = ['closed', 'onTime', 'rejected', 'reopened', 'resolutionSeconds', 'submitted'];
+    expect(Object.keys(summary.current ?? {}).sort()).toEqual(counts);
+    const { breakdown } = summary;
+    expect(Object.keys(breakdown ?? {}).sort()).toEqual(['departments', 'districts']);
+    const rows = [...(breakdown?.districts ?? []), ...(breakdown?.departments ?? [])];
+    expect(rows).toHaveLength(8);
+    for (const row of rows) {
+      expect(Object.keys(row).sort()).toEqual(['current', 'id', 'isActive', 'name', 'overdueNow']);
+      expect(Object.keys(row.current).sort()).toEqual(counts);
+      expect(Object.keys(row.overdueNow).sort()).toEqual(['active', 'overdue']);
+    }
+    // The city, its districts and its departments: no complaint, person or unit.
+    const ids = text.match(/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/g);
+    expect(new Set(ids)).toEqual(new Set(own));
+  }
   expect(complaints.length).toBeGreaterThan(25);
 });
 
@@ -206,34 +223,50 @@ test('stage2-city-statistics AC-04 (a running service only) D-2: refused periods
   expect(rowOf(old.previous)).toEqual(NOTHING);
 });
 
-test('stage2-city-statistics AC-NFR-01 NFR-04: a year of 100,000 complaints is read in time', async ({
+test('stage2-city-statistics AC-NFR-01, stage2-statistics-breakdown AC-NFR-01 NFR-04: a year of 100,000 complaints is read in time', async ({
   root,
 }) => {
   test.setTimeout(240_000);
   await setClock(null);
   try {
+    const { districts, departments } = await partsOf(large);
     await fillCity(large.id);
     const query = { cityId: large.id, period: '2026' };
+    const part = { ...query, districtId: districts.North, departmentId: departments.Roads };
     const { current, previous } = await read(root, query);
     expect((current?.submitted ?? 0) + (previous?.submitted ?? 0)).toBeGreaterThan(95_000);
     expect(current?.closed).toBeGreaterThan(35_000);
-    const times: number[] = [];
-    const statuses = new Set<number>();
-    const reader = async () => {
-      for (let count = 0; count < 20; count++) {
-        const start = performance.now();
-        statuses.add((await root.get(toPath(query))).status());
-        times.push(performance.now() - start);
-      }
-    };
-    await Promise.all(Array.from({ length: 5 }, reader));
-    expect([...statuses]).toEqual([200]);
-    expect(times).toHaveLength(100);
-    times.sort((one, other) => one - other);
-    test.info().annotations.push({
-      ...{ type: '95 of 100 in ms', description: String(Math.round(times[94] ?? 0)) },
-    });
-    expect(times[94]).toBeLessThan(500);
+    const [stored] = await analyticsRows<{ closings: number; units: number }>(
+      `SELECT count(*)::int AS closings, count(DISTINCT c.unit_id)::int AS units
+       FROM complaint_closing c JOIN complaint_fact f USING (complaint_id) WHERE f.city_id = $1`,
+      [large.id],
+    );
+    expect(stored).toEqual({ closings: 80_000, units: 10 });
+    const ofPart = (await read(root, part)).current;
+    expect(ofPart?.submitted).toBeGreaterThan(3_000);
+    expect(ofPart?.closed).toBeGreaterThan(3_000);
+    expect(ofPart?.closed).toBeLessThan(current?.closed ?? 0);
+    for (const [name, asked] of [
+      ['the whole city', query],
+      ['a district and a department', part],
+    ] as const) {
+      const times: number[] = [];
+      const statuses = new Set<number>();
+      const reader = async () => {
+        for (let count = 0; count < 20; count++) {
+          const start = performance.now();
+          statuses.add((await root.get(toPath(asked))).status());
+          times.push(performance.now() - start);
+        }
+      };
+      await Promise.all(Array.from({ length: 5 }, reader));
+      expect([...statuses], name).toEqual([200]);
+      expect(times, name).toHaveLength(100);
+      times.sort((one, other) => one - other);
+      const description = `${name}: ${Math.round(times[94] ?? 0)}`;
+      test.info().annotations.push({ type: '95 of 100 in ms', description });
+      expect(times[94], name).toBeLessThan(500);
+    }
   } finally {
     await emptyCity(large.id);
   }
@@ -252,7 +285,10 @@ test('stage2-city-statistics AC-07 (before a reading only) D-1: no figures until
   try {
     expect(await read(root, query)).toMatchObject({
       ...{ history: 'PREPARING', firstDay: null, current: null, previous: null, overdueNow: null },
+      breakdown: null,
     });
+    // stage2-statistics-breakdown 5.2: a wrong part is refused all the same.
+    await root.get(toPath({ ...query, districtId: UNKNOWN }), 400);
   } finally {
     await analyticsRows('UPDATE history_state SET last_read_at = $1::timestamptz', [state?.at]);
   }

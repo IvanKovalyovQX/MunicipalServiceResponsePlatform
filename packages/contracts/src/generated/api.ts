@@ -2440,6 +2440,22 @@ export interface components {
             /** @description Of `active` */
             overdue: number;
         };
+        /** @description One district or one department for the period, without the period before */
+        AnalyticsPart: {
+            /** @description A UUID. `none`: complaints without a department. `unknown`: a district or department that the catalog does not know */
+            id: string;
+            /** @description The present one. Null exactly for `none` and `unknown` */
+            name: components["schemas"]["LocalizedText"] | null;
+            /** @description False for a hidden district and a deleted department. Null without a name */
+            isActive: boolean | null;
+            current: components["schemas"]["AnalyticsFigures"];
+            overdueNow: components["schemas"]["AnalyticsOverdue"];
+        };
+        /** @description Each list is counted under the other filter only, so it adds up. In no order */
+        AnalyticsBreakdown: {
+            districts: components["schemas"]["AnalyticsPart"][];
+            departments: components["schemas"]["AnalyticsPart"][];
+        };
         /**
          * @description PREPARING has no figures. INCOMPLETE has figures without some events
          * @enum {string}
@@ -2466,6 +2482,8 @@ export interface components {
             previous: components["schemas"]["AnalyticsFigures"] | null;
             /** @description At this moment. It does not depend on the period */
             overdueNow: components["schemas"]["AnalyticsOverdue"] | null;
+            /** @description Null while PREPARING, and while districts and departments are not known */
+            breakdown: components["schemas"]["AnalyticsBreakdown"] | null;
             /**
              * Format: date-time
              * @description Every event until then is in the figures. Null while that is unknown
@@ -5324,6 +5342,10 @@ export interface operations {
                 period?: string;
                 /** @description Required for a platform admin. Refused for the others, who read their own city */
                 cityId?: string;
+                /** @description Only what counts for this district. One of another city is refused with 400 */
+                districtId?: string;
+                /** @description Only what counts for this department. `none`: complaints without one. Together with a district, both must match */
+                departmentId?: string | "none";
             };
             header?: never;
             path?: never;

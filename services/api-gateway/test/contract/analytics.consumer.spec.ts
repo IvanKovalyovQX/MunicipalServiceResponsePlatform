@@ -4,8 +4,9 @@ import { MatchersV3, PactV3 } from '@pact-foundation/pact';
 import { expect, test } from 'vitest';
 import { HttpUpstream } from '../../src/upstream.ts';
 
-const { boolean, integer, regex, string } = MatchersV3;
+const { boolean, eachLike, integer, regex, string, uuid } = MatchersV3;
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
+const DISTRICT = 'd0000000-0000-4000-8000-000000000001';
 const path = '/api/v1/staff/analytics/summary';
 const pact = new PactV3({
   consumer: 'api-gateway',
@@ -17,6 +18,16 @@ const day = regex('^\\d{4}-\\d\\d-\\d\\d$', '2026-01-01');
 const figures = {
   ...{ submitted: integer(3), closed: integer(3), rejected: integer(1), onTime: integer(1) },
   ...{ reopened: integer(0), resolutionSeconds: integer(6652829) },
+};
+const part = {
+  ...{ id: uuid(DISTRICT), name: { uk: string('Північний'), en: string('North') } },
+  ...{ isActive: boolean(true), current: figures },
+  overdueNow: { active: integer(4), overdue: integer(2) },
+};
+const breakdown = {
+  districts: eachLike(part),
+  // Without a name only for `none` and `unknown`.
+  departments: [{ ...part, id: 'none', name: null, isActive: null }],
 };
 const answer = {
   ...{ cityId: CITY, timezone: string('Europe/Kyiv'), today: day, firstDay: day },
@@ -45,7 +56,24 @@ const cases: Case[] = [
   },
 ];
 
-test.each(cases)('stage2-city-statistics AC-01 AC-04 (contract only): $name', async (it) => {
+const chosen = { period: '2026-01', cityId: CITY, districtId: DISTRICT };
+const ofParts: Case[] = [
+  {
+    ...{ name: 'the statistics of a district without a department', status: 200 },
+    ...{ state: 'statistics of the city exist', query: { ...chosen, departmentId: 'none' } },
+    answer: { ...answer, breakdown },
+  },
+  {
+    ...{ name: 'the statistics of a district of another city', status: 400, query: chosen },
+    state: 'the district is of another city',
+    answer: { code: 'VALIDATION_FAILED', errors: [{ field: 'districtId' }] },
+  },
+];
+
+test.each([
+  ...cases.map((it) => ({ ...it, id: 'stage2-city-statistics AC-01 AC-04' })),
+  ...ofParts.map((it) => ({ ...it, id: 'stage2-statistics-breakdown AC-02 AC-04' })),
+])('$id (contract only): $name', async (it) => {
   const type = it.status < 300 ? 'application/json' : 'application/problem+json';
   const real = { [SERVICE_TOKEN_HEADER]: 'contract-example', [ASSERTION_HEADER]: 'platform-admin' };
   pact

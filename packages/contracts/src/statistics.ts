@@ -1,4 +1,4 @@
-import type { Locale } from './index.ts';
+import type { AnalyticsPart, Locale } from './index.ts';
 
 /** ANL-02: a month, a quarter or a year. */
 export const PERIOD_FORMAT = /^20\d{2}(?:-(?:0[1-9]|1[0-2]|Q[1-4]))?$/;
@@ -94,3 +94,24 @@ export const formatAverageDifference = (
     averageOf(previous.seconds, previous.count),
     (size) => duration(size, locale),
   );
+
+/** After everything that has a name, in this order. */
+const WITHOUT_NAME = ['unknown', 'none'];
+
+/**
+ * Districts or departments by name in the language shown. With one name, the active one comes
+ * first.
+ */
+export function inOrder(parts: readonly AnalyticsPart[], locale: Locale): AnalyticsPart[] {
+  const { compare } = new Intl.Collator(locale);
+  return parts.toSorted((one, other) => {
+    if (one.name === null || other.name === null) {
+      return WITHOUT_NAME.indexOf(one.id) - WITHOUT_NAME.indexOf(other.id);
+    }
+    return (
+      compare(one.name[locale], other.name[locale]) ||
+      Number(other.isActive) - Number(one.isActive) ||
+      (one.id < other.id ? -1 : 1)
+    );
+  });
+}

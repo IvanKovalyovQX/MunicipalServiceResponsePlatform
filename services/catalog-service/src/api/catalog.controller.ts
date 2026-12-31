@@ -1,5 +1,10 @@
 import type { CategoryPage, CityLimits, RejectionReasons, UnitPage } from '@msrp/contracts';
-import type { CityUnits, FileLimits, SubmissionRules } from '@msrp/contracts/internal';
+import type {
+  CityStructure,
+  CityUnits,
+  FileLimits,
+  SubmissionRules,
+} from '@msrp/contracts/internal';
 import { isUuid, parsePageRequest, parseUuid, toApiPage } from '@msrp/service-kit';
 import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
 import type { CatalogReader } from '../application/catalog.ts';
@@ -51,6 +56,12 @@ export class CatalogController {
   @AllowCaller('identity', 'complaint')
   async allUnits(@Param('cityId') cityId: string): Promise<CityUnits> {
     return { items: await answer(this.catalog.allUnits(parseUuid('cityId', cityId))) };
+  }
+
+  @Get('internal/cities/:cityId/structure')
+  @AllowCaller('analytics')
+  structure(@Param('cityId') cityId: string): Promise<CityStructure> {
+    return answer(this.catalog.structure(parseUuid('cityId', cityId)));
   }
 
   @Get('internal/cities/:cityId/file-limits')

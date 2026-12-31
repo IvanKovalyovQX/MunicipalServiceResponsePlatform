@@ -8,8 +8,9 @@ export const TOKEN = 'analytics-history-token';
 
 const { publicKey } = generateKeyPairSync('ed25519');
 /** What the program needs for reading the figures. Nobody signs with this key. */
-export const readerSettings = (geoUrl: string) => ({
-  ...{ GEO_SERVICE_URL: geoUrl, ANALYTICS_GATEWAY_TOKEN: 'analytics-gateway-token' },
+export const readerSettings = (url: string) => ({
+  ...{ GEO_SERVICE_URL: url, ANALYTICS_GATEWAY_TOKEN: 'analytics-gateway-token' },
+  ...{ CATALOG_SERVICE_URL: url, CATALOG_ANALYTICS_TOKEN: 'analytics-catalog-token' },
   ASSERTION_PUBLIC_KEY: publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
 });
 

@@ -1,5 +1,10 @@
 import type { Category, CityLimits, LocalizedText, RejectionReason, Unit } from '@msrp/contracts';
-import type { CityUnit, FileLimits, SubmissionRules } from '@msrp/contracts/internal';
+import type {
+  CityStructure,
+  CityUnit,
+  FileLimits,
+  SubmissionRules,
+} from '@msrp/contracts/internal';
 import type { PublishedDistrict } from '../domain/published.ts';
 
 export interface PageRequest {
@@ -21,6 +26,8 @@ export interface CatalogReader {
   categories(cityId: string, page: PageRequest): Promise<Category[] | Refusal>;
   /** Every unit, also of a city that is no longer published. */
   allUnits(cityId: string): Promise<CityUnit[] | Refusal>;
+  /** Hidden districts and deleted departments too, of one moment. Also of a disabled city. */
+  structure(cityId: string): Promise<CityStructure | Refusal>;
   /** Also of a disabled city. `NOT_READY` when a setting is missing: there is no built-in value. */
   fileLimits(cityId: string): Promise<FileLimits | Refusal>;
   /** What residents are told about a published city, with the sizes that really apply. */

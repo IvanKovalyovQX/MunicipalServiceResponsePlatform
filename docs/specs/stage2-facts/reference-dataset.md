@@ -399,6 +399,59 @@ At the fixed "now". It does not depend on the chosen period and has no compariso
 | Lighting | C15 C20 C22 C24 | C15 | 1/4 |
 | Parks | none | none | - |
 
+### 5.9. Without a department, and a district with a department
+
+Added on 2026-12-31 for slice 11c, approved by the human (D-7 of `stage2-statistics-breakdown`). It follows from sections 2 and 3; no event was changed.
+
+**No department**
+
+| Period | Submitted | Closed | Rejected | Average time (s) | On time | Reopened |
+|---|---|---|---|---|---|---|
+| January 2026 | 0 | 0 | - | - | - | - |
+| December 2025 | 1: C09 | 0 | 1/1: C09 | - | - | - |
+| Q4 2025 | 1: C09 | 0 | 1/1: C09 | - | - | - |
+| Q3 2025 | 0 | 0 | - | - | - | - |
+| Year 2025 | 1: C09 | 0 | 1/1: C09 | - | - | - |
+| Year 2024 | 0 | 0 | - | - | - | - |
+| March 2026 | 1: C18 | 0 | - | - | - | - |
+| February 2026 | 0 | 0 | - | - | - | - |
+| Q1 2026 and year 2026 | 1: C18 | 0 | - | - | - | - |
+| First 89 days of Q4 2025 | 1: C09 | 0 | 1/1: C09 | - | - | - |
+| First 89 days of 2025 | 0 | 0 | - | - | - | - |
+
+**Pairs in January 2026**
+
+| Pair | Submitted | Closed | Rejected | Average time (s) | On time | Reopened |
+|---|---|---|---|---|---|---|
+| North, Roads | 1: C11 | 1: C11.1 | 0/1 | 1209630/1 | 0/1 | 0/1 |
+| South, Roads | 1: C12 | 1: C12.1 | 1/2: C08 | 604799/1 | 1/1 | 0/1 |
+| North, Lighting | 1: C13 | 0 | - | - | - | - |
+| South, Lighting | 0 | 1: C10.1 | 0/1 | 4838400/1 | 0/1 | 0/1 |
+| North, No department | 0 | 0 | - | - | - | - |
+
+**Pairs in March 2026**
+
+| Pair | Submitted | Closed | Rejected | Average time (s) | On time | Reopened |
+|---|---|---|---|---|---|---|
+| North, Roads | 1: C21 | 0 | - | - | - | - |
+| South, Roads | 3: C23 C25 C26 | 0 | - | - | - | - |
+| North, Lighting | 2: C15 C22 | 0 | - | - | - | - |
+| South, Lighting | 1: C24 | 1: C20.1 | 0/1 | 4320000/1 | 0/1 | 1/1: C20.1 |
+| North, No department | 1: C18 | 0 | - | - | - | - |
+
+**Overdue now**
+
+| Scope | Active | Overdue | Share |
+|---|---|---|---|
+| No department | C18 | C18 | 1/1 |
+| North, Roads | C21 | none | 0/1 |
+| South, Roads | C14 C23 C25 C26 | C14 | 1/4 |
+| North, Lighting | C15 C22 | C15 | 1/2 |
+| South, Lighting | C20 C24 | none | 0/2 |
+| North, No department | C18 | C18 | 1/1 |
+
+South without a department, and Parks with either district, have nothing in these tables.
+
 ## 6. City B
 
 It shows that a period belongs to the city's time zone and that cities do not mix. B1 was submitted at 23:00 UTC on 31 December 2025: still December in London, already January in Kyiv. None of it is in the figures of section 5.

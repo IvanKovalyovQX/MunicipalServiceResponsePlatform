@@ -146,9 +146,59 @@ const toFigures = (cells: string[]): FigureRow => {
   return row as unknown as FigureRow;
 };
 
-/** The rows of section 5 for the whole of city A, by the title of their table. */
-export const CITY_FIGURES: ReadonlyMap<string, FigureRow> = new Map(
-  [...text.matchAll(/^\*\*(.+?)\*\*[^\n]*\n\n\| Scope [^\n]*\n[^\n]*\n\| City \|([^\n]+)\|$/gm)].map(
-    ([, title = '', cells = '']) => [title, toFigures(cells.split('|').map((it) => it.trim()))],
+/** The rows of section 5 for city A: by the title of their table, then by their first cell. */
+const SCOPES: ReadonlyMap<string, ReadonlyMap<string, FigureRow>> = new Map(
+  [...text.matchAll(/^\*\*(.+?)\*\*[^\n]*\n\n\| Scope [^\n]*\n[^\n]*\n((?:\|[^\n]*\n)+)/gm)]
+    .filter(([, title]) => title !== 'Overdue now')
+    .map(([, title = '', rows = '']) => [title, toRows(rows)]),
+);
+function toRows(lines: string): ReadonlyMap<string, FigureRow> {
+  const rows = lines.trim().split('\n');
+  return new Map(
+    rows.map((line) => {
+      const [scope = '', ...cells] = line.split('|').slice(1, -1);
+      return [scope.trim(), toFigures(cells.map((it) => it.trim()))];
+    }),
+  );
+}
+/** `**Title**` of section 5.9, whose first column is a period or a pair. */
+function rowsUnder(title: string): ReadonlyMap<string, FigureRow> {
+  const [, rest = ''] = text.split(`\n**${title}**\n\n`);
+  const [table = ''] = rest.split('\n\n');
+  return toRows(table.split('\n').slice(2).join('\n'));
+}
+
+const figuresOf = (scope: string): ReadonlyMap<string, FigureRow> =>
+  new Map(
+    [...SCOPES].map(([title, rows]) => {
+      const row = rows.get(scope);
+      if (!row) throw new Error(`No ${scope} in ${title}`);
+      return [title, row];
+    }),
+  );
+export const CITY_FIGURES = figuresOf('City');
+
+/** Rule 5.1: Parks has nothing in any period. */
+const NOTHING: FigureRow = [0, 0, 0, 0, 0, 0];
+export type Scope = 'North' | 'South' | 'Roads' | 'Lighting' | 'Parks' | 'No department';
+export const SCOPE_FIGURES: Readonly<Record<Scope, ReadonlyMap<string, FigureRow>>> = {
+  ...{ North: figuresOf('North'), South: figuresOf('South') },
+  ...{ Roads: figuresOf('Roads'), Lighting: figuresOf('Lighting') },
+  Parks: new Map([...SCOPES.keys()].map((title) => [title, NOTHING])),
+  'No department': rowsUnder('No department'),
+};
+
+/** `North, Roads` and the like. */
+export const PAIR_FIGURES: ReadonlyMap<string, ReadonlyMap<string, FigureRow>> = new Map(
+  ['January 2026', 'March 2026'].map((period) => [period, rowsUnder(`Pairs in ${period}`)]),
+);
+
+/** Overdue and active, by scope or pair. */
+export const OVERDUE_NOW: ReadonlyMap<string, readonly [overdue: number, active: number]> = new Map(
+  [...rowsOf('### 5.8. Overdue now', '### 5.9.'), ...rowsOf('**Overdue now**', 'South without')].map(
+    ([scope = '', active = '', overdue = '']) => {
+      const size = (cell: string) => (cell === 'none' ? 0 : cell.split(' ').length);
+      return [scope, [size(overdue), size(active)]];
+    },
   ),
 );

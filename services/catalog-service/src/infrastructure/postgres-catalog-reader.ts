@@ -1,6 +1,7 @@
 import type { Category, CityLimits, LocalizedText, RejectionReason, Unit } from '@msrp/contracts';
 import {
   FILE_CEILING_BYTES,
+  type CityStructure,
   type CityUnit,
   type FileLimits,
   type SubmissionRules,
@@ -73,6 +74,20 @@ const REASONS = `
   SELECT code, name FROM rejection_reason
   WHERE city_id = $1 AND status = 'ENABLED' ORDER BY position, code`;
 
+const STRUCTURE = `
+  SELECT
+    (SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'active', active)
+                               ORDER BY id), '[]')
+     FROM district WHERE city_id = $1) AS districts,
+    (SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name,
+                                                  'active', deleted_at IS NULL)
+                               ORDER BY position, id), '[]')
+     FROM department WHERE city_id = $1) AS departments,
+    (SELECT coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'departmentId', u.department_id,
+                                                  'districtId', u.district_id)
+                               ORDER BY u.id), '[]')
+     FROM unit u JOIN department p ON p.id = u.department_id WHERE p.city_id = $1) AS units`;
+
 class MissingSetting extends Error {}
 
 function orNotReady<T>(build: () => T): T | Refusal {
@@ -130,6 +145,13 @@ export class PostgresCatalogReader implements CatalogReader {
     if (refusal) return refusal;
     const { rows } = await this.pool.query<UnitRow>(`${UNITS} ${UNIT_ORDER}`, [cityId]);
     return rows.map((row) => ({ ...toUnit(row), active: row.active }));
+  }
+
+  async structure(cityId: string): Promise<CityStructure | Refusal> {
+    const refusal = await this.refusal(cityId, false);
+    if (refusal) return refusal;
+    const { rows } = await this.pool.query<CityStructure>(STRUCTURE, [cityId]);
+    return rows[0] ?? 'NOT_READY';
   }
 
   async fileLimits(cityId: string): Promise<FileLimits | Refusal> {

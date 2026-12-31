@@ -12,26 +12,40 @@ import {
 import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
 import { createAnalyticsApp } from '../../src/app.ts';
+import type { CityStructure } from '@msrp/contracts/internal';
 import type { ZoneAnswer } from '../../src/application/city-zones.ts';
 import { Summaries } from '../../src/application/summary.ts';
 
 const NOW = new Date('2026-03-30T12:00:00Z');
 const TOKEN = 'the-real-credential';
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
-const figures = {
-  ...{ submitted: 3, closed: 3, rejected: 1, onTime: 1, reopened: 0, resolutionSeconds: 6652829 },
+const DISTRICT = 'd0000000-0000-4000-8000-000000000001';
+const counts = {
+  ...{ submitted: 3, closed: 3, rejected: 1, onTime: 1, reopened: 0, resolutionMs: 6652829000 },
+};
+const structure: CityStructure = {
+  districts: [{ id: DISTRICT, name: { uk: 'Північний', en: 'North' }, active: true }],
+  ...{ departments: [], units: [] },
 };
 let zone: ZoneAnswer;
-/** Everything but the database and geo-service is real. The API tests prove the figures. */
+let known: CityStructure;
+const structureOf = () => Promise.resolve(known);
+/** Everything but the database, geo-service and catalog-service is real. The API tests prove the figures. */
 const summaries = new Summaries(
   {
     read: () =>
       Promise.resolve({
         ...{ lastReadAt: NOW, completedAt: NOW, firstSubmittedAt: NOW },
-        ...{ current: figures, previous: figures, overdueNow: { active: 10, overdue: 3 } },
+        pairs: [
+          {
+            ...{ districtId: DISTRICT, unitId: null, active: 10, overdue: 3 },
+            ...{ current: counts, previous: counts },
+          },
+        ],
       }),
   },
   { zoneOf: () => Promise.resolve(zone) },
+  { structureOf, readAgain: structureOf },
   { upToDateAt: NOW, wasRefused: false },
   { now: () => NOW },
 );
@@ -68,6 +82,12 @@ test('stage2-city-statistics: analytics-service honours the contract of the gate
     stateHandlers: {
       'statistics of the city exist': () => {
         zone = { timeZone: 'Europe/Kyiv' };
+        known = structure;
+        return Promise.resolve();
+      },
+      'the district is of another city': () => {
+        zone = { timeZone: 'Europe/Kyiv' };
+        known = { ...structure, districts: [] };
         return Promise.resolve();
       },
       'the city does not exist': () => {

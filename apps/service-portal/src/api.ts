@@ -38,6 +38,7 @@ import type {
   UploadTicket,
 } from '@msrp/contracts';
 import { HttpClient, type Method } from '@msrp/ui/http';
+import { toQuery, type Choice } from './statistics/periods.ts';
 
 export type AccountAction = 'block' | 'unblock' | '2fa-reset';
 
@@ -200,15 +201,10 @@ export class PortalApi extends HttpClient {
   }
 
   /** Without a period: the present month. The city is only for a platform admin. */
-  getStatistics(
-    { period, cityId }: { readonly period?: string; readonly cityId?: string },
-    signal?: AbortSignal,
-  ): Promise<AnalyticsSummary> {
-    const query = new URLSearchParams();
-    if (period) query.set('period', period);
-    if (cityId) query.set('cityId', cityId);
+  getStatistics(choice: Choice, signal?: AbortSignal): Promise<AnalyticsSummary> {
+    const query = toQuery(choice);
     const path = '/staff/analytics/summary';
-    return this.json('GET', query.size > 0 ? `${path}?${query}` : path, { signal });
+    return this.json('GET', query ? `${path}?${query}` : path, { signal });
   }
 
   listMedia(signal?: AbortSignal): Promise<UnattachedMedia[]> {

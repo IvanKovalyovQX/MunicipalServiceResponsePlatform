@@ -116,6 +116,34 @@ test('stage2-city-statistics AC-04 (parameters only): wrong parameters are refus
   expect(read).not.toHaveBeenCalled();
 });
 
+test('stage2-statistics-breakdown AC-04 (parameters only): a district and a department are IDs of one form', async () => {
+  const controller = staff('CONTROLLER');
+  const [one, two] = [
+    'dddddddd-0000-4000-8000-00000000000a',
+    'EEEEEEEE-0000-4000-8000-00000000000B',
+  ];
+  const fieldsOf = async (query: string) => {
+    const response = await fetch(`${url}/api/v1/staff/analytics/summary?${query}`, {
+      headers: { 'x-msrp-service-token': TOKEN, 'x-msrp-assertion': signed(controller) },
+    });
+    const { errors = [] } = (await response.json()) as { errors?: { field: string }[] };
+    return [response.status, ...errors.map(({ field }) => field)];
+  };
+  for (const value of ['abc', '', 'none', 'unknown', `${one}&districtId=${one}`]) {
+    expect(await fieldsOf(`districtId=${value}`), value).toEqual([400, 'districtId']);
+  }
+  for (const value of ['abc', '', 'unknown', 'NONE', 'none&departmentId=none']) {
+    expect(await fieldsOf(`departmentId=${value}`), value).toEqual([400, 'departmentId']);
+  }
+  expect(read).not.toHaveBeenCalled();
+  expect(await fieldsOf(`districtId=${one}&departmentId=none`)).toEqual([200]);
+  expect(read.mock.calls[0]?.[0]).toMatchObject({ districtId: one, departmentId: 'none' });
+  expect(await fieldsOf(`departmentId=${two}`)).toEqual([200]);
+  expect(read.mock.calls[1]?.[0]).toMatchObject({ departmentId: two?.toLowerCase() });
+  // A part of the city opens nothing for an executor.
+  expect(await ask(`?departmentId=${one}`, staff('EXECUTOR'))).toMatchObject({ status: 403 });
+});
+
 test('stage2-city-statistics spec 5.1: health is open, a route without a mark is not', async () => {
   for (const kind of ['live', 'ready']) {
     expect((await fetch(`${url}/health/${kind}`)).status).toBe(200);

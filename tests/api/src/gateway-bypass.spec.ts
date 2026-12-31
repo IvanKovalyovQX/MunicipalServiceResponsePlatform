@@ -371,6 +371,29 @@ test('stage1-queue D-08: the units of a city are open to two services', async ()
   }
 });
 
+test('stage2-statistics-breakdown AC-07 (its credential only) D-8: analytics-service reads the structure of a city and nothing else', async () => {
+  const env = stackEnv();
+  const get = (path: string, token?: string) =>
+    send(PORTS.catalog, 'GET', path, token ? { [TOKEN]: token } : {});
+  const structure = `/internal/cities/${CITY_A}/structure`;
+  for (const token of [
+    ...[undefined, 'guess', env.CATALOG_GATEWAY_TOKEN, env.CATALOG_IDENTITY_TOKEN],
+    ...[env.CATALOG_MEDIA_TOKEN, env.CATALOG_COMPLAINT_TOKEN],
+  ]) {
+    expect(await get(structure, token)).toBe(401);
+  }
+  expect(await get(structure, env.CATALOG_ANALYTICS_TOKEN)).toBe(200);
+  for (const path of [
+    ...['units', 'file-limits', `submission-rules?categoryId=${CITY_A}&districtId=${CITY_A}`].map(
+      (name) => `/internal/cities/${CITY_A}/${name}`,
+    ),
+    ...CATALOG_PATHS.map((path) => `/api/v1${path.replace('{cityId}', CITY_A)}`),
+    `/api/v1/admin/cities/${CITY_A}/departments`,
+  ]) {
+    expect(await get(path, env.CATALOG_ANALYTICS_TOKEN), path).toBe(401);
+  }
+});
+
 test('AC-NFR-08 ROLE-02: internal addresses are closed', async () => {
   const internal = [
     ['POST', '/internal/sessions/introspect'],
@@ -380,6 +403,7 @@ test('AC-NFR-08 ROLE-02: internal addresses are closed', async () => {
     ['GET', `/internal/cities/${CITY_A}/units`, PORTS.catalog],
     ['GET', `/internal/cities/${CITY_A}/file-limits`, PORTS.catalog],
     ['GET', `/internal/cities/${CITY_A}/submission-rules`, PORTS.catalog],
+    ['GET', `/internal/cities/${CITY_A}/structure`, PORTS.catalog],
     ['POST', '/internal/media/attachments', PORTS.media],
     ['POST', '/internal/media/releases', PORTS.media],
     ['POST', '/internal/media/query', PORTS.media],

@@ -12,7 +12,15 @@ import { DataList, Details, Spoken } from '@msrp/ui';
 import { useRef } from 'react';
 import styles from './statistics.module.css';
 
-type Metric = 'submitted' | 'resolved' | 'rejected' | 'average' | 'onTime' | 'reopened';
+export const METRICS = [
+  'submitted',
+  'resolved',
+  'rejected',
+  'average',
+  'onTime',
+  'reopened',
+] as const;
+type Metric = (typeof METRICS)[number];
 interface Row {
   readonly id: Metric;
   readonly current: string;
@@ -20,39 +28,47 @@ interface Row {
   readonly difference: string;
 }
 
-function rowsOf(current: AnalyticsFigures, previous: AnalyticsFigures, locale: Locale): Row[] {
-  const count = (id: Metric, field: 'submitted' | 'closed'): Row => ({
-    id,
-    ...{ current: String(current[field]), previous: String(previous[field]) },
-    difference: formatCountDifference(current[field], previous[field]),
-  });
-  const share = (
-    id: Metric,
-    of: (figures: AnalyticsFigures) => { part: number; whole: number },
-  ): Row => ({
-    id,
-    ...{ current: formatShare(of(current), locale), previous: formatShare(of(previous), locale) },
-    difference: formatShareDifference(of(current), of(previous), locale),
-  });
-  const time = ({ resolutionSeconds: seconds, closed }: AnalyticsFigures) => ({
-    ...{ seconds, count: closed },
-  });
-  return [
-    count('submitted', 'submitted'),
-    count('resolved', 'closed'),
-    share('rejected', ({ rejected, closed }) => ({ part: rejected, whole: closed + rejected })),
-    {
-      id: 'average',
-      current: formatAverage(time(current), locale),
-      previous: formatAverage(time(previous), locale),
-      difference: formatAverageDifference(time(current), time(previous), locale),
-    },
-    share('onTime', ({ onTime, closed }) => ({ part: onTime, whole: closed })),
-    share('reopened', ({ reopened, closed }) => ({ part: reopened, whole: closed })),
-  ];
+/** Parts and averages that both the figures and the rows of districts and departments show. */
+const measuresOf = (figures: AnalyticsFigures) => {
+  const { closed, rejected, onTime, reopened, resolutionSeconds } = figures;
+  return {
+    rejected: { part: rejected, whole: closed + rejected },
+    average: { seconds: resolutionSeconds, count: closed },
+    onTime: { part: onTime, whole: closed },
+    reopened: { part: reopened, whole: closed },
+  };
+};
+
+/** The values of one period, in the order of the metrics. */
+export function valuesOf(figures: AnalyticsFigures, locale: Locale): Record<Metric, string> {
+  const { rejected, average, onTime, reopened } = measuresOf(figures);
+  return {
+    submitted: String(figures.submitted),
+    resolved: String(figures.closed),
+    rejected: formatShare(rejected, locale),
+    average: formatAverage(average, locale),
+    onTime: formatShare(onTime, locale),
+    reopened: formatShare(reopened, locale),
+  };
 }
 
-function Figure({ text }: { text: string }) {
+function rowsOf(current: AnalyticsFigures, previous: AnalyticsFigures, locale: Locale): Row[] {
+  const [now, before] = [measuresOf(current), measuresOf(previous)];
+  const share = (id: 'rejected' | 'onTime' | 'reopened') =>
+    formatShareDifference(now[id], before[id], locale);
+  const differences: Record<Metric, string> = {
+    submitted: formatCountDifference(current.submitted, previous.submitted),
+    resolved: formatCountDifference(current.closed, previous.closed),
+    ...{ rejected: share('rejected'), onTime: share('onTime'), reopened: share('reopened') },
+    average: formatAverageDifference(now.average, before.average, locale),
+  };
+  const [values, valuesBefore] = [valuesOf(current, locale), valuesOf(previous, locale)];
+  return METRICS.map((id) => ({
+    ...{ id, current: values[id], previous: valuesBefore[id], difference: differences[id] },
+  }));
+}
+
+export function Figure({ text }: { text: string }) {
   const { t } = useTranslation();
   return text === NO_FIGURE ? <Spoken sign={text} words={t('statistics.noData')} /> : text;
 }

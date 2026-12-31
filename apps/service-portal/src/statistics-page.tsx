@@ -1,19 +1,20 @@
-import type { AnalyticsSummary, StaffMe } from '@msrp/contracts';
+import type { AnalyticsBreakdown, AnalyticsSummary, StaffMe } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Actions, Alert, Button, StatusPlace } from '@msrp/ui';
+import { Actions, Alert, Button, StateMessage, StatusPlace } from '@msrp/ui';
 import { Loaded, problemText, toLoadable } from '@msrp/ui/app';
 import { formatDay, formatTime } from '@msrp/ui/complaints';
 import { ApiError } from '@msrp/ui/http';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { PortalPage } from './portal-page.tsx';
 import { statisticsQuery, useCities } from './queries.ts';
 import { saveLocale } from './session.ts';
 import { Protected } from './staff-pages.tsx';
+import { PartFields, PartTables } from './statistics/breakdown.tsx';
 import { CityField, PeriodFields, type Calendar } from './statistics/choice-fields.tsx';
 import { Figures, OverdueNow } from './statistics/figures.tsx';
-import { periodAt, readChoice, toQuery, type Choice } from './statistics/periods.ts';
+import { inCity, periodAt, readChoice, toQuery, type Choice } from './statistics/periods.ts';
 import styles from './statistics/statistics.module.css';
 
 export const StatisticsPage = () => (
@@ -22,8 +23,19 @@ export const StatisticsPage = () => (
   </Protected>
 );
 
-const hasStatus = (error: unknown, status: number) =>
-  error instanceof ApiError && error.status === status;
+/** What the answer says is not possible, and only that. A city can be unknown only when chosen. */
+function refusedBy(error: unknown): (keyof Choice)[] {
+  if (!(error instanceof ApiError)) return [];
+  if (error.status === 404) return ['cityId'];
+  const named = error.status === 400 ? error.errors.map(({ field }) => field) : [];
+  return (['period', 'districtId', 'departmentId'] as const).filter((name) => named.includes(name));
+}
+
+/** What the fields offer. It stays while another choice is read, so the focus in them does. */
+interface Known extends Calendar {
+  readonly cityId?: string;
+  readonly breakdown: AnalyticsBreakdown | null;
+}
 
 /** ANL-01: how the city handles complaints. The choice stays in the address. */
 function Statistics({ me }: { me: StaffMe }) {
@@ -37,41 +49,60 @@ function Statistics({ me }: { me: StaffMe }) {
     enabled: !needsCity || choice.cityId !== undefined,
   });
 
-  // A city that is not there any more, and a period that has not begun, are not kept.
+  // A city, a district or a department that is not there, and a future period, are not kept.
   const { error } = summary;
-  const isUnknownCity = needsCity && hasStatus(error, 404);
-  const isFuture = choice.period !== undefined && hasStatus(error, 400);
-  const possible: Choice = {
-    ...(choice.period !== undefined && !isFuture ? { period: choice.period } : {}),
-    ...(choice.cityId !== undefined && !isUnknownCity ? { cityId: choice.cityId } : {}),
-  };
-  const address = toQuery(possible);
+  const refused = refusedBy(error);
+  const possible = Object.entries(choice).filter(([name]) => !refused.some((it) => it === name));
+  const address = toQuery(Object.fromEntries(possible));
   const isWrong = query.toString() !== address;
   useEffect(() => {
     if (isWrong) setQuery(address, { replace: true });
   }, [isWrong, address, setQuery]);
 
-  // Stays while another period is read, so that the fields and the focus in them do.
-  const [known, setKnown] = useState<Calendar & { readonly cityId?: string }>();
-  const { today, firstDay } = summary.data ?? {};
+  const [known, setKnown] = useState<Known>();
+  const { today, firstDay, breakdown } = summary.data ?? {};
   const isNews =
     today !== undefined &&
     firstDay !== undefined &&
-    (known?.today !== today || known.firstDay !== firstDay || known.cityId !== choice.cityId);
-  if (isNews) setKnown({ today, firstDay, cityId: choice.cityId });
+    breakdown !== undefined &&
+    (known?.today !== today ||
+      known.firstDay !== firstDay ||
+      known.breakdown !== breakdown ||
+      known.cityId !== choice.cityId);
+  if (isNews) setKnown({ today, firstDay, breakdown, cityId: choice.cityId });
   const calendar = known && known.cityId === choice.cityId ? known : undefined;
+
+  const fields = useRef<HTMLDivElement>(null);
+  const focusOn = (name: string) =>
+    fields.current?.querySelector<HTMLElement>(`[name="${name}"]`)?.focus();
+  // "Try again" is gone when the districts and departments are there, and the focus with it.
+  const isAwaited = useRef(false);
+  const hasParts = !!calendar?.breakdown;
+  useEffect(() => {
+    const isLost = document.activeElement === document.body;
+    if (hasParts && isAwaited.current && isLost) focusOn('districtId');
+    if (hasParts) isAwaited.current = false;
+  }, [hasParts]);
+  const refetch = () => void summary.refetch({ cancelRefetch: false });
 
   return (
     <PortalPage broad me={me} onLanguage={saveLocale} title={t('statistics.title')}>
-      <div className={styles.choice}>
+      <div ref={fields} className={styles.choice}>
         {needsCity && (
-          <Cities cityId={choice.cityId} onChange={(cityId) => change({ ...choice, cityId })} />
+          <Cities cityId={choice.cityId} onChange={(cityId) => change(inCity(choice, cityId))} />
         )}
         {calendar && (
           <PeriodFields
             calendar={calendar}
             period={choice.period ?? periodAt('month', calendar.today)}
             onChange={(period) => change({ ...choice, period })}
+          />
+        )}
+        {calendar?.breakdown && (
+          <PartFields
+            breakdown={calendar.breakdown}
+            choice={choice}
+            onChoose={(dimension, id) => change({ ...choice, [dimension]: id })}
           />
         )}
       </div>
@@ -90,12 +121,36 @@ function Statistics({ me }: { me: StaffMe }) {
             {(data) => (
               <div className={styles.content}>
                 <Content summary={data} />
+                {data.breakdown && (
+                  <>
+                    <p className={styles.note}>{t('statistics.transferred')}</p>
+                    <PartTables
+                      breakdown={data.breakdown}
+                      choice={choice}
+                      onChoose={(dimension, id) => {
+                        // Its table goes away with the button that was pressed.
+                        focusOn(dimension);
+                        change({ ...choice, [dimension]: id });
+                      }}
+                    />
+                  </>
+                )}
+                {!data.breakdown && data.history !== 'PREPARING' && (
+                  <StateMessage
+                    compact
+                    kind="error"
+                    text={t('statistics.partsUnavailable')}
+                    action={{
+                      label: t('state.retry'),
+                      onClick: () => {
+                        isAwaited.current = true;
+                        refetch();
+                      },
+                    }}
+                  />
+                )}
                 <Actions>
-                  <Button
-                    variant="secondary"
-                    pending={summary.isFetching}
-                    onClick={() => void summary.refetch({ cancelRefetch: false })}
-                  >
+                  <Button variant="secondary" pending={summary.isFetching} onClick={refetch}>
                     {t('statistics.refresh')}
                   </Button>
                 </Actions>

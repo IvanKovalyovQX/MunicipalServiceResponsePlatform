@@ -4,6 +4,7 @@ type Schemas = components['schemas'];
 
 export type CityUnit = Schemas['CityUnit'];
 export type CityUnits = Schemas['CityUnits'];
+export type CityStructure = Schemas['CityStructure'];
 export type AccountType = Schemas['AccountType'];
 export type IntrospectRequest = Schemas['IntrospectRequest'];
 export type IntrospectResult = Schemas['IntrospectResult'];

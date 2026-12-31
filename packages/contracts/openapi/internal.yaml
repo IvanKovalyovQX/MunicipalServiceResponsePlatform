@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP internal API
-  version: 0.8.0
+  version: 0.9.0
   description: Calls between services. api-gateway never routes these paths.
 security: [{ serviceToken: [] }]
 paths:
@@ -152,6 +152,21 @@ paths:
         '401': { description: No valid service credential }
         '404': { description: Unknown city }
         '503': { description: The units of the city are not known yet }
+  /internal/cities/{cityId}/structure:
+    get:
+      operationId: getCityStructure
+      summary: Districts, departments and units of a city, also hidden and deleted ones. Called by analytics-service
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Everything, not paged. The same for a disabled city
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CityStructure' }
+        '401': { description: No valid service credential }
+        '404': { description: Unknown city }
+        '503': { description: The districts of the city are not known yet }
   /internal/cities/{cityId}/file-limits:
     get:
       operationId: getFileLimits
@@ -578,6 +593,39 @@ components:
             uk: { type: string }
             en: { type: string }
         active: { type: boolean }
+    CityPart:
+      type: object
+      additionalProperties: false
+      required: [id, name, active]
+      properties:
+        id: { type: string, format: uuid }
+        name:
+          type: object
+          additionalProperties: false
+          required: [uk, en]
+          properties:
+            uk: { type: string }
+            en: { type: string }
+        active:
+          description: False for a hidden district and a deleted department, whatever the city is
+          type: boolean
+    CityStructure:
+      type: object
+      additionalProperties: false
+      required: [districts, departments, units]
+      properties:
+        districts: { type: array, items: { $ref: '#/components/schemas/CityPart' } }
+        departments: { type: array, items: { $ref: '#/components/schemas/CityPart' } }
+        units:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, departmentId, districtId]
+            properties:
+              id: { type: string, format: uuid }
+              departmentId: { type: string, format: uuid }
+              districtId: { type: string, format: uuid }
     AccountType:
       type: string
       enum: [RESIDENT, STAFF]

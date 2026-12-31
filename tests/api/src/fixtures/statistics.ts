@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import type { AnalyticsFigures } from '@msrp/contracts';
+import type { CityStructure } from '@msrp/contracts/internal';
 import { ANALYTICS_COMPLAINTS_QUEUE } from '@msrp/contracts/events';
 import { management } from '@msrp/test-kit';
 import { COMPLAINTS, EVENTS } from 'analytics-service/test-dataset';
-import { innerUrl, VHOST } from '../../stack/env.ts';
+import { innerUrl, stackEnv, VHOST } from '../../stack/env.ts';
 import { analyticsRows } from './analytics.ts';
 import { contentOf, send } from './complaints.ts';
+import { unitCount, type OwnCity } from './own-city.ts';
 import { evidence, placeOf, send as act, unitNamed, type Member } from './staff-work.ts';
 import { expect } from './test.ts';
 import type { Visitor } from './visitor.ts';
@@ -46,22 +49,83 @@ export async function setClock(now: string | null): Promise<void> {
 }
 
 const [CITY_A_OF_DATASET] = COMPLAINTS.map(({ city_id }) => city_id);
-const IDS = /\b(?:a0|cc|e0)000000-0000-4000-8000-[\da-f]{12}\b/g;
+const IDS = /\b(?:a0|b0|cc|d0|e0)000000-0000-4000-8000-[\da-f]{12}\b/g;
+
+/** The internal read of catalog-service, with the credential of analytics-service or another one. */
+export const askStructure = (cityId: string, token = stackEnv().CATALOG_ANALYTICS_TOKEN) =>
+  fetch(`${innerUrl('catalog')}/internal/cities/${cityId}/structure`, {
+    headers: { 'x-msrp-service-token': token },
+  });
+export const structureOf = async (cityId: string) =>
+  (await (await askStructure(cityId)).json()) as CityStructure;
+
+/** What the names of the dataset mean in an own city. */
+export interface Parts {
+  readonly districts: Readonly<Record<'North' | 'South', string>>;
+  readonly departments: Readonly<Record<'Roads' | 'Lighting' | 'Parks', string>>;
+  readonly unit: (department: string, district: string) => string;
+}
+/** Waits until the catalog knows the city. */
+export async function partsOf({ id, places }: OwnCity): Promise<Parts> {
+  await expect.poll(() => unitCount(id), { timeout: 20_000 }).toBe(10);
+  const { departments, units } = await structureOf(id);
+  const [North = '', South = ''] = places.map(({ districtId }) => districtId);
+  const [Roads = '', Lighting = '', Parks = ''] = departments.map((it) => it.id);
+  const unit = (department: string, district: string) => {
+    const found = units.find((it) => it.departmentId === department && it.districtId === district);
+    if (!found) throw new Error('No such unit');
+    return found.id;
+  };
+  return { districts: { North, South }, departments: { Roads, Lighting, Parks }, unit };
+}
+
+type Row = readonly [number, number, number, number, number, number];
+export const rowOf = (figures: AnalyticsFigures | null): Row | null =>
+  figures && [
+    ...([figures.submitted, figures.closed, figures.rejected] as const),
+    ...([figures.onTime, figures.reopened, figures.resolutionSeconds] as const),
+  ];
+export const NOTHING: Row = [0, 0, 0, 0, 0, 0];
+
+/** The events are sent to the queue, and each is in the facts afterwards. */
+export async function apply(events: readonly { readonly eventId: string }[]): Promise<void> {
+  for (const event of events) await publish(event);
+  const sent = events.map(({ eventId }) => eventId);
+  const applied = async () => {
+    const text = 'SELECT count(*)::int AS n FROM processed_event WHERE event_id = ANY ($1)';
+    return (await analyticsRows<{ n: number }>(text, [sent]))[0]?.n;
+  };
+  await expect.poll(applied, { timeout: 60_000 }).toBe(sent.length);
+}
 
 /**
  * Sends the events of the dataset for own cities. Complaints and events get new IDs, because an
  * event that was applied once is dropped the next time. Returns the IDs of the complaints.
  */
-export async function loadDataset(cities: { a: string; b: string; c: string }) {
-  const ids = new Map<string, string>();
+export async function loadDataset(cities: { a: OwnCity; b: OwnCity; c: OwnCity }) {
+  const [a, b] = await Promise.all([partsOf(cities.a), partsOf(cities.b)]);
+  const { North, South } = a.districts;
+  const { Roads, Lighting } = a.departments;
+  const part = (kind: 'b' | 'd', end: string) => `${kind}0000000-0000-4000-8000-0000000000${end}`;
+  // The districts and units of the dataset, under the codes of its document.
+  const ids = new Map([
+    ...([
+      [part('d', '01'), North],
+      [part('d', '02'), South],
+    ] as const),
+    [part('d', '03'), b.districts.North],
+    [part('b', '11'), a.unit(Roads, North)],
+    [part('b', '12'), a.unit(Roads, South)],
+    [part('b', '21'), a.unit(Lighting, North)],
+    [part('b', '22'), a.unit(Lighting, South)],
+    [part('b', '41'), b.unit(b.departments.Roads, b.districts.North)],
+  ]);
   const newId = (id: string) => {
     const known = ids.get(id);
     if (known) return known;
-    const made = !id.startsWith('a')
-      ? randomUUID()
-      : id === CITY_A_OF_DATASET
-        ? cities.a
-        : cities.b;
+    if (/^[bd]/.test(id)) throw new Error(`No place for ${id}`);
+    const city = id === CITY_A_OF_DATASET ? cities.a : cities.b;
+    const made = id.startsWith('a') ? city.id : randomUUID();
     ids.set(id, made);
     return made;
   };
@@ -72,32 +136,29 @@ export async function loadDataset(cities: { a: string; b: string; c: string }) {
   const alone = {
     ...{ ...reopened, eventId: randomUUID(), occurredAt: '2026-01-20T10:00:00.000Z' },
     data: {
-      ...{ ...reopened.data, complaintId: randomUUID(), cityId: cities.c },
+      ...{ ...reopened.data, complaintId: randomUUID(), cityId: cities.c.id },
       ...{ closedAt: '2026-01-15T10:00:00.000Z', slaStartedAt: '2026-01-20T10:00:00.000Z' },
       dueAt: '2026-02-20T10:00:00.000Z',
     },
   };
   const all = [...events, alone];
-  for (const event of all) await publish(event);
-  const sent = all.map(({ eventId }) => eventId);
-  const applied = async () => {
-    const text = 'SELECT count(*)::int AS n FROM processed_event WHERE event_id = ANY ($1)';
-    return (await analyticsRows<{ n: number }>(text, [sent]))[0]?.n;
-  };
-  await expect.poll(applied, { timeout: 60_000 }).toBe(sent.length);
+  await apply(all);
   return [...new Set(all.map(({ data }) => data.complaintId))];
 }
 
-/** 100,000 complaints and 80,000 closings over 2025 and 2026. */
+/** 100,000 complaints and 80,000 closings over 2025 and 2026, and over the units of the city. */
 export async function fillCity(cityId: string): Promise<void> {
+  const { units } = await structureOf(cityId);
   await analyticsRows(
     `INSERT INTO complaint_fact (complaint_id, city_id, submitted_at, first_district_id,
        first_unit_id, first_unit_version, state, unit_id, district_id, state_version,
        place_version, reopened_version, is_overdue)
      SELECT gen_random_uuid(), $1, timestamptz '2025-01-01T00:00Z' + n * interval '1 day' * 0.00725,
-       $2, $3, 1, CASE WHEN n % 5 = 0 THEN 'OPEN' ELSE 'CLOSED' END, $3, $2, 3, 1, 1, false
-     FROM generate_series(1, 100000) n`,
-    [cityId, randomUUID(), randomUUID()],
+       district, unit, 1, CASE WHEN n / 10 % 5 = 0 THEN 'OPEN' ELSE 'CLOSED' END, unit,
+       district, 3, 1, 1, false
+     FROM generate_series(1, 100000) n
+     CROSS JOIN LATERAL (SELECT ($2::uuid[])[1 + n % 10] AS unit, ($3::uuid[])[1 + n % 10] AS district) place`,
+    [cityId, units.map(({ id }) => id), units.map(({ districtId }) => districtId)],
   );
   await analyticsRows(
     `INSERT INTO complaint_closing (complaint_id, resolution_no, sla_started_at, due_at, closed_at,

@@ -22,13 +22,14 @@ export function readTokens() {
   const identity = requireEnv('CATALOG_IDENTITY_TOKEN');
   const media = requireEnv('CATALOG_MEDIA_TOKEN');
   const complaint = requireEnv('CATALOG_COMPLAINT_TOKEN');
-  if (new Set([gateway, identity, media, complaint]).size < 4) {
+  const analytics = requireEnv('CATALOG_ANALYTICS_TOKEN');
+  if (new Set([gateway, identity, media, complaint, analytics]).size < 5) {
     throw new Error(
-      'CATALOG_GATEWAY_TOKEN, CATALOG_IDENTITY_TOKEN, CATALOG_MEDIA_TOKEN and ' +
-        'CATALOG_COMPLAINT_TOKEN must differ',
+      'CATALOG_GATEWAY_TOKEN, CATALOG_IDENTITY_TOKEN, CATALOG_MEDIA_TOKEN, ' +
+        'CATALOG_COMPLAINT_TOKEN and CATALOG_ANALYTICS_TOKEN must differ',
     );
   }
-  return { gateway, identity, media, complaint };
+  return { gateway, identity, media, complaint, analytics };
 }
 
 /** For the admin routes. The credential is what complaint-service expects from this service. */

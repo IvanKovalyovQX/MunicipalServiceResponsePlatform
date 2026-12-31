@@ -166,3 +166,22 @@ test('stage2-city-statistics spec 5.3: an older installation gets what the gatew
   assert.ok(SECRETS.includes('ANALYTICS_GATEWAY_TOKEN'));
   assert.notEqual(values.get('ANALYTICS_GATEWAY_TOKEN'), values.get('COMPLAINT_ANALYTICS_TOKEN'));
 });
+
+test('stage2-statistics-breakdown AC-07 (env file only): an older installation gets the new credential and keeps the rest', () => {
+  const complete = completeEnv(example, '').text;
+  const older = complete.replace(/^CATALOG_ANALYTICS_TOKEN=.*\n/m, '');
+  assert.notEqual(older, complete);
+  const { text, added } = completeEnv(example, older);
+  assert.equal(added, 1);
+  assert.ok(text.startsWith(older));
+  const [before, after] = [older, text].map(parseEnv);
+  assert.deepEqual(
+    [...after].filter(([name]) => name !== 'CATALOG_ANALYTICS_TOKEN'),
+    [...before],
+  );
+  // Equal ones would stop catalog-service, and analytics-service, at the start.
+  const callers = ['GATEWAY', 'IDENTITY', 'MEDIA', 'COMPLAINT', 'ANALYTICS'];
+  const tokens = callers.map((name) => after.get(`CATALOG_${name}_TOKEN`));
+  assert.equal(new Set(tokens).size, 5);
+  assert.ok(tokens.at(-1).length >= 32);
+});

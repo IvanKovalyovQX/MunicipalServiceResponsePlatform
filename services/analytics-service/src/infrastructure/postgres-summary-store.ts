@@ -12,40 +12,78 @@ const PREVIOUS: Borders = ['$4', '$5'];
 const inRange = (column: string, [start, end]: Borders) =>
   `${column} >= ${start} AND ${column} < ${end}`;
 
-const ofComplaints = (borders: Borders) => `jsonb_build_object(
-  'submitted', count(*) FILTER (WHERE ${inRange('submitted_at', borders)}),
-  'rejected', count(*) FILTER (WHERE ${inRange('rejected_at', borders)}))`;
+const COUNTS = ['submitted', 'closed', 'rejected', 'onTime', 'reopened', 'resolutionMs'] as const;
+const NOW = ['active', 'overdue'] as const;
+type Column = (typeof COUNTS)[number] | (typeof NOW)[number];
+/** The columns of one source for a period. Those that it does not count are 0. */
+type Counted = Partial<Record<Column, string>>;
 
-const ofClosings = (borders: Borders) => {
-  const closed = inRange('closed_at', borders);
-  return `jsonb_build_object(
-    'closed', count(*) FILTER (WHERE ${closed}),
-    'onTime', count(*) FILTER (WHERE ${closed} AND closed_at < due_at),
-    'reopened', count(*) FILTER (WHERE ${closed} AND reopened_at IS NOT NULL),
-    'resolutionSeconds', round(coalesce(
-      sum(extract(epoch FROM closed_at - sla_started_at)) FILTER (WHERE ${closed}), 0)))`;
-};
+const quoted = (name: string) => `"${name}"`;
+const columnsOf = (counted: Counted, period: string) =>
+  COUNTS.map((name) => `${counted[name] ?? '0'} AS ${quoted(period + name)}`);
 
-/**
- * One statement, so that all figures are of one moment. A closing without its times is known only
- * from the reopening after it, and is not counted (A-7).
- */
+/** One row for each pair of a district and a unit that this source names. */
+const source = (from: string, place: string, counted: (borders: Borders) => Counted) => `
+  SELECT ${place},
+    ${[
+      ...columnsOf(counted(CURRENT), 'current.'),
+      ...columnsOf(counted(PREVIOUS), 'previous.'),
+      ...NOW.map((name) => `${counted(CURRENT)[name] ?? '0'} AS ${quoted(name)}`),
+    ].join(', ')}
+  FROM ${from} GROUP BY 1, 2`;
+
+const count = (...conditions: string[]) => `count(*) FILTER (WHERE ${conditions.join(' AND ')})`;
+
+/** Every metric has its own district and unit (spec 4.2). */
+const SOURCES = [
+  source(
+    'complaint_fact WHERE city_id = $1 AND submitted_at IS NOT NULL',
+    'first_district_id AS district, first_unit_id AS unit',
+    (borders) => ({ submitted: count(inRange('submitted_at', borders)) }),
+  ),
+  source(
+    'complaint_fact WHERE city_id = $1 AND rejected_at IS NOT NULL',
+    'rejected_district_id, rejected_unit_id',
+    (borders) => ({ rejected: count(inRange('rejected_at', borders)) }),
+  ),
+  source('complaint_fact WHERE city_id = $1 AND state IS NOT NULL', 'district_id, unit_id', () => ({
+    active: count(`state IN ('OPEN', 'IN_PROGRESS')`),
+    overdue: count(`state IN ('OPEN', 'IN_PROGRESS')`, 'is_overdue'),
+  })),
+  // A closing without its times is known only from the reopening after it, and is not counted
+  // (A-7 of stage2-city-statistics).
+  source(
+    `complaint_closing closing JOIN complaint_fact USING (complaint_id)
+     WHERE city_id = $1 AND sla_started_at IS NOT NULL AND due_at IS NOT NULL`,
+    'closing.district_id, closing.unit_id',
+    (borders) => {
+      const closed = inRange('closed_at', borders);
+      return {
+        closed: count(closed),
+        onTime: count(closed, 'closed_at < due_at'),
+        reopened: count(closed, 'reopened_at IS NOT NULL'),
+        // Times have whole milliseconds.
+        resolutionMs: `coalesce(sum(extract(epoch FROM closed_at - sla_started_at) * 1000)
+          FILTER (WHERE ${closed}), 0)`,
+      };
+    },
+  ),
+];
+
+const summed = (names: readonly string[], period = '') =>
+  names.map((name) => `'${name}', sum(${quoted(period + name)})`).join(', ');
+
+/** One statement, so that all figures are of one moment. */
 const SUMMARY = `
   SELECT history.last_read_at AS "lastReadAt", history.completed_at AS "completedAt",
-    complaints.first AS "firstSubmittedAt", complaints.overdue AS "overdueNow",
-    complaints.current || closings.current AS current,
-    complaints.previous || closings.previous AS previous
-  FROM history_state history,
-    (SELECT min(submitted_at) AS first,
-       jsonb_build_object(
-         'active', count(*) FILTER (WHERE state IN ('OPEN', 'IN_PROGRESS')),
-         'overdue', count(*) FILTER (WHERE state IN ('OPEN', 'IN_PROGRESS') AND is_overdue)
-       ) AS overdue,
-       ${ofComplaints(CURRENT)} AS current, ${ofComplaints(PREVIOUS)} AS previous
-     FROM complaint_fact WHERE city_id = $1) complaints,
-    (SELECT ${ofClosings(CURRENT)} AS current, ${ofClosings(PREVIOUS)} AS previous
-     FROM complaint_closing JOIN complaint_fact USING (complaint_id)
-     WHERE city_id = $1 AND sla_started_at IS NOT NULL AND due_at IS NOT NULL) closings`;
+    (SELECT min(submitted_at) FROM complaint_fact WHERE city_id = $1) AS "firstSubmittedAt",
+    (SELECT coalesce(jsonb_agg(pair), '[]') FROM (
+       SELECT jsonb_build_object('districtId', district, 'unitId', unit,
+         'current', jsonb_build_object(${summed(COUNTS, 'current.')}),
+         'previous', jsonb_build_object(${summed(COUNTS, 'previous.')}),
+         ${summed(NOW)}) AS pair
+       FROM (${SOURCES.join(' UNION ALL ')}) sources GROUP BY district, unit) pairs) AS pairs
+  FROM history_state history`;
 
 export class PostgresSummaryStore implements SummaryStore {
   constructor(private readonly pool: pg.Pool) {}

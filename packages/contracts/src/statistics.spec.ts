@@ -5,6 +5,7 @@ import {
   formatCountDifference,
   formatShare,
   formatShareDifference,
+  inOrder,
   PERIOD_FORMAT,
 } from './statistics.ts';
 
@@ -79,4 +80,22 @@ test('stage2-city-statistics AC-04 (format only): a period is a month, a quarter
   for (const period of [...wrong, '2026-03 ', '2026-03\n', 'x2026']) {
     expect(period).not.toMatch(PERIOD_FORMAT);
   }
+});
+
+test('stage2-statistics-breakdown AC-05 (order only): by name, active first, then unknown and none', () => {
+  const figures = { submitted: 0, closed: 0, rejected: 0, onTime: 0, reopened: 0 };
+  const part = (id: string, uk: string | null, en = '', isActive = true) => ({
+    ...{ id, name: uk === null ? null : { uk, en }, isActive: uk === null ? null : isActive },
+    ...{ current: { ...figures, resolutionSeconds: 0 }, overdueNow: { active: 0, overdue: 0 } },
+  });
+  const parts = [
+    ...[part('none', null), part('unknown', null), part('3', 'Яри', 'Alley')],
+    ...[part('1', 'Сніг', 'Snow', false), part('9', 'Сніг', 'Snow')],
+    ...[part('5', 'Їжаки', 'Hedgehogs', false), part('4', 'Їжаки', 'Hedgehogs', false)],
+  ];
+  const ids = (locale: 'uk' | 'en') => inOrder(parts, locale).map(({ id }) => id);
+  expect(ids('en')).toEqual(['3', '4', '5', '9', '1', 'unknown', 'none']);
+  // In Ukrainian Ї comes before С, unlike in the order of code points.
+  expect(ids('uk')).toEqual(['4', '5', '9', '1', '3', 'unknown', 'none']);
+  expect(inOrder(parts.toReversed(), 'en').map(({ id }) => id)).toEqual(ids('en'));
 });

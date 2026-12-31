@@ -4,9 +4,10 @@ import { beforeEach, expect, test } from 'vitest';
 import { PortalApi } from '../../src/api.ts';
 import { actAsBrowser } from './browser.ts';
 
-const { boolean, integer, regex, string, uuid } = MatchersV3;
+const { boolean, eachLike, integer, regex, string, uuid } = MatchersV3;
 const SESSION = '__Host-msrp_staff=staff-session';
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
+const DISTRICT = 'd0000000-0000-4000-8000-000000000001';
 const path = '/api/v1/staff/analytics/summary';
 const browser = actAsBrowser('http://localhost:5174');
 beforeEach(() => {
@@ -23,6 +24,16 @@ const day = regex('^\\d{4}-\\d\\d-\\d\\d$', '2026-01-01');
 const figures = {
   ...{ submitted: integer(3), closed: integer(3), rejected: integer(1), onTime: integer(1) },
   ...{ reopened: integer(0), resolutionSeconds: integer(6652829) },
+};
+const part = {
+  ...{ id: uuid(DISTRICT), name: { uk: string('Північний'), en: string('North') } },
+  ...{ isActive: boolean(true), current: figures },
+  overdueNow: { active: integer(4), overdue: integer(2) },
+};
+const breakdown = {
+  districts: eachLike(part),
+  // Without a name only for `none` and `unknown`.
+  departments: [{ ...part, id: 'none', name: null, isActive: null }],
 };
 const common = {
   ...{ cityId: uuid(CITY), timezone: string('Europe/Kyiv'), today: day },
@@ -59,6 +70,7 @@ test('stage2-city-statistics AC-07 (a) (contract only): statistics that are prep
       ...{ status: 200, headers: { 'Content-Type': 'application/json' } },
       body: {
         ...{ ...common, firstDay: null, current: null, previous: null, overdueNow: null },
+        breakdown: null,
         ...{ upToDateAt: null, isLate: boolean(true), history: 'PREPARING' },
       },
     });
@@ -76,11 +88,55 @@ test('stage2-city-statistics AC-09 (contract only): a period that has not begun'
     .willRespondWith({
       status: 400,
       headers: { 'Content-Type': 'application/problem+json' },
-      body: { code: 'VALIDATION_FAILED' },
+      // The page removes from its address what is named here.
+      body: { code: 'VALIDATION_FAILED', errors: [{ field: 'period' }] },
     });
   await pact.executeTest(async ({ url }) => {
     await expect(new PortalApi(url).getStatistics({ period: '2099' })).rejects.toMatchObject({
+      ...{ status: 400, errors: [{ field: 'period' }] },
+    });
+  });
+});
+
+const chosen = { period: '2026-01', cityId: CITY, districtId: DISTRICT };
+
+test('stage2-statistics-breakdown AC-08 (contract only): districts and departments of a chosen part', async () => {
+  const query = { ...chosen, departmentId: 'none' };
+  pact
+    .given('statistics of the city exist')
+    .uponReceiving('a request for the statistics of a district without a department')
+    .withRequest({ method: 'GET', path, query, headers })
+    .willRespondWith({
+      ...{ status: 200, headers: { 'Content-Type': 'application/json' } },
+      body: {
+        ...{ ...common, firstDay: day, current: figures, previous: figures, breakdown },
+        ...{ overdueNow: { active: integer(1), overdue: integer(1) }, history: 'COMPLETE' },
+      },
+    });
+  await pact.executeTest(async ({ url }) => {
+    const found = await new PortalApi(url).getStatistics(query);
+    expect(found.breakdown).toMatchObject({
+      ...{
+        districts: [{ id: DISTRICT, isActive: true }],
+        departments: [{ id: 'none', name: null }],
+      },
+    });
+  });
+});
+
+test('stage2-statistics-breakdown AC-09 (contract only): a refused district is named', async () => {
+  pact
+    .given('the district is of another city')
+    .uponReceiving('a request for the statistics of a district of another city')
+    .withRequest({ method: 'GET', path, query: chosen, headers })
+    .willRespondWith({
       status: 400,
+      headers: { 'Content-Type': 'application/problem+json' },
+      body: { code: 'VALIDATION_FAILED', errors: [{ field: 'districtId' }] },
+    });
+  await pact.executeTest(async ({ url }) => {
+    await expect(new PortalApi(url).getStatistics(chosen)).rejects.toMatchObject({
+      ...{ status: 400, errors: [{ field: 'districtId' }] },
     });
   });
 });

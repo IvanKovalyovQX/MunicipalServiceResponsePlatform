@@ -31,6 +31,7 @@ export default defineConfig({
       dependencies: ['setup'],
       testIgnore: [
         ...CHANGE_CATALOG,
+        'analytics-breakdown.spec.ts',
         'analytics-outage.spec.ts',
         'analytics-statistics.spec.ts',
         'log-scan.spec.ts',
@@ -44,10 +45,16 @@ export default defineConfig({
       // Each file makes its city once. Split over groups, a worker would make it twice.
       fullyParallel: false,
     },
-    // It moves the clock of analytics-service, and leaves its figures incomplete.
+    // Both move the clock of analytics-service. The second leaves its figures incomplete.
+    {
+      name: 'analytics-breakdown',
+      dependencies: ['catalog-sync'],
+      testMatch: 'analytics-breakdown.spec.ts',
+      fullyParallel: false,
+    },
     {
       name: 'analytics-statistics',
-      dependencies: ['catalog-sync'],
+      dependencies: ['analytics-breakdown'],
       testMatch: 'analytics-statistics.spec.ts',
       fullyParallel: false,
     },

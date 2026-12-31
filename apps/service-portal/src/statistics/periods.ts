@@ -60,23 +60,42 @@ export interface Choice {
   readonly period?: string;
   /** Only of a platform admin: the others see their own city. */
   readonly cityId?: string;
+  readonly districtId?: string;
+  /** An ID, or `none` for complaints without a department. */
+  readonly departmentId?: string;
 }
+export const NO_DEPARTMENT = 'none';
 
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 /** Leaves out what cannot be meant: the default is shown instead. */
 export function readChoice(query: URLSearchParams, role: StaffRole): Choice {
   const period = query.get('period');
-  const cityId = role === 'PLATFORM_ADMIN' ? query.get('cityId') : null;
+  const id = (name: 'cityId' | 'districtId' | 'departmentId') => {
+    const value = query.get(name);
+    return value && UUID.test(value) ? { [name]: value.toLowerCase() } : {};
+  };
   return {
     ...(period && PERIOD_FORMAT.test(period) ? { period } : {}),
-    ...(cityId && UUID.test(cityId) ? { cityId: cityId.toLowerCase() } : {}),
+    ...(role === 'PLATFORM_ADMIN' ? id('cityId') : {}),
+    ...id('districtId'),
+    ...(query.get('departmentId') === NO_DEPARTMENT
+      ? { departmentId: NO_DEPARTMENT }
+      : id('departmentId')),
   };
 }
 
-export function toQuery({ period, cityId }: Choice): string {
+/** Another city has other districts and departments, so those are not kept. */
+export const inCity = ({ period }: Choice, cityId: string): Choice => ({
+  ...(period ? { period } : {}),
+  cityId,
+});
+
+export function toQuery({ period, cityId, districtId, departmentId }: Choice): string {
   const query = new URLSearchParams();
   if (period) query.set('period', period);
   if (cityId) query.set('cityId', cityId);
+  if (districtId) query.set('districtId', districtId);
+  if (departmentId) query.set('departmentId', departmentId);
   return query.toString();
 }

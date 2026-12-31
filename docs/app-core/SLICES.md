@@ -124,7 +124,7 @@ Compared on 2026-12-25 with the traceability files and the "Not verified" lists 
 | 11a-1 | `analytics-service` collects facts about complaints from events, earlier complaints included; a reference dataset with metrics calculated by hand exists | ANL-07 (facts hold no resident data), ANL-08 (facts), NFR-06 | done |
 | 11a-2 | Its database is part of the backup and the recovery; the facts agree with the restored complaints; older backups stay usable | NFR-07, PRV-07 | done |
 | 11b | Controllers and admins see the statistics of their city for a month, quarter or year, compared with the period before, with the update time | ANL-01 (city), ANL-02, ANL-03, ANL-08, LIF-11, ROLE-01, ROLE-02 | done |
-| 11c | The same by district and by department | ANL-01 (district, department) | todo |
+| 11c | The same by district and by department | ANL-01 (district, department) | done |
 | 11d | The platform admin sets the overdue threshold | ANL-04, ADM-08 (threshold) | todo |
 | 11e | Above the threshold the dashboard shows an alert and controllers get one email, and no second one until the figure was normal again | ANL-05, NOT-04, NOT-07, NOT-08 | todo |
 | 11f | A report with the current filters is exported to CSV and XLSX | ANL-06 (CSV, XLSX), ANL-07 | todo |

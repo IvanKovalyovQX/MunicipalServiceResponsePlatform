@@ -41,6 +41,8 @@ test('stage2-city-statistics AC-05 ANL-03 (zones only): the last known zone, nev
   const restarted = start();
   expect(await restarted.zoneOf(KYIV)).toEqual({ timeZone: null, reason: 'NO_ANSWER' });
   timeZones.mockResolvedValue(new Map());
+  // stage2-statistics-breakdown spec 5.4: nobody asks for 30 s after a failure.
+  now += 30_000;
   expect(await restarted.zoneOf(KYIV)).toEqual({ timeZone: null, reason: 'NOT_LISTED' });
 });
 
@@ -54,5 +56,19 @@ test('stage2-city-statistics spec 4.7: geo-service is asked once in five minutes
   minutes(1);
   timeZones.mockResolvedValue(new Map([[KYIV, 'Europe/Warsaw']]));
   expect(await zones.zoneOf(KYIV)).toMatchObject({ timeZone: 'Europe/Warsaw' });
+  expect(timeZones).toHaveBeenCalledTimes(2);
+});
+
+test('stage2-statistics-breakdown AC-06 (c) M-3 (zones only): no new question for 30 s after a failure', async () => {
+  const zones = start();
+  timeZones.mockRejectedValue(new Error('down'));
+  const unknown = { timeZone: null, reason: 'NO_ANSWER' };
+  expect(await zones.zoneOf(KYIV)).toEqual(unknown);
+  now += 29_999;
+  expect(await zones.zoneOf(LONDON)).toEqual(unknown);
+  expect(timeZones).toHaveBeenCalledOnce();
+  now += 1;
+  timeZones.mockImplementation(both);
+  expect(await zones.zoneOf(KYIV)).toMatchObject({ timeZone: 'Europe/Kyiv' });
   expect(timeZones).toHaveBeenCalledTimes(2);
 });

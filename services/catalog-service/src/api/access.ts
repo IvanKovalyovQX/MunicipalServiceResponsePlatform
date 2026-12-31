@@ -16,7 +16,7 @@ import {
 import { forbidden, unauthenticated } from '../application/problems.ts';
 
 /** Who may call an endpoint: `open` is for health checks, the others are services. */
-export type Caller = 'open' | 'gateway' | 'identity' | 'media' | 'complaint';
+export type Caller = 'open' | 'gateway' | 'identity' | 'media' | 'complaint' | 'analytics';
 
 interface CatalogRequest {
   header(name: string): string | undefined;
@@ -34,6 +34,7 @@ export interface CallerTokens {
   readonly identity: string;
   readonly media: string;
   readonly complaint: string;
+  readonly analytics: string;
 }
 export interface AccessOptions {
   readonly tokens: CallerTokens;

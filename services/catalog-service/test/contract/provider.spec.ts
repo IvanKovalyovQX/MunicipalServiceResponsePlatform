@@ -162,11 +162,30 @@ async function withoutAddedCategories(): Promise<void> {
   await h.rows(`DELETE FROM category WHERE code LIKE 'contract%'`);
 }
 
+/** A city that is no longer published, beside the one that has a whole catalog. */
+async function withPastParts(parameters: unknown): Promise<void> {
+  const { cityId, hidden, deleted, unit } = parameters as Record<string, string>;
+  const name = JSON.stringify({ uk: 'Назва', en: 'Name' });
+  await h.rows('INSERT INTO city (id, published, synced_at) VALUES ($1, false, $2)', [cityId, NOW]);
+  await h.rows('INSERT INTO district (id, city_id, name, active) VALUES ($1, $2, $3, false)', [
+    ...[hidden, cityId, name],
+  ]);
+  await h.rows(
+    `INSERT INTO department (id, city_id, code, position, name, status, deleted_at)
+     VALUES ($1, $2, 'contract', 1, $3, 'DISABLED', $4)`,
+    [deleted, cityId, name, NOW],
+  );
+  await h.rows('INSERT INTO unit (id, department_id, district_id) VALUES ($1, $2, $3)', [
+    ...[unit, deleted, hidden],
+  ]);
+}
+
 test.each([
   ['api-gateway', TOKENS.gateway],
   ['identity-service', TOKENS.identity],
   ['media-service', TOKENS.media],
   ['complaint-service', TOKENS.complaint],
+  ['analytics-service', TOKENS.analytics],
 ])('catalog-service honours the %s contract', { timeout: 60_000 }, async (consumer, token) => {
   const file = `../../../../pacts/${consumer}-catalog-service.json`;
   await new Verifier({
@@ -185,6 +204,7 @@ test.each([
     },
     stateHandlers: {
       'the city has a catalog': wasRead(NOW),
+      'only a hidden district and a deleted department': withPastParts,
       'the city has a catalog and a category': async (parameters) => {
         await wasRead(NOW)();
         await withCategoryId((parameters as { id: string }).id);

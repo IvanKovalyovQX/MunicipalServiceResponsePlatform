@@ -2,11 +2,13 @@ import { ANALYTICS_COMPLAINTS_QUEUE } from '@msrp/contracts/events';
 import { systemClock, type Clock } from '@msrp/service-kit';
 import { EventConsumer } from '@msrp/service-kit/events';
 import { createAnalyticsApp } from './app.ts';
+import { CityStructures } from './application/city-structure.ts';
 import { CityZones } from './application/city-zones.ts';
 import { Completeness } from './application/completeness.ts';
 import { keepReading, toComplaintEvent } from './application/read-history.ts';
 import { Summaries } from './application/summary.ts';
 import { openPool } from './infrastructure/database.ts';
+import { HttpCatalog } from './infrastructure/http-catalog.ts';
 import { HttpCities } from './infrastructure/http-cities.ts';
 import { HttpHistory } from './infrastructure/http-history.ts';
 import { PostgresFactStore } from './infrastructure/postgres-fact-store.ts';
@@ -35,9 +37,12 @@ export async function startAnalyticsService(settings: Settings, clock: Clock) {
     },
   });
   const zones = new CityZones(new HttpCities(settings.geoUrl), clock);
+  const catalog = new HttpCatalog(settings.catalogUrl, settings.catalogToken);
+  const structures = new CityStructures(catalog, clock);
+  const figures = new PostgresSummaryStore(pool);
   const app = await createAnalyticsApp({
     store,
-    summaries: new Summaries(new PostgresSummaryStore(pool), zones, completeness, clock),
+    summaries: new Summaries(figures, zones, structures, completeness, clock),
     access: {
       ...{ gatewayToken: settings.gatewayToken, assertionKey: settings.assertionKey },
       clock: systemClock,

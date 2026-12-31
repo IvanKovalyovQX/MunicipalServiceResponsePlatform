@@ -25,7 +25,7 @@ pnpm env:start
 | http://localhost:8025               | Email stub       |
 | http://localhost:15672              | RabbitMQ console |
 
-Local credentials are in `.env`, created from `.env.example`. After an update, start with `pnpm env:start`: it adds missing variables and keeps existing ones. `pnpm dev` alone does not add them, and `api-gateway` does not start without its settings for the statistics (`ANALYTICS_SERVICE_URL`, `ANALYTICS_GATEWAY_TOKEN`).
+Local credentials are in `.env`, created from `.env.example`. After an update, start with `pnpm env:start`: it adds missing variables and keeps existing ones. `pnpm dev` alone does not add them, and `api-gateway` does not start without its settings for the statistics (`ANALYTICS_SERVICE_URL`, `ANALYTICS_GATEWAY_TOKEN`), nor `catalog-service` and `analytics-service` without `CATALOG_ANALYTICS_TOKEN`: there are then no categories and no new complaints.
 
 Google sign-in uses a local stand-in (`tools/google-double`). It lets you choose which account Google returns.
 

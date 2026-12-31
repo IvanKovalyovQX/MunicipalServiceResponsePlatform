@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.13.0
+  version: 0.14.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -1896,6 +1896,16 @@ paths:
           in: query
           description: Required for a platform admin. Refused for the others, who read their own city
           schema: { type: string, format: uuid }
+        - name: districtId
+          in: query
+          description: Only what counts for this district. One of another city is refused with 400
+          schema: { type: string, format: uuid }
+        - name: departmentId
+          in: query
+          description: >-
+            Only what counts for this department. `none`: complaints without one. Together with a
+            district, both must match
+          schema: { oneOf: [{ type: string, format: uuid }, { type: string, const: none }] }
       responses:
         '200':
           description: Totals only
@@ -3351,6 +3361,33 @@ components:
       properties:
         active: { type: integer, minimum: 0 }
         overdue: { description: Of `active`, type: integer, minimum: 0 }
+    AnalyticsPart:
+      description: One district or one department for the period, without the period before
+      type: object
+      additionalProperties: false
+      required: [id, name, isActive, current, overdueNow]
+      properties:
+        id:
+          description: >-
+            A UUID. `none`: complaints without a department. `unknown`: a district or department
+            that the catalog does not know
+          type: string
+        name:
+          description: The present one. Null exactly for `none` and `unknown`
+          oneOf: [{ $ref: '#/components/schemas/LocalizedText' }, { type: 'null' }]
+        isActive:
+          description: False for a hidden district and a deleted department. Null without a name
+          type: [boolean, 'null']
+        current: { $ref: '#/components/schemas/AnalyticsFigures' }
+        overdueNow: { $ref: '#/components/schemas/AnalyticsOverdue' }
+    AnalyticsBreakdown:
+      description: Each list is counted under the other filter only, so it adds up. In no order
+      type: object
+      additionalProperties: false
+      required: [districts, departments]
+      properties:
+        districts: { type: array, items: { $ref: '#/components/schemas/AnalyticsPart' } }
+        departments: { type: array, items: { $ref: '#/components/schemas/AnalyticsPart' } }
     AnalyticsHistory:
       description: PREPARING has no figures. INCOMPLETE has figures without some events
       type: string
@@ -3368,6 +3405,7 @@ components:
         - current
         - previous
         - overdueNow
+        - breakdown
         - upToDateAt
         - isLate
         - history
@@ -3388,6 +3426,9 @@ components:
         overdueNow:
           description: At this moment. It does not depend on the period
           oneOf: [{ $ref: '#/components/schemas/AnalyticsOverdue' }, { type: 'null' }]
+        breakdown:
+          description: Null while PREPARING, and while districts and departments are not known
+          oneOf: [{ $ref: '#/components/schemas/AnalyticsBreakdown' }, { type: 'null' }]
         upToDateAt:
           description: Every event until then is in the figures. Null while that is unknown
           type: [string, 'null']
