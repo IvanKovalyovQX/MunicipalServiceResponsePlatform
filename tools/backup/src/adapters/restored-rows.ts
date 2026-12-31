@@ -52,7 +52,7 @@ export const markEvents = (client: pg.Client, { dataFrom, emailsFrom, now }: Eve
 export const cancelOldEmails = (client: pg.Client, emailsFrom: Date) =>
   inTransaction(client, async () => {
     const values = [emailsFrom];
-    // First: an email to one resident has the age of its notice.
+    // First: an email to one person has the age of its notice.
     const toResidents = await change(
       client,
       `UPDATE complaint_delivery d SET status = 'CANCELLED', resident_id = NULL
@@ -60,10 +60,19 @@ export const cancelOldEmails = (client: pg.Client, emailsFrom: Date) =>
        WHERE n.event_id = d.event_id AND d.status = 'PENDING' AND n.created_at < $1`,
       values,
     );
+    const toControllers = await change(
+      client,
+      `UPDATE threshold_delivery d SET status = 'CANCELLED', staff_id = NULL
+       FROM threshold_notice n
+       WHERE n.event_id = d.event_id AND d.status = 'PENDING' AND n.created_at < $1`,
+      values,
+    );
     const old = `SET status = 'CANCELLED' WHERE status = 'PENDING' AND created_at < $1`;
     return (
       toResidents +
+      toControllers +
       (await change(client, `UPDATE complaint_notice ${old}`, values)) +
+      (await change(client, `UPDATE threshold_notice ${old}`, values)) +
       (await change(client, `UPDATE delivery ${old}`, values))
     );
   });

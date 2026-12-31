@@ -18,7 +18,7 @@ The share is counted among the active complaints of the unit: the open ones and 
 - At first every unit has a threshold of 20%. A new department and a new district start with it too.
 - Complaints without a department have no threshold.
 
-Alerts are not sent yet. The statistics page of the staff portal shows the units above their threshold.
+When the share of a unit goes above its threshold, the controllers of the city get an email. Another email about this unit can come only after its share is no longer above the threshold. The statistics page of the staff portal shows the units above their threshold.
 
 ## Change a threshold
 
@@ -26,7 +26,7 @@ Alerts are not sent yet. The statistics page of the staff portal shows the units
 2. Enter the new value. A whole number from 1 to 99.
 3. Select **Save**.
 
-The change applies to this unit only. The thresholds of the department in other districts stay as they are.
+The change applies to this unit only. The thresholds of the department in other districts stay as they are. A changed threshold can also cause an email.
 
 ## Hidden districts and deleted departments
 

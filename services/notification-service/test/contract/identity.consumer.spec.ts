@@ -4,8 +4,9 @@ import { MatchersV3, PactV3 } from '@pact-foundation/pact';
 import { expect, test } from 'vitest';
 import { ContactClient } from '../../src/infrastructure/complaint-clients.ts';
 import { IdentityClient } from '../../src/infrastructure/identity-client.ts';
+import { ControllerClient } from '../../src/infrastructure/threshold-clients.ts';
 
-const { integer, regex, string } = MatchersV3;
+const { eachLike, integer, regex, string, uuid } = MatchersV3;
 const REFERENCE = '0b9d2a0e-6f0e-4b3a-8f0e-0d3c1b2a4f55';
 const CORRELATION = '3f0c8f1e-7d3c-4a51-8a43-0f7c2e1d9b10';
 const CITIZEN = 'http://localhost:5173';
@@ -147,5 +148,62 @@ test('stage1-emails PRV-07: a deleted resident has no contact', async () => {
     .willRespondWith({ status: 410 });
   await pact.executeTest(async ({ url }) => {
     expect(await fetchContact(url)).toBeNull();
+  });
+});
+
+const CITY = '5d1f3c52-9b7e-4c52-8a52-7f6a0e1b2c11';
+const CONTROLLER = '5d1f3c52-9b7e-4c52-8a52-7f6a0e1b2c12';
+const person = { cityId: CITY, id: CONTROLLER };
+const threshold = {
+  ...{ id: REFERENCE, eventId: CORRELATION, correlationId: CORRELATION, attempts: 0 },
+  ...{ cityId: CITY, unitId: REFERENCE, staffId: CONTROLLER },
+  ...{ active: 4, overdue: 1, thresholdPercent: 20, createdAt: new Date('2026-12-24T12:00:00Z') },
+};
+const controllers = (baseUrl: string) =>
+  new ControllerClient({ baseUrl, token: 'contract-example' });
+const controllersPath = `/internal/cities/${CITY}/controllers`;
+
+test('stage2-threshold-email AC-08 NOT-04 D-01: the controllers of a city', async () => {
+  pact
+    .given('the city has an active controller', person)
+    .uponReceiving('a request for the controllers of a city')
+    .withRequest({ method: 'GET', path: controllersPath, headers })
+    .willRespondWith({
+      status: 200,
+      headers: json,
+      body: { staffIds: eachLike(uuid(CONTROLLER)) },
+    });
+  await pact.executeTest(async ({ url }) => {
+    expect(await controllers(url).recipients(threshold)).toEqual([CONTROLLER]);
+  });
+});
+
+test('stage2-threshold-email AC-08 NOT-08 D-01: the address and language of a controller', async () => {
+  pact
+    .given('the city has an active controller', person)
+    .uponReceiving('a request for the contact of a controller')
+    .withRequest({ method: 'GET', path: `${controllersPath}/${CONTROLLER}/contact`, headers })
+    .willRespondWith({
+      status: 200,
+      headers: json,
+      body: {
+        email: regex('[^@\\s]+@[^@\\s]+', 'staff@example.test'),
+        locale: regex('uk|en', 'en'),
+      },
+    });
+  await pact.executeTest(async ({ url }) => {
+    const contact = await controllers(url).contact(threshold);
+    expect(contact).toEqual({ email: 'staff@example.test', locale: 'en' });
+  });
+});
+
+test('stage2-threshold-email AC-08 D-01: nothing for who is no longer a controller of the city', async () => {
+  pact
+    .given('the person is not a controller of the city', person)
+    .uponReceiving('a request for the contact of a former controller')
+    .withRequest({ method: 'GET', path: `${controllersPath}/${CONTROLLER}/contact`, headers })
+    .willRespondWith({ status: 410 });
+  await pact.executeTest(async ({ url }) => {
+    expect(await controllers(url).contact(threshold)).toBeNull();
   });
 });

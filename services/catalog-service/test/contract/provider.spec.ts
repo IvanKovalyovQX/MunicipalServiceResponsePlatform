@@ -188,6 +188,7 @@ test.each([
   ['media-service', TOKENS.media],
   ['complaint-service', TOKENS.complaint],
   ['analytics-service', TOKENS.analytics],
+  ['notification-service', TOKENS.notification],
 ])('catalog-service honours the %s contract', { timeout: 60_000 }, async (consumer, token) => {
   const file = `../../../../pacts/${consumer}-catalog-service.json`;
   await new Verifier({

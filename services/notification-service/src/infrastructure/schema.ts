@@ -42,3 +42,31 @@ export const complaintDelivery = pgTable('complaint_delivery', {
   lastErrorCode: text('last_error_code'),
   sentAt: instant('sent_at'),
 });
+
+export const thresholdNotice = pgTable('threshold_notice', {
+  eventId: uuid('event_id').primaryKey(),
+  correlationId: uuid('correlation_id').notNull(),
+  cityId: uuid('city_id').notNull(),
+  unitId: uuid('unit_id').notNull(),
+  active: integer('active').notNull(),
+  overdue: integer('overdue').notNull(),
+  thresholdPercent: integer('threshold_percent').notNull(),
+  status: text('status').$type<'PENDING' | 'EXPANDED' | 'CANCELLED' | 'FAILED'>().notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: instant('next_attempt_at').notNull(),
+  lastErrorCode: text('last_error_code'),
+  createdAt: instant('created_at').notNull(),
+});
+
+export const thresholdDelivery = pgTable('threshold_delivery', {
+  /** Also the Message-ID. */
+  id: uuid('id').primaryKey(),
+  eventId: uuid('event_id').notNull(),
+  /** Known only while the email waits. */
+  staffId: uuid('staff_id'),
+  status: text('status').$type<'PENDING' | 'SENT' | 'CANCELLED' | 'FAILED'>().notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: instant('next_attempt_at').notNull(),
+  lastErrorCode: text('last_error_code'),
+  sentAt: instant('sent_at'),
+});

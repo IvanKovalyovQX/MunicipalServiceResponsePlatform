@@ -1,4 +1,4 @@
-import { ANALYTICS_COMPLAINTS_QUEUE } from '@msrp/contracts/events';
+import { ANALYTICS_COMPLAINTS_QUEUE, NOTIFICATION_THRESHOLDS_QUEUE } from '@msrp/contracts/events';
 import { systemClock, type Clock } from '@msrp/service-kit';
 import { EventConsumer, OutboxRelay } from '@msrp/service-kit/events';
 import { createAnalyticsApp } from './app.ts';
@@ -47,8 +47,8 @@ export async function startAnalyticsService(settings: Settings, clock: Clock) {
   const check = new ThresholdCheck(thresholds, structures, completeness, clock);
   const relay = new OutboxRelay({
     ...{ service: 'analytics-service', store: outboxStore(pool, clock) },
-    // Nobody receives its event yet. The queue of the emails comes with slice 11e-3.
-    ...{ rabbitUrl: settings.rabbitUrl, queues: [] },
+    // Declared here too: an event waits in it when notification-service has never run.
+    ...{ rabbitUrl: settings.rabbitUrl, queues: [NOTIFICATION_THRESHOLDS_QUEUE] },
   });
   const app = await createAnalyticsApp({
     store,

@@ -14,7 +14,7 @@ export interface ComplaintMessage {
 }
 
 /** Names come from maps and lists: a line break in one must not look like another line. */
-const oneLine = (value: string) => value.replace(/[\s\p{Cc}]+/gu, ' ').trim();
+export const oneLine = (value: string) => value.replace(/[\s\p{Cc}]+/gu, ' ').trim();
 
 /** D-03: only the author's own page always opens for the author, and only for them. */
 function linkTo({ complaintId, content, citizenWebUrl }: ComplaintMessage): string {

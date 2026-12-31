@@ -1,8 +1,10 @@
 import type { KeyObject } from 'node:crypto';
 import type {
+  CityControllers,
   IntrospectResult,
   Notice,
   ResidentContact,
+  StaffContact,
   StaffNames,
 } from '@msrp/contracts/internal';
 import { parseUuid, signAssertion } from '@msrp/service-kit';
@@ -10,6 +12,8 @@ import { Body, Controller, Get, Header, HttpCode, Inject, Param, Post } from '@n
 import type { Context } from '../application/context.ts';
 import {
   accessRequestNotice,
+  cityControllers,
+  controllerContact,
   emailRequestNotice,
   residentContact,
 } from '../application/notices.ts';
@@ -68,6 +72,24 @@ export class InternalController {
   @Access('notification')
   contact(@Param('id') id: string): Promise<ResidentContact> {
     return residentContact(this.context, parseUuid('id', id));
+  }
+
+  @Get('cities/:cityId/controllers')
+  @Header('Cache-Control', 'no-store')
+  @Access('notification')
+  async controllers(@Param('cityId') cityId: string): Promise<CityControllers> {
+    return { staffIds: await cityControllers(this.context, parseUuid('cityId', cityId)) };
+  }
+
+  @Get('cities/:cityId/controllers/:staffId/contact')
+  @Header('Cache-Control', 'no-store')
+  @Access('notification')
+  controllerContact(
+    @Param('cityId') cityId: string,
+    @Param('staffId') staffId: string,
+  ): Promise<StaffContact> {
+    const city = parseUuid('cityId', cityId);
+    return controllerContact(this.context, city, parseUuid('staffId', staffId));
   }
 
   @Get('access-requests/:id/notice')

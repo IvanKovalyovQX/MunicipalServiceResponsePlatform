@@ -11,6 +11,7 @@ import {
   outbox,
   session,
   staff,
+  staffRole,
 } from '../../src/infrastructure/schema.ts';
 import { sha256 } from '../../src/infrastructure/secrets.ts';
 import { CITY_A, Harness, HOUR, newAddress, PASSWORD, unitOf } from '../integration/harness.ts';
@@ -88,6 +89,16 @@ test('identity-service honours the notification contract', { timeout: 60_000 }, 
     });
   };
   const idOf = (parameters: unknown) => (parameters as { id: string }).id;
+  const controllerIn = async (parameters: unknown, status: 'ACTIVE' | 'BLOCKED') => {
+    const { id, cityId } = parameters as { id: string; cityId: string };
+    await db.delete(staffRole).where(eq(staffRole.staffId, id));
+    await db.delete(staff).where(eq(staff.id, id));
+    await db.insert(staff).values({
+      ...{ id, email: newAddress(), name: 'Olena', passwordHash: 'not-used', status },
+      ...{ locale: 'en', createdAt: h.now },
+    });
+    await db.insert(staffRole).values({ staffId: id, role: 'CONTROLLER', cityId });
+  };
   await new Verifier({
     provider: 'identity-service',
     providerBaseUrl: h.url,
@@ -127,6 +138,8 @@ test('identity-service honours the notification contract', { timeout: 60_000 }, 
       'the resident does not exist': async (params) => {
         await db.delete(citizen).where(eq(citizen.id, idOf(params)));
       },
+      'the city has an active controller': (params) => controllerIn(params, 'ACTIVE'),
+      'the person is not a controller of the city': (params) => controllerIn(params, 'BLOCKED'),
     },
     logLevel: 'warn',
   }).verifyProvider();

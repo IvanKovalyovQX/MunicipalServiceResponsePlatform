@@ -137,7 +137,10 @@ export function useNotificationSuite() {
           timeoutMs: 2_000,
         },
         complaints: { baseUrl: complaints.url, token: COMPLAINT_TOKEN, timeoutMs: 2_000 },
+        // No test of this suite sends an email about a unit.
+        catalog: { baseUrl: identity.url, token: TOKEN, timeoutMs: 2_000 },
         citizenWebUrl: CITIZEN,
+        servicePortalUrl: PORTAL,
         clock: new FakeClock(),
         pollMs: 25,
         reconnectSeconds: 0.2,

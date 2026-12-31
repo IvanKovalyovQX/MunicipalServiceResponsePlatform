@@ -93,6 +93,7 @@ export function stackEnv() {
     CATALOG_MEDIA_TOKEN: 'api-tests-catalog-media',
     CATALOG_COMPLAINT_TOKEN: 'api-tests-catalog-complaint',
     CATALOG_ANALYTICS_TOKEN: 'api-tests-catalog-analytics',
+    CATALOG_NOTIFICATION_TOKEN: 'api-tests-catalog-notification',
     CATALOG_SYNC_SECONDS: '1',
     CATALOG_SYNC_RETRY_SECONDS: '1',
     MEDIA_SERVICE_PORT: String(PORTS.media),

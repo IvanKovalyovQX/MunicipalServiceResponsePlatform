@@ -1,8 +1,19 @@
-import type { EmailTemplate, Notice, ResidentContact } from '@msrp/contracts/internal';
+import type {
+  EmailTemplate,
+  Notice,
+  ResidentContact,
+  StaffContact,
+} from '@msrp/contracts/internal';
 import { describeError, ProblemError } from '@msrp/service-kit';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { isLinkUsable } from '../domain/one-time-link.ts';
-import { accessRequest, citizen, emailRequest, staff } from '../infrastructure/schema.ts';
+import {
+  accessRequest,
+  citizen,
+  emailRequest,
+  staff,
+  staffRole,
+} from '../infrastructure/schema.ts';
 import type { Context } from './context.ts';
 
 type EmailRequestRow = typeof emailRequest.$inferSelect;
@@ -84,17 +95,55 @@ export async function accessRequestNotice(context: Context, id: string): Promise
 const unavailable = () =>
   new ProblemError(503, 'SERVICE_UNAVAILABLE', 'Service is temporarily unavailable');
 
+/** The log line never says whom the read was about. */
+const notRead = (message: string) => (cause: unknown) => {
+  const entry = { service: 'identity-service', level: 'error', message };
+  console.error(JSON.stringify({ ...entry, error: describeError(cause) }));
+  throw unavailable();
+};
+
 /** For emails about complaints: the address and language at the moment of sending. */
 export async function residentContact({ db }: Context, id: string): Promise<ResidentContact> {
   const [row] = await db
     .select({ email: citizen.email, locale: citizen.locale, deletedAt: citizen.deletedAt })
     .from(citizen)
     .where(eq(citizen.id, id))
-    .catch((cause: unknown) => {
-      const entry = { service: 'identity-service', level: 'error', message: 'contact not read' };
-      console.error(JSON.stringify({ ...entry, error: describeError(cause) }));
-      throw unavailable();
-    });
+    .catch(notRead('contact not read'));
   if (!row?.email || row.deletedAt) throw gone();
   return { email: row.email, locale: row.locale ?? 'uk' };
+}
+
+/** Who gets emails about a city. A password proves that the address is theirs. */
+const activeControllerOf = (cityId: string) =>
+  and(
+    ...[eq(staffRole.cityId, cityId), eq(staffRole.role, 'CONTROLLER')],
+    ...[eq(staff.status, 'ACTIVE'), isNotNull(staff.passwordHash)],
+  );
+
+/** For emails about units of a city: the people who get them, IDs only. */
+export async function cityControllers({ db }: Context, cityId: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ id: staff.id })
+    .from(staff)
+    .innerJoin(staffRole, eq(staffRole.staffId, staff.id))
+    .where(activeControllerOf(cityId))
+    .catch(notRead('controllers not read'));
+  return rows.map(({ id }) => id);
+}
+
+/** The address and language at the moment of sending, if this person still gets such emails. */
+export async function controllerContact(
+  { db }: Context,
+  cityId: string,
+  staffId: string,
+): Promise<StaffContact> {
+  const [row] = await db
+    .select({ email: staff.email, locale: staff.locale })
+    .from(staff)
+    .innerJoin(staffRole, eq(staffRole.staffId, staff.id))
+    .where(and(eq(staff.id, staffId), activeControllerOf(cityId)))
+    .limit(1)
+    .catch(notRead('contact of a controller not read'));
+  if (!row) throw gone();
+  return row;
 }

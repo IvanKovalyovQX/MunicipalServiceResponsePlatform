@@ -394,29 +394,59 @@ test('stage2-overdue-threshold AC-11 DOC-03 DOC-05: the article about thresholds
       [slug, shown, roles, see],
       ['overdue-thresholds', title, '[PLATFORM_ADMIN]', undefined],
     );
-    for (const row of rows) assert.ok(text.includes(row[place]), `${locale}: ${row[place]}`);
+    // stage2-threshold-email D-10 replaces exactly one of them: the emails are sent now.
+    const isReplaced = (row) => row[1].startsWith('Alerts are not sent yet.');
+    assert.equal(rows.filter(isReplaced).length, 1);
+    for (const row of rows.filter((it) => !isReplaced(it))) {
+      assert.ok(text.includes(row[place]), `${locale}: ${row[place]}`);
+    }
     // Such a row would be taken for a setting of the city.
     assert.doesNotMatch(text, /^\| \*\*/m);
   }
 });
 
-test('stage2-overdue-alert AC-10 DOC-03 DOC-05: the article says where the units above are shown', () => {
-  for (const [locale, sentences, removed] of [
+// The paragraph is the one of stage2-threshold-email 5.10, which replaces that of the alert (O-2).
+test('stage2-overdue-alert AC-10 stage2-threshold-email AC-11 DOC-03 DOC-05: the article says who gets an email and where the units above are shown', () => {
+  for (const [locale, sentences, removed, added] of [
     [
       'uk',
-      'Сповіщення поки що не надсилаються. Сторінка статистики в порталі працівників показує підрозділи, що перевищили свій поріг.',
-      'Зараз пороги лише зберігаються',
+      'Коли частка підрозділу перевищує його поріг, контролери міста отримують лист. Наступний лист про цей підрозділ може надійти лише після того, як частка перестане перевищувати поріг. Сторінка статистики в порталі працівників показує підрозділи, що перевищили свій поріг.',
+      ['Зараз пороги лише зберігаються', 'Сповіщення поки що не надсилаються'],
+      'залишаються такими, як були. Зміна порога також може спричинити лист.',
     ],
     [
       'en',
-      'Alerts are not sent yet. The statistics page of the staff portal shows the units above their threshold.',
-      'For now the thresholds are only kept',
+      'When the share of a unit goes above its threshold, the controllers of the city get an email. Another email about this unit can come only after its share is no longer above the threshold. The statistics page of the staff portal shows the units above their threshold.',
+      ['For now the thresholds are only kept', 'Alerts are not sent yet'],
+      'stay as they are. A changed threshold can also cause an email.',
     ],
   ]) {
     const text = read(locale, 'overdue-thresholds.md');
     assert.ok(text.split('\n\n').includes(sentences), locale);
-    assert.ok(!text.includes(removed), locale);
+    for (const old of removed) assert.ok(!text.includes(old), `${locale}: ${old}`);
+    const [, change = ''] = text.split(/^## (?:Змініть поріг|Change a threshold)$/m);
+    assert.ok(change.split('\n## ')[0].trim().endsWith(added), locale);
   }
+});
+
+test('stage2-threshold-email AC-11 D-06 D-11: the requirements and the README hold the approved texts', () => {
+  const file = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const spec = file('docs/specs/stage2-threshold-email/spec.md');
+  const requirements = file('docs/app-core/REQUIREMENTS.md').split('\n');
+  const quoted = [...spec.matchAll(/^> (.+)$/gm)].map(([, text]) => text);
+  const [not07, anl05] = quoted.filter((text) => /^(\*\*NOT-07|Another email about)/.test(text));
+  assert.ok(not07 && anl05);
+  assert.ok(requirements.includes(`- ${not07}`));
+  const line = requirements.find((text) => text.startsWith('- **ANL-05.**'));
+  assert.ok(line?.endsWith(` ${anl05}`));
+
+  const readme = file('README.md');
+  const texts = [
+    /with: "(So far the staff portal.+?)" \|$/m,
+    /new paragraph \| "(To try the email.+?)" \|$/m,
+  ].map((pattern) => pattern.exec(spec)?.[1]);
+  for (const text of texts) assert.ok(text && readme.includes(text), text);
+  assert.ok(!readme.includes('no email about them is sent yet'));
 });
 
 test('stage1-help-admin AC-07 DOC-05: the panel in the access article, and the portal where its pages are named', () => {

@@ -53,6 +53,35 @@ paths:
         '401': { description: No valid service credential }
         '410': { description: 'Unknown or deleted: do not send' }
         '503': { description: The database is not available }
+  /internal/cities/{cityId}/controllers:
+    get:
+      operationId: listCityControllers
+      summary: The active controllers of a city who have set a password. Called by notification-service
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Not paged. Empty for a city without one, also an unknown city
+          content:
+            { application/json: { schema: { $ref: '#/components/schemas/CityControllers' } } }
+        '400': { description: The request is not valid }
+        '401': { description: No valid service credential }
+        '503': { description: The database is not available }
+  /internal/cities/{cityId}/controllers/{staffId}/contact:
+    get:
+      operationId: getControllerContact
+      summary: Address and language of a controller of this city, as they are now. Called by notification-service
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: staffId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Never log this response
+          content: { application/json: { schema: { $ref: '#/components/schemas/StaffContact' } } }
+        '400': { description: The request is not valid }
+        '401': { description: No valid service credential }
+        '410': { description: 'Not an active controller of this city with a password: do not send' }
+        '503': { description: The database is not available }
   /internal/complaints/{id}/recipients:
     get:
       operationId: listComplaintRecipients
@@ -140,7 +169,7 @@ paths:
   /internal/cities/{cityId}/units:
     get:
       operationId: listCityUnits
-      summary: Every unit of a city, also inactive ones. Called by identity-service and complaint-service
+      summary: Every unit of a city, also inactive ones. Called by identity-service, complaint-service and notification-service
       parameters:
         - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -289,6 +318,19 @@ components:
       type: string
       enum: [AUTHOR, SUBSCRIBER]
     ResidentContact:
+      type: object
+      additionalProperties: false
+      required: [email, locale]
+      properties:
+        email: { type: string }
+        locale: { type: string, enum: [uk, en] }
+    CityControllers:
+      type: object
+      additionalProperties: false
+      required: [staffIds]
+      properties:
+        staffIds: { type: array, items: { type: string, format: uuid } }
+    StaffContact:
       type: object
       additionalProperties: false
       required: [email, locale]

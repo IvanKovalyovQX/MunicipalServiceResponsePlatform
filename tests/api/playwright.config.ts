@@ -39,6 +39,7 @@ export default defineConfig({
         'analytics-thresholds.spec.ts',
         'log-scan.spec.ts',
         'root.setup.ts',
+        'threshold-emails.spec.ts',
       ],
     },
     {
@@ -52,7 +53,7 @@ export default defineConfig({
     {
       name: 'analytics-thresholds',
       dependencies: ['api'],
-      testMatch: 'analytics-thresholds.spec.ts',
+      testMatch: ['analytics-thresholds.spec.ts', 'threshold-emails.spec.ts'],
       fullyParallel: false,
     },
     // They move the clock of analytics-service. The last leaves its figures incomplete.

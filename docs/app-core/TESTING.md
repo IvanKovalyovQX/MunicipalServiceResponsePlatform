@@ -56,7 +56,7 @@ A parameterised test checks every combination, including the forbidden ones.
 | `identity-service` | `geo-service`, `catalog-service` |
 | `catalog-service` | `geo-service`, `complaint-service` |
 | `media-service` | `catalog-service` |
-| `notification-service` | `identity-service`, `complaint-service` |
+| `notification-service` | `identity-service`, `complaint-service`, `catalog-service` |
 | `analytics-service` | `complaint-service`, `geo-service`, `catalog-service` |
 
 ### Events
@@ -99,7 +99,7 @@ These tests run in a Docker Compose environment with real PostgreSQL, RabbitMQ a
 | API-18 | A processed file contains no geotags | PRV-05 |
 | API-19 | Subscribing to a complaint again does not create a duplicate | CMP-06 |
 | API-20 | Deleting an account unlinks its complaints from the resident | PRV-07 |
-| API-21 | The threshold alert is sent once until the figure returns to normal | ANL-05 |
+| API-21 | The threshold email is sent once to each controller until the figure returns to normal | ANL-05, NOT-04 |
 | API-22 | Nothing that the portal admin has not decided on is public; hidden text and files are in no public answer | PRV-02, PRV-04, PRV-06 |
 | API-23 | A subscriber sees only status, category, dates and reason of a rejected complaint; a guest cannot tell it from an unknown one | HIS-07, PRV-01 |
 

@@ -292,6 +292,13 @@ export const NOTIFICATION_COMPLAINTS_QUEUE = eventQueue('notification.complaints
 export const NOTIFICATION_ACCOUNTS_QUEUE = eventQueue('notification.accounts', [
   'citizen.deleted.v1',
 ]);
+/**
+ * Emails to controllers. A queue of its own for the same reason. analytics-service declares it as
+ * well, so that an event waits here when notification-service has never run.
+ */
+export const NOTIFICATION_THRESHOLDS_QUEUE = eventQueue('notification.thresholds', [
+  'threshold.exceeded.v1',
+]);
 
 /** Everything that happens to a complaint. The history that analytics-service reads has the same. */
 export const ANALYTICS_COMPLAINTS_QUEUE = eventQueue('analytics.complaints', [

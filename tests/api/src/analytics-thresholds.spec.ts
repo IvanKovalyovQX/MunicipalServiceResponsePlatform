@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { NOTIFICATION_THRESHOLDS_QUEUE } from '@msrp/contracts/events';
 import type { AnalyticsSummary } from '@msrp/contracts';
 import { LOGS, THRESHOLD_EVENTS, url } from '../stack/env.ts';
 import { analyticsRows } from './fixtures/analytics.ts';
@@ -86,7 +87,7 @@ test('stage2-threshold-state AC-01 ANL-05 D-02 D-10: one event when a unit goes 
   await expectSent(city.id);
 });
 
-test('stage2-threshold-state AC-02 AC-05 (the emptied city) AC-08 (what leaves the service) D-03 D-09 D-13: normal again without an event, above again with a new one', async () => {
+test('stage2-threshold-state AC-02 AC-05 (the emptied city) AC-08 (what leaves the service) stage2-threshold-email AC-08 D-03 D-09 D-13: normal again without an event, above again with a new one', async () => {
   const v = complaintsOf(['Lighting', 'North']);
   const { unitId, districtId } = v.place;
   const last = complaintsOf(['Roads', 'North'], emptied, partsOfEmptied);
@@ -130,8 +131,9 @@ test('stage2-threshold-state AC-02 AC-05 (the emptied city) AC-08 (what leaves t
   const both = await ofUnit();
   expect(new Set(both.map(({ eventId }) => eventId)).size).toBe(2);
   expect(both.map((it) => it.data.active).sort()).toEqual([3, 4]);
-  // Only the queue of these tests: the service declares none yet.
-  expect(await receiversOf('threshold.exceeded.v1')).toEqual([THRESHOLD_EVENTS]);
+  // The queue of the emails, and that of these tests.
+  const receivers = await receiversOf('threshold.exceeded.v1');
+  expect(receivers.sort()).toEqual([THRESHOLD_EVENTS, NOTIFICATION_THRESHOLDS_QUEUE.name].sort());
 });
 
 test('stage2-threshold-state AC-03 (a changed threshold) D-04 D-07: a threshold ends and starts an alert like a share', async () => {

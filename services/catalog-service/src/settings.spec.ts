@@ -14,7 +14,7 @@ test.each(['0', '-1', '1.5', 'soon', '3601'])('refuses an interval of %s', (valu
   expect(() => readSyncSettings()).toThrow('CATALOG_SYNC_SECONDS');
 });
 
-const CALLERS = ['gateway', 'identity', 'media', 'complaint', 'analytics'];
+const CALLERS = ['gateway', 'identity', 'media', 'complaint', 'analytics', 'notification'];
 const variable = (caller: string) => `CATALOG_${caller.toUpperCase()}_TOKEN`;
 const PAIRS = CALLERS.flatMap((one, index) => CALLERS.slice(index + 1).map((two) => [one, two]));
 
@@ -30,10 +30,19 @@ test.each(CALLERS)('AC-NFR-02: the token of %s is required', (missing) => {
   expect(() => readTokens()).toThrow(variable(missing));
 });
 
-test('AC-NFR-02, stage2-statistics-breakdown AC-07 (catalog only): five different tokens are accepted', () => {
+test('AC-NFR-02, stage2-statistics-breakdown AC-07 (catalog only): six different tokens are accepted, stage2-threshold-email AC-10', () => {
   for (const caller of CALLERS) vi.stubEnv(variable(caller), caller);
-  expect(PAIRS).toHaveLength(10);
+  expect(PAIRS).toHaveLength(15);
   expect(readTokens()).toEqual(Object.fromEntries(CALLERS.map((caller) => [caller, caller])));
+});
+
+test('stage2-threshold-email AC-10 D-02: the message names every credential', () => {
+  for (const caller of CALLERS) vi.stubEnv(variable(caller), 'same');
+  expect(() => readTokens()).toThrow(
+    new Error(
+      'CATALOG_GATEWAY_TOKEN, CATALOG_IDENTITY_TOKEN, CATALOG_MEDIA_TOKEN, CATALOG_COMPLAINT_TOKEN, CATALOG_ANALYTICS_TOKEN and CATALOG_NOTIFICATION_TOKEN must differ',
+    ),
+  );
 });
 
 test.each(['COMPLAINT_SERVICE_URL', 'COMPLAINT_CATALOG_TOKEN', 'ASSERTION_PUBLIC_KEY'])(

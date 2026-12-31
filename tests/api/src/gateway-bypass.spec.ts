@@ -149,6 +149,7 @@ test('stage1-admin-categories AC-02 stage1-admin-departments stage1-admin-routes
     const target = `/api/v1${path.replace(/\{\w+\}/g, CITY_A)}`;
     for (const headers of [
       ...[{}, INVENTED, as(env.CATALOG_IDENTITY_TOKEN), as(env.CATALOG_COMPLAINT_TOKEN)],
+      as(env.CATALOG_NOTIFICATION_TOKEN),
       // The right credential with an identity that nobody signed, and without any.
       ...[as(env.CATALOG_GATEWAY_TOKEN), unsigned],
     ]) {
@@ -360,15 +361,69 @@ test('stage1-queue AC-65 D-08: names of staff are open to complaint-service only
   }
 });
 
-test('stage1-queue D-08: the units of a city are open to two services', async () => {
+test('stage1-queue D-08 stage2-threshold-email AC-07 D-02: the units of a city are open to three services', async () => {
   const env = stackEnv();
   const units = (token?: string) =>
     send(PORTS.catalog, 'GET', `/internal/cities/${CITY_A}/units`, token ? { [TOKEN]: token } : {});
   for (const token of [undefined, 'guess', env.CATALOG_GATEWAY_TOKEN, env.CATALOG_MEDIA_TOKEN]) {
     expect(await units(token)).toBe(401);
   }
-  for (const token of [env.CATALOG_IDENTITY_TOKEN, env.CATALOG_COMPLAINT_TOKEN]) {
+  const { CATALOG_IDENTITY_TOKEN, CATALOG_COMPLAINT_TOKEN, CATALOG_NOTIFICATION_TOKEN } = env;
+  for (const token of [
+    ...[CATALOG_IDENTITY_TOKEN, CATALOG_COMPLAINT_TOKEN],
+    CATALOG_NOTIFICATION_TOKEN,
+  ]) {
     expect(await units(token)).toBe(200);
+  }
+});
+
+test('stage2-threshold-email AC-07 (the catalog) D-02: the credential of the emails opens the units and nothing else', async () => {
+  const token = { [TOKEN]: stackEnv().CATALOG_NOTIFICATION_TOKEN };
+  const get = (path: string) => send(PORTS.catalog, 'GET', path, token);
+  const inside = `/internal/cities/${CITY_A}`;
+  expect(await get(`${inside}/units`)).toBe(200);
+  for (const path of [
+    ...[`${inside}/structure`, `${inside}/file-limits`],
+    `${inside}/submission-rules?categoryId=${CITY_A}&districtId=${CITY_A}`,
+    ...CATALOG_PATHS.map((path) => `/api/v1${path.replace('{cityId}', CITY_A)}`),
+  ]) {
+    expect(await get(path), path).toBe(401);
+  }
+  for (const outside of [`${inside}/units`, `/api/v1${inside}/units`]) {
+    expect(await send(PORTS.gateway, 'GET', outside, token), outside).toBe(404);
+  }
+});
+
+test('stage2-threshold-email AC-07 (identity) ROLE-02 D-01: only notification-service reads who the controllers of a city are', async () => {
+  const env = stackEnv();
+  const { IDENTITY_GATEWAY_TOKEN = '', IDENTITY_NOTIFICATION_TOKEN = '' } = process.env;
+  const [controller, { visitor: resident }] = await Promise.all([
+    member(await rootVisitor(), 'CONTROLLER'),
+    signedInResident(),
+  ]);
+  const cookie = async (visitor: Visitor, name: string) => ({
+    cookie: `${name}=${await visitor.cookie(name)}`,
+  });
+  const sessions = await Promise.all([
+    cookie(controller.visitor, '__Host-msrp_staff'),
+    cookie(resident, '__Host-msrp_resident'),
+  ]);
+  const own = { [TOKEN]: IDENTITY_NOTIFICATION_TOKEN };
+  const tokens = [
+    ...[IDENTITY_GATEWAY_TOKEN, env.IDENTITY_COMPLAINT_TOKEN, env.CATALOG_NOTIFICATION_TOKEN],
+    ...[env.COMPLAINT_NOTIFICATION_TOKEN, 'guess'],
+  ];
+  const list = `/internal/cities/${CITY_A}/controllers`;
+  for (const path of [list, `${list}/${controller.id}/contact`]) {
+    expect(await send(PORTS.identity, 'GET', path, own), path).toBe(200);
+    for (const headers of [{}, INVENTED, ...sessions, ...tokens.map((it) => ({ [TOKEN]: it }))]) {
+      expect(await send(PORTS.identity, 'GET', path, headers), path).toBe(401);
+    }
+    for (const outside of [path, `/api/v1${path}`]) {
+      for (const headers of [own, ...sessions]) {
+        expect(await send(PORTS.gateway, 'GET', outside, headers), outside).toBe(404);
+      }
+    }
   }
 });
 
@@ -401,6 +456,8 @@ test('AC-NFR-08 ROLE-02: internal addresses are closed', async () => {
     ['GET', `/internal/email-requests/${CITY_A}`],
     ['GET', `/internal/access-requests/${CITY_A}/notice`],
     ['POST', '/internal/staff/names'],
+    ['GET', `/internal/cities/${CITY_A}/controllers`],
+    ['GET', `/internal/cities/${CITY_A}/controllers/${CITY_A}/contact`],
     ['GET', `/internal/cities/${CITY_A}/units`, PORTS.catalog],
     ['GET', `/internal/cities/${CITY_A}/file-limits`, PORTS.catalog],
     ['GET', `/internal/cities/${CITY_A}/submission-rules`, PORTS.catalog],

@@ -9,9 +9,13 @@ export interface Email {
   readonly HTML: string;
 }
 
+/** How the subjects of emails about a unit above its threshold begin. */
+const ALERTS = ['Перевищено поріг прострочення: ', 'Overdue threshold exceeded: '];
+export const isAlert = ({ Subject }: Email) => ALERTS.some((start) => Subject.startsWith(start));
+
 /** All emails to one address, newest first. */
-export async function emailsTo(address: string): Promise<Email[]> {
-  const query = encodeURIComponent(`to:"${address}"`);
+export async function emailsTo(address: string, filter = ''): Promise<Email[]> {
+  const query = encodeURIComponent(`to:"${address}"${filter}`);
   const found = (await (await fetch(`${MAILPIT}/search?query=${query}`)).json()) as {
     messages: { ID: string }[];
   };
@@ -22,12 +26,18 @@ export async function emailsTo(address: string): Promise<Email[]> {
   );
 }
 
-/** Waits until exactly `count` emails have arrived and returns the newest. */
+/**
+ * Waits until exactly `count` emails have arrived and returns the newest. For staff, emails about
+ * units are left out: other tests can make units of the same city overdue at any moment.
+ */
 export async function newestEmail(address: string, count = 1): Promise<Email> {
+  const isStaff = address.startsWith('staff-');
+  const filter = isStaff ? ALERTS.map((start) => ` !subject:"${start.trim()}"`).join('') : '';
+  const found = () => emailsTo(address, filter);
   await expect
-    .poll(async () => (await emailsTo(address)).length, { timeout: 60_000, intervals: [200] })
+    .poll(async () => (await found()).length, { timeout: 60_000, intervals: [200] })
     .toBe(count);
-  const [email] = await emailsTo(address);
+  const [email] = await found();
   return email as Email;
 }
 

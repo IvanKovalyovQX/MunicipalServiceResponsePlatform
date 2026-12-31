@@ -11,6 +11,7 @@ import {
   NOTIFICATION_ACCOUNTS_QUEUE,
   NOTIFICATION_COMPLAINTS_QUEUE,
   NOTIFICATION_QUEUE,
+  NOTIFICATION_THRESHOLDS_QUEUE,
   parseEvent,
 } from './events.ts';
 
@@ -183,6 +184,7 @@ test('stage1-emails D-16 stage2-facts D-02: two queues take complaint events, an
     NOTIFICATION_COMPLAINTS_QUEUE,
     NOTIFICATION_ACCOUNTS_QUEUE,
     ANALYTICS_COMPLAINTS_QUEUE,
+    NOTIFICATION_THRESHOLDS_QUEUE,
   ] as const;
   const takers = queues.filter(({ bindings }) =>
     bindings.some((type: string) => type.startsWith('complaint.')),
@@ -213,6 +215,18 @@ test('stage1-emails D-16 stage2-facts D-02: two queues take complaint events, an
   expect(queues.map(({ deadLetterName }) => deadLetterName)).toEqual(
     queues.map(({ name }) => `${name}.dlq`),
   );
+});
+
+test('stage2-threshold-email AC-08 D-10: the emails to controllers have a queue of their own', () => {
+  expect(NOTIFICATION_THRESHOLDS_QUEUE).toEqual({
+    ...{ name: 'notification.thresholds', deadLetterName: 'notification.thresholds.dlq' },
+    bindings: ['threshold.exceeded.v1'],
+    arguments: {
+      ...NOTIFICATION_COMPLAINTS_QUEUE.arguments,
+      'x-dead-letter-routing-key': 'notification.thresholds.dlq',
+    },
+    deadLetterArguments: NOTIFICATION_COMPLAINTS_QUEUE.deadLetterArguments,
+  });
 });
 
 test('stage2-facts-backup AC-10 (accounts only): a deletion is never refused for its time', () => {

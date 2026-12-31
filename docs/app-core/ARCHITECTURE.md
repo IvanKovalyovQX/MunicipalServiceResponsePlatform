@@ -26,6 +26,7 @@ flowchart TB
     ID -. OIDC .-> GOOGLE[Google]
     NOT -. HTTP .-> ID
     NOT -. HTTP .-> CMP
+    NOT -. HTTP .-> CAT
     CMP -. HTTP .-> GEO
     CMP -. HTTP .-> CAT
     CMP -. HTTP .-> MED
@@ -158,8 +159,10 @@ Unit IDs in `staff_role` and `access_request` refer to units of `catalog-service
 
 - `complaint_notice`: event_id, correlation_id, kind (`received`, `closed`, `rejected`), complaint_id, resolution_no?, status, attempts, next_attempt_at, last_error_code, created_at. One row per complaint event
 - `complaint_delivery`: id (also the Message-ID), event_id, resident_id?, status, attempts, next_attempt_at, last_error_code, sent_at?. One row per recipient; `resident_id` exists only while the email waits
+- `threshold_notice`: event_id, correlation_id, city_id, unit_id, active, overdue, threshold_percent, status, attempts, next_attempt_at, last_error_code, created_at. One row per event
+- `threshold_delivery`: id (also the Message-ID), event_id, staff_id?, status, attempts, next_attempt_at, last_error_code, sent_at?. One row per recipient; `staff_id` exists only while the email waits
 
-It stores no address, link or text of an email. Account emails (`delivery`) and complaint emails have their own queues, workers and database connections, so neither holds up the other.
+It stores no address, link or text of an email. Account emails (`delivery`) and complaint emails have their own queues, workers and database connections, so neither holds up the other. Emails to controllers about a unit use the connections of the complaint emails, with a queue and one worker of their own.
 
 ### geo-service
 - `city`: id, name (uk, en), timezone, boundary, status
@@ -370,7 +373,9 @@ Categories, departments, routes, settings, rejection reasons and overdue thresho
 
 `GET /internal/categories/{id}/complaints` of `complaint-service` answers `catalog-service` only: whether the category has complaints.
 
-`GET /internal/cities/{id}/structure` of `catalog-service` answers `analytics-service` only: every district and department of a city, hidden and deleted ones too, and its units with their overdue thresholds.
+`GET /internal/cities/{id}/structure` of `catalog-service` answers `analytics-service` only: every district and department of a city, hidden and deleted ones too, and its units with their overdue thresholds. `GET /internal/cities/{id}/units` of `catalog-service` also answers `notification-service`.
+
+`GET /internal/cities/{id}/controllers` and `.../controllers/{staffId}/contact` of `identity-service` answer `notification-service` only: the active controllers of a city who have set a password, and the address and language of one; 410 when the person is not one.
 
 Later slices and stages: `/admin/cities`, `/admin/districts`, `/admin/objects`, `/admin/map-drafts`, `/admin/staff`, `/admin/audit-log`, `/admin/help-articles`
 
@@ -432,7 +437,7 @@ Later slices and stages: `/admin/cities`, `/admin/districts`, `/admin/objects`, 
 | `citizen.deleted.v1` | complaint, media, notification |
 | `staff.access-decided.v1`, `identity.email-requested.v1` | notification |
 | `catalog.changed.v1`, `geo.changed.v1` (none is published) | none: `analytics-service` reads `catalog-service` and `geo-service` instead |
-| `threshold.exceeded.v1` | none yet; `notification-service` from slice 11e-3 |
+| `threshold.exceeded.v1` | notification |
 
 `threshold.exceeded.v1` holds `cityId`, `districtId`, `departmentId`, `unitId`, `active`, `overdue` and `thresholdPercent`. `analytics-service` publishes it once when a unit goes above its threshold; nothing is published when it is normal again.
 
@@ -446,7 +451,7 @@ Later slices and stages: `/admin/cities`, `/admin/districts`, `/admin/objects`, 
 
 `analytics-service` has one queue, `analytics.complaints`, for all eight events about complaints. `complaint-service` declares it too, so events wait there while `analytics-service` is stopped or not installed yet. It has no length limit: a limit would lose events or stop the emails too.
 
-`notification-service` has three queues: `notification.events` for account emails, `notification.complaints` for `complaint.created.v1`, `complaint.closed.v1` and `complaint.rejected.v1`, and `notification.accounts` for `citizen.deleted.v1`. An event about a complaint names no resident. `notification-service` asks `complaint-service` who is to be told, and before every attempt asks again what this person may read; 410 means that the email must not be sent. It then asks `identity-service` for the address and language. A deletion cancels what still waits for the resident.
+`notification-service` has four queues: `notification.events` for account emails, `notification.complaints` for `complaint.created.v1`, `complaint.closed.v1` and `complaint.rejected.v1`, `notification.accounts` for `citizen.deleted.v1`, and `notification.thresholds` for `threshold.exceeded.v1`. `analytics-service` declares the last one too. An event about a complaint names no resident. `notification-service` asks `complaint-service` who is to be told, and before every attempt asks again what this person may read; 410 means that the email must not be sent. It then asks `identity-service` for the address and language. A deletion cancels what still waits for the resident. For an email about a unit it asks `identity-service` before every attempt whether the person is still an active controller of the city, and then `catalog-service` for the name of the unit.
 
 Events contain no email addresses or complaint text. `notification-service` gets the address from `identity-service` by ID at the time of sending. An incompatible change to an event requires a new version.
 

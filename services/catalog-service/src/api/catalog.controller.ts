@@ -53,7 +53,7 @@ export class CatalogController {
   }
 
   @Get('internal/cities/:cityId/units')
-  @AllowCaller('identity', 'complaint')
+  @AllowCaller('identity', 'complaint', 'notification')
   async allUnits(@Param('cityId') cityId: string): Promise<CityUnits> {
     return { items: await answer(this.catalog.allUnits(parseUuid('cityId', cityId))) };
   }

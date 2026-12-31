@@ -145,7 +145,7 @@ What the restore changes in the saved data:
 - Accounts that were deleted after the backup are erased again, from the lists in all backups that can be read. The command names the newest one, says how many older ones it uses, and warns about each backup that it cannot read.
 - Everybody is signed out, and old links in emails do not work. Passwords stay.
 - Emails that were waiting for more than 24 hours are not sent. Newer ones are, and a few people may get one twice.
-- Events about units above their threshold that are at most 24 hours old are sent again, with the same ID; older waiting ones are not sent. A unit that went above after the backup can be reported a second time.
+- Events about units above their threshold that are at most 24 hours old are sent again, with the same ID; older waiting ones are not sent. A unit that went above after the backup can be reported a second time. A controller can then get a second email about the unit.
 - The next complaints get numbers at least 10,000 higher than the highest number in any backup that can be read, so no number is given twice.
 
 **After an interruption or a failure, run the same command again**, with the same version of the code that began the restore. Until a restore is complete, nobody can connect to the databases, so a half-restored system cannot be used by accident. If `backup:verify` still says `Not finished` after ten minutes, look at the log of `pnpm dev`: a service does not run or cannot do its work. For the statistics see section 11.

@@ -72,6 +72,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/cities/{cityId}/controllers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The active controllers of a city who have set a password. Called by notification-service */
+        get: operations["listCityControllers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/cities/{cityId}/controllers/{staffId}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Address and language of a controller of this city, as they are now. Called by notification-service */
+        get: operations["getControllerContact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/complaints/{id}/recipients": {
         parameters: {
             query?: never;
@@ -164,7 +198,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every unit of a city, also inactive ones. Called by identity-service and complaint-service */
+        /** Every unit of a city, also inactive ones. Called by identity-service, complaint-service and notification-service */
         get: operations["listCityUnits"];
         put?: never;
         post?: never;
@@ -302,6 +336,14 @@ export interface components {
         /** @enum {string} */
         RecipientRole: "AUTHOR" | "SUBSCRIBER";
         ResidentContact: {
+            email: string;
+            /** @enum {string} */
+            locale: "uk" | "en";
+        };
+        CityControllers: {
+            staffIds: string[];
+        };
+        StaffContact: {
             email: string;
             /** @enum {string} */
             locale: "uk" | "en";
@@ -703,6 +745,100 @@ export interface operations {
                 content?: never;
             };
             /** @description Unknown or deleted: do not send */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The database is not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listCityControllers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not paged. Empty for a city without one, also an unknown city */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityControllers"];
+                };
+            };
+            /** @description The request is not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The database is not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getControllerContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cityId: string;
+                staffId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Never log this response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffContact"];
+                };
+            };
+            /** @description The request is not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an active controller of this city with a password: do not send */
             410: {
                 headers: {
                     [name: string]: unknown;

@@ -8,6 +8,8 @@ import {
   receiveComplaintEvent,
 } from '../../src/application/receive-complaint-event.ts';
 import { receiveEvent } from '../../src/application/receive-event.ts';
+import { receiveThresholdEvent } from '../../src/application/receive-threshold-event.ts';
+import type { NewThresholdNotice } from '../../src/application/threshold-ports.ts';
 
 const { integer, regex, uuid } = MatchersV3;
 const ID = '3f0c8f1e-7d3c-4a51-8a43-0f7c2e1d9b10';
@@ -22,6 +24,7 @@ const pactWith = (provider: string) =>
   });
 const pact = pactWith('identity-service-events');
 const complaintPact = pactWith('complaint-service-events');
+const analyticsPact = pactWith('analytics-service-events');
 const time = regex('\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z', '2026-12-24T11:00:00.000Z');
 const envelope = {
   eventId: uuid(ID),
@@ -136,6 +139,31 @@ test.each([
       const { added } = await receiveAboutComplaint(contents);
       expect(added).toEqual([
         { kind, complaintId: ID, resolutionNo, eventId: ID, correlationId: ID, createdAt: NOW },
+      ]);
+    });
+});
+
+test('stage2-threshold-email AC-08 ANL-05 D-10: threshold.exceeded.v1', async () => {
+  const place = {
+    cityId: uuid(ID),
+    districtId: uuid(ID),
+    departmentId: uuid(ID),
+    unitId: uuid(ID),
+  };
+  const figures = { active: integer(4), overdue: integer(1), thresholdPercent: integer(20) };
+  await analyticsPact
+    .given('a unit is above its threshold')
+    .expectsToReceive('a unit above its threshold')
+    .withContent({ ...envelope, type: 'threshold.exceeded.v1', data: { ...place, ...figures } })
+    .verify(async ({ contents }) => {
+      const added: NewThresholdNotice[] = [];
+      const add = (notice: NewThresholdNotice) => Promise.resolve(void added.push(notice));
+      await receiveThresholdEvent(parseEvent(contents), { add }, { now: () => NOW });
+      expect(added).toEqual([
+        {
+          ...{ eventId: ID, correlationId: ID, cityId: ID, unitId: ID, createdAt: NOW },
+          ...{ active: 4, overdue: 1, thresholdPercent: 20 },
+        },
       ]);
     });
 });

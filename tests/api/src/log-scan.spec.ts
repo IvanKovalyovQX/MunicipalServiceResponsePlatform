@@ -25,6 +25,7 @@ function serviceSecrets() {
     { kind: 'service token', value: env.CATALOG_MEDIA_TOKEN },
     { kind: 'service token', value: env.CATALOG_COMPLAINT_TOKEN },
     { kind: 'service token', value: env.CATALOG_ANALYTICS_TOKEN },
+    { kind: 'service token', value: env.CATALOG_NOTIFICATION_TOKEN },
     { kind: 'service token', value: env.COMPLAINT_GATEWAY_TOKEN },
     { kind: 'service token', value: env.COMPLAINT_NOTIFICATION_TOKEN },
     { kind: 'service token', value: env.COMPLAINT_CATALOG_TOKEN },
@@ -42,7 +43,7 @@ function serviceSecrets() {
 
 const ANALYTICS = ['analytics-service-again.log', 'analytics-service.log'];
 /** Logs that may not hold the ID of a member of staff. */
-const STAFFLESS = ['complaint-service.log', ...ANALYTICS];
+const STAFFLESS = ['complaint-service.log', 'notification-service.log', ...ANALYTICS];
 /** Logs that may not even hold the ID of a resident. */
 const NAMELESS = ['complaint-service.log', 'notification-service.log', ...ANALYTICS];
 
@@ -120,8 +121,8 @@ test('AC-NFR-09 AUTH-03 STF-05: no service printed personal data or a secret', (
     const kinds = values
       .filter(({ value }) => text.includes(value))
       .map(({ kind }) => kind)
-      // Other logs may hold the ID of a member of staff (stage1-queue 5.5). These two services may
-      // not (stage2-facts AC-NFR-02).
+      // Other logs may hold the ID of a member of staff (stage1-queue 5.5). These services may not
+      // (stage2-facts AC-NFR-02, stage2-threshold-email AC-NFR-01).
       .filter((kind) => kind !== 'staff ID' || STAFFLESS.includes(file))
       // Other services may name an account. These may not (stage1-complaints and stage1-emails
       // AC-NFR-01).

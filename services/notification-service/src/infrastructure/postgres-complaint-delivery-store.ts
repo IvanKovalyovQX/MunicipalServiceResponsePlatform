@@ -15,8 +15,8 @@ import { complaintDelivery, complaintNotice } from './schema.ts';
 /** A statement takes a limited number of values, and a complaint any number of subscribers. */
 const ROWS_AT_ONCE = 1_000;
 
-/** The columns that both tables change in the same way. */
-const changes = (outcome: Exclude<Outcome, { status: 'SENT' }> | { attempts: number }) => ({
+/** The columns that every table of notices and emails changes in the same way. */
+export const changes = (outcome: Exclude<Outcome, { status: 'SENT' }> | { attempts: number }) => ({
   attempts: outcome.attempts,
   ...('nextAttemptAt' in outcome && { nextAttemptAt: outcome.nextAttemptAt }),
   ...('errorCode' in outcome && { lastErrorCode: outcome.errorCode }),

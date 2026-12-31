@@ -29,3 +29,8 @@ test('stage2-threshold-state AC-10 (the rule and the text) D-11: a database that
   });
   expect(NOT_MIGRATED).not.toContain('dropdb');
 });
+
+test('stage2-threshold-email AC-09: a notification database without the new tables is not damaged', () => {
+  // They come with a migration, which a restore runs before it looks at the emails.
+  expect(OWN_TABLES.notification).toEqual(['public.delivery']);
+});

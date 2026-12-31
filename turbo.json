@@ -90,7 +90,7 @@
     },
     "analytics-service#test:contract": {
       "cache": false,
-      "dependsOn": ["api-gateway#test:contract"]
+      "dependsOn": ["api-gateway#test:contract", "notification-service#test:contract"]
     },
     "media-service#test:contract": {
       "cache": false,
@@ -103,7 +103,8 @@
         "identity-service#test:contract",
         "media-service#test:contract",
         "complaint-service#test:contract",
-        "analytics-service#test:contract"
+        "analytics-service#test:contract",
+        "notification-service#test:contract"
       ]
     },
     "identity-service#test:contract": {

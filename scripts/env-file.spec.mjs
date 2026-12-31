@@ -185,3 +185,24 @@ test('stage2-statistics-breakdown AC-07 (env file only): an older installation g
   assert.equal(new Set(tokens).size, 5);
   assert.ok(tokens.at(-1).length >= 32);
 });
+
+test('stage2-threshold-email AC-10 (env file only): an older installation gets the credential of the emails and keeps the rest', () => {
+  const name = 'CATALOG_NOTIFICATION_TOKEN';
+  const complete = completeEnv(example, '').text;
+  const older = complete.replace(new RegExp(`^${name}=.*\\n`, 'm'), '');
+  assert.notEqual(older, complete);
+  const { text, added } = completeEnv(example, older);
+  assert.equal(added, 1);
+  assert.ok(text.startsWith(older));
+  const [before, after] = [older, text].map(parseEnv);
+  assert.deepEqual(
+    [...after].filter(([key]) => key !== name),
+    [...before],
+  );
+  assert.ok(SECRETS.includes(name));
+  // Equal ones would stop catalog-service at its start.
+  const callers = ['GATEWAY', 'IDENTITY', 'MEDIA', 'COMPLAINT', 'ANALYTICS', 'NOTIFICATION'];
+  const tokens = callers.map((caller) => after.get(`CATALOG_${caller}_TOKEN`));
+  assert.equal(new Set(tokens).size, 6);
+  assert.ok(tokens.at(-1).length >= 32);
+});

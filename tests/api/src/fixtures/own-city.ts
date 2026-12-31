@@ -79,6 +79,11 @@ export const unitCount = (cityId: string) =>
     () => 0,
   );
 
+export const renameDistrict = (districtId: string, { uk, en }: { uk: string; en: string }) =>
+  inGeo((geo) =>
+    geo.query('UPDATE district SET name = $2 WHERE id = $1', [districtId, names(uk, en)]),
+  );
+
 /** What a map import does: residents see the district or not. The catalog reads it within a second. */
 export const showDistrict = (districtId: string, isShown: boolean) =>
   inGeo((geo) =>

@@ -9,13 +9,16 @@ import {
   systemClock,
   type StaffActor,
 } from '@msrp/service-kit';
-import { Verifier } from '@pact-foundation/pact';
+import { MessageProviderPact, Verifier } from '@pact-foundation/pact';
+import type { DomainEvent } from '@msrp/contracts/events';
+import type pg from 'pg';
 import { afterAll, beforeAll, test } from 'vitest';
 import { createAnalyticsApp } from '../../src/app.ts';
 import type { CityStructure } from '@msrp/contracts/internal';
 import type { ZoneAnswer } from '../../src/application/city-zones.ts';
 import { Summaries } from '../../src/application/summary.ts';
 import type { Pair } from '../../src/domain/breakdown.ts';
+import { addExceeded, outboxStore } from '../../src/infrastructure/outbox.ts';
 
 const NOW = new Date('2026-03-30T12:00:00Z');
 const TOKEN = 'the-real-credential';
@@ -113,4 +116,39 @@ test('stage2-city-statistics: analytics-service honours the contract of the gate
     },
     logLevel: 'warn',
   }).verifyProvider();
+});
+
+/** The real writing and reading of the outbox, over a client that keeps one row. */
+async function publishedEvent(): Promise<DomainEvent> {
+  let row: object | undefined;
+  const client = {
+    query: (text: string, values: unknown[] = []) => {
+      if (text.includes('INSERT INTO outbox')) {
+        const [id, type, payload, correlation_id, occurred_at] = values;
+        row = { id, type, payload, correlation_id, occurred_at };
+      }
+      return Promise.resolve({ rows: text.trimStart().startsWith('SELECT') ? [row] : [] });
+    },
+    release: () => undefined,
+  } as unknown as pg.PoolClient;
+  const pool = { connect: () => Promise.resolve(client) } as unknown as pg.Pool;
+  const place = { cityId: randomUUID(), districtId: DISTRICT, departmentId: DEPARTMENT };
+  const figures = { active: 4, overdue: 1, thresholdPercent: 20 };
+  await addExceeded(client, { ...place, unitId: UNIT, ...figures }, randomUUID(), NOW);
+  const events: DomainEvent[] = [];
+  const publish = (event: DomainEvent) => Promise.resolve(void events.push(event));
+  await outboxStore(pool, { now: () => NOW }).publishBatch(1, publish);
+  if (!events[0]) throw new Error('No event was published');
+  return events[0];
+}
+
+test('stage2-threshold-email AC-08 ANL-05: notification-service learns about a unit above its threshold', async () => {
+  const file = '../../../../pacts/notification-service-analytics-service-events.json';
+  await new MessageProviderPact({
+    provider: 'analytics-service-events',
+    pactUrls: [fileURLToPath(new URL(file, import.meta.url))],
+    messageProviders: { 'a unit above its threshold': publishedEvent },
+    stateHandlers: { 'a unit is above its threshold': () => Promise.resolve() },
+    logLevel: 'warn',
+  }).verify();
 });

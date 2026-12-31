@@ -62,12 +62,12 @@ export function templateFor(
   }
 }
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const isTextPair = (value: unknown): value is { uk: string; en: string } =>
   isRecord(value) && typeof value.uk === 'string' && typeof value.en === 'string';
-const isName = (value: unknown): value is { uk: string; en: string } =>
+export const isName = (value: unknown): value is { uk: string; en: string } =>
   isTextPair(value) && value.uk !== '' && value.en !== '';
 const isTime = (value: unknown): value is string =>
   typeof value === 'string' && !Number.isNaN(Date.parse(value));
@@ -87,7 +87,7 @@ function isTimeZone(value: unknown): value is string {
 }
 
 /** The answer is wrong. The code never holds a value. */
-function check(valid: boolean, code: string): asserts valid {
+export function check(valid: boolean, code: string): asserts valid {
   if (!valid) throw new DeliveryError(code);
 }
 

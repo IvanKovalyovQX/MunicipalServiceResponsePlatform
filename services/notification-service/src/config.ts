@@ -17,6 +17,11 @@ export function readConfig(): Omit<NotificationAppOptions, 'clock'> {
       baseUrl: requireEnv('COMPLAINT_SERVICE_URL'),
       token: requireEnv('COMPLAINT_NOTIFICATION_TOKEN'),
     },
+    catalog: {
+      baseUrl: requireEnv('CATALOG_SERVICE_URL'),
+      token: requireEnv('CATALOG_NOTIFICATION_TOKEN'),
+    },
     citizenWebUrl: originOf('CITIZEN_WEB_URL'),
+    servicePortalUrl: originOf('SERVICE_PORTAL_URL'),
   };
 }

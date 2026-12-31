@@ -145,7 +145,7 @@ Any transition not shown in the diagram is forbidden.
 | **NOT-05** | Decision on an access request | Staff member |
 
 - **NOT-06.** The link in an email about a complaint leads to the complaint page: the author's own page for the author, the public page for a subscriber. No link signs anybody in or contains personal data. One-time links that confirm an address or set a password are allowed.
-- **NOT-07.** An email failure does not prevent a complaint from being closed. Sending is retried, and duplicate emails are not sent. One exception, only after a restore from a backup (NFR-07): an email that was waiting in the backup and is at most 24 hours old is sent, although it may have been sent before the loss. An older one is not sent.
+- **NOT-07.** An email failure does not prevent a complaint from being closed. Sending is retried, and duplicate emails are not sent. There are two exceptions. After a restore from a backup (NFR-07), an email that was waiting in the backup and is at most 24 hours old is sent, although it may have been sent before the loss; an older one is not sent. After a restore, or after the statistics database was made new, an email about a unit above its overdue threshold (NOT-04) can be sent once more, if the restored data do not show that it was reported.
 - **NOT-08.** Emails are sent in the language chosen by the user.
 
 ## 7. Municipal service portal
@@ -186,7 +186,7 @@ The form shows examples under each category name to help residents choose correc
 - **ANL-02.** Periods: calendar month, quarter and year, with a comparison to the previous calendar period of the same kind. An unfinished period is compared with the same number of days at the start of the previous one.
 - **ANL-03.** Period boundaries use the city's time zone.
 - **ANL-04.** The overdue threshold is set in the admin panel for each unit, that is, a department in a district. It is a whole percentage from 1 to 99, initially 20% (A10).
-- **ANL-05.** The overdue share of a unit is its overdue complaints among its active ones. If it is above the unit's threshold, the statistics page shows an alert and an email is sent; a share equal to the threshold is not above it. Another email about the unit can be sent only after its share was no longer above the threshold.
+- **ANL-05.** The overdue share of a unit is its overdue complaints among its active ones. If it is above the unit's threshold, the statistics page shows an alert and an email is sent; a share equal to the threshold is not above it. Another email about the unit can be sent only after its share was no longer above the threshold, with the exceptions of NOT-07.
 - **ANL-06.** Any report can be exported to XLSX, CSV and PDF with the current filters.
 - **ANL-07.** Exports contain no resident data.
 - **ANL-08.** Dashboard data is at most 5 minutes behind. The update time is shown.

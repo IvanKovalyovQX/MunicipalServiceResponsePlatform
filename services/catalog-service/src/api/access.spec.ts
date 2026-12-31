@@ -8,7 +8,7 @@ import { CatalogController } from './catalog.controller.ts';
 
 const tokens = {
   ...{ gateway: 'g-token', identity: 'i-token', media: 'm-token', complaint: 'c-token' },
-  analytics: 'a-token',
+  ...{ analytics: 'a-token', notification: 'n-token' },
 };
 const { publicKey } = generateKeyPairSync('ed25519');
 const guard = new CallerGuard({ tokens, assertionKey: publicKey, clock: systemClock });
@@ -45,4 +45,16 @@ test('stage2-statistics-breakdown AC-07 (guard only): one credential opens the s
     expect(isAdmitted(route, token), route).toBe(true);
     expect(isAdmitted(route, analytics), route).toBe(false);
   }
+});
+
+test('stage2-threshold-email AC-07 (guard only) D-02: the credential of the emails opens the units and nothing else', () => {
+  const { notification, identity, complaint, ...others } = tokens;
+  for (const token of [notification, identity, complaint]) {
+    expect(isAdmitted('allUnits', token), token).toBe(true);
+  }
+  for (const token of [undefined, 'guess', ...Object.values(others)]) {
+    expect(isAdmitted('allUnits', token), String(token)).toBe(false);
+  }
+  const elsewhere = ['structure', 'fileLimits', 'submissionRules', 'units', 'categories'] as const;
+  for (const route of elsewhere) expect(isAdmitted(route, notification), route).toBe(false);
 });

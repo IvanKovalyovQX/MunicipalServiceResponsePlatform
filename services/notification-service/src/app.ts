@@ -7,7 +7,11 @@ import {
   type Type,
 } from '@nestjs/common';
 import { EventConsumer as QueueConsumer } from '@msrp/service-kit/events';
-import { NOTIFICATION_ACCOUNTS_QUEUE, NOTIFICATION_COMPLAINTS_QUEUE } from '@msrp/contracts/events';
+import {
+  NOTIFICATION_ACCOUNTS_QUEUE,
+  NOTIFICATION_COMPLAINTS_QUEUE,
+  NOTIFICATION_THRESHOLDS_QUEUE,
+} from '@msrp/contracts/events';
 import { NestFactory } from '@nestjs/core';
 import { DELIVERY_STORE, HealthController } from './api/health.controller.ts';
 import { consoleLog, type Log } from './application/log.ts';
@@ -17,14 +21,18 @@ import {
   receiveComplaintEvent,
 } from './application/receive-complaint-event.ts';
 import { receiveEvent } from './application/receive-event.ts';
+import { receiveThresholdEvent } from './application/receive-threshold-event.ts';
 import { Sender } from './application/sender.ts';
+import { ThresholdSender } from './application/threshold-sender.ts';
 import { EventConsumer } from './infrastructure/event-consumer.ts';
 import { ComplaintClient, ContactClient } from './infrastructure/complaint-clients.ts';
 import type { InternalApi } from './infrastructure/internal-get.ts';
 import { PostgresComplaintDeliveryStore } from './infrastructure/postgres-complaint-delivery-store.ts';
 import { IdentityClient, type IdentityOptions } from './infrastructure/identity-client.ts';
 import { createPool, PostgresDeliveryStore } from './infrastructure/postgres-delivery-store.ts';
+import { PostgresThresholdStore } from './infrastructure/postgres-threshold-store.ts';
 import { SmtpMailer, type SmtpOptions } from './infrastructure/smtp-mailer.ts';
+import { ControllerClient, UnitClient } from './infrastructure/threshold-clients.ts';
 
 @Module({})
 class NotificationModule {}
@@ -35,8 +43,11 @@ export interface NotificationAppOptions {
   readonly smtp: SmtpOptions;
   readonly identity: IdentityOptions;
   readonly complaints: InternalApi;
+  readonly catalog: InternalApi;
   /** The origin that links in emails about complaints lead to. */
   readonly citizenWebUrl: string;
+  /** The origin that links in emails to controllers lead to. */
+  readonly servicePortalUrl: string;
   readonly clock: Clock;
   readonly log?: Log;
   readonly pollMs?: number;
@@ -85,12 +96,24 @@ export async function createNotificationApp(
     log,
     pollMs: options.pollMs,
   });
+  // On the pool of the complaint emails, which this fills: 7 workers and 3 consumers.
+  const thresholdStore = new PostgresThresholdStore(complaintPool);
+  const thresholdSender = new ThresholdSender({
+    store: thresholdStore,
+    controllers: new ControllerClient(options.identity),
+    units: new UnitClient(options.catalog),
+    mailer: new SmtpMailer(options.smtp),
+    servicePortalUrl: options.servicePortalUrl,
+    clock,
+    log,
+    pollMs: options.pollMs,
+  });
   const queue = {
     service: 'notification-service',
     url: options.rabbitmqUrl,
     reconnectSeconds: options.reconnectSeconds,
   };
-  const complaintConsumers = [
+  const consumers = [
     new QueueConsumer({
       ...queue,
       queue: NOTIFICATION_COMPLAINTS_QUEUE,
@@ -101,18 +124,25 @@ export async function createNotificationApp(
       queue: NOTIFICATION_ACCOUNTS_QUEUE,
       receive: (event) => receiveAccountEvent(event, complaintStore),
     }),
+    new QueueConsumer({
+      ...queue,
+      queue: NOTIFICATION_THRESHOLDS_QUEUE,
+      receive: (event) => receiveThresholdEvent(event, thresholdStore, clock),
+    }),
   ];
   const lifecycle: OnApplicationBootstrap & OnApplicationShutdown = {
     onApplicationBootstrap() {
       sender.start();
       consumer.start();
       complaintSender.start();
-      for (const each of complaintConsumers) each.start();
+      thresholdSender.start();
+      for (const each of consumers) each.start();
     },
     async onApplicationShutdown() {
       await Promise.all([
         ...[consumer.stop(), sender.stop(), complaintSender.stop()],
-        ...complaintConsumers.map((each) => each.stop()),
+        thresholdSender.stop(),
+        ...consumers.map((each) => each.stop()),
       ]);
       await Promise.all([pool.end(), complaintPool.end()]);
     },
