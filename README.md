@@ -2,7 +2,7 @@
 
 Municipal Service Response Platform. Product, architecture and testing documents are in [docs/app-core/](docs/app-core/README.md).
 
-**Current stage: 2, Analytics.** Stages 0 (Foundation) and 1 (MVP) are complete. So far `analytics-service` collects facts about complaints; no screen shows them yet.
+**Current stage: 2, Analytics.** Stages 0 (Foundation) and 1 (MVP) are complete. So far the staff portal shows the statistics of a city and the units above their overdue threshold; no email about them is sent yet.
 
 ## Start
 
@@ -25,7 +25,7 @@ pnpm env:start
 | http://localhost:8025               | Email stub       |
 | http://localhost:15672              | RabbitMQ console |
 
-Local credentials are in `.env`, created from `.env.example`. After an update, start with `pnpm env:start`: it adds missing variables and keeps existing ones. `pnpm dev` alone does not add them, and `api-gateway` does not start without its settings for the statistics (`ANALYTICS_SERVICE_URL`, `ANALYTICS_GATEWAY_TOKEN`), nor `catalog-service` and `analytics-service` without `CATALOG_ANALYTICS_TOKEN`: there are then no categories and no new complaints. When you update a running installation, start the new `catalog-service` before `api-gateway` and the admin panel: `pnpm db:migrate` gives every existing unit the overdue threshold of 20%.
+Local credentials are in `.env`, created from `.env.example`. After an update, start with `pnpm env:start`: it adds missing variables and keeps existing ones. `pnpm dev` alone does not add them, and `api-gateway` does not start without its settings for the statistics (`ANALYTICS_SERVICE_URL`, `ANALYTICS_GATEWAY_TOKEN`), nor `catalog-service` and `analytics-service` without `CATALOG_ANALYTICS_TOKEN`: there are then no categories and no new complaints. When you update a running installation, start the new `catalog-service` before `api-gateway` and the admin panel: `pnpm db:migrate` gives every existing unit the overdue threshold of 20%. The new `analytics-service` comes after `catalog-service`, and the staff portal last: without the thresholds the statistics have no districts and departments.
 
 Google sign-in uses a local stand-in (`tools/google-double`). It lets you choose which account Google returns.
 

@@ -527,6 +527,7 @@ export interface components {
                 departmentId: string;
                 /** Format: uuid */
                 districtId: string;
+                overdueThresholdPercent: number;
             }[];
         };
         /** @enum {string} */

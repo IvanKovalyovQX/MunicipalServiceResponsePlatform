@@ -121,6 +121,12 @@ test.each([
     used: ({ admin }: Translation) => texts(admin.thresholds),
   },
   {
+    name: 'stage2-overdue-alert AC-07 AC-09 (texts only) NFR-01',
+    rows: adminTexts('stage2-overdue-alert', '### 4.4', '### 4.5'),
+    atLeast: 5,
+    used: ({ statistics }: Translation) => texts(statistics.alert),
+  },
+  {
     name: 'stage1-help-portal AC-NFR-01 NFR-01',
     rows: adminTexts('stage1-help-portal', '### 4.6', '## 5.'),
     atLeast: 14,

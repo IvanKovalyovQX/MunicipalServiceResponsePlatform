@@ -187,7 +187,7 @@ test('stage2-city-statistics AC-03 (through the gateway only) stage2-statistics-
     const counts = ['closed', 'onTime', 'rejected', 'reopened', 'resolutionSeconds', 'submitted'];
     expect(Object.keys(summary.current ?? {}).sort()).toEqual(counts);
     const { breakdown } = summary;
-    expect(Object.keys(breakdown ?? {}).sort()).toEqual(['departments', 'districts']);
+    expect(Object.keys(breakdown ?? {}).sort()).toEqual(['alerts', 'departments', 'districts']);
     const rows = [...(breakdown?.districts ?? []), ...(breakdown?.departments ?? [])];
     expect(rows).toHaveLength(8);
     for (const row of rows) {

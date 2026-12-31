@@ -6,6 +6,7 @@ import { HttpUpstream } from '../../src/upstream.ts';
 
 const { boolean, eachLike, integer, regex, string, uuid } = MatchersV3;
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
+const DEPARTMENT = 'e0000000-0000-4000-8000-000000000001';
 const DISTRICT = 'd0000000-0000-4000-8000-000000000001';
 const path = '/api/v1/staff/analytics/summary';
 const pact = new PactV3({
@@ -70,9 +71,22 @@ const ofParts: Case[] = [
   },
 ];
 
+const alert = {
+  ...{ districtId: uuid(DISTRICT), departmentId: uuid(DEPARTMENT) },
+  ...{ active: integer(4), overdue: integer(1), thresholdPercent: integer(24) },
+};
+const ofAlerts: Case[] = [
+  {
+    ...{ name: 'the statistics of a city with a unit above its threshold', status: 200 },
+    ...{ state: 'a unit of the city is above its threshold', query: { cityId: CITY } },
+    answer: { breakdown: { alerts: eachLike(alert) } },
+  },
+];
+
 test.each([
   ...cases.map((it) => ({ ...it, id: 'stage2-city-statistics AC-01 AC-04' })),
   ...ofParts.map((it) => ({ ...it, id: 'stage2-statistics-breakdown AC-02 AC-04' })),
+  ...ofAlerts.map((it) => ({ ...it, id: 'stage2-overdue-alert AC-03' })),
 ])('$id (contract only): $name', async (it) => {
   const type = it.status < 300 ? 'application/json' : 'application/problem+json';
   const real = { [SERVICE_TOKEN_HEADER]: 'contract-example', [ASSERTION_HEADER]: 'platform-admin' };

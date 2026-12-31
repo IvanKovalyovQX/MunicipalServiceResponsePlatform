@@ -5,6 +5,7 @@ import type {
   AnalyticsPart,
 } from '@msrp/contracts';
 import type { CityStructure } from '@msrp/contracts/internal';
+import { unitsAbove } from './alerts.ts';
 
 export type Counts = Omit<AnalyticsFigures, 'resolutionSeconds'> & {
   readonly resolutionMs: number;
@@ -101,6 +102,14 @@ export function partsOf(
       pair,
     };
   });
+  // Of the whole city, whatever is chosen. The ID of a unit is not part of the answer.
+  const alerts = unitsAbove(pairs, structure).map(
+    ({ districtId: district, departmentId: department, active, overdue, thresholdPercent }) => ({
+      ...{ districtId: district, departmentId: department },
+      ...{ active, overdue, thresholdPercent },
+    }),
+  );
+  const alerted = new Set(alerts.flatMap((it) => [it.districtId, it.departmentId]));
   const inDistrict = placed.filter((it) => districtId === undefined || it.district === districtId);
   const ofDepartment = placed.filter(
     (it) => departmentId === undefined || it.department === departmentId,
@@ -120,7 +129,9 @@ export function partsOf(
     };
     return [
       ...known
-        .filter(({ id, active }) => active || everCounted.has(id) || id === chosen)
+        .filter(
+          ({ id, active }) => active || everCounted.has(id) || alerted.has(id) || id === chosen,
+        )
         .map(({ id, name, active }) => row(id, name, active)),
       ...(everCounted.has(UNKNOWN) ? [row(UNKNOWN, null, null)] : []),
       ...(dimension === 'department' ? [row(NONE, null, null)] : []),
@@ -132,6 +143,7 @@ export function partsOf(
     breakdown: {
       districts: list('district', structure.districts, districtId, ofDepartment),
       departments: list('department', structure.departments, departmentId, inDistrict),
+      alerts,
     },
     hasUnknown: placed.some((it) => it.district === UNKNOWN || it.department === UNKNOWN),
   };

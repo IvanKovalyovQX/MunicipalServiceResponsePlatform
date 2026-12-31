@@ -115,7 +115,7 @@ A separate parameterised suite covers every role × every protected endpoint × 
 - Asynchronous results are awaited with `expect.poll` and a timeout, without fixed pauses.
 - Time is shifted with a test clock. This mechanism is not included in the production build.
 - The API tests share one clock of `complaint-service`, so none of them moves it past a deadline: every active complaint would become a priority for good. API-08 moves `due_at` of its own complaint in the database, and the job of the stack runs every second.
-- `analytics-service` has a clock of its own. Only `analytics-breakdown.spec.ts` and `analytics-statistics.spec.ts` move it, each in a project that nothing runs beside. After it is set back, what the service remembers of a city does not age, so a test changes the catalog of its city before the first reading.
+- `analytics-service` has a clock of its own. Only `analytics-breakdown.spec.ts`, `analytics-alerts.spec.ts` and `analytics-statistics.spec.ts` move it, each in a project that nothing runs beside. After it is set back, what the service remembers of a city does not age, so a test changes the catalog of its city before the first reading.
 - Responses are validated against OpenAPI.
 
 ## 5. Storybook
@@ -130,7 +130,7 @@ Every component in `packages/ui` and every composite block in the applications h
 | Closing a complaint | No evidence (button disabled, reason visible), processing, ready, version conflict |
 | Queue | Loading, empty, with priority complaints, unrouted |
 | Moderation | Waiting list: loading, empty, processing. Decision: nothing chosen, processing, hiding evidence, somebody was faster |
-| Dashboard | Data, no data, being prepared, incomplete, stale data, time unknown, error; threshold exceeded once it is built |
+| Dashboard | Data, no data, being prepared, incomplete, stale data, time unknown, error; threshold exceeded, thresholds unknown |
 | Boundary editor | View, draft, self-intersection, gap between districts |
 
 Checks:

@@ -7,6 +7,7 @@ import { actAsBrowser } from './browser.ts';
 const { boolean, eachLike, integer, regex, string, uuid } = MatchersV3;
 const SESSION = '__Host-msrp_staff=staff-session';
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
+const DEPARTMENT = 'e0000000-0000-4000-8000-000000000001';
 const DISTRICT = 'd0000000-0000-4000-8000-000000000001';
 const path = '/api/v1/staff/analytics/summary';
 const browser = actAsBrowser('http://localhost:5174');
@@ -138,5 +139,29 @@ test('stage2-statistics-breakdown AC-09 (contract only): a refused district is n
     await expect(new PortalApi(url).getStatistics(chosen)).rejects.toMatchObject({
       ...{ status: 400, errors: [{ field: 'districtId' }] },
     });
+  });
+});
+
+test('stage2-overdue-alert AC-03 (contract only): a unit above its threshold', async () => {
+  const alert = {
+    ...{ districtId: uuid(DISTRICT), departmentId: uuid(DEPARTMENT) },
+    ...{ active: integer(4), overdue: integer(1), thresholdPercent: integer(24) },
+  };
+  pact
+    .given('a unit of the city is above its threshold')
+    .uponReceiving('a request for the statistics of a city with a unit above its threshold')
+    .withRequest({ method: 'GET', path, query: { cityId: CITY }, headers })
+    .willRespondWith({
+      ...{ status: 200, headers: { 'Content-Type': 'application/json' } },
+      body: { ...common, breakdown: { alerts: eachLike(alert) }, history: 'COMPLETE' },
+    });
+  await pact.executeTest(async ({ url }) => {
+    const { breakdown } = await new PortalApi(url).getStatistics({ cityId: CITY });
+    expect(breakdown?.alerts).toEqual([
+      {
+        ...{ districtId: DISTRICT, departmentId: DEPARTMENT },
+        ...{ active: 4, overdue: 1, thresholdPercent: 24 },
+      },
+    ]);
   });
 });

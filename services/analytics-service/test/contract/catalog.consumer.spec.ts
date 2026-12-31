@@ -27,7 +27,7 @@ const ask = (state: string, name: string, cityId: string) =>
       headers: { [SERVICE_TOKEN_HEADER]: string('contract-example') },
     });
 
-test('stage2-statistics-breakdown AC-06 AC-07 (contract only): the structure of a city', async () => {
+test('stage2-statistics-breakdown AC-06 AC-07, stage2-overdue-alert AC-06 (contract only): the structure of a city', async () => {
   const name = { uk: string('Назва'), en: string('Name') };
   ask(
     'only a hidden district and a deleted department',
@@ -40,14 +40,22 @@ test('stage2-statistics-breakdown AC-06 AC-07 (contract only): the structure of 
       body: {
         districts: [{ id: HIDDEN, name, active: false }],
         departments: [{ id: DELETED, name, active: boolean(false) }],
-        units: [{ id: uuid(UNIT), departmentId: DELETED, districtId: HIDDEN }],
+        // The value itself: the unit has another one than a new unit gets.
+        units: [
+          {
+            id: uuid(UNIT),
+            departmentId: DELETED,
+            districtId: HIDDEN,
+            overdueThresholdPercent: 35,
+          },
+        ],
       },
     });
   await pact.executeTest(async ({ url }) => {
     expect(await new HttpCatalog(url, 'contract-example').structureOf(CITY)).toEqual({
       districts: [{ id: HIDDEN, name: { uk: 'Назва', en: 'Name' }, active: false }],
       departments: [{ id: DELETED, name: { uk: 'Назва', en: 'Name' }, active: false }],
-      units: [{ id: UNIT, departmentId: DELETED, districtId: HIDDEN }],
+      units: [{ id: UNIT, departmentId: DELETED, districtId: HIDDEN, overdueThresholdPercent: 35 }],
     });
   });
 });

@@ -23,11 +23,11 @@ const structure: CityStructure = {
   districts: [part('N'), part('S'), part('hidden', false)],
   departments: [part('roads'), part('light'), part('parks'), part('gone', false)],
   units: [
-    { id: 'RN', departmentId: 'roads', districtId: 'N' },
-    { id: 'RS', departmentId: 'roads', districtId: 'S' },
-    { id: 'LN', departmentId: 'light', districtId: 'N' },
-    { id: 'LS', departmentId: 'light', districtId: 'S' },
-    { id: 'GN', departmentId: 'gone', districtId: 'N' },
+    { id: 'RN', departmentId: 'roads', districtId: 'N', overdueThresholdPercent: 20 },
+    { id: 'RS', departmentId: 'roads', districtId: 'S', overdueThresholdPercent: 20 },
+    { id: 'LN', departmentId: 'light', districtId: 'N', overdueThresholdPercent: 20 },
+    { id: 'LS', departmentId: 'light', districtId: 'S', overdueThresholdPercent: 20 },
+    { id: 'GN', departmentId: 'gone', districtId: 'N', overdueThresholdPercent: 20 },
   ],
 };
 /** January 2026 of the reference dataset, with "Overdue now". */

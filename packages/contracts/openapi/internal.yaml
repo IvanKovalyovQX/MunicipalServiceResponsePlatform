@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP internal API
-  version: 0.9.0
+  version: 0.10.0
   description: Calls between services. api-gateway never routes these paths.
 security: [{ serviceToken: [] }]
 paths:
@@ -621,11 +621,12 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [id, departmentId, districtId]
+            required: [id, departmentId, districtId, overdueThresholdPercent]
             properties:
               id: { type: string, format: uuid }
               departmentId: { type: string, format: uuid }
               districtId: { type: string, format: uuid }
+              overdueThresholdPercent: { type: integer, minimum: 1, maximum: 99 }
     AccountType:
       type: string
       enum: [RESIDENT, STAFF]

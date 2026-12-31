@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.15.0
+  version: 0.16.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -3429,10 +3429,24 @@ components:
       description: Each list is counted under the other filter only, so it adds up. In no order
       type: object
       additionalProperties: false
-      required: [districts, departments]
+      required: [districts, departments, alerts]
       properties:
         districts: { type: array, items: { $ref: '#/components/schemas/AnalyticsPart' } }
         departments: { type: array, items: { $ref: '#/components/schemas/AnalyticsPart' } }
+        alerts: { type: array, items: { $ref: '#/components/schemas/AnalyticsAlert' } }
+    AnalyticsAlert:
+      description: >-
+        A department in a district whose share of overdue complaints among the active ones is above
+        its threshold now. Of the whole city, whatever is chosen. Both IDs are in the lists
+      type: object
+      additionalProperties: false
+      required: [districtId, departmentId, active, overdue, thresholdPercent]
+      properties:
+        districtId: { type: string, format: uuid }
+        departmentId: { type: string, format: uuid }
+        active: { type: integer, minimum: 1 }
+        overdue: { type: integer, minimum: 1 }
+        thresholdPercent: { type: integer, minimum: 1, maximum: 99 }
     AnalyticsHistory:
       description: PREPARING has no figures. INCOMPLETE has figures without some events
       type: string

@@ -15,7 +15,7 @@ const name = { uk: 'Назва', en: 'Name' };
 const structure: CityStructure = {
   ...{ districts: [{ id: PLACE, name, active: true }] },
   ...{ departments: [{ id: DEPARTMENT, name, active: true }] },
-  units: [{ id: UNIT, departmentId: DEPARTMENT, districtId: PLACE }],
+  units: [{ id: UNIT, departmentId: DEPARTMENT, districtId: PLACE, overdueThresholdPercent: 20 }],
 };
 const { resolutionSeconds, ...counts } = figures;
 const measured = { ...counts, resolutionMs: resolutionSeconds * 1_000 };

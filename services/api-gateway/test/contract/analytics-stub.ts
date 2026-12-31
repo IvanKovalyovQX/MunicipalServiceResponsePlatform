@@ -24,8 +24,28 @@ const summary: AnalyticsSummary = {
         ...{ current: figures, overdueNow: { active: 1, overdue: 1 } },
       },
     ],
+    alerts: [],
   },
   ...{ upToDateAt: '2026-03-30T12:00:00.000Z', isLate: false, history: 'COMPLETE' },
+};
+const DEPARTMENT = 'e0000000-0000-4000-8000-000000000001';
+const above: AnalyticsSummary = {
+  ...summary,
+  breakdown: {
+    districts: summary.breakdown?.districts ?? [],
+    departments: [
+      {
+        ...{ id: DEPARTMENT, name: { uk: 'Дороги', en: 'Roads' }, isActive: true },
+        ...{ current: figures, overdueNow: { active: 4, overdue: 1 } },
+      },
+    ],
+    alerts: [
+      {
+        ...{ districtId: DISTRICT, departmentId: DEPARTMENT },
+        ...{ active: 4, overdue: 1, thresholdPercent: 24 },
+      },
+    ],
+  },
 };
 const preparing: AnalyticsSummary = {
   ...summary,
@@ -45,6 +65,7 @@ const refused = (field: string): UpstreamResponse => ({
 });
 const ANSWERS: Record<string, UpstreamResponse> = {
   'statistics of the city exist': ok(summary),
+  'a unit of the city is above its threshold': ok(above),
   'statistics are being prepared': ok(preparing),
   'the period has not begun': refused('period'),
   'the district is of another city': refused('districtId'),

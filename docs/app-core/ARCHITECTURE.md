@@ -222,7 +222,7 @@ Facts hold no resident, member of staff, text, number, category or object (ANL-0
 
 **Statistics of a city.** `GET /staff/analytics/summary` counts the figures of a period and of the one before from the facts, in one statement. The borders of a period are days of the city. Its time zone comes from the public city list of `geo-service`, read again after five minutes; the last known one is kept, and none is guessed. The answer says how complete the figures are: `upToDateAt` is the last moment, checked every 15 seconds, at which every message of the queue was applied, and `history` is `PREPARING` before the first reading of the history, `INCOMPLETE` after an event was refused, and `COMPLETE` otherwise.
 
-**Districts and departments.** The same statement groups the facts by district and unit; the service adds the units of a department together. `breakdown` lists every active district and department, inactive and deleted ones that have data, `none` for complaints without a department and `unknown` for a unit or district that the catalog does not know. `districtId` and `departmentId` (a UUID or `none`) can be combined. Names and units come from `GET /internal/cities/{id}/structure` of `catalog-service`, read again after five minutes, and at most once a minute for an ID that is not in it. The last known ones are kept. When none are known, `breakdown` is `null`, and a filtered request gets 503. After a failed call to `catalog-service` or `geo-service` the next one waits 30 seconds.
+**Districts and departments.** The same statement groups the facts by district and unit; the service adds the units of a department together. `breakdown` lists every active district and department, inactive and deleted ones that have data, `none` for complaints without a department and `unknown` for a unit or district that the catalog does not know. `districtId` and `departmentId` (a UUID or `none`) can be combined. Names and units come from `GET /internal/cities/{id}/structure` of `catalog-service`, read again after five minutes, and at most once a minute for an ID that is not in it. The last known ones are kept. When none are known, `breakdown` is `null`, and a filtered request gets 503. After a failed call to `catalog-service` or `geo-service` the next one waits 30 seconds. `breakdown` also lists as `alerts` the units of the whole city whose share of overdue complaints among the active ones is above their threshold now; `period` and the filters do not change them. The threshold comes with the structure, and none is assumed.
 
 ## 6. Map
 
@@ -338,7 +338,7 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | POST | `/staff/complaints/{id}/close` | Close with `evidenceMediaIds` |
 | GET | `/staff/moderation` | Complaints waiting for moderation |
 | POST | `/staff/complaints/{id}/moderation` | Decide what the public sees |
-| GET | `/staff/analytics/summary` | Metrics of one city for a month, a quarter or a year (`period`), beside the period before, for the whole city or one district and department (`districtId`, `departmentId`); a platform admin names the city |
+| GET | `/staff/analytics/summary` | Metrics of one city for a month, a quarter or a year (`period`), beside the period before, for the whole city or one district and department (`districtId`, `departmentId`), with the units above their overdue threshold; a platform admin names the city |
 | POST | `/staff/analytics/exports` | Start an export (not built yet) |
 | GET | `/staff/analytics/exports/{id}` | Status and link (not built yet) |
 
@@ -367,7 +367,7 @@ Categories, departments, routes, settings, rejection reasons and overdue thresho
 
 `GET /internal/categories/{id}/complaints` of `complaint-service` answers `catalog-service` only: whether the category has complaints.
 
-`GET /internal/cities/{id}/structure` of `catalog-service` answers `analytics-service` only: every district and department of a city, hidden and deleted ones too, and its units.
+`GET /internal/cities/{id}/structure` of `catalog-service` answers `analytics-service` only: every district and department of a city, hidden and deleted ones too, and its units with their overdue thresholds.
 
 Later slices and stages: `/admin/cities`, `/admin/districts`, `/admin/objects`, `/admin/map-drafts`, `/admin/staff`, `/admin/audit-log`, `/admin/help-articles`
 
@@ -429,7 +429,7 @@ Later slices and stages: `/admin/cities`, `/admin/districts`, `/admin/objects`, 
 | `citizen.deleted.v1` | complaint, media, notification |
 | `staff.access-decided.v1`, `identity.email-requested.v1` | notification |
 | `catalog.changed.v1`, `geo.changed.v1` (none is published) | none: `analytics-service` reads `catalog-service` and `geo-service` instead |
-| `threshold.exceeded.v1` | notification |
+| `threshold.exceeded.v1` (not built yet) | notification |
 
 `media.ready.v1` holds `mediaId`; `media.failed.v1` holds `mediaId` and a fixed reason code.
 

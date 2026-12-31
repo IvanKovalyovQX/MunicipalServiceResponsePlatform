@@ -400,6 +400,25 @@ test('stage2-overdue-threshold AC-11 DOC-03 DOC-05: the article about thresholds
   }
 });
 
+test('stage2-overdue-alert AC-10 DOC-03 DOC-05: the article says where the units above are shown', () => {
+  for (const [locale, sentences, removed] of [
+    [
+      'uk',
+      'Сповіщення поки що не надсилаються. Сторінка статистики в порталі працівників показує підрозділи, що перевищили свій поріг.',
+      'Зараз пороги лише зберігаються',
+    ],
+    [
+      'en',
+      'Alerts are not sent yet. The statistics page of the staff portal shows the units above their threshold.',
+      'For now the thresholds are only kept',
+    ],
+  ]) {
+    const text = read(locale, 'overdue-thresholds.md');
+    assert.ok(text.split('\n\n').includes(sentences), locale);
+    assert.ok(!text.includes(removed), locale);
+  }
+});
+
 test('stage1-help-admin AC-07 DOC-05: the panel in the access article, and the portal where its pages are named', () => {
   const words = [...between('### 5.7', '### 5.8').matchAll(/^- `(uk|en)`: (.+)$/gm)];
   assert.equal(words.length, 2);

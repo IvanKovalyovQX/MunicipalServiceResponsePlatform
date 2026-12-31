@@ -186,7 +186,7 @@ The form shows examples under each category name to help residents choose correc
 - **ANL-02.** Periods: calendar month, quarter and year, with a comparison to the previous calendar period of the same kind. An unfinished period is compared with the same number of days at the start of the previous one.
 - **ANL-03.** Period boundaries use the city's time zone.
 - **ANL-04.** The overdue threshold is set in the admin panel for each unit, that is, a department in a district. It is a whole percentage from 1 to 99, initially 20% (A10).
-- **ANL-05.** If the overdue share is above the threshold, the dashboard shows an alert and an email is sent. Another email can be sent only after the figure has returned to normal.
+- **ANL-05.** The overdue share of a unit is its overdue complaints among its active ones. If it is above the unit's threshold, the statistics page shows an alert and an email is sent; a share equal to the threshold is not above it. Another email about the unit can be sent only after its share was no longer above the threshold.
 - **ANL-06.** Any report can be exported to XLSX, CSV and PDF with the current filters.
 - **ANL-07.** Exports contain no resident data.
 - **ANL-08.** Dashboard data is at most 5 minutes behind. The update time is shown.

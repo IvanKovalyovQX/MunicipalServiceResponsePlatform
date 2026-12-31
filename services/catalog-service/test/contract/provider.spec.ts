@@ -175,9 +175,11 @@ async function withPastParts(parameters: unknown): Promise<void> {
      VALUES ($1, $2, 'contract', 1, $3, 'DISABLED', $4)`,
     [deleted, cityId, name, NOW],
   );
-  await h.rows('INSERT INTO unit (id, department_id, district_id) VALUES ($1, $2, $3)', [
-    ...[unit, deleted, hidden],
-  ]);
+  await h.rows(
+    `INSERT INTO unit (id, department_id, district_id, overdue_threshold_percent)
+     VALUES ($1, $2, $3, 35)`,
+    [unit, deleted, hidden],
+  );
 }
 
 test.each([

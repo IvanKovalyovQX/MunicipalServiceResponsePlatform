@@ -8,7 +8,7 @@ const ID = 'aaaaaaaa-0000-4000-8000-000000000002';
 const part = { id: ID, name: { uk: 'Північ', en: 'North' }, active: false };
 const right = {
   ...{ districts: [part], departments: [part] },
-  units: [{ id: ID, departmentId: ID, districtId: ID }],
+  units: [{ id: ID, departmentId: ID, districtId: ID, overdueThresholdPercent: 20 }],
 };
 const ask = (url = 'http://catalog.test') => new HttpCatalog(url, 'token').structureOf(CITY);
 afterEach(() => vi.unstubAllGlobals());
@@ -43,4 +43,19 @@ test('stage2-statistics-breakdown AC-06 (reading only): what is not a structure 
   expect(performance.now() - started).toBeLessThan(3_000);
   server.closeAllConnections();
   server.close();
+});
+
+test('stage2-overdue-alert AC-06 (d) (reading only) ANL-05: a unit without a true threshold is no answer', async () => {
+  const [unit] = right.units;
+  const answer = (overdueThresholdPercent: unknown) => {
+    const body = { ...right, units: [unit, { ...unit, overdueThresholdPercent }] };
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json(body)));
+    return ask();
+  };
+  for (const threshold of [1, 99]) {
+    expect((await answer(threshold)).units[1]?.overdueThresholdPercent).toBe(threshold);
+  }
+  for (const threshold of [undefined, null, '20', 0, 100, 19.5, -1]) {
+    await expect(answer(threshold), String(threshold)).rejects.toThrow('CATALOG_NOT_VALID');
+  }
 });

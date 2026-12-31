@@ -25,8 +25,11 @@ const isPart = ({ id, name, active }: Fields) =>
   typeof name.uk === 'string' &&
   typeof name.en === 'string' &&
   typeof active === 'boolean';
-const isUnit = ({ id, departmentId, districtId }: Fields) =>
-  [id, departmentId, districtId].every(isUuid);
+/** Nothing stands in for a threshold: without it no unit can be judged. */
+const isThreshold = (value: unknown) =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 99;
+const isUnit = ({ id, departmentId, districtId, overdueThresholdPercent }: Fields) =>
+  [id, departmentId, districtId].every(isUuid) && isThreshold(overdueThresholdPercent);
 const isStructure = (value: unknown): value is CityStructure =>
   isRecord(value) &&
   isListOf(value.districts, isPart) &&

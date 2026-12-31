@@ -31,6 +31,15 @@ export const enStatistics: typeof ukStatistics = {
   transferred:
     'A transferred complaint counts as submitted where it first arrived, as resolved or rejected where that was done, and as overdue where it is now.',
   partsUnavailable: 'Districts and departments are temporarily unavailable.',
+  alert: {
+    heading: 'Units above their overdue threshold: {{count}}',
+    item: '{{department}}, {{district}}: {{share}}, threshold {{percent}}%',
+    explanation:
+      'The present state of the whole city, whatever period, district or department is chosen. A unit is a department in one district. The share is counted among the active complaints of the unit. The platform admin sets the thresholds.',
+    unknown:
+      'Overdue thresholds are temporarily unavailable. It is not known whether any unit is above its threshold.',
+    showAll: 'Show all',
+  },
   preparing: 'Statistics are being prepared. Try again later.',
   incomplete: 'Some data are missing. The figures may be incomplete.',
   late: 'The figures may be out of date.',

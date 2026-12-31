@@ -84,7 +84,9 @@ const STRUCTURE = `
                                ORDER BY position, id), '[]')
      FROM department WHERE city_id = $1) AS departments,
     (SELECT coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'departmentId', u.department_id,
-                                                  'districtId', u.district_id)
+                                                  'districtId', u.district_id,
+                                                  'overdueThresholdPercent',
+                                                  u.overdue_threshold_percent)
                                ORDER BY u.id), '[]')
      FROM unit u JOIN department p ON p.id = u.department_id WHERE p.city_id = $1) AS units`;
 

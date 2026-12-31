@@ -137,7 +137,7 @@ export const January: Story = {
     await expect(optionsOf(field(globals, 'department'))[0]).toBe(
       inLanguage(globals, 'All departments', 'Усі служби'),
     );
-    // In this order: the figures, what is overdue, the note, both tables, "Refresh".
+    // In this order: the units above their threshold (stage2-overdue-alert), the figures, what is overdue, the note, both tables, "Refresh".
     const page = textOf(screen.getByRole('main'));
     const note = inLanguage(
       globals,
@@ -148,12 +148,18 @@ export const January: Story = {
     await expect(headings).toEqual(
       inLanguage(
         globals,
-        ['Overdue now', 'By district', 'By department'],
-        ['Прострочені зараз', 'За районами', 'За службами'],
+        [
+          ...['Units above their overdue threshold: 2', 'Overdue now'],
+          ...['By district', 'By department'],
+        ],
+        [
+          ...['Підрозділи, що перевищили поріг прострочення: 2', 'Прострочені зараз'],
+          ...['За районами', 'За службами'],
+        ],
       ),
     );
     await expect(page.indexOf(t('statistics.about.overdue'))).toBeLessThan(page.indexOf(note));
-    await expect(page.indexOf(note)).toBeLessThan(page.lastIndexOf(headings[1] ?? ''));
+    await expect(page.indexOf(note)).toBeLessThan(page.lastIndexOf(headings[2] ?? ''));
     await expect(rowsOf(await table(globals))).toHaveLength(6);
   },
 };

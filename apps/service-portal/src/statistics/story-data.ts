@@ -1,4 +1,10 @@
-import type { AnalyticsFigures, AnalyticsPart, AnalyticsSummary, City } from '@msrp/contracts';
+import type {
+  AnalyticsAlert,
+  AnalyticsFigures,
+  AnalyticsPart,
+  AnalyticsSummary,
+  City,
+} from '@msrp/contracts';
 import { cityA, cityB } from '../story-kit.tsx';
 
 /** Invented answers of the server, for stories only. The figures are typed from AC-01 and AC-08. */
@@ -20,20 +26,22 @@ export const NORTH = 'd0000000-0000-4000-8000-000000000001';
 export const SOUTH = 'd0000000-0000-4000-8000-000000000002';
 export const ROADS = 'e0000000-0000-4000-8000-000000000001';
 export const LIGHTING = 'e0000000-0000-4000-8000-000000000002';
-const PARKS = 'e0000000-0000-4000-8000-000000000003';
+export const PARKS = 'e0000000-0000-4000-8000-000000000003';
 export const OLD_SNOW = 'e0000000-0000-4000-8000-000000000004';
 const SNOW = 'e0000000-0000-4000-8000-000000000005';
+export const EAST = 'd0000000-0000-4000-8000-000000000003';
 const NAMES: Record<string, { uk: string; en: string }> = {
   [NORTH]: { uk: 'Північний', en: 'North' },
   [SOUTH]: { uk: 'Південний', en: 'South' },
+  [EAST]: { uk: 'Східний', en: 'East' },
   [ROADS]: { uk: 'Дороги', en: 'Roads' },
   [LIGHTING]: { uk: 'Освітлення', en: 'Lighting' },
   [PARKS]: { uk: 'Парки', en: 'Parks' },
   [OLD_SNOW]: { uk: 'Сніг', en: 'Snow' },
   [SNOW]: { uk: 'Сніг', en: 'Snow' },
 };
-const ZEROS: Row = [0, 0, 0, 0, 0, 0];
-const part = (
+export const ZEROS: Row = [0, 0, 0, 0, 0, 0];
+export const part = (
   id: string,
   row: Row = ZEROS,
   [overdue, active]: readonly [number, number] = [0, 0],
@@ -45,6 +53,13 @@ const part = (
     ...{ current: figures(row), overdueNow: { active, overdue } },
   };
 };
+
+type Counts = readonly [overdue: number, active: number];
+export const alert = (
+  ...[departmentId, districtId, [overdue, active]]: [string, string, Counts]
+): AnalyticsAlert => ({ districtId, departmentId, active, overdue, thresholdPercent: 20 });
+/** Of the whole city, so the same under every filter. */
+const alerts = [alert(ROADS, SOUTH, [1, 4]), alert(LIGHTING, NORTH, [1, 2])];
 
 /** Figures of `2026-01`, from AC-01. */
 export const january: AnalyticsSummary = {
@@ -65,6 +80,7 @@ export const january: AnalyticsSummary = {
       part(LIGHTING, [1, 1, 0, 0, 0, 4_838_400], [1, 4]),
       part(PARKS),
     ],
+    alerts,
   },
   ...{ upToDateAt: '2026-03-30T12:00:00.000Z', isLate: false, history: 'COMPLETE' },
 };
@@ -82,6 +98,7 @@ export const inNorth: AnalyticsSummary = {
       part(LIGHTING, [1, 0, 0, 0, 0, 0], [1, 2]),
       part(PARKS),
     ],
+    alerts,
   },
 };
 export const roadsInNorth: AnalyticsSummary = {
@@ -95,6 +112,7 @@ export const roadsInNorth: AnalyticsSummary = {
       part(SOUTH, [1, 1, 1, 1, 0, 604_799], [1, 4]),
     ],
     departments: inNorth.breakdown?.departments ?? [],
+    alerts,
   },
 };
 /** Every kind of row (AC-05), in no order at all. */
@@ -113,6 +131,7 @@ export const special: AnalyticsSummary = {
       part(SNOW),
       part(ROADS, [1, 3, 1, 1, 0, 6_652_829], [2, 7]),
     ],
+    alerts: [],
   },
 };
 /** The period before has submissions of nobody and no resolution. */
@@ -138,7 +157,10 @@ export const preparing: AnalyticsSummary = {
 /** A city where nobody has complained yet. */
 export const withoutComplaints: AnalyticsSummary = {
   ...{ ...march, firstDay: null, overdueNow: { active: 0, overdue: 0 } },
-  breakdown: { districts: [part(NORTH), part(SOUTH)], departments: [part(ROADS), part('none')] },
+  breakdown: {
+    ...{ districts: [part(NORTH), part(SOUTH)], departments: [part(ROADS), part('none')] },
+    alerts: [],
+  },
   current: figures([0, 0, 0, 0, 0, 0]),
   previous: figures([0, 0, 0, 0, 0, 0]),
 };

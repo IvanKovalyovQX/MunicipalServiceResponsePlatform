@@ -146,6 +146,21 @@ export async function loadDataset(cities: { a: OwnCity; b: OwnCity; c: OwnCity }
   return [...new Set(all.map(({ data }) => data.complaintId))];
 }
 
+const [TEMPLATE] = EVENTS.filter(({ type }) => type === 'complaint.created.v1');
+/** Where a complaint is. */
+export interface Place {
+  readonly cityId: string;
+  readonly districtId: string;
+  readonly unitId: string | null;
+}
+/** One more event, in the form of the dataset. */
+export const event = (type: string, occurredAt: string, data: object) => ({
+  ...{ ...TEMPLATE, type, occurredAt, eventId: randomUUID(), correlationId: randomUUID() },
+  data: { categoryId: randomUUID(), ...data },
+});
+export const created = (place: Place, complaintId: string = randomUUID()) =>
+  event('complaint.created.v1', '2026-01-10T09:00:00.000Z', { ...place, complaintId });
+
 /** 100,000 complaints and 80,000 closings over 2025 and 2026, and over the units of the city. */
 export async function fillCity(cityId: string): Promise<void> {
   const { units } = await structureOf(cityId);

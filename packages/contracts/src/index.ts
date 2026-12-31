@@ -129,6 +129,7 @@ export type ModerationPage = Schemas['ModerationPage'];
 export type AnalyticsFigures = Schemas['AnalyticsFigures'];
 export type AnalyticsOverdue = Schemas['AnalyticsOverdue'];
 export type AnalyticsPart = Schemas['AnalyticsPart'];
+export type AnalyticsAlert = Schemas['AnalyticsAlert'];
 export type AnalyticsBreakdown = Schemas['AnalyticsBreakdown'];
 export type AnalyticsHistory = Schemas['AnalyticsHistory'];
 export type AnalyticsSummary = Schemas['AnalyticsSummary'];

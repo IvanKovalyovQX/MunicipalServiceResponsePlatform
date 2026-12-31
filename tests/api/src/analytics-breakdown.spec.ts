@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AdminDepartment, AnalyticsPart, AnalyticsSummary } from '@msrp/contracts';
 import {
-  EVENTS,
   OVERDUE_NOW,
   PAIR_FIGURES,
   SCOPE_FIGURES,
@@ -15,6 +14,8 @@ import { inCatalog, member, UNKNOWN } from './fixtures/staff-work.ts';
 import {
   apply,
   askStructure,
+  created,
+  event,
   loadDataset,
   NOTHING,
   partsOf,
@@ -198,19 +199,6 @@ test('stage2-statistics-breakdown AC-02 (the dataset only) ANL-01 D-2 D-3: both 
   expect(rowOf(pair.current)).toEqual([1, 1, 0, 0, 1, 4_320_000]);
   expect(pair.overdueNow).toEqual({ active: 2, overdue: 0 });
 });
-
-const [TEMPLATE] = EVENTS.filter(({ type }) => type === 'complaint.created.v1');
-interface Place {
-  readonly cityId: string;
-  readonly districtId: string;
-  readonly unitId: string | null;
-}
-const event = (type: string, occurredAt: string, data: object) => ({
-  ...{ ...TEMPLATE, type, occurredAt, eventId: randomUUID(), correlationId: randomUUID() },
-  data: { categoryId: randomUUID(), ...data },
-});
-const created = (place: Place, complaintId: string = randomUUID()) =>
-  event('complaint.created.v1', '2026-01-10T09:00:00.000Z', { ...place, complaintId });
 
 test('stage2-statistics-breakdown AC-02 (one more complaint only) LIF-08: a complaint sent on to another district', async ({
   root,

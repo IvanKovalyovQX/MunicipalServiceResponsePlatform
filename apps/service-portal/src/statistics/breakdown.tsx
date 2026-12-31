@@ -32,7 +32,12 @@ const NAMES = ['districtId', 'departmentId'] as const satisfies Dimension[];
 /** What the catalog does not know cannot be asked for. */
 const canBeChosen = ({ id }: AnalyticsPart) => id !== 'unknown';
 
-function nameOf(t: TFunction, dimension: Dimension, part: AnalyticsPart, locale: Locale): string {
+export function nameOf(
+  t: TFunction,
+  dimension: Dimension,
+  part: AnalyticsPart,
+  locale: Locale,
+): string {
   const { unknown, inactive } = DIMENSIONS[dimension];
   if (part.name === null) return t(canBeChosen(part) ? 'statistics.noDepartment' : unknown);
   const name = part.name[locale];

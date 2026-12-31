@@ -2482,6 +2482,17 @@ export interface components {
         AnalyticsBreakdown: {
             districts: components["schemas"]["AnalyticsPart"][];
             departments: components["schemas"]["AnalyticsPart"][];
+            alerts: components["schemas"]["AnalyticsAlert"][];
+        };
+        /** @description A department in a district whose share of overdue complaints among the active ones is above its threshold now. Of the whole city, whatever is chosen. Both IDs are in the lists */
+        AnalyticsAlert: {
+            /** Format: uuid */
+            districtId: string;
+            /** Format: uuid */
+            departmentId: string;
+            active: number;
+            overdue: number;
+            thresholdPercent: number;
         };
         /**
          * @description PREPARING has no figures. INCOMPLETE has figures without some events

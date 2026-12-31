@@ -69,8 +69,14 @@ export const January: Story = {
     }
     for (const metric of ABOUT) await expect(page).toContain(t(`statistics.about.${metric}`));
     await expect(page).toContain(t('statistics.about.overdue'));
-    // No picture, no colour that judges a figure, and no help yet (D-3, D-5).
-    await expect(screen.getByRole('main').querySelector('svg:not(select ~ svg), img')).toBeNull();
+    // No picture but the sign of the alert, no colour that judges a figure, and no help yet (D-3, D-5).
+    const pictures = [...screen.getByRole('main').querySelectorAll('svg:not(select ~ svg), img')];
+    await expect(pictures).toHaveLength(1);
+    await expect(pictures[0]).toHaveAttribute('data-icon', 'flag');
+    await expect(pictures[0]).toHaveAttribute('aria-hidden', 'true');
+    await expect(pictures[0]?.closest('h2')).toHaveTextContent(
+      t('statistics.alert.heading', { count: 2 }),
+    );
     const colours = [...figures.querySelectorAll('td div')].map((it) => getComputedStyle(it).color);
     await expect(new Set(colours).size).toBe(1);
     await expectHelp(globals, undefined);

@@ -18,7 +18,7 @@ The share is counted among the active complaints of the unit: the open ones and 
 - At first every unit has a threshold of 20%. A new department and a new district start with it too.
 - Complaints without a department have no threshold.
 
-Alerts are not sent yet. For now the thresholds are only kept, and nothing changes in the staff portal.
+Alerts are not sent yet. The statistics page of the staff portal shows the units above their threshold.
 
 ## Change a threshold
 

@@ -11,6 +11,7 @@ import { PortalPage } from './portal-page.tsx';
 import { statisticsQuery, useCities } from './queries.ts';
 import { saveLocale } from './session.ts';
 import { Protected } from './staff-pages.tsx';
+import { Alerts } from './statistics/alerts.tsx';
 import { PartFields, PartTables } from './statistics/breakdown.tsx';
 import { CityField, PeriodFields, type Calendar } from './statistics/choice-fields.tsx';
 import { Figures, OverdueNow } from './statistics/figures.tsx';
@@ -72,6 +73,10 @@ function Statistics({ me }: { me: StaffMe }) {
   if (isNews) setKnown({ today, firstDay, breakdown, cityId: choice.cityId });
   const calendar = known && known.cityId === choice.cityId ? known : undefined;
 
+  // "Show all" holds for one city, whatever else is chosen or read again.
+  const [opened, setOpened] = useState<Pick<Choice, 'cityId'>>();
+  if (opened && opened.cityId !== choice.cityId) setOpened(undefined);
+
   const fields = useRef<HTMLDivElement>(null);
   const focusOn = (name: string) =>
     fields.current?.querySelector<HTMLElement>(`[name="${name}"]`)?.focus();
@@ -120,6 +125,16 @@ function Statistics({ me }: { me: StaffMe }) {
           <Loaded value={isWrong ? { status: 'loading' } : toLoadable(summary)}>
             {(data) => (
               <div className={styles.content}>
+                {data.breakdown && (
+                  <Alerts
+                    breakdown={data.breakdown}
+                    isOpen={opened !== undefined}
+                    onShowAll={() => setOpened({ cityId: choice.cityId })}
+                  />
+                )}
+                {!data.breakdown && data.history !== 'PREPARING' && (
+                  <p>{t('statistics.alert.unknown')}</p>
+                )}
                 <Content summary={data} />
                 {data.breakdown && (
                   <>
