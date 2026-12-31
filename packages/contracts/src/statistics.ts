@@ -95,6 +95,22 @@ export const formatAverageDifference = (
     (size) => duration(size, locale),
   );
 
+/** What the functions above show, as numbers to calculate with. Null without a figure. */
+const toPercent = (inTenths: number | null) => (inTenths === null ? null : inTenths / 10);
+const subtract = (current: number | null, previous: number | null) =>
+  current === null || previous === null ? null : current - previous;
+
+/** `33.3` */
+export const percentOf = ({ part, whole }: Part): number | null => toPercent(shareOf(part, whole));
+/** Whole hours, 0 for less than one. */
+export const hoursOf = ({ seconds, count }: Average): number | null => averageOf(seconds, count);
+
+/** Of the shown values. Subtracted in tenths: 33.3 - 16.7 is not exact. */
+export const percentDifference = (current: Part, previous: Part): number | null =>
+  toPercent(subtract(shareOf(current.part, current.whole), shareOf(previous.part, previous.whole)));
+export const hoursDifference = (current: Average, previous: Average): number | null =>
+  subtract(hoursOf(current), hoursOf(previous));
+
 /** After everything that has a name, in this order. */
 const WITHOUT_NAME = ['unknown', 'none'];
 

@@ -27,7 +27,7 @@ interface WindowSize {
 
 /** Data typed by people in the stories. It stays as it was written in both languages. */
 const TYPED_DATA =
-  /Petro Koval|Unknown person|Андрій Бондар|Ірина Мельник|Олена Шевчук|Олександра-Вікторія|Довге-ім’я|Подільський район|Печерський район/g;
+  /Petro Koval|Olena Test|Unknown person|Андрій Бондар|Ірина Мельник|Олена Шевчук|Олександра-Вікторія|Довге-ім’я|Подільський район|Печерський район/g;
 
 /** Everything a person reads or hears, except the language switch, which names both languages. */
 function readTexts(): string[] {

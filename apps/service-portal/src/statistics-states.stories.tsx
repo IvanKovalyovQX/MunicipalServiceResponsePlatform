@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { heading, main, Portal, type Globals } from './portal-story-kit.tsx';
 import { CITY, january, march, preparing, withoutComplaints } from './statistics/story-data.ts';
+import { button } from './statistics/export-story-kit.tsx';
 import {
   asked,
   down,
@@ -231,7 +232,7 @@ export const ChangePeriod: Story = {
   },
 };
 
-/** AC-NFR-02: city, period, parts and "Refresh" by the keyboard, in the order of the page. */
+/** AC-NFR-02: city, period, parts, "Refresh" and the files (stage2-report-export) by the keyboard. */
 const byKeyboard = (parameters: object): Story => ({
   args: { path: `/statistics?cityId=${CITY}` },
   parameters,
@@ -245,16 +246,19 @@ const byKeyboard = (parameters: object): Story => ({
       screen.getByRole('radio', { name: t('statistics.kind.month') }),
       screen.getByRole('combobox', { name: t('statistics.kind.month') }),
       ...[field(globals, 'district'), field(globals, 'department')],
-      // The names of the districts and departments, then "Refresh" (stage2-statistics-breakdown).
+      // The names of the districts and departments, then the row at the end (stage2-statistics-breakdown).
       ...main().getAllByRole('button'),
     ];
-    await expect(stops).toHaveLength(11);
+    await expect(stops).toHaveLength(13);
+    const files = stops.splice(-2);
+    await expect(files).toEqual([button(globals, 'Csv'), button(globals, 'Xlsx')]);
     await expectStops(stops);
     await expect(refresh(globals)).toHaveFocus();
     const before = asked().length;
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(asked()).toHaveLength(before + 1));
     await expect(refresh(globals)).toHaveFocus();
+    await expectStops(files);
   },
 });
 export const Keyboard = byKeyboard({});

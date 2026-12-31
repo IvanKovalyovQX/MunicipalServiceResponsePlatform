@@ -10,34 +10,15 @@ import {
 import { toLocale, useTranslation, type Locale } from '@msrp/i18n';
 import { DataList, Details, Spoken } from '@msrp/ui';
 import { useRef } from 'react';
+import { measuresOf, METRICS, type Metric } from './parts.ts';
 import styles from './statistics.module.css';
 
-export const METRICS = [
-  'submitted',
-  'resolved',
-  'rejected',
-  'average',
-  'onTime',
-  'reopened',
-] as const;
-type Metric = (typeof METRICS)[number];
 interface Row {
   readonly id: Metric;
   readonly current: string;
   readonly previous: string;
   readonly difference: string;
 }
-
-/** Parts and averages that both the figures and the rows of districts and departments show. */
-const measuresOf = (figures: AnalyticsFigures) => {
-  const { closed, rejected, onTime, reopened, resolutionSeconds } = figures;
-  return {
-    rejected: { part: rejected, whole: closed + rejected },
-    average: { seconds: resolutionSeconds, count: closed },
-    onTime: { part: onTime, whole: closed },
-    reopened: { part: reopened, whole: closed },
-  };
-};
 
 /** The values of one period, in the order of the metrics. */
 export function valuesOf(figures: AnalyticsFigures, locale: Locale): Record<Metric, string> {

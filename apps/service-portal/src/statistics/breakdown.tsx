@@ -1,48 +1,12 @@
 import type { AnalyticsBreakdown, AnalyticsPart } from '@msrp/contracts';
 import { formatShare, inOrder } from '@msrp/contracts/statistics';
-import { toLocale, useTranslation, type Locale, type TFunction } from '@msrp/i18n';
+import { toLocale, useTranslation } from '@msrp/i18n';
 import { Button, DataList, Details, SelectField } from '@msrp/ui';
 import { useRef } from 'react';
-import { Figure, METRICS, valuesOf } from './figures.tsx';
+import { Figure, valuesOf } from './figures.tsx';
+import { canBeChosen, DIMENSIONS, METRICS, nameOf, NAMES, type Dimension } from './parts.ts';
 import type { Choice } from './periods.ts';
 import styles from './statistics.module.css';
-
-/** The two ways to divide a city (ANL-01), with their texts. */
-const DIMENSIONS = {
-  districtId: {
-    list: 'districts',
-    one: 'statistics.district',
-    all: 'statistics.allDistricts',
-    table: 'statistics.byDistrict',
-    unknown: 'statistics.unknownDistrict',
-    inactive: 'statistics.inactiveDistrict',
-  },
-  departmentId: {
-    list: 'departments',
-    one: 'statistics.department',
-    all: 'statistics.allDepartments',
-    table: 'statistics.byDepartment',
-    unknown: 'statistics.unknownDepartment',
-    inactive: 'statistics.inactiveDepartment',
-  },
-} as const;
-type Dimension = keyof typeof DIMENSIONS;
-const NAMES = ['districtId', 'departmentId'] as const satisfies Dimension[];
-
-/** What the catalog does not know cannot be asked for. */
-const canBeChosen = ({ id }: AnalyticsPart) => id !== 'unknown';
-
-export function nameOf(
-  t: TFunction,
-  dimension: Dimension,
-  part: AnalyticsPart,
-  locale: Locale,
-): string {
-  const { unknown, inactive } = DIMENSIONS[dimension];
-  if (part.name === null) return t(canBeChosen(part) ? 'statistics.noDepartment' : unknown);
-  const name = part.name[locale];
-  return part.isActive ? name : t(inactive, { name });
-}
 
 interface PartsProps {
   readonly breakdown: AnalyticsBreakdown;

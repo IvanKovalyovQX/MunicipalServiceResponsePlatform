@@ -76,7 +76,7 @@ flowchart TB
 | `complaint-service` | Complaints, statuses, deadlines, log, subscriptions, moderation |
 | `media-service` | File upload, validation, processing and delivery |
 | `notification-service` | Templates, email sending, retries |
-| `analytics-service` | Metrics, state of the overdue alerts, export |
+| `analytics-service` | Metrics, state of the overdue alerts |
 
 ### Rules
 
@@ -218,7 +218,6 @@ A new department gets a unit in every district of its city in the same transacti
 - `processed_event`: event_id, processed_at
 - `threshold_state`: unit_id, city_id, is_exceeded, changed_at
 - `outbox`
-- `export_job` (not built yet): id, params, format, status, file_key
 
 Facts hold no resident, member of staff, text, number, category or object (ANL-07). An empty column waits for an event that has not arrived. The result depends on the `version` of the events and not on their order, so an event may come late or twice.
 
@@ -227,6 +226,8 @@ Facts hold no resident, member of staff, text, number, category or object (ANL-0
 **Statistics of a city.** `GET /staff/analytics/summary` counts the figures of a period and of the one before from the facts, in one statement. The borders of a period are days of the city. Its time zone comes from the public city list of `geo-service`, read again after five minutes; the last known one is kept, and none is guessed. The answer says how complete the figures are: `upToDateAt` is the last moment, checked every 15 seconds, at which every message of the queue was applied, and `history` is `PREPARING` before the first reading of the history, `INCOMPLETE` after an event was refused, and `COMPLETE` otherwise.
 
 **Districts and departments.** The same statement groups the facts by district and unit; the service adds the units of a department together. `breakdown` lists every active district and department, inactive and deleted ones that have data, `none` for complaints without a department and `unknown` for a unit or district that the catalog does not know. `districtId` and `departmentId` (a UUID or `none`) can be combined. Names and units come from `GET /internal/cities/{id}/structure` of `catalog-service`, read again after five minutes, and at most once a minute for an ID that is not in it. The last known ones are kept. When none are known, `breakdown` is `null`, and a filtered request gets 503. After a failed call to `catalog-service` or `geo-service` the next one waits 30 seconds. `breakdown` also lists as `alerts` the units of the whole city whose share of overdue complaints among the active ones is above their threshold now; `period` and the filters do not change them. The threshold comes with the structure, and none is assumed. An alert brings its inactive district or department into the lists.
+
+**Export** (ANL-06). The CSV and XLSX files of the statistics page are made in the staff portal from the answer of `GET /staff/analytics/summary` that the page shows. There is no export route, job or stored file. Where the PDF is made is decided in slice 11g.
 
 **Overdue alerts.** Every 60 s (`ANALYTICS_THRESHOLD_SECONDS`) the service asks `catalog-service` for the structure of each city that has active complaints or a unit remembered as above, and judges its units. Under an advisory lock of its own, one transaction reads the counts and `history_state` in one statement, saves each changed state in `threshold_state` and, for a unit that went above, puts `threshold.exceeded.v1` into the outbox. Nothing is judged while the figures are `PREPARING` or late, or for a unit that the structure does not show; the stored state then stays. "Late" is about the queue of `analytics-service` only: events that `complaint-service` has not published yet are not seen.
 
@@ -345,8 +346,6 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | GET | `/staff/moderation` | Complaints waiting for moderation |
 | POST | `/staff/complaints/{id}/moderation` | Decide what the public sees |
 | GET | `/staff/analytics/summary` | Metrics of one city for a month, a quarter or a year (`period`), beside the period before, for the whole city or one district and department (`districtId`, `departmentId`), with the units above their overdue threshold; a platform admin names the city |
-| POST | `/staff/analytics/exports` | Start an export (not built yet) |
-| GET | `/staff/analytics/exports/{id}` | Status and link (not built yet) |
 
 ### Admin panel
 

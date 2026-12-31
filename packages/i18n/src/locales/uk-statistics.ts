@@ -61,4 +61,21 @@ export const ukStatistics = {
     reopened: 'Вирішення за період, повторно відкриті будь-коли пізніше; показник ще може зрости.',
     overdue: 'Активні звернення, строк яких минув; не залежить від періоду.',
   },
+  /** stage2-report-export 4.2 to 4.6: the buttons and the file. */
+  export: {
+    downloadCsv: 'Завантажити CSV',
+    downloadXlsx: 'Завантажити XLSX',
+    failed: 'Не вдалося створити файл. Спробуйте ще раз.',
+    createdAt: 'Файл створено {{time}}',
+    nameUnavailable: 'Назва недоступна',
+    refreshFailed: 'Останнє оновлення не вдалося. Ці показники прочитано раніше.',
+    section: 'Розділ',
+    name: 'Назва',
+    rejected: 'Відхилено',
+    averageHours: 'Середній час вирішення, год',
+    onTime: 'Вирішено вчасно',
+    reopened: 'Повторно відкрито',
+    activeNow: 'Активні зараз',
+    overdueShare: 'Прострочені зараз, %',
+  },
 };

@@ -1,6 +1,6 @@
 import type { AnalyticsBreakdown, AnalyticsSummary, StaffMe } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Actions, Alert, Button, StateMessage, StatusPlace } from '@msrp/ui';
+import { Alert, StateMessage, StatusPlace } from '@msrp/ui';
 import { Loaded, problemText, toLoadable } from '@msrp/ui/app';
 import { formatDay, formatTime } from '@msrp/ui/complaints';
 import { ApiError } from '@msrp/ui/http';
@@ -14,7 +14,9 @@ import { Protected } from './staff-pages.tsx';
 import { Alerts } from './statistics/alerts.tsx';
 import { PartFields, PartTables } from './statistics/breakdown.tsx';
 import { CityField, PeriodFields, type Calendar } from './statistics/choice-fields.tsx';
+import { ReportActions } from './statistics/export/report-actions.tsx';
 import { Figures, OverdueNow } from './statistics/figures.tsx';
+import { noticesOf } from './statistics/parts.ts';
 import { inCity, periodAt, readChoice, toQuery, type Choice } from './statistics/periods.ts';
 import styles from './statistics/statistics.module.css';
 
@@ -59,6 +61,12 @@ function Statistics({ me }: { me: StaffMe }) {
   useEffect(() => {
     if (isWrong) setQuery(address, { replace: true });
   }, [isWrong, address, setQuery]);
+
+  // The file names the city. A list that failed once is not awaited: the file says so instead.
+  const cities = useCities(needsCity);
+  const isCityAwaited = needsCity && cities.isPending && cities.errorUpdateCount === 0;
+  // By the answer: a member of staff can have been moved to another city since the sign-in.
+  const city = [me.city, ...(cities.data ?? [])].find((it) => it?.id === summary.data?.cityId);
 
   const [known, setKnown] = useState<Known>();
   const { today, firstDay, breakdown } = summary.data ?? {};
@@ -164,11 +172,15 @@ function Statistics({ me }: { me: StaffMe }) {
                     }}
                   />
                 )}
-                <Actions>
-                  <Button variant="secondary" pending={summary.isFetching} onClick={refetch}>
-                    {t('statistics.refresh')}
-                  </Button>
-                </Actions>
+                <ReportActions
+                  isReady={data.history !== 'PREPARING' && !isCityAwaited}
+                  isRefreshing={summary.isFetching}
+                  onRefresh={refetch}
+                  summary={data}
+                  choice={choice}
+                  cityName={city?.name ?? null}
+                  isRefreshFailed={summary.isRefetchError}
+                />
               </div>
             )}
           </Loaded>
@@ -189,15 +201,9 @@ function Cities(props: { cityId: string | undefined; onChange: (cityId: string) 
 function State({ summary }: { summary: AnalyticsSummary | undefined }) {
   const { t, i18n } = useTranslation();
   if (!summary) return <StatusPlace notices={[]} />;
-  const { upToDateAt, isLate, history, timezone } = summary;
-  const notices = [
-    history === 'PREPARING' && t('statistics.preparing'),
-    upToDateAt === null && t('statistics.unknownTime'),
-    upToDateAt !== null && isLate && t('statistics.late'),
-    history === 'INCOMPLETE' && t('statistics.incomplete'),
-  ].filter((text) => text !== false);
+  const { upToDateAt, timezone } = summary;
   return (
-    <StatusPlace notices={notices}>
+    <StatusPlace notices={noticesOf(summary).map((key) => t(key))}>
       {upToDateAt !== null && (
         <p>
           {t('statistics.asOf', {

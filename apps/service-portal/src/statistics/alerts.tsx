@@ -4,7 +4,7 @@ import { toLocale, useTranslation } from '@msrp/i18n';
 import { Actions, Button, Icon } from '@msrp/ui';
 import { useEffect, useRef } from 'react';
 import { alertsInOrder } from './alert-order.ts';
-import { nameOf } from './breakdown.tsx';
+import { nameOf } from './parts.ts';
 import styles from './statistics.module.css';
 
 /** So many are shown until all are asked for. */

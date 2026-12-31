@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { heading, main, now, Portal, type Globals } from './portal-story-kit.tsx';
 import { january, NORTH, preparing } from './statistics/story-data.ts';
+import { button } from './statistics/export-story-kit.tsx';
 import {
   asked,
   byPart,
@@ -152,9 +153,12 @@ export const Keyboard: Story = {
     await partTable(globals, 'statistics.byDistrict');
     screen.getByRole('combobox', { name: texts(globals)('statistics.kind.month') }).focus();
     const buttons = main().getAllByRole('button');
-    await expect(buttons).toHaveLength(7);
+    await expect(buttons).toHaveLength(9);
+    // Two files come after "Refresh" since stage2-report-export.
+    const files = buttons.splice(-2);
     await expectStops([field(globals, 'district'), field(globals, 'department'), ...buttons]);
     await expect(refresh(globals)).toHaveFocus();
+    await expectStops(files);
 
     const north = main().getByRole('button', { name: isEnglish(globals) ? 'North' : 'Північний' });
     north.focus();
@@ -171,7 +175,8 @@ export const KeyboardUnavailable: Story = {
     await table(globals);
     screen.getByRole('combobox', { name: t('statistics.kind.month') }).focus();
     const retry = main().getByRole('button', { name: t('state.retry') });
-    await expectStops([retry, refresh(globals)]);
+    const files = [button(globals, 'Csv'), button(globals, 'Xlsx')];
+    await expectStops([retry, refresh(globals), ...files]);
     retry.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(asked()).toHaveLength(2));

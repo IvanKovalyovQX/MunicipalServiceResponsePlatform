@@ -6,8 +6,8 @@ import { api, queryClient } from './session.ts';
 import type { Choice } from './statistics/periods.ts';
 import type { UnitsByCity } from './unit-options.ts';
 
-export const useCities = () =>
-  useQuery({ queryKey: ['cities'], queryFn: ({ signal }) => api.listCities(signal) });
+export const useCities = (enabled = true) =>
+  useQuery({ queryKey: ['cities'], queryFn: ({ signal }) => api.listCities(signal), enabled });
 
 /**
  * "Try again" at the units of a form. The people and requests on the page were read during the

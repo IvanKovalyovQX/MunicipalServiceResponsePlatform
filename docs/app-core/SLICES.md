@@ -129,9 +129,9 @@ Compared on 2026-12-25 with the traceability files and the "Not verified" lists 
 | 11e-1 | The statistics page shows which units are above their overdue threshold | ANL-05 (dashboard) | done; release with 11e-3 |
 | 11e-2 | `analytics-service` notices when a unit goes above its threshold or is normal again, remembers it and publishes one event | ANL-05 (state), NFR-06 | done; release with 11e-3 |
 | 11e-3 | Controllers of the city get one email, in their language, and no second one until the figure was normal again. `analytics-service` declares the new queue before its first event | ANL-05 (email), NOT-04, NOT-07, NOT-08 | done |
-| 11f | A report with the current filters is exported to CSV and XLSX | ANL-06 (CSV, XLSX), ANL-07 | todo |
+| 11f | A report with the current filters is exported to CSV and XLSX | ANL-06 (CSV, XLSX), ANL-07 | done |
 | 11g | The same report as PDF, in Ukrainian and English | ANL-06 (PDF), ANL-07 | todo |
-| 11h | Closing: dashboard and all exports match on the reference dataset; help articles, pictures, speed, recovery and rollback with the new service; release page | "Done when" of stage 2, DOC, NFR-02, NFR-04, NFR-07 | todo |
+| 11h | Closing: dashboard and all exports match on the reference dataset (the files hold no alert list and no thresholds, which is not a mismatch); help articles, pictures, speed, recovery and rollback with the new service; release page | "Done when" of stage 2, DOC, NFR-02, NFR-04, NFR-07 | todo |
 
 11a was split into 11a-1 (`stage2-facts`) and 11a-2 (`stage2-facts-backup`) on 2026-12-30, agreed by the human together with ten decisions (`reviews/reconcile.stage2-facts.md`): together they exceed 12 criteria. Both come before 11b, and there is no release between them.
 

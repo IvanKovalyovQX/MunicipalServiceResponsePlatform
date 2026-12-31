@@ -231,6 +231,8 @@ const expectChoices = async (globals: Globals) => {
   await expect(buttons).toEqual([
     ...[...districts, ...departments].filter(isKnown),
     texts(globals)('statistics.refresh'),
+    texts(globals)('statistics.export.downloadCsv'),
+    texts(globals)('statistics.export.downloadXlsx'),
   ]);
 };
 

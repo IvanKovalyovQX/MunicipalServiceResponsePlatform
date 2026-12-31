@@ -5,7 +5,11 @@ import {
   formatCountDifference,
   formatShare,
   formatShareDifference,
+  hoursDifference,
+  hoursOf,
   inOrder,
+  percentDifference,
+  percentOf,
   PERIOD_FORMAT,
 } from './statistics.ts';
 
@@ -98,4 +102,29 @@ test('stage2-statistics-breakdown AC-05 (order only): by name, active first, the
   // In Ukrainian Ї comes before С, unlike in the order of code points.
   expect(ids('uk')).toEqual(['4', '5', '9', '1', '3', 'unknown', 'none']);
   expect(inOrder(parts.toReversed(), 'en').map(({ id }) => id)).toEqual(ids('en'));
+});
+
+test('stage2-report-export AC-03 ANL-06: numbers for a file are the shown values', () => {
+  expect([percentOf(share(1, 3)), percentOf(share(1, 400)), percentOf(share(3, 2_000))]).toEqual([
+    33.3, 0.3, 0.2,
+  ]);
+  expect([percentOf(share(0, 3)), percentOf(share(3, 3)), percentOf(share(0, 0))]).toEqual([
+    0,
+    100,
+    null,
+  ]);
+  const hours = [3_599, 3_600, 5_399, 5_400].map((seconds) => hoursOf({ seconds, count: 1 }));
+  expect(hours).toEqual([0, 1, 1, 2]);
+  expect(hoursOf({ seconds: 0, count: 0 })).toBeNull();
+});
+
+test('stage2-report-export AC-03 ANL-06: differences for a file are those of the shown values', () => {
+  expect(percentDifference(share(1, 3), share(1, 6))).toBe(16.6);
+  expect(percentDifference(share(1, 3), share(3, 3))).toBe(-66.7);
+  expect(percentDifference(share(1, 4), share(1, 4))).toBe(0);
+  expect(percentDifference(share(0, 0), share(1, 4))).toBeNull();
+  expect(percentDifference(share(1, 4), share(0, 0))).toBeNull();
+  const average = (seconds: number, count: number) => ({ seconds, count });
+  expect(hoursDifference(average(6_652_829, 3), average(1_425_599, 3))).toBe(484);
+  expect(hoursDifference(average(3_600, 1), average(0, 0))).toBeNull();
 });

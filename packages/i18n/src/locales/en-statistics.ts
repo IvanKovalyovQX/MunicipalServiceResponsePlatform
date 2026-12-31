@@ -62,4 +62,21 @@ export const enStatistics: typeof ukStatistics = {
     reopened: 'Resolutions of the period reopened at any later time; this figure can still grow.',
     overdue: 'Active complaints past their deadline now; it does not depend on the period.',
   },
+  /** stage2-report-export 4.2 to 4.6: the buttons and the file. */
+  export: {
+    downloadCsv: 'Download CSV',
+    downloadXlsx: 'Download XLSX',
+    failed: 'The file could not be made. Try again.',
+    createdAt: 'File created {{time}}',
+    nameUnavailable: 'Name unavailable',
+    refreshFailed: 'The latest refresh failed. These figures were read before it.',
+    section: 'Section',
+    name: 'Name',
+    rejected: 'Rejected',
+    averageHours: 'Average resolution time, hours',
+    onTime: 'Resolved on time',
+    reopened: 'Reopened',
+    activeNow: 'Active now',
+    overdueShare: 'Overdue now, %',
+  },
 };
