@@ -10,6 +10,7 @@
     "./events": "./src/events.ts",
     "./internal": "./src/internal.ts",
     "./city-settings": "./src/city-settings.ts",
+    "./overdue-threshold": "./src/overdue-threshold.ts",
     "./statistics": "./src/statistics.ts"
   },
   "scripts": {

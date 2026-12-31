@@ -7,6 +7,7 @@ import type {
   RouteRecord,
   RouteStore,
 } from '../application/route-admin.ts';
+import { ADMIN_UNIT } from './admin-unit.ts';
 import { inCity, readPage, writeAudit } from './admin-database.ts';
 import { cityRefusal } from './city-refusal.ts';
 import { ADMIN_WRITE_MS } from './postgres-category-store.ts';
@@ -40,15 +41,14 @@ export class PostgresRouteStore implements RouteStore {
   async units(cityId: string, { afterId, limit }: PageRequest): Promise<AdminUnit[] | Refusal> {
     const refusal = await cityRefusal(this.pool, cityId, { mustBePublished: true });
     if (refusal) return refusal;
-    const all = `FROM unit u JOIN department p ON p.id = u.department_id
-      JOIN district d ON d.id = u.district_id WHERE d.city_id = $1`;
+    const all = `FROM ${ADMIN_UNIT.from} WHERE d.city_id = $1`;
     if (afterId) {
       // Also one whose department was deleted meanwhile: it still marks its place.
       const known = await this.pool.query(`SELECT 1 ${all} AND u.id = $2`, [cityId, afterId]);
       if (known.rows.length === 0) return 'UNKNOWN_CURSOR';
     }
     const { rows } = await this.pool.query<AdminUnit>(
-      `SELECT u.id, u.district_id AS "districtId", u.department_id AS "departmentId" ${all}
+      `SELECT ${ADMIN_UNIT.columns} ${all}
          AND p.deleted_at IS NULL
          AND ($2::uuid IS NULL OR (u.district_id, p.position, u.id) >
            (SELECT u.district_id, p.position, u.id ${all} AND u.id = $2))

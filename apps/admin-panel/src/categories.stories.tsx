@@ -71,6 +71,7 @@ export const List: Story = {
   },
 };
 export const LongTexts: Story = {
+  parameters: { axeAt: [1024] },
   args: {
     api: fakeApi([
       {

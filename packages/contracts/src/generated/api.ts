@@ -132,7 +132,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Units that a route can lead to, also those of hidden districts. Platform admin only */
+        /** Units that a route can lead to, with their overdue thresholds, also those of hidden districts. Platform admin only */
         get: operations["listAdminUnits"];
         put?: never;
         post?: never;
@@ -188,6 +188,23 @@ export interface paths {
         get?: never;
         /** Set, change or remove the route of a category in a district */
         put: operations["changeRoutingRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/units/{id}/overdue-threshold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the overdue threshold of one unit. Platform admin only */
+        put: operations["changeOverdueThreshold"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1561,12 +1578,22 @@ export interface components {
             id: string;
             /** Format: uuid */
             districtId: string;
+            districtName: components["schemas"]["LocalizedText"];
+            /** @description False for a hidden district */
+            districtActive: boolean;
             /** Format: uuid */
             departmentId: string;
+            overdueThresholdPercent: number;
         };
         AdminUnitPage: {
             items: components["schemas"]["AdminUnit"][];
             nextCursor: string | null;
+        };
+        ChangeOverdueThreshold: {
+            /** @description The threshold that the admin saw. Another one now is refused with 409 */
+            seenPercent: number;
+            /** @description Above this share of overdue among active complaints a unit is over it */
+            percent: number;
         };
         ChangeRoutingRule: {
             /**
@@ -3062,6 +3089,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminRoutingRule"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    changeOverdueThreshold: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeOverdueThreshold"];
+            };
+        };
+        responses: {
+            /** @description The unit as it is now, also when nothing was different */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUnit"];
                 };
             };
             400: components["responses"]["Problem"];

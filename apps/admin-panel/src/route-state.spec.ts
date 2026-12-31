@@ -81,6 +81,8 @@ test('stage1-admin-routes AC-08: choices are the units of the district in the or
   const department = (id: string) => ({ id, name: text(id), enabled: true, version: 1 });
   const unit = (departmentId: string, districtId: string) => ({
     ...{ id: `${departmentId}-${districtId}`, departmentId, districtId },
+    ...{ districtName: { uk: districtId, en: districtId }, districtActive: true },
+    overdueThresholdPercent: 20,
   });
   const units = [unit('b', 'west'), unit('a', 'west'), unit('a', 'east'), unit('gone', 'west')];
   const choices = choicesIn('west', units, [department('a'), department('b')]);

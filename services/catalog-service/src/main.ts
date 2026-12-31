@@ -6,6 +6,7 @@ import { DepartmentAdmin } from './application/department-admin.ts';
 import { ReasonAdmin } from './application/reason-admin.ts';
 import { RouteAdmin } from './application/route-admin.ts';
 import { SettingsAdmin } from './application/settings-admin.ts';
+import { ThresholdAdmin } from './application/threshold-admin.ts';
 import { HttpCategoryUsage } from './infrastructure/http-category-usage.ts';
 import { HttpPublishedCities } from './infrastructure/http-published-cities.ts';
 import { openAdminPool, openReadPool, openWritePool } from './infrastructure/pools.ts';
@@ -16,6 +17,7 @@ import { PostgresDepartmentStore } from './infrastructure/postgres-department-st
 import { PostgresReasonStore } from './infrastructure/postgres-reason-store.ts';
 import { PostgresRouteStore } from './infrastructure/postgres-route-store.ts';
 import { PostgresSettingsStore } from './infrastructure/postgres-settings-store.ts';
+import { PostgresThresholdStore } from './infrastructure/postgres-threshold-store.ts';
 import { SyncLoop } from './infrastructure/sync-loop.ts';
 import { readAdminSettings, readSyncSettings, readTokens } from './settings.ts';
 
@@ -35,6 +37,7 @@ const app = await createCatalogApp({
   routes: new RouteAdmin(new PostgresRouteStore(admins), systemClock),
   settings: new SettingsAdmin(new PostgresSettingsStore(admins), systemClock),
   reasons: new ReasonAdmin(new PostgresReasonStore(admins), systemClock),
+  thresholds: new ThresholdAdmin(new PostgresThresholdStore(admins), systemClock),
   access: {
     tokens: readTokens(),
     assertionKey: readPublicKey(assertionPublicKey),

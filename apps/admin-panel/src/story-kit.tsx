@@ -228,6 +228,8 @@ export const units: AdminUnit[] = DISTRICTS.flatMap((district) =>
   [road, repair, closedDepartment].map((department) => ({
     ...{ id: unitId(department, district) },
     ...{ districtId: district.id, departmentId: department.id },
+    ...{ districtName: district.name, districtActive: district.active },
+    overdueThresholdPercent: 20,
   })),
 );
 /** A route of `district` to the unit that the department has there, or in another district. */

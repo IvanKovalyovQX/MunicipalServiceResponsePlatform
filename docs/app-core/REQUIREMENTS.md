@@ -185,7 +185,7 @@ The form shows examples under each category name to help residents choose correc
 - **ANL-01.** Statistics are available by city, district and department.
 - **ANL-02.** Periods: calendar month, quarter and year, with a comparison to the previous calendar period of the same kind. An unfinished period is compared with the same number of days at the start of the previous one.
 - **ANL-03.** Period boundaries use the city's time zone.
-- **ANL-04.** The overdue threshold is set in the admin panel for each district and department. The initial value is 20% (A10).
+- **ANL-04.** The overdue threshold is set in the admin panel for each unit, that is, a department in a district. It is a whole percentage from 1 to 99, initially 20% (A10).
 - **ANL-05.** If the overdue share is above the threshold, the dashboard shows an alert and an email is sent. Another email can be sent only after the figure has returned to normal.
 - **ANL-06.** Any report can be exported to XLSX, CSV and PDF with the current filters.
 - **ANL-07.** Exports contain no resident data.
@@ -212,7 +212,7 @@ If the denominator is zero, a dash is shown instead of 0%.
 - **ADM-05.** Edit objects: split, merge, rename, hide. Complaint history is preserved.
 - **ADM-06.** Add, edit and delete categories, departments and routes. Each category has a main department. A new district gets a unit of every department and a route from each category to the unit of its main department. A new department gets a unit in every district. A department can be deleted when no category and no route uses it. Its units become inactive: their staff keep them and finish their complaints; they get no new staff and no new complaints. A route leads to a unit in the same district. When a category gets another main department, only the routes to the old one change. Complaints without a route go to the "Unrouted" queue.
 - **ADM-07.** A category that has complaints can only be disabled. New complaints cannot use it, and old ones are preserved.
-- **ADM-08.** Portal settings, set for each city: resolution deadline, reopening window, overdue threshold, file and complaint limits, rejection reasons, email templates. The resolution deadline is 1 to 365 days and the reopening window 1 to 90 days, in whole days. A resident can be allowed 1 to 100 complaints a day. A complaint, and the evidence of a closing, can be allowed 1 to 20 photos and 1 to 5 videos; a photo can be allowed 1 to 50 MB and a video 1 to 256 MB, in whole MB. The overdue threshold is set as in ANL-04 (stage 2). Rejection reasons can be added, renamed, disabled and enabled; at least one stays enabled.
+- **ADM-08.** Portal settings, set for each city: resolution deadline, reopening window, overdue thresholds of the city's units, file and complaint limits, rejection reasons, email templates. The resolution deadline is 1 to 365 days and the reopening window 1 to 90 days, in whole days. A resident can be allowed 1 to 100 complaints a day. A complaint, and the evidence of a closing, can be allowed 1 to 20 photos and 1 to 5 videos; a photo can be allowed 1 to 50 MB and a video 1 to 256 MB, in whole MB. The overdue threshold is set as in ANL-04 (stage 2). Rejection reasons can be added, renamed, disabled and enabled; at least one stays enabled.
 - **ADM-09.** Manage all staff and roles.
 - **ADM-10.** All changes are recorded in an audit log with the old and new values.
 - **ADM-11.** Boundary edits are first saved as a draft. Before publishing, the admin sees which objects will change district.

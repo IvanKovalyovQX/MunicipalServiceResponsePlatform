@@ -10,6 +10,7 @@ const CHANGE_CATALOG = [
   'admin-reasons.spec.ts',
   'admin-routes.spec.ts',
   'admin-settings.spec.ts',
+  'admin-thresholds.spec.ts',
   'analytics-facts.spec.ts',
   'catalog-sync.spec.ts',
   'staff-unrouted.spec.ts',

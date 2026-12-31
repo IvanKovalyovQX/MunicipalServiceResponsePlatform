@@ -102,6 +102,7 @@ const TARGETS: Record<
 /** The acceptance criterion that a refused cell proves. */
 function criterion(path: string, target: string, actor: Actor, verdict: unknown): string {
   if (/^\/admin\/.*departments/.test(path)) return 'stage1-admin-departments AC-01 ';
+  if (path.endsWith('/overdue-threshold')) return 'stage2-overdue-threshold AC-03 ';
   if (/^\/admin\/.*(routing-rules|units)/.test(path)) return 'stage1-admin-routes AC-01 ';
   if (/^\/admin\/.*settings/.test(path)) return 'stage1-admin-settings AC-01 ';
   if (/^\/admin\/.*rejection-reasons/.test(path)) return 'stage1-admin-reasons AC-01 ';

@@ -67,6 +67,7 @@ const TABS = [
   { link: 'admin.routes.link', title: 'admin.routes.title', end: '/routes' },
   { link: 'admin.settings.link', title: 'admin.settings.title', end: '/settings' },
   { link: 'admin.reasons.link', title: 'admin.reasons.title', end: '/rejection-reasons' },
+  { link: 'admin.thresholds.link', title: 'admin.thresholds.title', end: '/overdue-thresholds' },
 ] as const;
 const nameOf = (globals: Globals, city = cityA) => city.name[globals.locale === 'en' ? 'en' : 'uk'];
 const tabs = (globals: Globals) =>
@@ -110,7 +111,7 @@ const walk = (width: number, height: number, more: object = {}): Story => ({
     await heading(t('admin.title', { city }));
     await expectCurrent(globals, 0);
     await expect(boxOf(screen.getByRole('main')).width).toBeLessThanOrEqual(960);
-    for (const index of [1, 2, 3, 4, 0]) {
+    for (const index of [1, 2, 3, 4, 5, 0]) {
       const { title, end } = TABS[index]!;
       await userEvent.click(tabs(globals)[index]!);
       const opened = await heading(t(title, { city }));
@@ -120,18 +121,18 @@ const walk = (width: number, height: number, more: object = {}): Story => ({
       await expectCurrent(globals, index);
     }
     await router.navigate(-1);
-    await heading(t('admin.reasons.title', { city }));
-    await expectCurrent(globals, 4);
+    await heading(t('admin.thresholds.title', { city }));
+    await expectCurrent(globals, 5);
     await userEvent.click(screen.getByRole('link', { name: t('admin.allCities') }));
     await heading(t('cities'));
     await expect(router.state.location.pathname).toBe('/');
     await router.navigate(-1);
-    await heading(t('admin.reasons.title', { city }));
+    await heading(t('admin.thresholds.title', { city }));
   },
 });
 /** AC-01 ADM-06 D-05 */
 export const Tabs1280 = walk(1280, 800, { windows: SIZES });
-export const Tabs1024 = walk(1024, 768);
+export const Tabs1024 = walk(1024, 768, { axeAt: [1024] });
 export const Tabs1920 = walk(1920, 1080);
 /** AC-02 */
 export const Tabs360 = walk(360, 640);
@@ -153,6 +154,29 @@ export const TypedValue: Story = {
     await router.navigate(-1);
     await heading(t('admin.settings.title', { city: nameOf(globals) }));
     await expect(await field()).toHaveValue('14');
+  },
+};
+
+/** stage2-overdue-threshold AC-08: through both steps to the page that was asked for. */
+export const ThresholdsAfterSignIn: Story = {
+  args: { path: `${HOME}/overdue-thresholds` },
+  beforeEach: () => {
+    const restore = answerAs(null);
+    const signIn = spyOn(api, 'signIn').mockResolvedValue({ next: 'VERIFY' });
+    return () => {
+      signIn.mockRestore();
+      restore();
+    };
+  },
+  play: async ({ globals }) => {
+    const t = texts(globals);
+    await userEvent.type(await screen.findByLabelText(t('field.email')), 'pl@example.test');
+    await userEvent.type(screen.getByLabelText(t('field.password')), 'some password{Enter}');
+    await userEvent.type(await screen.findByLabelText(t('portal.setup.code')), '123456{Enter}');
+    await heading(t('admin.thresholds.title', { city: nameOf(globals) }));
+    await expect(router.state.location.pathname).toBe(`${HOME}/overdue-thresholds`);
+    const values = await screen.findAllByText(t('admin.thresholds.value', { percent: 20 }));
+    await expect(values.length).toBeGreaterThan(0);
   },
 };
 

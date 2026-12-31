@@ -342,6 +342,15 @@ const panelSpec = readFileSync(
   new URL('../docs/specs/stage1-help-admin/spec.md', import.meta.url),
   'utf8',
 );
+const wholeThresholdSpec = readFileSync(
+  new URL('../docs/specs/stage2-overdue-threshold/spec.md', import.meta.url),
+  'utf8',
+);
+/** Section 4.5: the approved texts of the help. */
+const thresholdSpec = wholeThresholdSpec.slice(
+  wholeThresholdSpec.indexOf('### 4.5'),
+  wholeThresholdSpec.indexOf('\n## 5.'),
+);
 const between = (start, end) =>
   panelSpec.slice(panelSpec.indexOf(start), panelSpec.indexOf(`\n${end}`));
 
@@ -355,8 +364,39 @@ test('stage1-help-admin AC-06 DOC-01: the first steps article is the approved te
     articles.map(([, locale]) => locale),
     ['uk', 'en'],
   );
-  for (const [, locale, text] of articles) {
-    assert.equal(read(locale, 'panel-first-steps.md'), text, locale);
+  // stage2-overdue-threshold AC-11 adds one page, with the texts that its own spec approves.
+  const added = [...thresholdSpec.matchAll(/`(- \*\*(?:Пороги|Overdue)[^`]+)`/g)];
+  assert.equal(added.length, 2);
+  for (const [place, [, locale, text]] of articles.entries()) {
+    const see = 'rejection-reasons, staff-access]';
+    const lastPage = /^(- \*\*(?:Причини відхилення|Rejection reasons)\*\*: .+)\.$/m;
+    assert.ok(text.includes(see) && lastPage.test(text), locale);
+    const wanted = text
+      .replace(see, 'rejection-reasons, overdue-thresholds, staff-access]')
+      .replace(lastPage, `$1;\n${added[place][1]}`);
+    assert.equal(read(locale, 'panel-first-steps.md'), wanted, locale);
+  }
+});
+
+test('stage2-overdue-threshold AC-11 DOC-03 DOC-05: the article about thresholds has the approved sentences', () => {
+  const rows = thresholdSpec
+    .split('\n')
+    .filter((line) => line.startsWith('| ') && !line.startsWith('| `'))
+    .map((line) => line.slice(2, -2).split(' | '));
+  assert.equal(rows.length, 6);
+  for (const [place, locale, title] of [
+    [0, 'uk', 'Пороги прострочення'],
+    [1, 'en', 'Overdue thresholds'],
+  ]) {
+    const text = read(locale, 'overdue-thresholds.md');
+    const { slug, title: shown, roles, see } = headOf(text);
+    assert.deepEqual(
+      [slug, shown, roles, see],
+      ['overdue-thresholds', title, '[PLATFORM_ADMIN]', undefined],
+    );
+    for (const row of rows) assert.ok(text.includes(row[place]), `${locale}: ${row[place]}`);
+    // Such a row would be taken for a setting of the city.
+    assert.doesNotMatch(text, /^\| \*\*/m);
   }
 });
 

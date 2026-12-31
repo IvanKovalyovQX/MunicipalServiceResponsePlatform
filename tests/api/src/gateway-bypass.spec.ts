@@ -44,6 +44,7 @@ const ADMIN_PATHS = [
   '/admin/cities/{cityId}/settings',
   '/admin/cities/{cityId}/rejection-reasons',
   '/admin/rejection-reasons/{id}',
+  '/admin/units/{id}/overdue-threshold',
   '/admin/categories/{id}/routing-rules/{districtId}',
   '/admin/categories/{id}',
   '/admin/departments/{id}',
@@ -138,10 +139,10 @@ test('stage1-catalog AC-NFR-02: catalog-service answers nobody but its two calle
   }
 });
 
-test('stage1-admin-categories AC-02 stage1-admin-departments stage1-admin-routes stage1-admin-settings stage1-admin-reasons AC-01 ROLE-02: the catalog changes nothing without a signed admin', async () => {
+test('stage1-admin-categories AC-02 stage1-admin-departments stage1-admin-routes stage1-admin-settings stage1-admin-reasons AC-01 stage2-overdue-threshold AC-03 ROLE-02: the catalog changes nothing without a signed admin', async () => {
   const env = stackEnv();
   const operations = MATRIX.filter(({ path }) => ADMIN_PATHS.includes(path));
-  expect(operations).toHaveLength(16);
+  expect(operations).toHaveLength(17);
   const as = (token: string) => ({ ...INVENTED, [TOKEN]: token });
   const unsigned = { 'content-type': 'application/json', [TOKEN]: env.CATALOG_GATEWAY_TOKEN };
   for (const { method, path } of operations) {

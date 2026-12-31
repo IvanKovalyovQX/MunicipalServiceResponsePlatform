@@ -9,12 +9,14 @@ import { HealthController } from './api/health.controller.ts';
 import { REASON_ADMIN, ReasonAdminController } from './api/reason-admin.controller.ts';
 import { ROUTE_ADMIN, RouteAdminController } from './api/route-admin.controller.ts';
 import { SETTINGS_ADMIN, SettingsAdminController } from './api/settings-admin.controller.ts';
+import { THRESHOLD_ADMIN, ThresholdAdminController } from './api/threshold-admin.controller.ts';
 import type { CatalogReader } from './application/catalog.ts';
 import type { CategoryAdmin } from './application/category-admin.ts';
 import type { DepartmentAdmin } from './application/department-admin.ts';
 import type { ReasonAdmin } from './application/reason-admin.ts';
 import type { RouteAdmin } from './application/route-admin.ts';
 import type { SettingsAdmin } from './application/settings-admin.ts';
+import type { ThresholdAdmin } from './application/threshold-admin.ts';
 
 @Module({})
 class CatalogModule {}
@@ -26,6 +28,7 @@ export interface CatalogAppOptions {
   readonly routes: RouteAdmin;
   readonly settings: SettingsAdmin;
   readonly reasons: ReasonAdmin;
+  readonly thresholds: ThresholdAdmin;
   readonly access: AccessOptions;
 }
 
@@ -40,6 +43,7 @@ export async function createCatalogApp(options: CatalogAppOptions): Promise<INes
         RouteAdminController,
         SettingsAdminController,
         ReasonAdminController,
+        ThresholdAdminController,
         HealthController,
       ],
       providers: [
@@ -49,6 +53,7 @@ export async function createCatalogApp(options: CatalogAppOptions): Promise<INes
         { provide: ROUTE_ADMIN, useValue: options.routes },
         { provide: SETTINGS_ADMIN, useValue: options.settings },
         { provide: REASON_ADMIN, useValue: options.reasons },
+        { provide: THRESHOLD_ADMIN, useValue: options.thresholds },
       ],
     },
     { logger: ['error', 'warn'] },

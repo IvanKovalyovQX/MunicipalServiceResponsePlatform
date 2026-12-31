@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.14.0
+  version: 0.15.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -197,7 +197,7 @@ paths:
   /admin/cities/{cityId}/units:
     get:
       operationId: listAdminUnits
-      summary: Units that a route can lead to, also those of hidden districts. Platform admin only
+      summary: Units that a route can lead to, with their overdue thresholds, also those of hidden districts. Platform admin only
       security: [{ staffSession: [] }]
       parameters:
         - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -325,6 +325,32 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdminRoutingRule' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/units/{id}/overdue-threshold:
+    put:
+      operationId: changeOverdueThreshold
+      summary: Change the overdue threshold of one unit. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeOverdueThreshold' }
+      responses:
+        '200':
+          description: The unit as it is now, also when nothing was different
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUnit' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -2280,11 +2306,15 @@ components:
     AdminUnit:
       type: object
       additionalProperties: false
-      required: [id, districtId, departmentId]
+      required:
+        [id, districtId, districtName, districtActive, departmentId, overdueThresholdPercent]
       properties:
         id: { type: string, format: uuid }
         districtId: { type: string, format: uuid }
+        districtName: { $ref: '#/components/schemas/LocalizedText' }
+        districtActive: { type: boolean, description: False for a hidden district }
         departmentId: { type: string, format: uuid }
+        overdueThresholdPercent: { type: integer, minimum: 1, maximum: 99 }
     AdminUnitPage:
       type: object
       additionalProperties: false
@@ -2292,6 +2322,21 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/AdminUnit' } }
         nextCursor: { type: [string, 'null'] }
+    ChangeOverdueThreshold:
+      type: object
+      additionalProperties: false
+      required: [seenPercent, percent]
+      properties:
+        seenPercent:
+          description: The threshold that the admin saw. Another one now is refused with 409
+          type: integer
+          minimum: 1
+          maximum: 99
+        percent:
+          description: Above this share of overdue among active complaints a unit is over it
+          type: integer
+          minimum: 1
+          maximum: 99
     ChangeRoutingRule:
       type: object
       additionalProperties: false

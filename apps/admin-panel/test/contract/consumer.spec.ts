@@ -82,7 +82,12 @@ const routing = {
   ...{ id: uuid(CATEGORY), name, enabled: boolean(true), departmentId: uuid(DEPARTMENT) },
   rules: eachLike(rule),
 };
-const unit = { id: uuid(UNIT), districtId: uuid(DISTRICT), departmentId: uuid(DEPARTMENT) };
+const unit = {
+  ...{ id: uuid(UNIT), districtId: uuid(DISTRICT), departmentId: uuid(DEPARTMENT) },
+  ...{ districtName: name, districtActive: boolean(true), overdueThresholdPercent: integer(35) },
+};
+const oneThreshold = `/admin/units/${UNIT}/overdue-threshold`;
+const newThreshold = { seenPercent: 20, percent: 35 };
 const newRoute = { seenUnitId: null, unitId: UNIT };
 const noRoute = { seenUnitId: UNIT, unitId: null };
 const newName = { name: content.name };
@@ -177,7 +182,7 @@ const calls: Call[] = [
   },
   {
     ...{ what: 'units', state: admin, method: 'GET', path: `${inCity}/units`, cookie: SESSION },
-    ...{ status: 200, answer: page(unit), result: [{ id: UNIT }] },
+    ...{ status: 200, answer: page(unit), result: [{ id: UNIT, overdueThresholdPercent: 35 }] },
     run: (api) => api.listUnits(CITY),
   },
   {
@@ -190,6 +195,12 @@ const calls: Call[] = [
     ...{ path: oneRoute, cookie: SESSION, sent: noRoute, status: 200 },
     ...{ answer: { district, unit: null }, result: { unit: null } },
     run: (api) => api.changeRoute(CATEGORY, DISTRICT, noRoute),
+  },
+  {
+    ...{ what: 'changing a threshold', state: admin, method: 'PUT', path: oneThreshold },
+    ...{ cookie: SESSION, sent: newThreshold, status: 200, answer: unit },
+    ...{ result: { id: UNIT, overdueThresholdPercent: 35 } },
+    run: (api) => api.changeThreshold(UNIT, newThreshold),
   },
   {
     ...{ what: 'settings', state: admin, method: 'GET', path: `${inCity}/settings` },
@@ -375,3 +386,19 @@ test.each([
     });
   },
 );
+
+test('stage2-overdue-threshold AC-05 (the answer only) ANL-04: refused because the threshold has changed', async () => {
+  browser.cookie = SESSION;
+  const run = (api: AdminApi) => api.changeThreshold(UNIT, newThreshold);
+  const why = 'the threshold has changed';
+  expectRequest({
+    ...{ what: `refused because ${why}`, state: `${admin} and ${why}`, cookie: SESSION },
+    ...{ method: 'PUT', path: oneThreshold, sent: newThreshold, status: 409, run },
+    answer: { code: 'VERSION_CONFLICT' },
+  });
+  await pact.executeTest(async ({ url }) => {
+    await expect(run(new AdminApi(url))).rejects.toMatchObject({
+      ...{ status: 409, code: 'VERSION_CONFLICT' },
+    });
+  });
+});

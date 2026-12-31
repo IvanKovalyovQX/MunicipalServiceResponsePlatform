@@ -14,6 +14,7 @@ export const HELP_ORDER = [
   'routes',
   'settings',
   'rejection-reasons',
+  'overdue-thresholds',
   'staff-access',
   'platform-admin-setup',
 ] as const;

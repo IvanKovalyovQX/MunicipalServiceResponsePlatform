@@ -11,6 +11,7 @@ import type {
   ChangeCategory,
   ChangeCitySettings,
   ChangeDepartment,
+  ChangeOverdueThreshold,
   ChangeRejectionReason,
   ChangeRoutingRule,
   City,
@@ -77,6 +78,10 @@ export class AdminApi extends HttpClient {
   ): Promise<AdminRoutingRule> {
     const path = `/admin/categories/${segment(categoryId)}/routing-rules/${segment(districtId)}`;
     return this.json('PUT', path, { body: change });
+  }
+
+  changeThreshold(unitId: string, change: ChangeOverdueThreshold): Promise<AdminUnit> {
+    return this.json('PUT', `/admin/units/${segment(unitId)}/overdue-threshold`, { body: change });
   }
 
   getSettings(cityId: string, signal?: AbortSignal): Promise<CitySettings> {

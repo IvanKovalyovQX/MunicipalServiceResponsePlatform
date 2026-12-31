@@ -71,6 +71,9 @@ test.each([
   // stage1-admin-reasons AC-01.
   [`${CITY}/rejection-reasons`, `${CITY}/rejection-reasons`],
   [`${CITY}/rejection-reasons/x`, '/'],
+  // stage2-overdue-threshold AC-08.
+  [`${CITY}/overdue-thresholds`, `${CITY}/overdue-thresholds`],
+  [`${CITY}/overdue-thresholds/x`, '/'],
   [`${CITY}/settings/x`, '/'],
   [`${CITY}/other`, '/'],
 ])('AC-01(c) D-06: after sign-in %s opens %s', (asked, opened) => {

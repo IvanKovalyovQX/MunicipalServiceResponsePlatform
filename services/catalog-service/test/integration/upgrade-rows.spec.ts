@@ -8,6 +8,7 @@ import { A, B, EAST, Harness, WEST, type Instance } from './harness.ts';
 async function withoutReasonAdmin(h: Harness): Promise<void> {
   await h.rows(`ALTER TABLE rejection_reason DROP CONSTRAINT rejection_reason_code_check,
     DROP COLUMN id, DROP COLUMN version`);
+  await h.rows('ALTER TABLE unit DROP COLUMN overdue_threshold_percent');
 }
 
 test('AC-01 spec 5.6: a catalog of the previous version keeps everything', async () => {

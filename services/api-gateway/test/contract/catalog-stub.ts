@@ -57,15 +57,19 @@ const adminCategory: AdminCategory = {
   examples: { uk: 'Яма', en: 'Pothole' },
   ...{ enabled: true, departmentId: department.id, version: 1 },
 };
+const districtName = { uk: 'Подільський район', en: 'Podilskyi District' };
 const unit: AdminUnit = {
   id: '0d6f2f3e-52c5-4c0a-9d55-3f5a5b7a1c01',
   districtId: 'b3b8f6a2-0c57-4c36-8a53-9f6a1f0e2d11',
   departmentId: department.id,
+  ...{ districtName, districtActive: true, overdueThresholdPercent: 35 },
 };
-const districtName = { uk: 'Подільський район', en: 'Podilskyi District' };
 const rule: AdminRoutingRule = {
   district: { id: unit.districtId, name: districtName, active: true },
-  unit: { ...unit, departmentName: department.name, districtName, active: true },
+  unit: {
+    ...{ id: unit.id, districtId: unit.districtId, departmentId: department.id },
+    ...{ departmentName: department.name, districtName, active: true },
+  },
 };
 const routing: AdminCategoryRouting = {
   ...{ id: adminCategory.id, name: adminCategory.name, enabled: true },
@@ -107,6 +111,7 @@ const ANSWERS: Readonly<Record<string, UpstreamResponse>> = {
   'an admin is signed in and the unit cannot be chosen': refusal(
     ...([400, 'VALIDATION_FAILED', 'unitId'] as const),
   ),
+  'an admin is signed in and the threshold has changed': refusal(409, 'VERSION_CONFLICT'),
   'an admin is signed in and the category is gone': refusal(404, 'NOT_FOUND'),
   'an admin is signed in and the settings have changed': refusal(409, 'VERSION_CONFLICT'),
   'an admin is signed in and a limit is out of range': refusal(
@@ -141,7 +146,7 @@ function itemAt(path: string) {
   if (path.endsWith('/settings')) return settings;
   if (path.endsWith('/routing-rules')) return routing;
   if (path.includes('/routing-rules/')) return rule;
-  if (path.endsWith('/units')) return unit;
+  if (path.endsWith('/units') || path.endsWith('/overdue-threshold')) return unit;
   return path.includes('/departments') ? department : adminCategory;
 }
 

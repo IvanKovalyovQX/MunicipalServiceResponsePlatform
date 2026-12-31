@@ -218,6 +218,8 @@ test.each([
       'a category has a department': withAdminDepartment(1, 'category'),
       'a route leads to a department': withAdminDepartment(1, 'route'),
       'a category has a route': withAdminRoute,
+      // Its unit is made anew each time, so it has the initial threshold.
+      'a unit has a threshold of 20%': withAdminRoute,
       'every category has its routes': withoutAddedCategories,
       'the city has its first settings': withFirstSettings,
       'a reason was added': withAdminReason(1),

@@ -1,6 +1,6 @@
 const HERE = 'http://panel.invalid';
 const CITY =
-  /^\/cities\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?:\/(?:departments|routes|settings|rejection-reasons))?$/i;
+  /^\/cities\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?:\/(?:departments|routes|settings|rejection-reasons|overdue-thresholds))?$/i;
 const HELP = /^\/help(?:\/[a-z\d]+(?:-[a-z\d]+)*)?$/;
 
 /** The page to open after sign-in. Anything but a page of the panel becomes the first one. */

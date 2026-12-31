@@ -2,7 +2,7 @@
 slug: panel-first-steps
 title: First steps in the admin panel
 roles: [PLATFORM_ADMIN]
-see: [staff-management, categories, departments, routes, settings, rejection-reasons, staff-access]
+see: [staff-management, categories, departments, routes, settings, rejection-reasons, overdue-thresholds, staff-access]
 ---
 
 # First steps in the admin panel
@@ -28,7 +28,8 @@ After sign-in you see **Cities**. Choose a city. Its pages are linked to each ot
 - **Departments**: who does the work in the city;
 - **Routes**: which unit gets the complaints of a category in a district;
 - **Settings**: deadlines, the daily limit of complaints and the limits of files;
-- **Rejection reasons**: what can be chosen when a complaint is rejected.
+- **Rejection reasons**: what can be chosen when a complaint is rejected;
+- **Overdue thresholds**: how large a share of overdue complaints a unit may have.
 
 To return to the list of cities, choose **All cities**. Each of these pages has a link to its help article, which opens in a new tab.
 

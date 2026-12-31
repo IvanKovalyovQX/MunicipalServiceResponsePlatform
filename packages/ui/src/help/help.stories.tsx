@@ -74,7 +74,8 @@ export const ListPlatformAdmin = showsAll(
   'PLATFORM_ADMIN',
   ...(['complaints-view', 'staff-management', 'panel-first-steps', 'categories'] as const),
   ...(['departments', 'routes'] as const),
-  ...(['settings', 'rejection-reasons', 'staff-access', 'platform-admin-setup'] as const),
+  ...(['settings', 'rejection-reasons', 'overdue-thresholds'] as const),
+  ...(['staff-access', 'platform-admin-setup'] as const),
 );
 
 /** stage1-help-portal AC-05 DOC-03: typing is enough, and the number is announced. */
@@ -229,6 +230,7 @@ export const Departments = shows('departments');
 export const Routes = shows('routes');
 export const Settings = shows('settings');
 export const RejectionReasons = shows('rejection-reasons');
+export const OverdueThresholds = shows('overdue-thresholds');
 export const StaffAccess = shows('staff-access');
 export const PlatformAdminSetup = shows('platform-admin-setup');
 

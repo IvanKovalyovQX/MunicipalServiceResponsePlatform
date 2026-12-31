@@ -65,10 +65,10 @@ export const Shown: Story = {
       t('help.link', { title: helpArticle(locale, 'rejection-reasons').title }),
       ...[t('admin.allCities'), t('admin.departments.categoriesLink')],
       ...[t('admin.departments.link'), t('admin.routes.link'), t('admin.settings.link')],
-      t('admin.reasons.link'),
+      ...[t('admin.reasons.link'), t('admin.thresholds.link')],
     ]);
     await expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([
-      ...[null, null, null, null, null, null, 'page'],
+      ...[null, null, null, null, null, null, 'page', null],
     ]);
   },
 };
@@ -585,7 +585,7 @@ export const LongNames: Story = {
       { ...duplicate, name: LONG },
     ]),
   },
-  parameters: { windowSize: { width: 360, height: 640 } },
+  parameters: { windowSize: { width: 360, height: 640 }, axeAt: [1024] },
   play: async (context) => {
     await expect(window.innerWidth).toBe(360);
     const { t, canvas, locale, press, finished, inDialog } = open(context);
@@ -605,7 +605,7 @@ export const LongNames: Story = {
 };
 
 /**
- * AC-01, AC-02: the real addresses. Each of the five pages shows the same links. It ends on the
+ * AC-01, AC-02: the real addresses. Each of the six pages shows the same links. It ends on the
  * categories.
  */
 export const Links: Story = {
@@ -618,12 +618,12 @@ export const Links: Story = {
     const links = [
       t('admin.departments.categoriesLink'),
       ...[t('admin.departments.link'), t('admin.routes.link'), t('admin.settings.link')],
-      t('admin.reasons.link'),
+      ...[t('admin.reasons.link'), t('admin.thresholds.link')],
     ];
     const titles = [
       ...[t('admin.title', { city }), t('admin.departments.title', { city })],
       ...[t('admin.routes.title', { city }), t('admin.settings.title', { city })],
-      t('admin.reasons.title', { city }),
+      ...[t('admin.reasons.title', { city }), t('admin.thresholds.title', { city })],
     ];
     await canvas.findByRole('heading', { level: 1, name: titles[0] });
     for (const [index, name] of [...links.entries()].toReversed()) {

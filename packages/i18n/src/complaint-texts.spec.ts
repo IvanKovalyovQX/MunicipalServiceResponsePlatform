@@ -70,7 +70,7 @@ test.each([
     rows: withReplaced(adminTexts('stage1-admin-categories', '### 4.4', 'On "Changed meanwhile"')),
     atLeast: 35,
     used: ({ admin }: Translation) =>
-      texts({ ...admin, departments: {}, routes: {}, settings: {}, reasons: {} }),
+      texts({ ...admin, departments: {}, routes: {}, settings: {}, reasons: {}, thresholds: {} }),
   },
   {
     name: 'stage1-admin-departments AC-NFR-01 NFR-01',
@@ -113,6 +113,12 @@ test.each([
       ...[problem.network, problem.temporary, problem.unknown, problem.sessionEnded],
       ...[problem.forbidden, problem.refresh],
     ],
+  },
+  {
+    name: 'stage2-overdue-threshold AC-08 AC-09 AC-10 (texts only) NFR-01',
+    rows: adminTexts('stage2-overdue-threshold', '### 4.4', '### 4.5'),
+    atLeast: 11,
+    used: ({ admin }: Translation) => texts(admin.thresholds),
   },
   {
     name: 'stage1-help-portal AC-NFR-01 NFR-01',

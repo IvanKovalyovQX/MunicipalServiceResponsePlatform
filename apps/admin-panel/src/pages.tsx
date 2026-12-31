@@ -32,6 +32,7 @@ import {
 } from './session.ts';
 import { SessionWarning } from './session-warning.tsx';
 import { SettingsPage } from './settings.tsx';
+import { ThresholdsPage } from './thresholds.tsx';
 
 /** For a platform admin. Everybody else who is signed in learns that this is not for them. */
 export function Protected({ children }: { children: (person: PersonActions) => ReactNode }) {
@@ -129,6 +130,18 @@ export function ReasonsRoute() {
     <Protected>
       {(person) => (
         <ReasonsPage key={cityId} person={person} cityId={cityId} cities={cities} api={api} />
+      )}
+    </Protected>
+  );
+}
+
+export function ThresholdsRoute() {
+  const { cityId = '' } = useParams();
+  const cities = toLoadable(useCities());
+  return (
+    <Protected>
+      {(person) => (
+        <ThresholdsPage key={cityId} person={person} cityId={cityId} cities={cities} api={api} />
       )}
     </Protected>
   );

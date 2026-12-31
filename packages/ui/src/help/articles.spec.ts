@@ -24,7 +24,8 @@ test.each([
     [
       ...['complaints-view', 'staff-management', 'panel-first-steps', 'categories'],
       ...['departments', 'routes'],
-      ...['settings', 'rejection-reasons', 'staff-access', 'platform-admin-setup'],
+      ...['settings', 'rejection-reasons', 'overdue-thresholds', 'staff-access'],
+      'platform-admin-setup',
     ],
   ],
 ] as const)(
@@ -54,7 +55,7 @@ test('stage1-help-portal AC-02 D-15: related articles are the same in both langu
     departments: ['categories', 'routes'],
     'panel-first-steps': [
       ...['staff-management', 'categories', 'departments', 'routes', 'settings'],
-      ...['rejection-reasons', 'staff-access'],
+      ...['rejection-reasons', 'overdue-thresholds', 'staff-access'],
     ],
     'platform-admin-setup': ['staff-access'],
   } as Readonly<Record<string, string[]>>;
@@ -120,6 +121,7 @@ test('stage1-help-admin AC-06: the names in bold of the first steps are interfac
       ...[portal.verify.useRecovery, auth.forgot, cities, admin.departments.categoriesLink],
       ...[admin.departments.link, admin.routes.link, admin.settings.link, admin.reasons.link],
       ...[
+        admin.thresholds.link,
         admin.allCities,
         admin.routes.missing,
         portal.staff.title,

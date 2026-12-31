@@ -2,6 +2,7 @@ import type {
   ChangeCategory,
   ChangeCitySettings,
   ChangeDepartment,
+  ChangeOverdueThreshold,
   ChangeRejectionReason,
   ChangeRoutingRule,
   CitySettings,
@@ -9,6 +10,7 @@ import type {
   LocalizedText,
 } from '@msrp/contracts';
 import { SETTING_FIELDS } from '@msrp/contracts/city-settings';
+import { OVERDUE_THRESHOLD_RANGE } from '@msrp/contracts/overdue-threshold';
 import { isUuid, parseUuid } from '@msrp/service-kit';
 import { badRequest, invalid, invalidFields } from '../application/problems.ts';
 import {
@@ -63,6 +65,12 @@ class Checks {
   version(value: unknown): void {
     if (value === undefined) this.fail('version', 'REQUIRED');
     else if (!isVersion(value)) this.fail('version');
+  }
+
+  percent(field: string, value: unknown): number {
+    if (value === undefined) this.fail(field, 'REQUIRED');
+    else if (!isThreshold(value)) this.fail(field);
+    return value as number;
   }
 
   settings(name: string, value: unknown): CitySettings {
@@ -155,6 +163,17 @@ export function readRouteChange(body: unknown): ChangeRoutingRule {
   return change;
 }
 
+export function readThresholdChange(body: unknown): ChangeOverdueThreshold {
+  const { seenPercent, percent } = readFields(body, ['seenPercent', 'percent']);
+  const checks = new Checks();
+  const change = {
+    seenPercent: checks.percent('seenPercent', seenPercent),
+    percent: checks.percent('percent', percent),
+  };
+  if (checks.errors.length > 0) throw invalidFields(checks.errors);
+  return change;
+}
+
 /** The shape only. Whether an admin may choose a value depends on what is stored. */
 export function readSettingsChange(body: unknown): ChangeCitySettings {
   const { seen, wanted } = readFields(body, ['seen', 'wanted']);
@@ -166,6 +185,12 @@ export function readSettingsChange(body: unknown): ChangeCitySettings {
   if (checks.errors.length > 0) throw invalidFields(checks.errors);
   return change;
 }
+
+const isThreshold = (value: unknown): value is number =>
+  typeof value === 'number' &&
+  Number.isInteger(value) &&
+  value >= OVERDUE_THRESHOLD_RANGE.min &&
+  value <= OVERDUE_THRESHOLD_RANGE.max;
 
 const MAX_STORED = 2_147_483_647;
 const isStoredNumber = (value: unknown): boolean =>

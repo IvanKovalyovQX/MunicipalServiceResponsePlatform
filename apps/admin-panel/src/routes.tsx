@@ -11,6 +11,7 @@ import {
   SettingsRoute,
   SetupNeededRoute,
   SignInRoute,
+  ThresholdsRoute,
   VerifyRoute,
 } from './pages.tsx';
 
@@ -29,6 +30,7 @@ export const panelRoutes: RouteObject[] = [
       { path: '/cities/:cityId/routes', element: <RoutesRoute /> },
       { path: '/cities/:cityId/settings', element: <SettingsRoute /> },
       { path: '/cities/:cityId/rejection-reasons', element: <ReasonsRoute /> },
+      { path: '/cities/:cityId/overdue-thresholds', element: <ThresholdsRoute /> },
       { path: '/help', element: <HelpRoute /> },
       { path: '/help/:slug', element: <HelpArticleRoute /> },
       { path: '/sign-in', element: <SignInRoute /> },

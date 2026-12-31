@@ -218,7 +218,7 @@ const LONGER = { uk: 'Ю'.repeat(80), en: 'M'.repeat(80) };
 const wide = { ...west, name: LONG };
 const longRoute = { ...road, name: LONG };
 export const LongTexts: Story = {
-  parameters: { windows: SIZES },
+  parameters: { windows: SIZES, axeAt: [1024] },
   args: {
     api: fakeRouting(
       [
@@ -237,7 +237,7 @@ export const LongTexts: Story = {
   },
 };
 /** stage1-look-admin AC-NFR-02: the page itself with long names. */
-export const LongNames: Story = { args: LongTexts.args, parameters: { windows: SIZES } };
+export const LongNames: Story = { args: LongTexts.args, parameters: LongTexts.parameters };
 const expectUnknown = async (context: Context) => {
   const { t, canvas, heading } = open(context);
   await waitFor(() => expect(heading()).toHaveTextContent(t('admin.unknownCity')));

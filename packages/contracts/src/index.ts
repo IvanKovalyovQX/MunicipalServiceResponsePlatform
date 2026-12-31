@@ -38,6 +38,7 @@ export type AdminRouteUnit = Schemas['AdminRouteUnit'];
 export type AdminRoutingRule = Schemas['AdminRoutingRule'];
 export type AdminUnit = Schemas['AdminUnit'];
 export type AdminUnitPage = Schemas['AdminUnitPage'];
+export type ChangeOverdueThreshold = Schemas['ChangeOverdueThreshold'];
 export type ChangeRoutingRule = Schemas['ChangeRoutingRule'];
 export type CitySettings = Schemas['CitySettings'];
 export type ChangeCitySettings = Schemas['ChangeCitySettings'];

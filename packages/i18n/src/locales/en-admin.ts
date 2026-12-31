@@ -173,4 +173,18 @@ export const enAdmin: typeof ukAdmin = {
       'The reason has changed in the meantime. Nothing was saved this time. Check the current data.',
     gone: 'This reason no longer exists.',
   },
+  thresholds: {
+    link: 'Overdue thresholds',
+    title: 'Overdue thresholds: {{city}}',
+    note: 'The threshold is the highest acceptable share of overdue complaints among the active complaints of a unit, that is, the open ones and those in progress. A share equal to the threshold is not above it.',
+    value: 'Threshold: {{percent}}%',
+    dialogTitle: 'Overdue threshold: {{department}}, {{district}}',
+    percent: 'Threshold, %',
+    range: 'A whole number from 1 to 99.',
+    wrong: 'Enter a whole number from 1 to 99.',
+    saved: 'Threshold saved: {{department}}, {{district}}.',
+    changed:
+      'The threshold has changed in the meantime. Nothing was saved this time. Check the current data.',
+    gone: 'This unit no longer exists.',
+  },
 };

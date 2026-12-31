@@ -71,11 +71,11 @@ flowchart TB
 | `api-gateway` | Single entry point, session check. No business logic |
 | `identity-service` | Residents, staff, access requests, roles, 2FA, sessions, attempt limits |
 | `geo-service` | Cities, districts, objects, OSM import, address search |
-| `catalog-service` | Categories, departments, units, routes, settings; from stage 3 also help articles (DOC-06) |
+| `catalog-service` | Categories, departments, units and their overdue thresholds, routes, settings; from stage 3 also help articles (DOC-06) |
 | `complaint-service` | Complaints, statuses, deadlines, log, subscriptions, moderation |
 | `media-service` | File upload, validation, processing and delivery |
 | `notification-service` | Templates, email sending, retries |
-| `analytics-service` | Metrics, thresholds, export |
+| `analytics-service` | Metrics, state of the overdue alerts, export |
 
 ### Rules
 
@@ -175,7 +175,7 @@ It stores no address, link or text of an email. Account emails (`delivery`) and 
 - `district`: id, city_id, name (uk, en), active, initial_routes_at?; the same
 - `department`: id, city_id, code, position, name (uk, en), status, version, deleted_at?
 - `category`: id, city_id, code, position, department_id, name (uk, en), examples (uk, en), status, version, disabled_at?
-- `unit`: id, department_id, district_id; active while its city is published, its district is active and its department is not deleted
+- `unit`: id, department_id, district_id, overdue_threshold_percent (1 to 99, at first 20 by the default of the column); active while its city is published, its district is active and its department is not deleted
 - `routing_rule`: category_id, district_id, unit_id; category_id + district_id is unique. A route leads to a unit of the same district; no row means that complaints are "Unrouted". A platform admin sets and removes routes
 - `setting`: city_id, key, value, updated_by?, updated_at. Seven values for each city in hours, counts and bytes. A platform admin changes them and is then `updated_by`. The admin write checks the ranges, the database does not
 - `rejection_reason`: id, city_id, code, position, name (uk, en), status, version; the code is `[A-Z0-9_]`, 1 to 64 characters, checked by the database because `complaint.rejected.v1` carries it; an added reason gets `ADDED_` with a random UUID; an insert without an id gets one
@@ -184,7 +184,7 @@ It stores no address, link or text of an email. Account emails (`delivery`) and 
 
 `catalog-service` learns cities and districts from the public API of `geo-service`, every 60 s. It answers reads only from its own database. The synchronisation never deletes units or routes. Each city and each district gets its initial data once; later changes are never undone.
 
-Only a platform admin changes categories, departments, routes, settings and rejection reasons. A rejection reason is never deleted, and one of a city always stays enabled. The deletion of a category removes its routes. It is possible 10 seconds after the category was disabled at the earliest, because a submission or transfer that passed its check before that is saved or given up well within this time. Then `catalog-service` asks `complaint-service` whether the category has complaints, and without an answer nothing is deleted. Every change locks the row of its city first, so changes of one city happen one after another. The synchronisation locks a city only when it publishes it or inserts a district. Each change writes one row of `catalog_audit_log` in the same transaction; a change of a route is recorded with its category, and a save of settings writes one row with the changed values only.
+Only a platform admin changes categories, departments, routes, settings, rejection reasons and overdue thresholds. A change of a threshold is recorded with its department. A rejection reason is never deleted, and one of a city always stays enabled. The deletion of a category removes its routes. It is possible 10 seconds after the category was disabled at the earliest, because a submission or transfer that passed its check before that is saved or given up well within this time. Then `catalog-service` asks `complaint-service` whether the category has complaints, and without an answer nothing is deleted. Every change locks the row of its city first, so changes of one city happen one after another. The synchronisation locks a city only when it publishes it or inserts a district. Each change writes one row of `catalog_audit_log` in the same transaction; a change of a route is recorded with its category, and a save of settings writes one row with the changed values only.
 
 A new department gets a unit in every district of its city in the same transaction, also in hidden districts; the synchronisation adds units for later districts. A department is deleted only while no category and no route uses it. Its row and its units stay, because complaints and staff refer to the units: `deleted_at` is set, the units become inactive, and the synchronisation gives a deleted department no new units.
 
@@ -344,7 +344,7 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 
 ### Admin panel
 
-Categories, departments, routes, settings and rejection reasons are for platform admins only and served by `catalog-service`:
+Categories, departments, routes, settings, rejection reasons and overdue thresholds are for platform admins only and served by `catalog-service`:
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -357,7 +357,8 @@ Categories, departments, routes, settings and rejection reasons are for platform
 | PUT | `/admin/categories/{id}` | Change texts and main department, disable, enable |
 | DELETE | `/admin/categories/{id}?version=` | Delete a disabled category without complaints |
 | GET | `/admin/cities/{id}/routing-rules` | Every category with its route in every district, or none |
-| GET | `/admin/cities/{id}/units` | Units that a route can lead to, also in hidden districts |
+| GET | `/admin/cities/{id}/units` | Units that a route can lead to, with their overdue thresholds, also in hidden districts |
+| PUT | `/admin/units/{id}/overdue-threshold` | Change the overdue threshold of one unit; a change names the value that the admin saw |
 | PUT | `/admin/categories/{id}/routing-rules/{districtId}` | Set, change or remove a route |
 | GET, PUT | `/admin/cities/{id}/settings` | Deadline, reopening window and limits of a city; a change names the values that the admin saw |
 | GET | `/admin/cities/{id}/rejection-reasons` | Every reason with its `version`, disabled ones too, without its code |
@@ -375,7 +376,7 @@ Later slices and stages: `/admin/cities`, `/admin/districts`, `/admin/objects`, 
 - Errors use `application/problem+json` with a `code` field.
 - Lists use cursor pagination.
 - `POST /complaints` requires an `Idempotency-Key` header.
-- Status changes require `version`. A mismatch returns `409`. Changes in the admin panel work the same way. A route has no `version`: its change names the unit that the admin saw, or none, and gets `409` when the route leads elsewhere by now. A change of settings has no `version` either: it names all values that the admin saw and gets `409` when any of them differs by now.
+- Status changes require `version`. A mismatch returns `409`. Changes in the admin panel work the same way. A route has no `version`: its change names the unit that the admin saw, or none, and gets `409` when the route leads elsewhere by now. A change of an overdue threshold names the percentage that the admin saw in the same way. A change of settings has no `version` either: it names all values that the admin saw and gets `409` when any of them differs by now.
 - A repeat of a saved staff action by the same person with the same content answers success and changes nothing.
 - A repeat of a saved moderation decision or reopening answers success and changes nothing. Reopening requires `version`, a decision requires `moderationVersion`.
 - There is no endpoint for setting an arbitrary status.

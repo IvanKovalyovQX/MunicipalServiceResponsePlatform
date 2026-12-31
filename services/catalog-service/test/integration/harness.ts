@@ -8,6 +8,7 @@ import { CategoryAdmin } from '../../src/application/category-admin.ts';
 import { DepartmentAdmin } from '../../src/application/department-admin.ts';
 import { ReasonAdmin } from '../../src/application/reason-admin.ts';
 import { SettingsAdmin } from '../../src/application/settings-admin.ts';
+import { ThresholdAdmin } from '../../src/application/threshold-admin.ts';
 import { RouteAdmin } from '../../src/application/route-admin.ts';
 import { synchronise, type RunOutcome } from '../../src/application/synchronise.ts';
 import { createCatalogApp } from '../../src/app.ts';
@@ -21,6 +22,7 @@ import { PostgresCategoryStore } from '../../src/infrastructure/postgres-categor
 import { PostgresDepartmentStore } from '../../src/infrastructure/postgres-department-store.ts';
 import { PostgresReasonStore } from '../../src/infrastructure/postgres-reason-store.ts';
 import { PostgresSettingsStore } from '../../src/infrastructure/postgres-settings-store.ts';
+import { PostgresThresholdStore } from '../../src/infrastructure/postgres-threshold-store.ts';
 import { PostgresRouteStore } from '../../src/infrastructure/postgres-route-store.ts';
 import { keys, TestClock } from './admin-support.ts';
 import { ComplaintStandIn } from './complaint-stand-in.ts';
@@ -95,6 +97,7 @@ export class Instance {
       routes: new RouteAdmin(new PostgresRouteStore(admins), clock),
       settings: new SettingsAdmin(new PostgresSettingsStore(admins), clock),
       reasons: new ReasonAdmin(new PostgresReasonStore(admins), clock),
+      thresholds: new ThresholdAdmin(new PostgresThresholdStore(admins), clock),
       access: { tokens: TOKENS, assertionKey: keys.publicKey, clock: systemClock },
     });
     await app.listen(0, '127.0.0.1');

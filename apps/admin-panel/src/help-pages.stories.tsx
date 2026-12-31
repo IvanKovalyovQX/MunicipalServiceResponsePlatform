@@ -46,9 +46,10 @@ export default meta;
 type Story = StoryObj<typeof Panel>;
 type Globals = Record<string, unknown>;
 
-const TEN = [
+const ARTICLES = [
   ...['complaints-view', 'staff-management', 'panel-first-steps', 'categories', 'departments'],
-  ...['routes', 'settings', 'rejection-reasons', 'staff-access', 'platform-admin-setup'],
+  ...['routes', 'settings', 'rejection-reasons', 'overdue-thresholds', 'staff-access'],
+  'platform-admin-setup',
 ].map((slug) => `/help/${slug}`);
 
 const titleOf = (globals: Globals, slug: HelpSlug) =>
@@ -81,7 +82,7 @@ const listLook = (parameters: object): Story => ({
     await heading(t('help.title'));
     await expectReading();
     const list = screen.getByRole('navigation', { name: t('help.list') });
-    await expect(hrefs(list)).toEqual(TEN);
+    await expect(hrefs(list)).toEqual(ARTICLES);
     await expectBlock(list.parentElement!);
   },
 });
@@ -131,7 +132,7 @@ export const ListInPanel: Story = {
     await expect(now()).toBe('/help');
     await expect(headerLink(globals)).toHaveAttribute('aria-current', 'page');
     const list = screen.getByRole('navigation', { name: t('help.list') });
-    await expect(hrefs(list)).toEqual(TEN);
+    await expect(hrefs(list)).toEqual(ARTICLES);
     await expect(document.querySelector('a[target]')).toBeNull();
     const search = screen.getByLabelText(t('help.search'));
     await expect(search).toHaveAccessibleDescription(t('help.searchHint'));

@@ -28,6 +28,7 @@ export const CATALOG_ADMIN_ROUTES: readonly string[] = [
   'PUT /admin/rejection-reasons/:id',
   'PUT /admin/categories/:id',
   'DELETE /admin/categories/:id',
+  'PUT /admin/units/:id/overdue-threshold',
   'PUT /admin/departments/:id',
   'DELETE /admin/departments/:id',
 ];

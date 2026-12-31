@@ -97,7 +97,7 @@ const INITIAL = ['14', '7', '10', '5', '10', '1', '100'];
 
 /** AC-02: three groups, each with its sentence, and every field with its unit and range. */
 export const Shown: Story = {
-  parameters: { windows: SIZES },
+  parameters: { windows: SIZES, axeAt: [1024] },
   play: async (context) => {
     const { t, canvas, locale, city, field, range, values, heading, saveButton } = open(context);
     await expect(heading()).toHaveTextContent(t('admin.settings.title', { city }));
@@ -128,10 +128,10 @@ export const Shown: Story = {
       t('help.link', { title: helpArticle(locale, 'settings').title }),
       ...[t('admin.allCities'), t('admin.departments.categoriesLink')],
       ...[t('admin.departments.link'), t('admin.routes.link'), t('admin.settings.link')],
-      t('admin.reasons.link'),
+      ...[t('admin.reasons.link'), t('admin.thresholds.link')],
     ]);
     await expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([
-      ...[null, null, null, null, null, 'page', null],
+      ...[null, null, null, null, null, 'page', null, null],
     ]);
     // stage1-look-admin AC-04: a block for each group, and "Save" once, below them.
     const blocks = groups.map((group) => group.closest('section')!);

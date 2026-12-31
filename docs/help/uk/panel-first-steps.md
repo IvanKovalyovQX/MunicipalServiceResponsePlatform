@@ -2,7 +2,7 @@
 slug: panel-first-steps
 title: Перші кроки в панелі адміністратора
 roles: [PLATFORM_ADMIN]
-see: [staff-management, categories, departments, routes, settings, rejection-reasons, staff-access]
+see: [staff-management, categories, departments, routes, settings, rejection-reasons, overdue-thresholds, staff-access]
 ---
 
 # Перші кроки в панелі адміністратора
@@ -28,7 +28,8 @@ see: [staff-management, categories, departments, routes, settings, rejection-rea
 - **Служби**: хто виконує роботу в місті;
 - **Маршрути**: який підрозділ отримує звернення категорії в районі;
 - **Налаштування**: строки, денний ліміт звернень і обмеження файлів;
-- **Причини відхилення**: що можна обрати, коли звернення відхиляють.
+- **Причини відхилення**: що можна обрати, коли звернення відхиляють;
+- **Пороги прострочення**: яку частку прострочених звернень може мати підрозділ.
 
 Щоб повернутися до списку міст, натисніть **Усі міста**. На кожній із цих сторінок є посилання на її статтю довідки, яка відкривається в новій вкладці.
 

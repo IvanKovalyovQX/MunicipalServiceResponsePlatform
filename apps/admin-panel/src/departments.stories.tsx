@@ -101,6 +101,7 @@ export const List: Story = {
 };
 const LONG = { uk: 'Щ'.repeat(80), en: 'W'.repeat(80) };
 export const LongTexts: Story = {
+  parameters: { axeAt: [1024] },
   args: {
     api: fakeApi(
       [

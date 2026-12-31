@@ -60,6 +60,18 @@ export async function ownCity(timeZone?: string): Promise<OwnCity> {
   return { id, places, close };
 }
 
+/** Another district, as a map import adds it. The catalog reads it within a second. */
+export const addDistrict = (cityId: string, name: string) =>
+  inGeo(async (geo) => {
+    const id = randomUUID();
+    await geo.query(
+      `INSERT INTO district (id, city_id, name, boundary, status)
+       SELECT $1, $2, $3, boundary, 'ACTIVE' FROM city WHERE id = $2`,
+      [id, cityId, names(`Район ${name}`, `District ${name}`)],
+    );
+    return id;
+  });
+
 /** Five departments in both districts. Empty until the catalog has read the city. */
 export const unitCount = (cityId: string) =>
   unitsOf(cityId).then(

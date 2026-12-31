@@ -93,6 +93,12 @@ const routing = {
   rules: eachLike(route),
 };
 const HAS_ROUTE = 'a category has a route';
+const HAS_THRESHOLD = 'a unit has a threshold of 20%';
+const oneThreshold = `/admin/units/${OWN_UNIT}/overdue-threshold`;
+const adminUnit = {
+  ...{ id: uuid(), departmentId: uuid(), districtId: uuid(), districtName: text },
+  ...{ districtActive: boolean(true), overdueThresholdPercent: integer(20) },
+};
 const page = (item: object) => ({ items: eachLike(item), nextCursor: null });
 const wrong = (code: string, field: string, reason: string) => ({
   code,
@@ -198,7 +204,17 @@ const cases: AdminCase[] = [
   },
   {
     ...{ what: 'units for an admin', method: 'GET', path: `${inCity}/units`, status: 200 },
-    answer: page({ id: uuid(), districtId: uuid(), departmentId: uuid() }),
+    answer: page(adminUnit),
+  },
+  {
+    ...{ what: 'a change of a threshold', state: HAS_THRESHOLD, method: 'PUT' },
+    ...{ path: oneThreshold, sent: { seenPercent: 20, percent: 35 }, status: 200 },
+    answer: { ...adminUnit, id: OWN_UNIT, overdueThresholdPercent: 35 },
+  },
+  {
+    ...{ what: 'a threshold that has changed', state: HAS_THRESHOLD, method: 'PUT' },
+    ...{ path: oneThreshold, sent: { seenPercent: 21, percent: 35 }, status: 409 },
+    answer: { code: 'VERSION_CONFLICT' },
   },
   {
     ...{ what: 'the unit that a route has', state: HAS_ROUTE, method: 'PUT', path: oneRoute },
@@ -290,11 +306,11 @@ function parametersOf(state: string): Record<string, string> {
   if (/ department$|^a department /.test(state)) return { id: OWN_DEPARTMENT };
   if (state.startsWith('a reason ')) return { id: OWN_REASON };
   const category = { id: CATEGORY, department: DEPARTMENT };
-  if (state !== HAS_ROUTE) return category;
+  if (state !== HAS_ROUTE && state !== HAS_THRESHOLD) return category;
   return { ...category, routedTo: OWN_DEPARTMENT, unit: OWN_UNIT, district: DISTRICT };
 }
 test.each(cases)(
-  'stage1-admin-categories stage1-admin-departments stage1-admin-routes stage1-admin-settings stage1-admin-reasons ADM-06 ADM-07 ADM-08: $what',
+  'stage1-admin-categories stage1-admin-departments stage1-admin-routes stage1-admin-settings stage1-admin-reasons stage2-overdue-threshold AC-02 AC-05 (answers only) ADM-06 ADM-07 ADM-08: $what',
   async (known) => {
     const { what, state = ready, method, path, query = '', sent, status, answer } = known;
     const full = `/api/v1${path}`;
