@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p .",
-    "test:unit": "vitest run src",
+    "test:unit": "vitest run src test/support",
     "test:integration": "vitest run test --exclude 'test/system/**' --no-file-parallelism --testTimeout=180000 --hookTimeout=240000",
     "test:system": "MEDIA_TOOLS_IMAGE=msrp-media-tools vitest run test/system --no-file-parallelism --testTimeout=180000 --hookTimeout=600000",
     "test:stack": "MEDIA_TOOLS_IMAGE=msrp-media-tools node --import tsx test/support/stack.ts"

@@ -1,14 +1,15 @@
 /* `test:stack` with the whole platform: `up --system`, `start`, `stop` and `down`. */
 import { spawn } from 'node:child_process';
 import { openSync } from 'node:fs';
-import { cp, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { isAbsolute, join } from 'node:path';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { docker, PREFIX, until } from './containers.ts';
 import { hostOfDocker } from './run.ts';
 import { CITY, Scenario } from './scenario.ts';
-import { portSetting, SERVICES } from './services.ts';
+import { folderNameOf, serviceFoldersIn, servicesOf } from './service-list.ts';
+import { portSetting } from './services.ts';
 import { tellStory } from './story.ts';
 import { SystemWorld, type Side } from './system.ts';
 import type { Env } from './targets.ts';
@@ -119,10 +120,11 @@ const THIS_COPY = fileURLToPath(new URL('../../../..', import.meta.url));
 
 /** The back-end services of one copy of the repository, with the settings in the folder. */
 export async function startServices(name: string, folder: string, code = THIS_COPY): Promise<void> {
-  const services = await stat(join(code, 'services')).catch(() => null);
-  if (!isAbsolute(code) || !services?.isDirectory()) {
+  const folders = isAbsolute(code) ? await serviceFoldersIn(code) : [];
+  if (folders.length === 0) {
     throw new Error('--code has to be the absolute folder of a copy of the repository');
   }
+  const { present, missing } = servicesOf(folders, relative(THIS_COPY, code) === '');
   const env = parseEnv(await readFile(join(folder, '.env'), 'utf8'));
   if (env.BACKUP_POSTGRES_CONTAINER !== `${PREFIX}${name}-pg`) {
     throw new Error('The folder belongs to another system');
@@ -130,9 +132,8 @@ export async function startServices(name: string, folder: string, code = THIS_CO
   await stopServices(folder);
   for (const it of ['logs', 'home', 'tmp']) await mkdir(join(folder, it), { recursive: true });
   const pids: number[] = [];
-  for (const service of SERVICES) {
-    const place = service === 'gateway' ? 'api-gateway' : `${service}-service`;
-    const cwd = join(code, 'services', place);
+  for (const service of present) {
+    const cwd = join(code, 'services', folderNameOf(service));
     const log = openSync(join(folder, 'logs', `${service}.log`), 'a');
     const child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
       ...{ cwd, detached: true, stdio: ['ignore', log, log] },
@@ -153,6 +154,7 @@ export async function startServices(name: string, folder: string, code = THIS_CO
       );
     await until(`${service} to be ready`, isReady, 60_000);
   }
+  if (missing.length > 0) console.log(`Not in this copy: ${missing.map(folderNameOf).join(', ')}`);
   console.log(`Running from ${code}. API: http://127.0.0.1:${env.API_GATEWAY_PORT}/api/v1`);
 }
 

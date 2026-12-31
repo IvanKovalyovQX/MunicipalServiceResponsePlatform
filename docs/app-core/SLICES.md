@@ -134,7 +134,7 @@ Compared on 2026-12-25 with the traceability files and the "Not verified" lists 
 | 11h-1 | The figures of the statistics page and of its CSV, XLSX and PDF files equal the reference dataset (the files hold no alert list and no thresholds, which is not a mismatch) | "Done when" of stage 2; ANL-01, ANL-02, ANL-06 | done |
 | 11h-2 | A help article about the statistics, the alerts and the downloads, linked from the page; new pictures of the pages | DOC-01 to DOC-05, NFR-02 | done |
 | 11h-3 | The speed run measures the statistics with facts in the database | NFR-04, NFR-05 | in progress |
-| 11h-4 | Going back one version and recovery from a backup are tried with the new service | NFR-07, `TESTING.md` 9 | todo |
+| 11h-4 | Going back one version and recovery from a backup are tried with the new service | NFR-07, `TESTING.md` 9 | done |
 | 11h-5 | Release page: every release rule of stage 2 is met or has a recorded exception | `TESTING.md` 9 | todo |
 
 11a was split into 11a-1 (`stage2-facts`) and 11a-2 (`stage2-facts-backup`) on 2026-12-30, agreed by the human together with ten decisions (`reviews/reconcile.stage2-facts.md`): together they exceed 12 criteria. Both come before 11b, and there is no release between them.
