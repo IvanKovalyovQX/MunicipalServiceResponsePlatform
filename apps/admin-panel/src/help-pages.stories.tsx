@@ -47,7 +47,8 @@ type Story = StoryObj<typeof Panel>;
 type Globals = Record<string, unknown>;
 
 const ARTICLES = [
-  ...['complaints-view', 'staff-management', 'panel-first-steps', 'categories', 'departments'],
+  ...['complaints-view', 'statistics', 'staff-management', 'panel-first-steps'],
+  ...['categories', 'departments'],
   ...['routes', 'settings', 'rejection-reasons', 'overdue-thresholds', 'staff-access'],
   'platform-admin-setup',
 ].map((slug) => `/help/${slug}`);

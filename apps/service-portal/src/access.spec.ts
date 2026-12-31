@@ -35,14 +35,14 @@ test.each([
   ['PORTAL_ADMIN', [MANAGE, MANAGE, MANAGE, 'staff-management', 'staff-management']],
   ['PLATFORM_ADMIN', [VIEW, VIEW, undefined, 'staff-management', 'staff-management']],
 ] as const)(
-  'stage1-help-portal AC-07 DOC-04: the article that each section opens for %s',
+  'stage1-help-portal AC-07, stage2-help-statistics AC-03 DOC-04: the article that each section opens for %s',
   (role, articles) => {
     const sections = [...LISTS, '/moderation', '/requests', '/staff'] as const;
     expect(sections.map((path) => helpFor(role, path))).toEqual(articles);
     expect(helpFor(role, '/')).toBeUndefined();
     expect(helpFor(role, '/help')).toBeUndefined();
-    // stage2-city-statistics D-5: the article comes in 11h.
-    expect(helpFor(role, '/statistics')).toBeUndefined();
+    // stage2-help-statistics AC-03
+    expect(helpFor(role, '/statistics')).toBe(role === 'EXECUTOR' ? undefined : 'statistics');
   },
 );
 

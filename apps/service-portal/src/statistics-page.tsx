@@ -7,6 +7,7 @@ import { ApiError } from '@msrp/ui/http';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { helpFor } from './access.ts';
 import { PortalPage } from './portal-page.tsx';
 import { statisticsQuery, useCities } from './queries.ts';
 import { saveLocale } from './session.ts';
@@ -99,7 +100,13 @@ function Statistics({ me }: { me: StaffMe }) {
   const refetch = () => void summary.refetch({ cancelRefetch: false });
 
   return (
-    <PortalPage broad me={me} onLanguage={saveLocale} title={t('statistics.title')}>
+    <PortalPage
+      broad
+      me={me}
+      onLanguage={saveLocale}
+      title={t('statistics.title')}
+      help={helpFor(me.role, '/statistics')}
+    >
       <div ref={fields} className={styles.choice}>
         {needsCity && (
           <Cities cityId={choice.cityId} onChange={(cityId) => change(inCity(choice, cityId))} />

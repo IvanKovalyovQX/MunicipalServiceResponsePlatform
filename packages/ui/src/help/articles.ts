@@ -7,6 +7,7 @@ export const HELP_ORDER = [
   'complaints-executor',
   'complaints-view',
   'complaints-portal-admin',
+  'statistics',
   'staff-management',
   'panel-first-steps',
   'categories',

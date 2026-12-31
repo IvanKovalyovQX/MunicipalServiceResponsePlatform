@@ -88,3 +88,16 @@ test('stage1-help-portal AC-06: nothing or white space is no query and leaves th
   }
   expect(isQuery(' a ')).toBe(true);
 });
+
+test.each([
+  ['en', 'threshold'],
+  ['en', 'XLSX'],
+  ['uk', 'поріг'],
+  ['uk', 'XLSX'],
+] as const)(
+  'stage2-help-statistics AC-02 DOC-03: in %s a controller finds the article with "%s"',
+  (locale, query) => {
+    expect(search(locale, 'CONTROLLER', query)).toEqual(['statistics']);
+    expect(search(locale, 'EXECUTOR', query)).toEqual([]);
+  },
+);

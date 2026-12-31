@@ -17,19 +17,19 @@ const slugs = (list: readonly { slug: string }[]) => list.map(({ slug }) => slug
 
 test.each([
   ['EXECUTOR', ['complaints-executor', 'staff-access']],
-  ['CONTROLLER', ['complaints-view', 'staff-access']],
-  ['PORTAL_ADMIN', ['complaints-portal-admin', 'staff-management', 'staff-access']],
+  ['CONTROLLER', ['complaints-view', 'statistics', 'staff-access']],
+  ['PORTAL_ADMIN', ['complaints-portal-admin', 'statistics', 'staff-management', 'staff-access']],
   [
     'PLATFORM_ADMIN',
     [
-      ...['complaints-view', 'staff-management', 'panel-first-steps', 'categories'],
+      ...['complaints-view', 'statistics', 'staff-management', 'panel-first-steps', 'categories'],
       ...['departments', 'routes'],
       ...['settings', 'rejection-reasons', 'overdue-thresholds', 'staff-access'],
       'platform-admin-setup',
     ],
   ],
 ] as const)(
-  'stage1-help-portal AC-01, stage1-help-admin AC-01 DOC-02 ROLE-01: %s has exactly these articles in this order',
+  'stage1-help-portal AC-01, stage1-help-admin AC-01, stage2-help-statistics AC-01 DOC-02 ROLE-01: %s has exactly these articles in this order',
   (role, expected) => {
     for (const locale of LOCALES) expect(slugs(articlesFor(locale, role))).toEqual(expected);
   },
@@ -49,7 +49,7 @@ test('stage1-help-portal AC-01: every article file has its place in the order an
   }
 });
 
-test('stage1-help-portal AC-02 D-15: related articles are the same in both languages and open for every reader', () => {
+test('stage1-help-portal AC-02 D-15, stage2-help-statistics AC-05 DOC-04: related articles are the same in both languages and open for every reader', () => {
   const related = {
     categories: ['routes', 'staff-access'],
     departments: ['categories', 'routes'],
@@ -57,6 +57,7 @@ test('stage1-help-portal AC-02 D-15: related articles are the same in both langu
       ...['staff-management', 'categories', 'departments', 'routes', 'settings'],
       ...['rejection-reasons', 'overdue-thresholds', 'staff-access'],
     ],
+    'overdue-thresholds': ['statistics'],
     'platform-admin-setup': ['staff-access'],
   } as Readonly<Record<string, string[]>>;
   for (const locale of LOCALES) {
@@ -76,6 +77,7 @@ test('stage1-help-portal AC-02 D-15: related articles are the same in both langu
 test('stage1-help-portal AC-03 D-03: an article of another role is not found, and neither is an unknown one', () => {
   expect(findArticle('uk', 'PLATFORM_ADMIN', 'settings')?.title).toBe('Налаштування міста');
   expect(findArticle('uk', 'EXECUTOR', 'settings')).toBeUndefined();
+  expect(findArticle('uk', 'EXECUTOR', 'statistics')).toBeUndefined();
   for (const slug of ['no-such-article', 'constructor', '__proto__', '']) {
     expect(findArticle('uk', 'PLATFORM_ADMIN', slug)).toBeUndefined();
   }
@@ -133,5 +135,32 @@ test('stage1-help-admin AC-06: the names in bold of the first steps are interfac
     ];
     const { blocks } = helpArticle(locale, 'panel-first-steps');
     expect(new Set(boldIn(blocks))).toEqual(new Set(names));
+  }
+});
+
+test('stage2-help-statistics AC-04 DOC-05: the names in bold and the metrics of the statistics are interface texts', () => {
+  for (const locale of LOCALES) {
+    const { statistics } = resources[locale].translation;
+    const { t } = createI18n(locale);
+    const names: string[] = [
+      ...[statistics.title, statistics.period, statistics.district, statistics.department],
+      ...[statistics.byDistrict, statistics.byDepartment, statistics.refresh],
+      ...[statistics.export.downloadPdf, statistics.export.downloadXlsx],
+      ...[statistics.export.downloadCsv, t('statistics.asOf', { time: '' }).trim()],
+    ];
+    const { blocks } = helpArticle(locale, 'statistics');
+    // "**Period.**" begins a sentence of its own.
+    const bold = boldIn(blocks).map((name) => name.replace(/\.$/, ''));
+    expect(new Set(bold)).toEqual(new Set(names));
+
+    const tables = blocks.flatMap((block) => (block.kind === 'table' ? [block] : []));
+    const metrics = tables.flatMap(({ rows }) =>
+      rows.map(([name]) => name?.map(({ text }) => text).join('')),
+    );
+    expect(metrics).toEqual(Object.values(statistics.name));
+    // The list at the top of the page is described under its own heading.
+    const [heading] = statistics.alert.heading.split(':');
+    const headings = blocks.flatMap((block) => (block.kind === 'heading' ? [block.text] : []));
+    expect(headings).toContain(heading);
   }
 });

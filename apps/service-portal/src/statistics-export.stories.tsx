@@ -20,6 +20,7 @@ import {
   asked,
   byPart,
   down,
+  helpOnPage,
   isEnglish,
   never,
   ok,
@@ -39,6 +40,7 @@ const meta: Meta<typeof Portal> = {
   component: Portal,
   args: { path: PATH },
   parameters: { forced: true, windows: [[320, 800]], axeAt: [320] },
+  afterEach: helpOnPage,
 };
 export default meta;
 type Story = StoryObj<typeof Portal>;

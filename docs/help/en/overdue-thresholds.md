@@ -2,6 +2,7 @@
 slug: overdue-thresholds
 title: Overdue thresholds
 roles: [PLATFORM_ADMIN]
+see: [statistics]
 ---
 
 # Overdue thresholds

@@ -63,18 +63,19 @@ export const MenuExecutor = menuOf(
 export const MenuController = menuOf(
   controller,
   [...LISTS, '/statistics'],
-  ['complaints-view', 'staff-access'],
+  ['complaints-view', 'statistics', 'staff-access'],
 );
 export const MenuPortalAdmin = menuOf(
   portalAdmin,
   [...LISTS, '/moderation', '/requests', '/staff', '/statistics'],
-  ['complaints-portal-admin', 'staff-management', 'staff-access'],
+  ['complaints-portal-admin', 'statistics', 'staff-management', 'staff-access'],
 );
 export const MenuPlatformAdmin = menuOf(
   platformAdmin,
   [...LISTS, '/requests', '/staff', '/statistics'],
   [
-    ...(['complaints-view', 'staff-management', 'panel-first-steps', 'categories'] as const),
+    ...(['complaints-view', 'statistics', 'staff-management'] as const),
+    ...(['panel-first-steps', 'categories'] as const),
     ...(['departments', 'routes'] as const),
     ...(['settings', 'rejection-reasons', 'overdue-thresholds'] as const),
     ...(['staff-access', 'platform-admin-setup'] as const),
@@ -96,6 +97,8 @@ const notFound = (path: string, me: StaffMe = executor): Story => ({
   },
 });
 export const OtherRoleArticle = notFound('/help/settings');
+/** stage2-help-statistics AC-01: executors have no statistics. */
+export const StatisticsForExecutor = notFound('/help/statistics');
 export const UnknownSlug = notFound('/help/no-such-article');
 export const SlugConstructor = notFound('/help/constructor', platformAdmin);
 /** The proof that the address above is a real article. */

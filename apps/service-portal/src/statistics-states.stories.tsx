@@ -1,14 +1,16 @@
 import type { AnalyticsSummary } from '@msrp/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { heading, main, Portal, type Globals } from './portal-story-kit.tsx';
 import { CITY, january, march, preparing, withoutComplaints } from './statistics/story-data.ts';
 import { button } from './statistics/export-story-kit.tsx';
 import {
+  type Answer,
   asked,
   down,
   expectStops,
   field,
+  helpOnPage,
   never,
   ok,
   PATIENCE,
@@ -18,7 +20,6 @@ import {
   table,
   textOf,
   visit,
-  type Answer,
 } from './statistics/story-kit.tsx';
 import { PHONE, platformAdmin, texts } from './story-kit.tsx';
 
@@ -27,6 +28,7 @@ const meta: Meta<typeof Portal> = {
   title: 'Portal/Statistics states',
   component: Portal,
   args: { path: '/statistics' },
+  afterEach: helpOnPage,
 };
 export default meta;
 type Story = StoryObj<typeof Portal>;
@@ -241,7 +243,16 @@ const byKeyboard = (parameters: object): Story => ({
     const t = texts(globals);
     await screen.findByRole('button', { name: t('statistics.refresh') });
     const city = await screen.findByRole('combobox', { name: t('statistics.city') });
+    // stage2-help-statistics AC-NFR-01: the link is before the fields, and Enter opens it.
+    const help = main().getAllByRole('link')[0]!;
+    const opened = fn((event: Event) => event.preventDefault());
+    help.addEventListener('click', opened);
     city.focus();
+    await userEvent.tab({ shift: true });
+    await expect(help).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(opened).toHaveBeenCalledOnce();
+    await expectStops([city]);
     const stops = [
       screen.getByRole('radio', { name: t('statistics.kind.month') }),
       screen.getByRole('combobox', { name: t('statistics.kind.month') }),

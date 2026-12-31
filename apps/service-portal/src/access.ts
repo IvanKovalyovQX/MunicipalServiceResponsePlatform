@@ -33,11 +33,12 @@ const COMPLAINT_HELP = {
   PLATFORM_ADMIN: 'complaints-view',
 } as const satisfies Record<StaffRole, HelpSlug>;
 
-const WITHOUT_ARTICLE: readonly PortalPath[] = ['/', '/statistics', '/help'];
+const WITHOUT_ARTICLE: readonly PortalPath[] = ['/', '/help'];
 
 /** The article about a section for this role (DOC-04). */
 export function helpFor(role: StaffRole, path: PortalPath): HelpSlug | undefined {
   if (WITHOUT_ARTICLE.includes(path) || !canOpen(role, path)) return undefined;
+  if (path === '/statistics') return 'statistics';
   return path === '/requests' || path === '/staff' ? 'staff-management' : COMPLAINT_HELP[role];
 }
 

@@ -23,6 +23,7 @@ import { readDataset } from './statistics/reference/dataset.ts';
 import { expectedFor } from './statistics/reference/expected.ts';
 import { asInSheet, csvTable, pdfFigures, sheetTable } from './statistics/reference/read-back.ts';
 import {
+  helpOnPage,
   ok,
   partRows,
   partTable,
@@ -38,6 +39,7 @@ import { texts } from './story-kit.tsx';
 const meta: Meta<typeof Portal> = {
   title: 'Portal/Statistics reference',
   component: Portal,
+  afterEach: helpOnPage,
 };
 export default meta;
 type Story = StoryObj<typeof Portal>;

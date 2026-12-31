@@ -6,9 +6,9 @@ import { STORIES } from './stories.ts';
 const pictures = ['a--b-uk-360.png', 'a--b-uk-1280.png', 'a--b-en-360.png', 'a--b-en-1280.png'];
 const found = { platform: 'darwin', wanted: ['a--b'], built: ['a--b', 'c--d'], pictures };
 
-void test('NFR-02: 40 different pages are protected', () => {
-  assert.equal(new Set(STORIES).size, 40);
-  assert.equal(STORIES.length, 40);
+void test('NFR-02: 43 different pages are protected', () => {
+  assert.equal(new Set(STORIES).size, 43);
+  assert.equal(STORIES.length, 43);
 });
 
 void test('NFR-02: a complete set has no problems', () => {

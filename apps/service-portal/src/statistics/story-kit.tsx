@@ -1,5 +1,5 @@
 import type { AnalyticsSummary, ProblemCode, StaffMe } from '@msrp/contracts';
-import { expect, screen, userEvent, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import {
   answers,
   becomes,
@@ -10,7 +10,7 @@ import {
   visitedBy,
   type Globals,
 } from '../portal-story-kit.tsx';
-import { controller, texts } from '../story-kit.tsx';
+import { controller, expectHelp, texts } from '../story-kit.tsx';
 import { CITIES, inNorth, january, NORTH, ROADS, roadsInNorth } from './story-data.ts';
 
 /** Helpers of the stories of the page "Statistics". */
@@ -43,6 +43,19 @@ export const visit =
     return restore;
   };
 export const asked = () => queries.filter((_, index) => requested[index]?.endsWith(PATH));
+
+/**
+ * stage2-help-statistics AC-03: one link to the article in every state; `noHelp` is for other pages.
+ * It runs again when the language changes, and the next change may come while it runs. So it asks
+ * for the language that the page has now, and starts anew when that has changed.
+ */
+export const helpOnPage = ({ parameters }: { parameters: Record<string, unknown> }) =>
+  waitFor(() =>
+    expectHelp(
+      { locale: document.documentElement.lang },
+      parameters.noHelp ? undefined : 'statistics',
+    ),
+  );
 
 /** No-break spaces, which `Intl` writes, are plain ones here. */
 export const textOf = (element: Element | null | undefined) =>

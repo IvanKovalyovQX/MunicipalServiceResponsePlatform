@@ -2,6 +2,7 @@
 slug: overdue-thresholds
 title: Пороги прострочення
 roles: [PLATFORM_ADMIN]
+see: [statistics]
 ---
 
 # Пороги прострочення

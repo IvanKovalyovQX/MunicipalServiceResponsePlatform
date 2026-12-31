@@ -23,6 +23,7 @@ import {
   asked,
   expectStops,
   field,
+  helpOnPage,
   isEnglish,
   ok,
   refresh,
@@ -39,6 +40,7 @@ const meta: Meta<typeof Portal> = {
   component: Portal,
   args: { path: PATH },
   parameters: LOOK,
+  afterEach: helpOnPage,
 };
 export default meta;
 type Story = StoryObj<typeof Portal>;
@@ -190,6 +192,7 @@ export const LongNames: Story = {
 };
 /** The part alone starts open, so that every check of the window sees all seven. */
 export const LongNamesExpanded: Story = {
+  parameters: { noHelp: true },
   render: () => <Alerts isOpen breakdown={longBreakdown} onShowAll={() => undefined} />,
   play: async ({ globals }) => {
     const part = await alertPart(globals, 7);

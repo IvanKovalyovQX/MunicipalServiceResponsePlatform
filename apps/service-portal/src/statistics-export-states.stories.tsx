@@ -17,6 +17,7 @@ import {
   down,
   expectStops,
   field,
+  helpOnPage,
   never,
   ok,
   PATIENCE,
@@ -34,6 +35,7 @@ const meta: Meta<typeof Portal> = {
   component: Portal,
   args: { path: PATH },
   parameters: { forced: true, windows: [[320, 800]], axeAt: [320] },
+  afterEach: helpOnPage,
 };
 export default meta;
 type Story = StoryObj<typeof Portal>;
@@ -103,6 +105,7 @@ export const WithoutCity: Story = {
 
 /** AC-09 ROLE-02 */
 export const Executor: Story = {
+  parameters: { noHelp: true },
   beforeEach: visit(byPart, executor),
   play: async ({ globals }) => {
     await screen.findByRole('heading', { name: texts(globals)('portal.noAccess.title') });
@@ -168,6 +171,7 @@ const rowAlone = (state: { failure?: number; isMaking: boolean }) => (
 );
 /** stage2-report-pdf AC-08 AC-NFR-01 */
 export const PreparingShown: Story = {
+  parameters: { noHelp: true },
   render: () => rowAlone({ isMaking: true }),
   play: async ({ globals }) => {
     await expectRow(globals);
@@ -178,6 +182,7 @@ export const PreparingShown: Story = {
   },
 };
 export const FailedShown: Story = {
+  parameters: { noHelp: true },
   render: () => rowAlone({ failure: 1, isMaking: false }),
   play: async ({ globals }) => {
     await expect(main().getByRole('alert')).toHaveTextContent(

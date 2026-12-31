@@ -3,7 +3,9 @@ import { expect, screen, userEvent, within } from 'storybook/test';
 import { heading, hrefs, main, now, Portal, type Globals } from './portal-story-kit.tsx';
 import { CITY, january, march, OTHER_CITY, thirdQuarter } from './statistics/story-data.ts';
 import {
+  type Answer,
   asked,
+  helpOnPage,
   isEnglish,
   ok,
   refusal,
@@ -12,7 +14,6 @@ import {
   table,
   textOf,
   visit,
-  type Answer,
 } from './statistics/story-kit.tsx';
 import { executor, expectHelp, PHONE, platformAdmin, portalAdmin, texts } from './story-kit.tsx';
 
@@ -21,6 +22,7 @@ const meta: Meta<typeof Portal> = {
   title: 'Portal/Statistics',
   component: Portal,
   args: { path: '/statistics' },
+  afterEach: helpOnPage,
 };
 export default meta;
 type Story = StoryObj<typeof Portal>;
@@ -79,7 +81,6 @@ export const January: Story = {
     );
     const colours = [...figures.querySelectorAll('td div')].map((it) => getComputedStyle(it).color);
     await expect(new Set(colours).size).toBe(1);
-    await expectHelp(globals, undefined);
     await expect(main().queryByRole('alert')).toBeNull();
     // A person of one city has nothing to choose there.
     await expect(screen.queryByLabelText(t('statistics.city'))).toBeNull();
@@ -206,6 +207,7 @@ export const PlatformAdmin: Story = {
     const t = texts(globals);
     const field = await screen.findByLabelText(t('statistics.city'));
     await expect(main().getByText(t('statistics.chooseCity'))).toBeVisible();
+    await expectHelp(globals, 'statistics');
     await expect(screen.queryByRole('button', { name: t('statistics.refresh') })).toBeNull();
     await expect(asked()).toEqual([]);
     await userEvent.selectOptions(field, CITY);
@@ -236,6 +238,7 @@ export const UnknownCity: Story = {
 
 /** AC-09 ROLE-01: no entry, and no access by the address. */
 export const Executor: Story = {
+  parameters: { noHelp: true },
   beforeEach: visit(() => ok(march), executor),
   play: async ({ globals }) => {
     const t = texts(globals);

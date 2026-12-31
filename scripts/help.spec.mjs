@@ -378,6 +378,16 @@ test('stage1-help-admin AC-06 DOC-01: the first steps article is the approved te
   }
 });
 
+test('stage2-help-statistics AC-01 DOC-01: the article about statistics is the approved text', () => {
+  for (const locale of ['uk', 'en']) {
+    const approved = readFileSync(
+      new URL(`../docs/specs/stage2-help-statistics/article-${locale}.md`, import.meta.url),
+      'utf8',
+    );
+    assert.equal(read(locale, 'statistics.md'), approved, locale);
+  }
+});
+
 test('stage2-overdue-threshold AC-11 DOC-03 DOC-05: the article about thresholds has the approved sentences', () => {
   const rows = thresholdSpec
     .split('\n')
@@ -392,7 +402,8 @@ test('stage2-overdue-threshold AC-11 DOC-03 DOC-05: the article about thresholds
     const { slug, title: shown, roles, see } = headOf(text);
     assert.deepEqual(
       [slug, shown, roles, see],
-      ['overdue-thresholds', title, '[PLATFORM_ADMIN]', undefined],
+      // stage2-help-statistics AC-05 adds the related article.
+      ['overdue-thresholds', title, '[PLATFORM_ADMIN]', '[statistics]'],
     );
     // stage2-threshold-email D-10 replaces exactly one of them: the emails are sent now.
     const isReplaced = (row) => row[1].startsWith('Alerts are not sent yet.');
