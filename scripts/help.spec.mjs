@@ -657,6 +657,30 @@ const newCityHelp = newCitySpec.slice(
   newCitySpec.indexOf('### 4.10'),
   newCitySpec.indexOf('\n## 5. '),
 );
+/** stage3-new-city-counts 4.7: one section of the article about a new city, one sentence of "Routes". */
+const countsSpec = readFileSync(
+  new URL('../docs/specs/stage3-new-city-counts/spec.md', import.meta.url),
+  'utf8',
+);
+const countsHelp = countsSpec.slice(countsSpec.indexOf('### 4.7'), countsSpec.indexOf('\n## 5. '));
+function withCounts(locale, article) {
+  const [, heading, text] = countsHelp.match(new RegExp(`^${locale}, "(## .+?)": "(.+)"$`, 'm'));
+  const parts = article.split(`\n\n${heading}\n\n`);
+  assert.equal(parts.length, 2, heading);
+  return `${parts[0]}\n\n${heading}\n\n${text}${parts[1].slice(parts[1].indexOf('\n'))}`;
+}
+test('stage3-new-city-counts AC-09 (the help only) ADM-06 DOC-05: "Routes" says that this page does not show the executors', () => {
+  for (const locale of ['en', 'uk']) {
+    const [, old, wanted] = countsHelp.match(
+      new RegExp(`^\\| ${locale} \\| (.+?) \\| (.+?) \\|$`, 'm'),
+    );
+    const text = read(locale, 'routes.md');
+    assert.match(text, /^\*\*[^*]+\.\*\* /m);
+    assert.ok(text.includes(`.** ${wanted} `), locale);
+    assert.ok(!text.includes(old), locale);
+  }
+});
+
 /** stage3-new-city 4.10: of each language the paragraph about cities, then the added sentence. */
 const newCityTexts = (locale) =>
   [...newCityHelp.matchAll(/^ {3}- (en|uk): "(.+)"$/gm)]
@@ -677,8 +701,9 @@ test('stage3-new-city AC-11, stage3-new-city-catalog AC-11 (the help only) ADM-0
       ...{ slug: 'new-city', title, roles: '[PLATFORM_ADMIN]' },
       see: '[staff-management, panel-first-steps, map-update, categories, departments]',
     });
-    // stage3-new-city-staff 4.11 approves some of its parts once more.
-    assert.equal(text.slice(text.indexOf('\n---\n') + 6), withStaff(locale, approved), locale);
+    // stage3-new-city-staff 4.11 and stage3-new-city-counts 4.7 approve some of its parts again.
+    const article = withCounts(locale, withStaff(locale, approved));
+    assert.equal(text.slice(text.indexOf('\n---\n') + 6), article, locale);
     assert.equal(headOf(read(locale, 'map-update.md')).see, '[new-city]');
     const [paragraph] = newCityTexts(locale);
     const [, sentence] = catalogTexts(locale);

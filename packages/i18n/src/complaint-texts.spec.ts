@@ -32,7 +32,15 @@ const adminTexts = (slug: string, start: string, end: string) =>
     ...[use, english, ukrainian],
   ]);
 /** Two of its texts replace those that earlier specifications approved for the same use. */
-const ROUTE_TEXTS = adminTexts('stage1-admin-routes', '### 4.4', '### 4.5');
+/** stage3-new-city-counts 4.6: the last one replaces a text of the page "Routes". */
+const COUNT_TEXTS = adminTexts('stage3-new-city-counts', '### 4.6', '### 4.7').filter(([use]) =>
+  use?.startsWith('`admin.'),
+);
+const ROUTE_TEXTS = adminTexts('stage1-admin-routes', '### 4.4', '### 4.5').map((row) =>
+  row[0] === 'Note on executors'
+    ? (COUNT_TEXTS.find(([use]) => use?.startsWith('`admin.routes.executors`')) ?? row)
+    : row,
+);
 const REPLACED = ['Shown when another department is chosen', 'Refusal: routes lead to it'];
 const withReplaced = (rows: string[][]) =>
   rows.map((row) =>
@@ -224,7 +232,11 @@ test.each([
   },
   {
     name: 'stage3-new-city AC-09 AC-10, stage3-new-city-catalog AC-11 (texts only) ADM-01 NFR-01',
-    rows: NEW_CITY_TEXTS.filter(([use = '']) => ![...FIRST_MAP, NO_CITIES].includes(use)),
+    rows: [
+      ...NEW_CITY_TEXTS.filter(([use = '']) => ![...FIRST_MAP, NO_CITIES].includes(use)),
+      // stage3-new-city-counts AC-09 (texts only)
+      ...COUNT_TEXTS.filter(([use]) => use?.startsWith('`admin.newCity.')),
+    ],
     atLeast: 29,
     used: ({ admin }: Translation) => texts(admin.newCity),
   },
@@ -273,6 +285,21 @@ test('stage3-new-city-staff AC-10 (texts only) ADM-01 NFR-01: eight texts are ap
     expect(at(resources.en.translation, use), use).toBe(english);
     expect(at(resources.uk.translation, use), use).toBe(ukrainian);
   }
+});
+
+test('stage3-new-city-counts AC-09 (texts only) ADM-01 NFR-01: eight texts are approved, word for word', () => {
+  const { en, uk } = resources;
+  expect(COUNT_TEXTS).toHaveLength(8);
+  for (const [use = '', english, ukrainian] of COUNT_TEXTS) {
+    const [, page, key = ''] = /^`admin\.(newCity\.ready|routes)\.(\w+)`/.exec(use) ?? [];
+    const at = ({ translation: { admin } }: typeof en | typeof uk) =>
+      (page === 'routes' ? admin.routes : admin.newCity.ready) as Record<string, unknown>;
+    expect([at(en)[key], at(uk)[key]], use).toEqual([english, ukrainian]);
+  }
+  expect([en.translation.admin.routes.executors, uk.translation.admin.routes.executors]).toEqual([
+    expect.not.stringContaining('does not know'),
+    expect.not.stringContaining('не знає'),
+  ]);
 });
 
 test('stage3-city-language AC-05 (texts only) ADM-01: nothing says any more that a city has no map yet', () => {

@@ -97,6 +97,11 @@ const unit = {
   ...{ id: uuid(UNIT), districtId: uuid(DISTRICT), departmentId: uuid(DEPARTMENT) },
   ...{ districtName: name, districtActive: boolean(true), overdueThresholdPercent: integer(35) },
 };
+const executor = {
+  role: regex('^(EXECUTOR|CONTROLLER|PORTAL_ADMIN|PLATFORM_ADMIN)$', 'EXECUTOR'),
+  status: regex('^(ACTIVE|BLOCKED)$', 'ACTIVE'),
+  units: eachLike({ id: uuid(UNIT) }),
+};
 const oneThreshold = `/admin/units/${UNIT}/overdue-threshold`;
 const newThreshold = { seenPercent: 20, percent: 35 };
 const newRoute = { seenUnitId: null, unitId: UNIT };
@@ -197,6 +202,13 @@ const calls: Call[] = [
     ...{ what: 'deleting a department', state: admin, method: 'DELETE', path: oneDepartment },
     ...{ cookie: SESSION, query: { version: '3' }, status: 204 },
     run: (api) => api.deleteDepartment(DEPARTMENT, 3),
+  },
+  {
+    // stage3-new-city-counts AC-08 (the contract) ADM-01: only what the numbers are made from.
+    ...{ what: 'the staff', state: admin, method: 'GET', path: '/staff/accounts' },
+    ...{ cookie: SESSION, status: 200, answer: page(executor) },
+    result: [{ role: 'EXECUTOR', status: 'ACTIVE', units: [{ id: UNIT }] }],
+    run: (api) => api.listStaffAccounts(),
   },
   {
     ...{ what: 'routes', state: admin, method: 'GET', path: `${inCity}/routing-rules` },

@@ -97,7 +97,7 @@ export const enAdmin: typeof ukAdmin = {
     effect:
       'A change applies to new complaints and transfers. Complaints already submitted stay with their unit, also after reopening. Complaints in "Unrouted" wait until a portal administrator sends them on.',
     executors:
-      'The panel does not know whether a unit has executors. Check this in the staff portal.',
+      'This page does not show whether a unit has executors. Check this in the staff portal.',
     missingCount: 'Missing routes: {{number}}',
     onlyMissing: 'Show only missing routes',
     noneMissing: 'There are no missing routes.',
@@ -248,6 +248,16 @@ export const enAdmin: typeof ukAdmin = {
     openText:
       '{{city}}: residents will see the city at once and can send complaints within about a minute. Check its categories, routes, settings and staff first: every unit that gets complaints needs executors. Until a unit has executors, nobody in the city works on its complaints, while their deadlines run. A complaint sent in the first minute can take a moment to appear on its page.',
     openConfirm: 'Open city',
+    ready: {
+      heading: 'Readiness of the city',
+      checking: 'Checking what is ready…',
+      units: 'Units without executors: {{number}} of {{total}}',
+      categories: 'Disabled categories: {{number}} of {{total}}',
+      noCategory: 'No category is enabled: residents cannot send complaints.',
+      unitsUnknown: 'Units without executors: could not be checked',
+      unknown:
+        'Routes, executors and categories could not be checked. The city can be opened all the same.',
+    },
     opened: 'City opened: {{city}}. Check in the staff portal that every unit has executors.',
     noMapRefused: 'The map of this city is not published yet.',
     sourceHint: 'Changing the source removes the last report.',

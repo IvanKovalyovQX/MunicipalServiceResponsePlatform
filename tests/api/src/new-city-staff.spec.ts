@@ -1,4 +1,5 @@
 import type {
+  AdminCategoryRouting,
   AdminUnit,
   AnalyticsSummary,
   ModerationPage,
@@ -235,6 +236,19 @@ test('stage3-new-city-staff AC-01 STF-02 STF-03 ADM-01 D-01: requests of an open
   executor = await approved('EXECUTOR');
   controller = await approved('CONTROLLER');
   portalAdmin = await approved('PORTAL_ADMIN');
+});
+
+test('stage3-new-city-counts AC-08 (the answers) ADM-01 D-05: a platform admin reads what the numbers of the opening are made from', async () => {
+  const path = `/admin/cities/${W.id}/routing-rules`;
+  const routing = await listAll<AdminCategoryRouting>(root, path);
+  const units = routing
+    .filter(({ enabled }) => enabled)
+    .flatMap(({ rules }) => rules.flatMap(({ unit }) => (unit?.active ? [unit.id] : [])));
+  const account = (await accountsFor(root)).find(({ id }) => id === executor.id);
+  expect(account).toMatchObject({ role: 'EXECUTOR', status: 'ACTIVE' });
+  const [held] = account!.units;
+  expect(held).toBeDefined();
+  expect(units).toContain(held!.id);
 });
 
 test('stage3-new-city-staff AC-02 ROLE-02 STF-03 D-02: before the opening only a platform admin gives roles there', async () => {

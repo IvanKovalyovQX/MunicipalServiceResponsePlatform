@@ -28,7 +28,7 @@ Routes are managed in the admin panel. Choose a city, then select **Routes**. Ea
 
 The change applies to new complaints and transfers. Complaints already submitted stay with their unit, also when residents reopen them.
 
-**Check first that the unit has executors.** The panel does not know this: look it up in the staff portal. Nobody can take complaints in a unit without executors, and such a route is not marked as missing. If you correct the route later, complaints already sent to that unit do not follow it. A portal administrator moves them: changes the category or district, then changes it back.
+**Check first that the unit has executors.** This page does not show it: look it up in the staff portal. Nobody can take complaints in a unit without executors, and such a route is not marked as missing. If you correct the route later, complaints already sent to that unit do not follow it. A portal administrator moves them: changes the category or district, then changes it back.
 
 ## Remove a route
 

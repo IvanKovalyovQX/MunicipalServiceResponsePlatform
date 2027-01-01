@@ -347,17 +347,21 @@ export const Open: Story = {
     const city = mapped.name[locale];
     const opener = await button('open', mapped);
     const calls = () =>
-      Object.values(context.args.api).flatMap((call) =>
-        isMockFunction(call) ? [call.mock.calls.length] : [],
+      Object.entries(context.args.api).flatMap(([name, call]) =>
+        isMockFunction(call) ? [[name, call.mock.calls.length] as const] : [],
       );
     const before = calls();
     await userEvent.click(opener);
     const dialog = await canvas.findByRole('dialog');
     await expect(dialog).toHaveAccessibleName(t('admin.newCity.openTitle'));
     await expect(within(dialog).getByText(t('admin.newCity.openText', { city }))).toBeVisible();
-    // stage3-new-city-staff AC-10 D-06: it counts nothing, so it asks the server for nothing.
+    // stage3-new-city-counts AC-03 (replaces a part of stage3-new-city-staff AC-10): it reads the
+    // routes and the staff, and nothing else.
     await expect(before.length).toBeGreaterThan(1);
-    await expect(calls()).toEqual(before);
+    const read = ['listRouting', 'listStaffAccounts'];
+    await expect(calls()).toEqual(
+      before.map(([name, count]) => [name, count + Number(read.includes(name))]),
+    );
     await expect(context.args.api.changeCity).not.toHaveBeenCalled();
     await press('admin.newCity.openConfirm');
     await finished(t('admin.newCity.opened', { city }));

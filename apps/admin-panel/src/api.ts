@@ -24,6 +24,7 @@ import type {
   MapEffects,
   MapPublication,
   SecondFactorRequest,
+  StaffAccount,
   StaffLoginResult,
   StaffMe,
 } from '@msrp/contracts';
@@ -55,6 +56,11 @@ export class AdminApi extends HttpClient {
 
   saveLocale(locale: Locale): Promise<StaffMe> {
     return this.json('PATCH', '/staff/me', { body: { locale } });
+  }
+
+  /** Everybody, in every city. */
+  listStaffAccounts(signal?: AbortSignal): Promise<StaffAccount[]> {
+    return this.all('/staff/accounts', signal);
   }
 
   listCities(signal?: AbortSignal): Promise<City[]> {

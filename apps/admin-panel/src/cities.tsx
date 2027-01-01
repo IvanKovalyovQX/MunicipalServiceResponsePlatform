@@ -8,18 +8,21 @@ import { useEffect, useState } from 'react';
 import type { AdminApi } from './api.ts';
 import { ALL_CITIES, isPrepared, PUBLIC_CITIES } from './city-lists.ts';
 import { hasStatus } from './city-page.tsx';
+import type { ReadinessApi } from './city-readiness.ts';
 import { goToHeading } from './go-to-heading.ts';
 import { isLastEnabled } from './last-enabled.ts';
 import { PanelPage, type PersonActions } from './panel-page.tsx';
 import { CityAddForm } from './screens/city-add-form.tsx';
 import { relationIn } from './screens/city-fields.tsx';
 import { CityForm, isBusy } from './screens/city-form.tsx';
+import { CityReadinessLines } from './screens/city-readiness-lines.tsx';
 import { ConfirmDialog } from './screens/confirm-dialog.tsx';
 import { EntryList, STATE_WIDTH, StateBadge } from './screens/entry-list.tsx';
 import { useFocusBack } from './use-focus-back.ts';
 
 /** What the page needs from the server. Stories give their own. */
-export type CitiesApi = Pick<AdminApi, 'listAdminCities' | 'createCity' | 'changeCity'>;
+export type CitiesApi = Pick<AdminApi, 'listAdminCities' | 'createCity' | 'changeCity'> &
+  ReadinessApi;
 
 const DONE = {
   saved: 'admin.saved',
@@ -234,7 +237,9 @@ export function CitiesPage({ person, api }: CitiesPageProps) {
           failureText={busyText}
           onClose={close}
           onConfirm={() => change(dialog.city, { enabled: true }, 'opened')}
-        />
+        >
+          <CityReadinessLines cityId={dialog.city.id} api={api} />
+        </ConfirmDialog>
       )}
       {dialog?.action === 'edit' && (
         <CityForm

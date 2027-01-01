@@ -162,12 +162,17 @@ test('stage3-new-city AC-11 (the article only) ADM-01 DOC-05: its names in bold 
     const { admin, cities, portal } = resources[locale].translation;
     const { add, state, open } = admin.newCity;
     const { link, start, publish } = admin.mapUpdate;
+    // stage3-new-city-counts 4.7: the dialog shows these with a number.
+    const counted = [admin.routes.missingCount, admin.newCity.ready.units]
+      .concat(admin.newCity.ready.categories)
+      .map((text) => text.split(':')[0] ?? '');
     const { blocks } = helpArticle(locale, 'new-city');
     expect(new Set(boldIn(blocks))).toEqual(
       new Set([
         ...[cities, add, state, link, start, publish, admin.edit, open],
         // stage3-new-city-staff 4.11: where people are given to the city.
         ...[portal.requests.title, portal.staff.title, portal.staff.changeRole],
+        ...[admin.routes.link, admin.newCity.ready.heading, ...counted],
       ]),
     );
   }

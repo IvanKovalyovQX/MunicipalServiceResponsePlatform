@@ -10,6 +10,7 @@ import type {
 import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { CitiesApi } from './cities.tsx';
 import { relationIn } from './screens/city-fields.tsx';
+import { exampleRouting, exampleStaff } from './readiness-example.ts';
 import { adminCityA, adminCityB, failsWith, fairTown, rowOf, texts } from './story-kit.tsx';
 
 /** stage3-new-city: added, without a map. */
@@ -51,6 +52,8 @@ export function fakeCities(
         }),
       );
     }),
+    listRouting: fn<CitiesApi['listRouting']>(() => Promise.resolve(exampleRouting)),
+    listStaffAccounts: fn<CitiesApi['listStaffAccounts']>(() => Promise.resolve(exampleStaff)),
     store,
     ...over,
   };

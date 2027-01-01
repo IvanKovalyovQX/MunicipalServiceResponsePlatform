@@ -33,7 +33,7 @@ A platform administrator can give staff to the city once its first map is publis
 
 ## Open the city
 
-Check the city first: it can be opened also with a missing route, without an enabled category or with a unit without executors. On **Cities** choose **Open** beside the city and confirm. Residents see the city at once and can send complaints within about a minute.
+Check the city first: it can be opened also with a missing route, without an enabled category or with a unit without executors. On **Cities** choose **Open** beside the city. Under **Readiness of the city** the dialog shows what it found when it opened: **Missing routes**, as on the **Routes** page; **Units without executors**, among the units that routes of enabled categories in shown districts lead to; and **Disabled categories**. If no category is enabled, the dialog says this instead of the numbers. An executor counts while their access is not blocked, also before their first sign-in. A request that waits for a decision does not count. The numbers do not prevent the opening. If something could not be checked, close the dialog and open it again in a minute, or open the city all the same. Then confirm. Residents see the city at once and can send complaints within about a minute.
 
 ## After the opening
 
