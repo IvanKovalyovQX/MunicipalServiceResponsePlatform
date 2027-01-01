@@ -432,6 +432,47 @@ test('stage3-city-language AC-10 DOC-03 DOC-05: the first steps article explains
   }
 });
 
+const mapSpec = readFileSync(
+  new URL('../docs/specs/stage3-map-prepare/spec.md', import.meta.url),
+  'utf8',
+);
+test('stage3-map-prepare AC-10 (the help only) ADM-01 DOC-03 DOC-05: an article about the map, and its button in the first steps', () => {
+  const approved = mapSpec.slice(mapSpec.indexOf('### 4.9'), mapSpec.indexOf('\n## 5.'));
+  const [enBullet, ukBullet] = [...approved.matchAll(/"(\*\*(?:Map|Оновлення)[^"]+;)"/g)].map(
+    ([, text]) => text,
+  );
+  const [enOpen, ukOpen] = ['The map update stays', 'Оновлення мапи для нього'].map((start) =>
+    approved.slice(approved.indexOf(start), approved.indexOf('"', approved.indexOf(start))),
+  );
+  for (const [place, locale, bullet, open] of [
+    [0, 'uk', ukBullet, ukOpen],
+    [1, 'en', enBullet, enOpen],
+  ]) {
+    const text = read(locale, 'panel-first-steps.md');
+    const [found = ''] = text.match(CITY_TEXTS[place].section) ?? [];
+    assert.ok(bullet && found.includes(`\n- ${bullet}\n`), `${locale}: ${bullet}`);
+    assert.ok(open.length > 20 && found.includes(open), `${locale}: ${open}`);
+    assert.match(text, /^see: \[staff-management, map-update, /m);
+  }
+  // The approved English text, whose bold beginnings are headings of the article.
+  const article = read('en', 'map-update.md').replaceAll('\n\n', ' ');
+  const sentences = approved
+    .split('\n')
+    .filter((line) => line.startsWith('> '))
+    .flatMap((line) =>
+      line
+        .slice(2)
+        .replace('**Updating the map of a city.** ', '')
+        .replace('**The report** counts', 'The report counts')
+        .split(/(?<=\.) /),
+    );
+  assert.ok(sentences.length >= 12);
+  for (const sentence of sentences) assert.ok(article.includes(sentence), sentence);
+  for (const part of ['одне оновлення', '7 днів', 'не видаляється', 'поки не можна', 'до години']) {
+    assert.ok(read('uk', 'map-update.md').includes(part), part);
+  }
+});
+
 test('stage1-help-admin AC-06 DOC-01: the first steps article is the approved text', () => {
   const articles = [
     ...between('### 5.6', '### 5.7').matchAll(
@@ -450,11 +491,15 @@ test('stage1-help-admin AC-06 DOC-01: the first steps article is the approved te
     const lastPage = /^(- \*\*(?:Причини відхилення|Rejection reasons)\*\*: .+)\.$/m;
     assert.ok(text.includes(see) && lastPage.test(text), locale);
     const { intro, choice, section } = CITY_TEXTS[place];
+    const first = 'see: [staff-management, ';
+    assert.ok(text.includes(first), locale);
     for (const [before] of [intro, choice]) assert.ok(text.includes(before), locale);
     const wanted = text
       .replace(...intro)
       .replace(...choice)
       .replace(see, 'rejection-reasons, overdue-thresholds, staff-access]')
+      // stage3-map-prepare 4.9 names one more article.
+      .replace(first, `${first}map-update, `)
       .replace(lastPage, `$1;\n${added[place][1]}`);
     // The test above is about the section that stage3-cities adds.
     assert.equal(read(locale, 'panel-first-steps.md').replace(section, ''), wanted, locale);

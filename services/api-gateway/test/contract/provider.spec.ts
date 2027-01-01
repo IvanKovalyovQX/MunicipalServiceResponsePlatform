@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import type {
   AdminCity,
+  CityMapUpdate,
   CityPage,
   DistrictPage,
   GeoObject,
@@ -84,8 +85,52 @@ function cityAdminAnswer(method: string): [status: number, body: unknown] {
   if (method === 'GET') return [200, { items: [adminCity], nextCursor: null }];
   return isCityChanged ? [409, { code: 'VERSION_CONFLICT' }] : [200, adminCity];
 }
+type Update = NonNullable<CityMapUpdate['update']>;
+const date = '2027-01-01T06:00:00.000Z';
+const figures = { now: 20, added: 1, changed: 2, hidden: 1, returned: 0, after: 20 };
+const mapUpdate = (state: Update['state'], more: Partial<Update> = {}): CityMapUpdate => ({
+  ...{ cityId: CITY, cityName: adminCity.name, enabled: true, hasSource: true },
+  ...{ mapPublishedAt: date, processAnswers: true },
+  update: {
+    ...{ id: '5a0c9e52-7f1d-4d0c-8a53-1c2d3e4f5a01', state, startedAt: date, startedByMe: true },
+    ...{ waitingForImport: false, ...more },
+  },
+});
+const report: Update['report'] = {
+  ...{ upToDate: false, dataDate: date, mapPublishedAt: date },
+  objects: [{ type: 'BUILDING', ...figures, keptAsEdited: 0 }],
+  ...{ movedObjects: 3, editedDistricts: 0 },
+  districts: [
+    {
+      ...{ name: { uk: 'Поділ', en: 'Podil' }, oldName: { uk: 'Старий', en: 'Old' } },
+      ...{ marks: ['RENAMED'], objects: [{ type: 'BUILDING', now: 20, hidden: 1 }] },
+    },
+  ],
+  quality: {
+    ...{ buildingsWithoutAddress: 2, objectsOutsideDistricts: 0, overlappingBuildings: 0 },
+    ...{ overlappingDistricts: 0, distantLabels: 0 },
+  },
+};
+const emptied: Update['failure'] = {
+  ...{ code: 'DISTRICT_EMPTIED', districts: [{ uk: 'Поділ', en: 'Podil' }] },
+};
+const CONFLICT: [number, unknown] = [409, { code: 'CONFLICT' }];
+/** What the map routes answer in each state. Nobody reads and writes in the same one. */
+const MAP_STATES: Record<string, [status: number, body: unknown]> = {
+  'the city has a report': [200, mapUpdate('READY', { report })],
+  'the map update failed': [200, mapUpdate('FAILED', { failure: emptied })],
+  'the city has no map update': [202, mapUpdate('QUEUED')],
+  'the map update is cancelled': CONFLICT,
+};
+let mapState = '';
+function mapAnswer(path: string): [status: number, body: unknown] {
+  const found = MAP_STATES[mapState];
+  return found ?? (path.endsWith('/cancel') ? [200, mapUpdate('CANCELLED')] : CONFLICT);
+}
+const WAITING = 'a map update of the city waits';
+
 const toResponse = ([status, body]: [status: number, body: unknown]) => {
-  const contentType = status === 200 ? 'application/json' : 'application/problem+json';
+  const contentType = status < 400 ? 'application/json' : 'application/problem+json';
   return Promise.resolve({ status, contentType, body: JSON.stringify(body) });
 };
 
@@ -135,6 +180,15 @@ const stateHandlers = {
   'the city has objects': setSearchFails(false),
   'the object does not exist': () => Promise.resolve(),
   'the search is unavailable': setSearchFails(true),
+  ...Object.fromEntries(
+    [...Object.keys(MAP_STATES), WAITING].map((name) => [
+      `an admin is signed in and ${name}`,
+      async () => {
+        mapState = name;
+        await setAdminState('an admin is signed in')();
+      },
+    ]),
+  ),
   [CITY_CHANGED]: async () => {
     isCityChanged = true;
     await setCatalogState(CITY_CHANGED)();
@@ -156,7 +210,8 @@ beforeAll(async () => {
       serviceToken: 'contract',
       upstream: {
         get: () => Promise.reject(new Error('not used')),
-        send: ({ method }) => toResponse(cityAdminAnswer(method)),
+        send: ({ method, path }) =>
+          toResponse(path.includes('/map-update') ? mapAnswer(path) : cityAdminAnswer(method)),
       },
     },
   );

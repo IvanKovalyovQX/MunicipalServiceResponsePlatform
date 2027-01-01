@@ -9,6 +9,7 @@ import {
   assertSeparate,
   COMPLAINT_EVENTS,
   LOGS,
+  MAP_UPDATES,
   ROOT,
   stackEnv,
   THRESHOLD_EVENTS,
@@ -28,6 +29,7 @@ const pnpm = (args: string[], input = '') =>
   });
 
 rmSync(LOGS, { recursive: true, force: true });
+rmSync(MAP_UPDATES, { recursive: true, force: true });
 // Values of earlier runs would hide that this run recorded none.
 rmSync(new URL('../known-values.log', LOGS), { force: true });
 mkdirSync(LOGS, { recursive: true });

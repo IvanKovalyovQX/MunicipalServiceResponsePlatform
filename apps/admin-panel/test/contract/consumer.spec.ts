@@ -442,3 +442,79 @@ test('stage3-cities AC-08 (the answer only) ADM-01: refused because the city has
     });
   });
 });
+
+const UPDATE = '5a0c9e52-7f1d-4d0c-8a53-1c2d3e4f5a01';
+const date = regex('^\\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z$', '2027-01-01T06:00:00.000Z');
+const mapUpdate = (state: string, more: object = {}) => ({
+  ...{ cityId: uuid(CITY), cityName: name, enabled: boolean(true), hasSource: boolean(true) },
+  ...{ mapPublishedAt: date, processAnswers: boolean(true) },
+  update: {
+    ...{ id: uuid(UPDATE), state, startedAt: date, startedByMe: boolean(true) },
+    ...{ waitingForImport: boolean(false), ...more },
+  },
+});
+const report = {
+  ...{ upToDate: boolean(false), dataDate: date, mapPublishedAt: date },
+  objects: eachLike({
+    type: 'BUILDING',
+    ...{ now: integer(20), added: integer(1), changed: integer(2), hidden: integer(1) },
+    ...{ returned: integer(0), after: integer(20), keptAsEdited: integer(0) },
+  }),
+  ...{ movedObjects: integer(3), editedDistricts: integer(0) },
+  districts: eachLike({
+    ...{ name, oldName: name, marks: eachLike('RENAMED') },
+    objects: eachLike({ type: 'BUILDING', now: integer(20), hidden: integer(1) }),
+  }),
+  quality: {
+    ...{ buildingsWithoutAddress: integer(2), objectsOutsideDistricts: integer(0) },
+    ...{ overlappingBuildings: integer(0), overlappingDistricts: integer(0) },
+    distantLabels: integer(0),
+  },
+};
+const mapOfCity = `${inCity}/map-update`;
+const readMap = (api: AdminApi) => api.getMapUpdate(CITY);
+const startMap = (api: AdminApi) => api.startMapUpdate(CITY);
+const cancelMap = (api: AdminApi) => api.cancelMapUpdate(CITY, UPDATE);
+const cancelling = { method: 'POST', path: `${mapOfCity}/${UPDATE}/cancel`, run: cancelMap };
+const starting = { method: 'POST', path: mapOfCity, run: startMap };
+const reading = { method: 'GET', path: mapOfCity, run: readMap };
+const emptied = { code: 'DISTRICT_EMPTIED', districts: eachLike(name) };
+test.each([
+  {
+    ...{ ...reading, what: 'the report of a map', why: 'the city has a report', status: 200 },
+    ...{ answer: mapUpdate('READY', { report }), result: { update: { state: 'READY' } } },
+  },
+  {
+    ...{ ...reading, what: 'a failed map update', why: 'the map update failed', status: 200 },
+    answer: mapUpdate('FAILED', { failure: emptied }),
+    result: { update: { failure: { code: 'DISTRICT_EMPTIED' } } },
+  },
+  {
+    ...{ ...starting, what: 'starting a map update', why: 'the city has no map update' },
+    ...{ status: 202, answer: mapUpdate('QUEUED'), result: { update: { state: 'QUEUED' } } },
+  },
+  {
+    ...{ ...starting, what: 'a second start', why: 'a map update of the city waits' },
+    ...{ status: 409, answer: { code: 'CONFLICT' } },
+  },
+  {
+    ...{ ...cancelling, what: 'cancelling a map update', why: 'a map update of the city waits' },
+    ...{ status: 200, answer: mapUpdate('CANCELLED'), result: { update: { id: UPDATE } } },
+  },
+  {
+    ...{ ...cancelling, what: 'a second cancel', why: 'the map update is cancelled' },
+    ...{ status: 409, answer: { code: 'CONFLICT' } },
+  },
+])(
+  'stage3-map-prepare AC-02 AC-05 AC-06 (the request and the answer) ADM-01: $what',
+  async ({ why, ...call }) => {
+    const result = 'result' in call ? call.result : undefined;
+    browser.cookie = SESSION;
+    expectRequest({ ...call, state: `${admin} and ${why}`, cookie: SESSION });
+    await pact.executeTest(async ({ url }) => {
+      const answer = call.run(new AdminApi(url));
+      if (result) expect(await answer).toMatchObject(result);
+      else await expect(answer).rejects.toMatchObject({ status: 409, code: 'CONFLICT' });
+    });
+  },
+);

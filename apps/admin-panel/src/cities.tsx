@@ -158,6 +158,10 @@ export function CitiesPage({ person, api }: CitiesPageProps) {
               linkOf={({ id, enabled }) => (enabled ? `/cities/${id}` : undefined)}
               actions={({ enabled }) => ['edit', enabled ? 'disable' : 'enable'] as const}
               enabling={enabling}
+              page={{
+                text: t('admin.mapUpdate.link'),
+                to: ({ id }) => `/cities/${id}/map-update`,
+              }}
               onAction={(action, city) => {
                 if (action === 'enable') void enable(city);
                 else setDialog({ action, city });

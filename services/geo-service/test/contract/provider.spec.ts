@@ -12,6 +12,7 @@ import {
 import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
 import { CityAdmin } from '../../src/application/city-admin.ts';
+import { MapUpdates, type MapUpdateSnapshot } from '../../src/application/map-update.ts';
 import type { MapCatalog } from '../../src/application/map-catalog.ts';
 import {
   SearchUnavailableError,
@@ -129,10 +130,81 @@ const cities = new CityAdmin(
   systemClock,
 );
 
+const facts = { isStaged: true, newestReleaseId: RELEASE, dataVersion: 1 };
+const UPDATE = '5a0c9e52-7f1d-4d0c-8a53-1c2d3e4f5a01';
+type Update = NonNullable<MapUpdateSnapshot['update']>;
+const mapUpdate = (over: Partial<Update>): Update => ({
+  ...{ id: UPDATE, state: 'QUEUED', startedBy: RELEASE, startedAt: systemClock.now() },
+  ...{ finishedAt: null, leaseUntil: null, waitingForImport: false },
+  ...{ failureCode: null, failureDistricts: null, report: null },
+  ...{ releaseId: RELEASE, dataVersion: 1 },
+  ...over,
+});
+const figures = {
+  now: 20,
+  added: 1,
+  changed: 2,
+  hidden: 1,
+  returned: 0,
+  after: 20,
+  keptAsEdited: 0,
+};
+const withReport = () =>
+  mapUpdate({
+    ...{ state: 'READY', finishedAt: systemClock.now() },
+    report: {
+      ...{ upToDate: false, movedObjects: 3, editedDistricts: 0 },
+      ...{ dataDate: '2027-01-01T06:00:00.000Z', mapPublishedAt: '2026-12-01T06:00:00.000Z' },
+      objects: [{ type: 'BUILDING', ...figures }],
+      districts: [
+        {
+          name: { uk: 'Подільський район', en: 'Podilskyi District' },
+          oldName: { uk: 'Поділ', en: 'Podil' },
+          marks: ['RENAMED'],
+          objects: [{ type: 'BUILDING', now: 20, hidden: 1 }],
+        },
+      ],
+      quality: {
+        ...{ buildingsWithoutAddress: 2, objectsOutsideDistricts: 0, overlappingBuildings: 0 },
+        ...{ overlappingDistricts: 0, distantLabels: 0 },
+      },
+    },
+  });
+let update: Update | null = null;
+const setUpdate = (make: () => Update | null) => () => {
+  update = make();
+  return Promise.resolve();
+};
+const mapCity = { id: CITY, name: { uk: 'Київ', en: 'Kyiv' }, enabled: true, hasSource: true };
+const snapshot = (): MapUpdateSnapshot => ({
+  ...{ city: { ...mapCity, mapPublishedAt: systemClock.now() }, facts, update },
+  running: update?.state === 'QUEUED' ? { ...update, cityId: CITY, cityName: mapCity.name } : null,
+  seenAt: systemClock.now(),
+});
+const mapUpdates = new MapUpdates(
+  {
+    read: () => Promise.resolve(snapshot()),
+    inCity: (_cityId, work) =>
+      work({
+        found: snapshot(),
+        fail: () => Promise.resolve(),
+        start: ({ id, startedBy, at }) => {
+          update = mapUpdate({ id, startedBy, startedAt: at });
+          return Promise.resolve();
+        },
+        cancel: () => {
+          update = mapUpdate({ state: 'CANCELLED', finishedAt: systemClock.now() });
+          return Promise.resolve();
+        },
+      }),
+  },
+  systemClock,
+);
+
 let app: Awaited<ReturnType<typeof createGeoApp>>;
 beforeAll(async () => {
   app = await createGeoApp({
-    ...{ catalog, objects, cities, tilesPublicUrl: 'http://localhost:9000/map-tiles' },
+    ...{ catalog, objects, cities, mapUpdates, tilesPublicUrl: 'http://localhost:9000/map-tiles' },
     access: {
       ...{ gatewayToken: TOKEN, callerTokens },
       ...{ assertionKey: keys.publicKey, clock: systemClock },
@@ -168,6 +240,18 @@ test('geo-service honours the contracts of its consumers', { timeout: 30_000 }, 
       'a disabled city exists': () => Promise.resolve(),
       'the city was changed': setVersion(2),
       'the city does not exist': () => Promise.resolve(),
+      'the city has no map update': setUpdate(() => null),
+      'a map update of the city waits': setUpdate(() => mapUpdate({})),
+      'the city has a report': setUpdate(withReport),
+      'the map update is cancelled': setUpdate(() =>
+        mapUpdate({ state: 'CANCELLED', finishedAt: systemClock.now() }),
+      ),
+      'the map update failed': setUpdate(() =>
+        mapUpdate({
+          ...{ state: 'FAILED', finishedAt: systemClock.now(), failureCode: 'DISTRICT_EMPTIED' },
+          failureDistricts: [{ uk: 'Поділ', en: 'Podil' }],
+        }),
+      ),
       'the city has objects': setSearchFails(false),
       'the object does not exist': () => Promise.resolve(),
       'the search is unavailable': setSearchFails(true),

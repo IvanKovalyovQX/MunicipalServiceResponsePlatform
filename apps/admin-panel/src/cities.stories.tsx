@@ -50,6 +50,12 @@ export const Several: Story = {
       const language = entry.getByText(city.defaultLanguage === 'en' ? 'English' : 'Українська');
       await expect(language).toBeVisible();
       await expect(language).toHaveAttribute('lang', city.defaultLanguage);
+      // stage3-map-prepare AC-10: also of a disabled city.
+      const map = entry.getByRole('link', {
+        name: `${t('admin.mapUpdate.link')}: ${city.name[locale]}`,
+      });
+      await expect(map).toHaveTextContent(t('admin.mapUpdate.link'));
+      await expect(map).toHaveAttribute('href', `/cities/${city.id}/map-update`);
       const buttons = entry.getAllByRole('button');
       await expect(buttons.map((it) => it.getAttribute('aria-label') ?? it.textContent)).toEqual(
         [t('admin.edit'), t(city.enabled ? 'admin.disable' : 'admin.enable')].map(
@@ -59,7 +65,10 @@ export const Several: Story = {
     }
     const links = within(canvas.getByRole('main')).getAllByRole('link');
     await expect(links.map((link) => link.getAttribute('href'))).toEqual(
-      ordered.filter(({ enabled }) => enabled).map(({ id }) => `/cities/${id}`),
+      ordered.flatMap(({ enabled, id }) => [
+        ...(enabled ? [`/cities/${id}`] : []),
+        `/cities/${id}/map-update`,
+      ]),
     );
     for (const link of links) {
       await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
@@ -125,14 +134,15 @@ export const Keyboard: Story = {
     ],
   },
   play: async (context) => {
-    const { canvas, button, row, locale } = open(context);
-    within(await row(adminCityB))
-      .getByRole('link')
-      .focus();
+    const { t, canvas, button, row, locale } = open(context);
+    const first = within(await row(adminCityB));
+    first.getByRole('link', { name: adminCityB.name[locale] }).focus();
     await userEvent.tab();
     await expect(await button('edit', adminCityB)).toHaveFocus();
     await userEvent.tab();
     await expect(await button('disable', adminCityB)).toHaveFocus();
+    await userEvent.tab();
+    await expect(first.getByText(t('admin.mapUpdate.link'))).toHaveFocus();
     await userEvent.tab();
     await expect(canvas.getByRole('link', { name: adminCityA.name[locale] })).toHaveFocus();
   },

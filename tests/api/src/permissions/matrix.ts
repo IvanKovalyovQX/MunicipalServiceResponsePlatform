@@ -217,6 +217,10 @@ export const MATRIX: readonly Operation[] = [
   ),
   op('GET /admin/cities', { any: PLATFORM_ONLY }, undefined, 200),
   op('PUT /admin/cities/{cityId}', { any: PLATFORM_ONLY }, {}, 400),
+  op('GET /admin/cities/{cityId}/map-update', { any: PLATFORM_ONLY }, undefined, 200),
+  // The seeded city has no source, and the update does not exist: access was not refused.
+  op('POST /admin/cities/{cityId}/map-update', { any: PLATFORM_ONLY }, {}, 409),
+  op('POST /admin/cities/{cityId}/map-update/{updateId}/cancel', { any: PLATFORM_ONLY }, {}, 404),
   op('GET /admin/cities/{cityId}/categories', { any: PLATFORM_ONLY }, undefined, 200),
   op('POST /admin/cities/{cityId}/categories', { any: PLATFORM_ONLY }, {}, 400),
   op('GET /admin/cities/{cityId}/departments', { any: PLATFORM_ONLY }, undefined, 200),

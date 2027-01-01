@@ -4,7 +4,7 @@ import {
   parseUuid,
   SERVICE_TOKEN_HEADER,
 } from '@msrp/service-kit';
-import { Controller, Get, Inject, Put, Req, Res } from '@nestjs/common';
+import { Controller, Get, Inject, Post, Put, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { IDENTITY_OPTIONS, type IdentityOptions } from './identity.controller.ts';
 import { passOn } from './pass-on.ts';
@@ -15,6 +15,9 @@ import type { Upstream } from './upstream.ts';
 export const CITY_ADMIN_ROUTES: readonly string[] = [
   'GET /admin/cities',
   'PUT /admin/cities/:cityId',
+  'GET /admin/cities/:cityId/map-update',
+  'POST /admin/cities/:cityId/map-update',
+  'POST /admin/cities/:cityId/map-update/:updateId/cancel',
 ];
 
 export interface CityAdminOptions {
@@ -44,6 +47,25 @@ export class CityAdminController {
   change(@Req() req: Request, @Res() res: Response): Promise<void> {
     // An ID only, so nothing like `..%2f` ever becomes part of an upstream path.
     parseUuid('cityId', String(req.params.cityId));
+    return this.forward(req, res);
+  }
+
+  @Get(':cityId/map-update')
+  mapUpdate(@Req() req: Request, @Res() res: Response): Promise<void> {
+    parseUuid('cityId', String(req.params.cityId));
+    return this.forward(req, res);
+  }
+
+  @Post(':cityId/map-update')
+  startMapUpdate(@Req() req: Request, @Res() res: Response): Promise<void> {
+    parseUuid('cityId', String(req.params.cityId));
+    return this.forward(req, res);
+  }
+
+  @Post(':cityId/map-update/:updateId/cancel')
+  cancelMapUpdate(@Req() req: Request, @Res() res: Response): Promise<void> {
+    parseUuid('cityId', String(req.params.cityId));
+    parseUuid('updateId', String(req.params.updateId));
     return this.forward(req, res);
   }
 

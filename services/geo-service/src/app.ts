@@ -6,9 +6,11 @@ import { CitiesController, TILES_PUBLIC_URL } from './api/cities.controller.ts';
 import { CITY_ADMIN, CityAdminController } from './api/city-admin.controller.ts';
 import { HealthController } from './api/health.controller.ts';
 import { InternalCitiesController } from './api/internal-cities.controller.ts';
+import { MAP_UPDATES, MapUpdateController } from './api/map-update.controller.ts';
 import { ObjectsController, SEARCH_LIMITS_OPTION } from './api/objects.controller.ts';
 import type { CityAdmin } from './application/city-admin.ts';
 import { MAP_CATALOG, type MapCatalog } from './application/map-catalog.ts';
+import type { MapUpdates } from './application/map-update.ts';
 import { OBJECT_CATALOG, type ObjectCatalog } from './application/object-catalog.ts';
 import { SEARCH_LIMITS, type SearchLimits } from './domain/search-text.ts';
 
@@ -21,6 +23,7 @@ export interface GeoAppOptions {
   readonly searchLimits?: SearchLimits;
   readonly tilesPublicUrl: string;
   readonly cities: CityAdmin;
+  readonly mapUpdates: MapUpdates;
   readonly access: AccessOptions;
 }
 
@@ -30,7 +33,7 @@ export async function createGeoApp(options: GeoAppOptions): Promise<INestApplica
       module: GeoModule,
       controllers: [
         ...[CitiesController, ObjectsController, CityAdminController, InternalCitiesController],
-        HealthController,
+        ...[MapUpdateController, HealthController],
       ],
       providers: [
         { provide: MAP_CATALOG, useValue: options.catalog },
@@ -38,6 +41,7 @@ export async function createGeoApp(options: GeoAppOptions): Promise<INestApplica
         { provide: SEARCH_LIMITS_OPTION, useValue: options.searchLimits ?? SEARCH_LIMITS },
         { provide: TILES_PUBLIC_URL, useValue: options.tilesPublicUrl },
         { provide: CITY_ADMIN, useValue: options.cities },
+        { provide: MAP_UPDATES, useValue: options.mapUpdates },
       ],
     },
     { logger: ['error', 'warn'] },

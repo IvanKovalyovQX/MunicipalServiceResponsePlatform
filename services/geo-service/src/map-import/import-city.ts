@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { MAP_DATA_VERSION } from '../domain/map.ts';
 import pg from 'pg';
-import type { CityIdentity } from './domain/city.ts';
+import { systemClock } from '@msrp/service-kit';
+import type { CityConfig, CityIdentity } from './domain/city.ts';
 import { extractFeatures } from './domain/features.ts';
 import type { OsmElement } from './domain/osm.ts';
 import { mergeCity } from './publish.ts';
@@ -80,13 +81,27 @@ export async function ensureImported(
   }
 }
 
+/** A city without a source of its own is made by the seed. */
+export type ImportedCity = CityIdentity &
+  Partial<Pick<CityConfig, 'osmRelationId' | 'districtAdminLevel'>>;
+
+/** So that the map can be updated from the panel. What is known already is never overwritten. */
+export async function saveSource(db: pg.ClientBase, city: ImportedCity): Promise<void> {
+  if (city.osmRelationId === undefined || city.districtAdminLevel === undefined) return;
+  await db.query(
+    `UPDATE city SET osm_relation_id = $2, osm_district_level = $3
+     WHERE id = $1 AND osm_relation_id IS NULL`,
+    [city.id, city.osmRelationId, city.districtAdminLevel],
+  );
+}
+
 /**
  * Stages the data and prints the report. With `publish`, also merges it and releases new tiles.
  * If any publishing step fails, the live map stays as it was.
  */
 export async function importCity(
   db: pg.Client,
-  city: CityIdentity,
+  city: ImportedCity,
   elements: readonly OsmElement[],
   { publish }: { publish: boolean },
 ): Promise<void> {
@@ -106,8 +121,9 @@ export async function importCity(
     return;
   }
   await inTransaction(db, async () => {
-    const now = new Date();
+    const now = systemClock.now();
     console.table(await mergeCity(db, city, now));
+    await saveSource(db, city);
     const releaseId = randomUUID();
     const files = await buildTiles(db, city.id, releaseId, cacheDir(`tiles-${city.id}`));
     await uploadTiles(files);

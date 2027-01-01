@@ -32,7 +32,6 @@ export const NOT_USED: Readonly<Record<string, string>> = {
       'without it, sign-in with Google is off',
     ]),
   ),
-  OVERPASS_URL: 'the test city is not downloaded',
 };
 
 export interface Places {
@@ -92,6 +91,8 @@ export function systemEnv(places: Places): Env {
     ...{ CLAMAV_HOST: '127.0.0.1', CLAMAV_PORT: String(places.scannerPort) },
     MEDIA_TOOLS_IMAGE: 'msrp-media-tools',
     ...{ CITIZEN_WEB_URL: web, SERVICE_PORTAL_URL: web, ADMIN_PANEL_URL: web },
+    // Nobody listens there either: an update of a map fails at once, and no test reaches a real one.
+    OVERPASS_URL: `${web}/`,
     ...{ ALLOWED_ORIGINS: web, TRUSTED_PROXY_HOPS: '1' },
     ASSERTION_PRIVATE_KEY: privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
     ASSERTION_PUBLIC_KEY: publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),

@@ -49,6 +49,8 @@ pnpm map:import kyiv --publish --refresh  # download fresh data first
 
 Cities are described in `tools/osm-import/cities/`. A repeated import keeps object IDs, hides objects missing from OSM and does not overwrite manual edits.
 
+A platform admin can also compare the map of a city with fresh data in the admin panel ("Map update"). That runs in the import process of `geo-service`, a second process without a port: `pnpm dev` starts it, and in production it is `pnpm --filter geo-service start:import`. It needs the database and internet access to `OVERPASS_URL`. `MAP_UPDATE_DIR` (`.cache/osm/updates`) and `MAP_UPDATE_POLL_SECONDS` (2) are optional; every installation needs a folder of its own. While an update compares, `pnpm map:import` and `pnpm env:start` can wait for it without a message.
+
 ## Tests
 
 | Command                                       | Needs                                                                       |

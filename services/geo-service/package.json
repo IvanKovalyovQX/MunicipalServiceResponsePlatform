@@ -11,7 +11,9 @@
   },
   "scripts": {
     "dev": "tsx watch --env-file=../../.env src/main.ts",
+    "dev:import": "tsx --env-file=../../.env src/import-main.ts",
     "start": "tsx --env-file-if-exists=../../.env src/main.ts",
+    "start:import": "tsx --env-file-if-exists=../../.env src/import-main.ts",
     "db:migrate": "tsx --env-file=../../.env src/infrastructure/migrate-cli.ts",
     "typecheck": "tsc -p .",
     "test:unit": "vitest run src",

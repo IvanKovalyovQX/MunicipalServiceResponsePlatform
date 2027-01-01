@@ -17,6 +17,7 @@ const POOLS = [
     // Called for the search and for the objects nearby.
     ['geo-service/src/main.ts', 'openLimitedPool', 2, 10],
     ['geo-service/src/main.ts', 'openAdminPool', 1, 2],
+    ['geo-service/src/import-main.ts', 'openImportPool', 1, 2],
     ['identity-service/src/start.ts', 'openDatabase', 1, 20],
     ['notification-service/src/app.ts', 'createPool', 2, 10],
     ['catalog-service/src/main.ts', 'openReadPool', 1, 10],
@@ -27,6 +28,8 @@ const POOLS = [
     ['analytics-service/src/start.ts', 'openPool', 1, 7],
   ].map(([file, opener, times, size]) => ({ file: `services/${file}`, opener, times, size })),
 ];
+/** One map update runs at a time on the whole platform, over one connection without a pool. */
+const JOB = 1;
 /** Not beside the others for long: migrations, and commands that a person runs. */
 const isShort = (path) =>
   /\/migrate(-cli)?\.ts$|\/rebuild-cli\.ts$|\/cli\/|\/application\/restore\.ts$/.test(path);
@@ -95,11 +98,24 @@ test('stage2-facts AC-NFR-03 (its table): the sizes are those of the code', () =
   }
 });
 
-test('stage2-facts AC-NFR-03 stage2-threshold-state AC-NFR-02 D-14 stage3-cities O-6: PostgreSQL has room for all of them and a backup', () => {
+test('stage3-map-prepare AC-NFR-01 (its connections only) ADM-01: a service holds no connection without a pool but that of the job', () => {
+  const clients = [...texts].flatMap(([path, text]) =>
+    Array(text.split('new pg.Client(').length - 1).fill(path),
+  );
+  assert.deepEqual(clients, [
+    'services/geo-service/src/import-job.ts',
+    // The import command, which a person runs.
+    'services/geo-service/src/map-import/import-city.ts',
+  ]);
+  const pools = texts.get('services/geo-service/src/infrastructure/pools.ts');
+  assert.match(pools, new RegExp(`JOB_CONNECTIONS = ${JOB};`));
+});
+
+test('stage2-facts AC-NFR-03 stage2-threshold-state AC-NFR-02 D-14 stage3-cities O-6 stage3-map-prepare AC-NFR-01: PostgreSQL has room for all of them and a backup', () => {
   const compose = read('infra/compose/docker-compose.yml');
   const limit = Number(/max_connections=(\d+)/.exec(compose)?.[1] ?? 100);
-  const sum = POOLS.reduce((total, { times, size }) => total + times * size, BACKUP);
+  const sum = POOLS.reduce((total, { times, size }) => total + times * size, BACKUP + JOB);
   assert.equal(limit, 200);
-  assert.equal(sum, 122);
+  assert.equal(sum, 125);
   assert.ok(sum <= limit, `${sum} of ${limit}`);
 });

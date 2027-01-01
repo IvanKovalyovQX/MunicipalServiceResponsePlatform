@@ -44,3 +44,32 @@ test('stage3-city-language AC-09 (text only) ADM-01 NFR-07: the migration only a
   );
   expect(entries.find(({ tag }) => tag === '0003_city_language')?.when).toBe(1_798_329_600_000);
 });
+
+test('stage3-map-prepare AC-08 AC-02 (text only) ADM-01 NFR-07: 0004 only adds, and fills the source of Kyiv', () => {
+  const text = read('0004_map_update.sql').replaceAll(/^\s*--.*$/gm, '');
+  const found = text
+    .split(';')
+    .map((it) => it.replaceAll(/\s+/g, ' ').trim())
+    .filter((it) => it !== '');
+  const starts = [
+    'ALTER TABLE city ADD COLUMN',
+    'UPDATE city SET',
+    'ALTER TABLE osm_import.district ADD COLUMN update_id uuid',
+    'ALTER TABLE osm_import.object ADD COLUMN update_id uuid',
+    'CREATE TABLE osm_import.map_update (',
+    'CREATE UNIQUE INDEX map_update_running ON osm_import.map_update',
+    'CREATE TABLE osm_import.map_update_process (',
+  ];
+  expect(found.map((it, index) => it.slice(0, starts[index]?.length))).toEqual(starts);
+  expect(text).not.toMatch(/\b(DROP|DELETE|TRUNCATE|RENAME)\b/i);
+
+  const [city, kyiv, , , , running] = found;
+  expect(city).toContain('(osm_relation_id IS NULL) = (osm_district_level IS NULL)');
+  expect(city).toContain('osm_relation_id > 0 AND osm_district_level > 0');
+  expect(kyiv).toBe(
+    'UPDATE city SET osm_relation_id = 421866, osm_district_level = 10 ' +
+      "WHERE id = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01'",
+  );
+  expect(running).toMatch(/\(\(true\)\) WHERE state IN \('QUEUED', 'PREPARING'\)$/);
+  expect(entries.find(({ tag }) => tag === '0004_map_update')?.when).toBe(1_798_416_000_000);
+});

@@ -17,6 +17,7 @@ import type {
   ChangeRejectionReason,
   ChangeRoutingRule,
   City,
+  CityMapUpdate,
   CitySettings,
   Locale,
   SecondFactorRequest,
@@ -64,6 +65,19 @@ export class AdminApi extends HttpClient {
 
   changeCity(id: string, change: ChangeCity): Promise<AdminCity> {
     return this.json('PUT', `/admin/cities/${segment(id)}`, { body: change });
+  }
+
+  getMapUpdate(cityId: string, signal?: AbortSignal): Promise<CityMapUpdate> {
+    return this.json('GET', `/admin/cities/${segment(cityId)}/map-update`, { signal });
+  }
+
+  startMapUpdate(cityId: string): Promise<CityMapUpdate> {
+    return this.json('POST', `/admin/cities/${segment(cityId)}/map-update`);
+  }
+
+  cancelMapUpdate(cityId: string, updateId: string): Promise<CityMapUpdate> {
+    const path = `/admin/cities/${segment(cityId)}/map-update/${segment(updateId)}/cancel`;
+    return this.json('POST', path);
   }
 
   listCategories(cityId: string, signal?: AbortSignal): Promise<AdminCategory[]> {

@@ -110,11 +110,13 @@ test('AC-NFR-09 AUTH-03 STF-05: no service printed personal data or a secret', (
     'api-gateway.log',
     'catalog-service.log',
     'complaint-service.log',
+    'geo-import.log',
     'geo-service.log',
     'google-double.log',
     'identity-service.log',
     'media-service.log',
     'notification-service.log',
+    'overpass-double.log',
   ]);
   expect(values.filter(({ value }) => value === '')).toEqual([]);
   const found: string[] = [];

@@ -1015,12 +1015,18 @@ importers:
       complaint-service:
         specifier: workspace:*
         version: link:../../services/complaint-service
+      geo-service:
+        specifier: workspace:*
+        version: link:../../services/geo-service
       media-service:
         specifier: workspace:*
         version: link:../../services/media-service
       otpauth:
         specifier: ^9.6.0
         version: 9.6.0
+      overpass-double:
+        specifier: workspace:*
+        version: link:../../tools/overpass-double
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -1266,6 +1272,22 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
+
+  tools/overpass-double:
+    dependencies:
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
+    devDependencies:
+      '@msrp/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
 
 packages:
 

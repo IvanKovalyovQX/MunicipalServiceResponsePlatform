@@ -25,6 +25,8 @@ export const SERVICES = [
   'gateway',
 ] as const;
 export type Service = (typeof SERVICES)[number];
+/** The second process of `geo`, which prepares map updates. It has no address. */
+export const IMPORT_PROCESS = 'src/import-main.ts';
 const folderOf = (name: Service) =>
   at(name === 'gateway' ? 'services/api-gateway' : `services/${name}-service`);
 export const portSetting = (name: Service) =>
@@ -57,7 +59,7 @@ export interface Surroundings {
  * the `.env` of the repository and fill every missing setting from it.
  */
 export class Processes {
-  private readonly running = new Map<Service, ChildProcess>();
+  private readonly running = new Map<Service, ChildProcess[]>();
   private readonly all = new Set<ChildProcess>();
 
   constructor(
@@ -110,7 +112,7 @@ export class Processes {
 
   async start(name: Service, env: Env = {}): Promise<void> {
     const child = this.spawn(folderOf(name), join(folderOf(name), 'src/main.ts'), [], name, env);
-    this.running.set(name, child);
+    this.running.set(name, [child]);
     const url = `http://127.0.0.1:${this.env[portSetting(name)]}/health/ready`;
     await until(
       `${name} to be ready (${join(this.around.folder, `${name}.log`)})`,
@@ -123,6 +125,10 @@ export class Processes {
       },
       60_000,
     );
+    if (name !== 'geo') return;
+    const own = { ...env, MAP_UPDATE_DIR: join(this.around.folder, 'map-updates') };
+    const importing = join(folderOf('geo'), IMPORT_PROCESS);
+    this.running.get('geo')?.push(this.spawn(folderOf('geo'), importing, [], 'geo-import', own));
   }
 
   async startAll(names: readonly Service[] = SERVICES, env: Env = {}): Promise<void> {
@@ -134,9 +140,9 @@ export class Processes {
   async stop(...names: readonly Service[]): Promise<void> {
     await Promise.all(
       names.map(async (name) => {
-        const child = this.running.get(name);
+        const children = this.running.get(name) ?? [];
         this.running.delete(name);
-        if (child) await end(child, 'SIGTERM');
+        await Promise.all(children.map((child) => end(child, 'SIGTERM')));
       }),
     );
   }

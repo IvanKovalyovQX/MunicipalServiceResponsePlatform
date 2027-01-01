@@ -597,6 +597,39 @@ test('stage3-cities AC-01 (gateway only) ADM-01 ROLE-02: the cities of the admin
   expect(calls[1]?.headers).toEqual({ ...sent, 'content-type': 'application/json' });
 });
 
+test('stage3-map-prepare AC-01 AC-NFR-02 (gateway only) ADM-01 ROLE-02: the map of a city needs a staff session', async () => {
+  const map = `/admin/cities/${MEDIA_ID}/map-update`;
+  const routes = [
+    ['GET', map],
+    ['POST', map],
+    ['POST', `${map}/${MEDIA_ID}/cancel`],
+  ] as const;
+  const headers = { ...SAFE, ...FORGED };
+  const cookie = `${RESIDENT}; ${STAFF}`;
+  for (const [method, path] of routes) {
+    expect((await call(method, path, { ...headers, cookie: RESIDENT })).status).toBe(401);
+  }
+  for (const [method, path] of [
+    ['POST', `${map}/not-an-id/cancel`],
+    ['POST', `${map}/..%2f..%2finternal/cancel`],
+    ['GET', '/admin/cities/not-an-id/map-update'],
+    ['POST', '/admin/cities/not-an-id/map-update'],
+  ] as const) {
+    expect((await call(method, path, { ...headers, cookie })).status, path).toBe(400);
+  }
+  expect(calls).toEqual([]);
+
+  for (const [method, path] of routes) {
+    calls = [];
+    const res = await call(method, path, { ...headers, cookie });
+    expect([res.status, res.headers.get('cache-control')]).toEqual([200, 'no-store']);
+    expect(calls[1]).toMatchObject({ to: 'geo', path: `/api/v1${path}` });
+    expect(calls[1]?.headers).toMatchObject({
+      ...{ 'x-msrp-service-token': 'geo-credential', 'x-msrp-assertion': 'signed' },
+    });
+  }
+});
+
 test('stage3-cities AC-01 (gateway only) ROLE-02: no other way to change a city exists', async () => {
   const both = { ...SAFE, cookie: `${RESIDENT}; ${STAFF}` };
   for (const [method, path] of [

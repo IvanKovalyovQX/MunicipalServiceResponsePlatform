@@ -51,7 +51,10 @@ const ADMIN_PATHS = [
 ];
 
 /** The admin routes of geo-service, whose other routes are public. */
-const GEO_ADMIN_PATHS = ['/admin/cities', '/admin/cities/{cityId}'];
+const GEO_ADMIN_PATHS = [
+  ...['/admin/cities', '/admin/cities/{cityId}', '/admin/cities/{cityId}/map-update'],
+  '/admin/cities/{cityId}/map-update/{updateId}/cancel',
+];
 
 const ANALYTICS_PATH = '/staff/analytics/summary';
 const MEDIA_LISTS = ['/media', '/staff/media'];
@@ -165,10 +168,10 @@ test('stage1-admin-categories AC-02 stage1-admin-departments stage1-admin-routes
 test('stage3-cities AC-01 (direct calls only) ADM-01 ROLE-02: geo-service changes nothing without a signed admin, and its public reads stay open', async () => {
   const env = stackEnv();
   const operations = MATRIX.filter(({ path }) => GEO_ADMIN_PATHS.includes(path));
-  expect(operations).toHaveLength(2);
+  expect(operations).toHaveLength(5);
   const own = { [TOKEN]: env.GEO_GATEWAY_TOKEN };
   for (const { method, path } of operations) {
-    const target = `/api/v1${path.replace('{cityId}', CITY_A)}`;
+    const target = `/api/v1${path.replace(/\{\w+\}/g, CITY_A)}`;
     for (const headers of [
       ...[{}, INVENTED, { ...INVENTED, [TOKEN]: env.CATALOG_GATEWAY_TOKEN }],
       // The right credential with an identity that nobody signed, and without any.
@@ -206,11 +209,11 @@ test('stage3-disabled-city AC-NFR-01 (direct calls only) ROLE-02 E-09: the list 
   }
   expect(await send(PORTS.geo, 'GET', path, INVENTED)).toBe(401);
   const admin = MATRIX.filter((operation) => GEO_ADMIN_PATHS.includes(operation.path));
-  expect(admin).toHaveLength(2);
+  expect(admin).toHaveLength(5);
   for (const token of services) {
     expect(await ask(PORTS.geo, path, token)).toBe(200);
     for (const { method, path: closed } of admin) {
-      const target = `/api/v1${closed.replace('{cityId}', CITY_A)}`;
+      const target = `/api/v1${closed.replace(/\{\w+\}/g, CITY_A)}`;
       expect(await ask(PORTS.geo, target, token, method), `${method} ${closed}`).toBe(401);
     }
     for (const outside of [path, `/api/v1${path}`]) {

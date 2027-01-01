@@ -80,7 +80,7 @@ test.each([
     used: ({ admin }: Translation) =>
       texts({
         ...{ ...admin, departments: {}, routes: {}, settings: {}, reasons: {}, thresholds: {} },
-        ...{ cityEdit: {}, cityLanguage: {} },
+        ...{ cityEdit: {}, cityLanguage: {}, mapUpdate: {} },
       }),
   },
   {
@@ -156,6 +156,17 @@ test.each([
     ),
     atLeast: 3,
     used: ({ admin, state }: Translation) => [...texts(admin.cityLanguage), state.empty],
+  },
+  {
+    name: 'stage3-map-prepare AC-10 (texts only) ADM-01 NFR-01',
+    // One row can have two texts with " / " between them, and one names a text of all pages.
+    rows: adminTexts('stage3-map-prepare', '### 4.8', '### 4.9')
+      .filter(([use]) => use !== '---')
+      .map((row) =>
+        row.map((cell) => cell.replaceAll(' / ', '; ').replace('`common.cancel`; ', '')),
+      ),
+    atLeast: 40,
+    used: ({ admin }: Translation) => texts(admin.mapUpdate),
   },
   {
     name: 'stage2-overdue-alert AC-07 AC-09 (texts only) NFR-01',

@@ -1,6 +1,6 @@
 import type { LocalizedText } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Actions, Badge, Button, DataList, Details } from '@msrp/ui';
+import { Actions, Badge, Button, buttonClass, DataList, Details } from '@msrp/ui';
 import { useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import styles from '../panel.module.css';
@@ -29,6 +29,8 @@ export interface EntryListProps<T extends Entry, A extends EntryAction> {
   readonly enabling?: string;
   /** Where the name of an entry leads, if it leads anywhere. */
   readonly linkOf?: (item: T) => string | undefined;
+  /** A page about the entry beside its buttons. */
+  readonly page?: { readonly text: string; readonly to: (item: T) => string };
   readonly onAction: (action: A, item: T) => void;
 }
 
@@ -56,7 +58,7 @@ export function StateBadge({ enabled, text }: StateBadgeProps) {
 
 /** What a city has of one kind, with the same facts and buttons as a table and as cards. */
 export function EntryList<T extends Entry, A extends EntryAction>(props: EntryListProps<T, A>) {
-  const { label, nameLabel, facts, items, actions, enabling, linkOf, onAction } = props;
+  const { label, nameLabel, facts, items, actions, enabling, linkOf, page, onAction } = props;
   const { t, i18n } = useTranslation();
   const place = useRef<HTMLDivElement>(null);
   const textOf = (action: EntryAction) => t(`admin.${action}`);
@@ -79,6 +81,15 @@ export function EntryList<T extends Entry, A extends EntryAction>(props: EntryLi
             {textOf(action)}
           </Button>
         ))}
+        {page && (
+          <Link
+            className={buttonClass('secondary')}
+            to={page.to(item)}
+            aria-label={`${page.text}: ${nameOf(item)}`}
+          >
+            {page.text}
+          </Link>
+        )}
       </Actions>
     </div>
   );

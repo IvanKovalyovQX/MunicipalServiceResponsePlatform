@@ -85,7 +85,7 @@ test.each([
 
 test('stage1-help-portal AC-NFR-01: every article in uk and en is parsed', () => {
   const files = Object.entries(HELP_FILES);
-  expect(files).toHaveLength(28);
+  expect(files).toHaveLength(30);
   for (const [file, source] of files) {
     const { blocks } = parseArticle(file.replace(/^(\.\.\/)+/, ''), source);
     expect(blocks.length, file).toBeGreaterThan(3);

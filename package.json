@@ -21,7 +21,7 @@
     "backup:restore": "node --max-semi-space-size=1 tools/backup/bin.mjs restore",
     "backup:verify": "node tools/backup/bin.mjs verify",
     "contracts:generate": "pnpm --filter @msrp/contracts generate",
-    "dev": "turbo run dev --concurrency=30",
+    "dev": "turbo run dev dev:import --concurrency=30",
     "build": "turbo run build",
     "lint": "eslint . --concurrency 3 && prettier --check .",
     "format": "prettier --write .",

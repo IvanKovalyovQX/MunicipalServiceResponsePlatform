@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { assertSeparate, HTTPS_SWITCH, PORTS, stackEnv, url } from './env.ts';
-import { webApps } from './services.ts';
+import { services, webApps } from './services.ts';
 
 const example = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');
 const lines = example.split('\n').filter((line) => /^[A-Z_]+=/.test(line));
@@ -42,6 +42,21 @@ void test('stage1-catalog AC-32 DF-16: no database, address or port of developme
     assert.notEqual(stack[name], development.get(name), name);
     if (name.endsWith('_DATABASE_URL')) assert.match(stack[name], /_api$/, name);
   }
+});
+
+void test('stage3-map-prepare G-2 D-10: map data comes from the stand-in only', () => {
+  const stack: Record<string, string> = stackEnv();
+  const source = new URL(stack.OVERPASS_URL ?? '');
+  assert.equal(source.hostname, '127.0.0.1');
+  assert.equal(source.port, String(PORTS.overpass));
+  assert.equal(stack.OVERPASS_DOUBLE_PORT, source.port);
+  assert.ok(development.get('OVERPASS_URL'));
+  assert.notEqual(stack.OVERPASS_URL, development.get('OVERPASS_URL'));
+  // It is cleaned, so it must be a folder of the tests.
+  assert.match(stack.MAP_UPDATE_DIR ?? '', /\/tests\/api\/test-results\/map-updates\/$/);
+  const commands = services().map(({ command }) => command.split(' >')[0]);
+  assert.ok(commands.includes('pnpm --filter geo-service start:import'));
+  assert.ok(commands.includes('pnpm --filter overpass-double start'));
 });
 
 void test('stage1-media AC-64 DF-16: a stack that names something of development is refused', () => {

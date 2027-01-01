@@ -99,7 +99,7 @@ msrp/
 ├── services/
 │   ├── api-gateway/
 │   ├── identity-service/
-│   ├── geo-service/
+│   ├── geo-service/     # also the map import (`src/map-import`) and its process
 │   ├── catalog-service/
 │   ├── complaint-service/
 │   ├── media-service/
@@ -119,7 +119,8 @@ msrp/
 ├── tools/
 │   ├── backup/          # backup commands for the operator, see BACKUP.md
 │   ├── osm-import/
-│   └── google-double/   # stand-in for Google in development and tests
+│   ├── google-double/   # stand-in for Google in development and tests
+│   └── overpass-double/ # stand-in for the source of map data in the API tests
 ├── infra/
 │   ├── compose/
 │   └── k8s/
@@ -165,17 +166,20 @@ Unit IDs in `staff_role` and `access_request` refer to units of `catalog-service
 It stores no address, link or text of an email. Account emails (`delivery`) and complaint emails have their own queues, workers and database connections, so neither holds up the other. Emails to controllers about a unit use the connections of the complaint emails, with a queue and one worker of their own.
 
 ### geo-service
-- `city`: id, name (uk, en), timezone, default_language (`uk`, `en`), boundary, status, version
+- `city`: id, name (uk, en), timezone, default_language (`uk`, `en`), boundary, status, version, osm_relation_id?, osm_district_level?; the last two say where its map comes from, and the first import writes them
 - `district`: id, city_id, osm_id?, name (uk, en), boundary, version, status
 - `geo_object`: id, city_id, district_id, type (`BUILDING`, `STREET_SEGMENT`, `AREA`), address?, geometry, status, title? (uk, en), title_kind? (`OWN`, `GENERATED`), detail? (uk, en), street_key?, search_vector?, sort keys, manually_edited_at?
 - `map_release`: id, city_id, published_at, data_version; the newest one is live
 - `geo_object_source`: object_id, osm_type, osm_id, imported_at
 - `geo_object_lineage`: old_object_id, new_object_id, reason
 - `geo_audit_log`: id, actor_id, city_id, entity_type (`CITY`), entity_id, action, old_value, new_value, created_at; append-only
+- `osm_import` (a schema that backups leave out): the staged rows of the last import, with the update they belong to; `map_update`, the newest update of each city with its state and report; `map_update_process`, the last sign of life of the import process
 
 `geo-service` checks the service token and the session assertion of its admin routes; its reads for residents and services stay open. A change locks the row of its city and writes one row of `geo_audit_log` in the same transaction. The public list of cities gives each city's `defaultLanguage`. `citizen-web` shows the public pages of a city in it when the browser holds no chosen language, and saves nothing. The internal list does not carry it.
 
 `GET /internal/cities` answers `analytics-service`, `identity-service` and `complaint-service`, each with its own token: every city with `id`, `name`, `timezone`, `enabled` and `published` (on the public list). The three keep what they know when it fails. Decisions about roles and new complaints use the public list.
+
+**Map updates from the panel.** `geo-service` has a second process, the import process (`start:import`). It has no port, and only it and the import command download map data. It takes a queued update, runs it in a child process of its own and renews a lease on it. The child downloads the data of the city, stages and compares it in one transaction and saves the report; the published map is only read. Cancelling, 60 minutes or a stop of the import process end the child and its database session. One update runs at a time, which a unique index ensures. Expiry, an overdue update and a lost process are derived on every read, so they are true while the import process is stopped. The routes of the panel only read and write the state. The import process needs the database and `OVERPASS_URL`, and no Docker and no storage.
 
 ### catalog-service
 - `catalog_state`: first_synced_at?
@@ -252,7 +256,7 @@ Facts hold no resident, member of staff, text, number, category or object (ANL-0
 6. Assign each object to the district that contains the largest share of its area.
 7. Give every object a title in both languages. An object without an address or a name is named by the nearest address. English comes from OSM, otherwise from the official transliteration.
 8. Show the admin a report: buildings without an address, objects outside districts, overlaps, names taken from a distant address, new, renamed and hidden districts.
-9. After confirmation, build the tiles, check that they hold every object under its own ID, and publish them.
+9. After confirmation, build the tiles, check their objects and publish them. Tiles in which objects are mixed up are refused; a missing object is only a warning.
 
 ### Repeated import
 
@@ -265,9 +269,9 @@ Facts hold no resident, member of staff, text, number, category or object (ANL-0
 
 ### Tiles
 
-- City: a separate lightweight layer with districts.
+- City: a separate lightweight layer with districts and their names.
 - District: building, street and area layers, loaded when the district is opened. Zoom 15 holds every object, and objects are selected from that zoom on.
-- Features carry an ID and an area, but no texts.
+- Features of a district archive carry an ID and an area, but no texts.
 - Tiles are served from our own storage. Public OSM servers are not used in production.
 
 ### Search
@@ -381,6 +385,9 @@ Cities are for platform admins only and served by `geo-service`:
 |---|---|---|
 | GET | `/admin/cities` | Every city with its `version`, disabled ones too |
 | PUT | `/admin/cities/{cityId}` | Change names, time zone and default language, disable, enable |
+| GET | `/admin/cities/{cityId}/map-update` | The newest map update of a city with its state and report |
+| POST | `/admin/cities/{cityId}/map-update` | Start an update |
+| POST | `/admin/cities/{cityId}/map-update/{updateId}/cancel` | Cancel it |
 
 `GET /internal/categories/{id}/complaints` of `complaint-service` answers `catalog-service` only: whether the category has complaints.
 

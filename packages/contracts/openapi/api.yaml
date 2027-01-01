@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.19.0
+  version: 0.20.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -119,6 +119,67 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdminCity' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities/{cityId}/map-update:
+    get:
+      operationId: getMapUpdate
+      summary: The last map update of a city with its report. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The state now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CityMapUpdate' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: startMapUpdate
+      summary: Prepare an update of the map in the background. Nothing live changes. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '202':
+          description: Started
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CityMapUpdate' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities/{cityId}/map-update/{updateId}/cancel:
+    post:
+      operationId: cancelMapUpdate
+      summary: Stop an update or discard its report. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: updateId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CityMapUpdate' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -2499,6 +2560,129 @@ components:
         defaultLanguage:
           description: Without it the city keeps its present language
           allOf: [{ $ref: '#/components/schemas/Locale' }]
+    CityMapUpdate:
+      type: object
+      additionalProperties: false
+      required: [cityId, cityName, enabled, hasSource, processAnswers]
+      properties:
+        cityId: { type: string, format: uuid }
+        cityName: { $ref: '#/components/schemas/LocalizedText' }
+        enabled: { type: boolean }
+        hasSource: { description: Without one the map cannot be updated here, type: boolean }
+        mapPublishedAt: { type: string, format: date-time }
+        processAnswers:
+          description: The import process gave a sign of life in the last 30 seconds
+          type: boolean
+        runningElsewhere:
+          description: The city whose map is being updated now, when it is another one
+          type: object
+          additionalProperties: false
+          required: [cityId, name]
+          properties:
+            cityId: { type: string, format: uuid }
+            name: { $ref: '#/components/schemas/LocalizedText' }
+        update: { $ref: '#/components/schemas/MapUpdate' }
+    MapUpdate:
+      description: The last update of the city. Absent when there was none
+      type: object
+      additionalProperties: false
+      required: [id, state, startedAt, startedByMe, waitingForImport]
+      properties:
+        id: { type: string, format: uuid }
+        state:
+          type: string
+          enum: [QUEUED, PREPARING, READY, CANCELLED, FAILED, EXPIRED, OUT_OF_DATE]
+        startedAt: { type: string, format: date-time }
+        startedByMe: { type: boolean }
+        waitingForImport: { description: Another import uses the staging area, type: boolean }
+        failure:
+          description: Only when FAILED
+          type: object
+          additionalProperties: false
+          required: [code]
+          properties:
+            code:
+              type: string
+              enum:
+                - SOURCE_UNAVAILABLE
+                - SOURCE_INVALID
+                - SOURCE_TOO_LARGE
+                - NO_DISTRICTS
+                - DISTRICT_EMPTIED
+                - TIMED_OUT
+                - INTERRUPTED
+                - INTERNAL
+            districts:
+              description: Those that would lose all their buildings
+              type: array
+              items: { $ref: '#/components/schemas/LocalizedText' }
+        report: { $ref: '#/components/schemas/MapReport' }
+    MapObjectType: { type: string, enum: [BUILDING, STREET_SEGMENT, AREA] }
+    MapReport:
+      description: What publishing would change. Only when READY
+      type: object
+      additionalProperties: false
+      required: [upToDate, objects, movedObjects, districts, editedDistricts, quality]
+      properties:
+        upToDate: { type: boolean }
+        dataDate: { description: Of the oldest part of the data, type: string, format: date-time }
+        mapPublishedAt: { description: The map that was compared, type: string, format: date-time }
+        objects:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [type, now, added, changed, hidden, returned, after, keptAsEdited]
+            properties:
+              type: { $ref: '#/components/schemas/MapObjectType' }
+              now: { type: integer, minimum: 0 }
+              added: { type: integer, minimum: 0 }
+              changed: { type: integer, minimum: 0 }
+              hidden: { type: integer, minimum: 0 }
+              returned: { type: integer, minimum: 0 }
+              after: { type: integer, minimum: 0 }
+              keptAsEdited: { type: integer, minimum: 0 }
+        movedObjects: { description: To another district, type: integer, minimum: 0 }
+        districts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, marks, objects]
+            properties:
+              name: { $ref: '#/components/schemas/LocalizedText' }
+              oldName: { $ref: '#/components/schemas/LocalizedText' }
+              marks:
+                type: array
+                items:
+                  type: string
+                  enum: [NEW, RENAMED, RETURNED, DISAPPEARING, BOUNDARY]
+              objects:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [type, now, hidden]
+                  properties:
+                    type: { $ref: '#/components/schemas/MapObjectType' }
+                    now: { type: integer, minimum: 0 }
+                    hidden: { type: integer, minimum: 0 }
+        editedDistricts: { description: Kept as an admin edited them, type: integer, minimum: 0 }
+        quality:
+          type: object
+          additionalProperties: false
+          required:
+            - buildingsWithoutAddress
+            - objectsOutsideDistricts
+            - overlappingBuildings
+            - overlappingDistricts
+            - distantLabels
+          properties:
+            buildingsWithoutAddress: { type: integer, minimum: 0 }
+            objectsOutsideDistricts: { type: integer, minimum: 0 }
+            overlappingBuildings: { type: integer, minimum: 0 }
+            overlappingDistricts: { type: integer, minimum: 0 }
+            distantLabels: { type: integer, minimum: 0 }
     AdminRejectionReason:
       type: object
       additionalProperties: false

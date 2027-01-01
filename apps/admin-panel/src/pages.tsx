@@ -9,6 +9,7 @@ import { CitiesPage } from './cities.tsx';
 import { useCities } from './city-lists.ts';
 import type { CityPageProps } from './city-page.tsx';
 import { DepartmentsPage } from './departments.tsx';
+import { MapUpdatePage } from './map-update.tsx';
 import { PanelPage, type PersonActions } from './panel-page.tsx';
 import { toPanelPath, toPortal } from './paths.ts';
 import { ReasonsPage } from './reasons.tsx';
@@ -71,6 +72,15 @@ export function Protected({ children }: { children: (person: PersonActions) => R
 
 export const CitiesRoute = () => (
   <Protected>{(person) => <CitiesPage person={person} api={api} />}</Protected>
+);
+
+function WithMap({ person }: { person: PersonActions }) {
+  const { cityId = '' } = useParams();
+  return <MapUpdatePage key={cityId} person={person} cityId={cityId} api={api} />;
+}
+/** Open for a disabled city too, unlike the pages of a city. */
+export const MapUpdateRoute = () => (
+  <Protected>{(person) => <WithMap person={person} />}</Protected>
 );
 
 type AnyCityPage = ComponentType<CityPageProps & { readonly api: AdminApi }>;

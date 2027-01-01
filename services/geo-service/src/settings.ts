@@ -29,6 +29,12 @@ export const readSettings = (): GeoSettings => ({
   nearbyLimit: readNumber('NEARBY_LIMIT', 20, 20),
 });
 
+/** The import process. Each installation needs a folder of its own, because it is cleaned. */
+export const readImportSettings = (defaultFolder: string) => ({
+  folder: process.env.MAP_UPDATE_DIR || defaultFolder,
+  pollMs: readNumber('MAP_UPDATE_POLL_SECONDS', 2, 30) * 1_000,
+});
+
 /** Each caller has its own routes, which equal credentials would open to both. */
 export function readTokens() {
   const gatewayToken = requireEnv('GEO_GATEWAY_TOKEN');

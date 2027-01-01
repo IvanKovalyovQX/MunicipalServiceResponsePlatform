@@ -15,8 +15,22 @@ const COPIED = [
 ];
 const columns = (prefix = '') => COPIED.map((name) => prefix + name).join(', ');
 
+/**
+ * What publishing does to the objects, with `s` for a staged object and `o` for a live one. The
+ * report of an update counts with the same texts, so it says what publishing will do.
+ */
+export const WILL_UPDATE = `s.city_id = $1 AND o.id = s.object_id AND s.district_id IS NOT NULL
+       AND o.manually_edited_at IS NULL
+       AND (o.district_id, o.geometry::bytea, o.status, ${columns('o.')})
+         IS DISTINCT FROM (s.district_id, s.geometry::bytea, 'ACTIVE', ${columns('s.')})`;
+export const WILL_HIDE = `o.city_id = $1 AND o.status = 'ACTIVE' AND o.manually_edited_at IS NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM osm_import.object s
+         WHERE s.city_id = $1 AND s.object_id = o.id AND s.district_id IS NOT NULL)`;
+export const WILL_CREATE = `city_id = $1 AND object_id IS NULL AND district_id IS NOT NULL`;
+
 /** Keeps IDs stable: first by OSM ID, then by outline overlap. */
-async function matchObjects(db: pg.ClientBase, cityId: string): Promise<void> {
+export async function matchObjects(db: pg.ClientBase, cityId: string): Promise<void> {
   // One street way yields several segments, so its OSM ID does not identify a segment.
   await db.query(
     `UPDATE osm_import.object s SET object_id = o.id
@@ -106,24 +120,18 @@ export async function mergeCity(
      SET (district_id, geometry, status, ${columns()}) =
        (s.district_id, s.geometry, 'ACTIVE', ${columns('s.')})
      FROM osm_import.object s
-     WHERE s.city_id = $1 AND o.id = s.object_id AND s.district_id IS NOT NULL
-       AND o.manually_edited_at IS NULL
-       AND (o.district_id, o.geometry::bytea, o.status, ${columns('o.')})
-         IS DISTINCT FROM (s.district_id, s.geometry::bytea, 'ACTIVE', ${columns('s.')})`,
+     WHERE ${WILL_UPDATE}`,
     [city.id],
   );
   const hidden = await db.query(
     `UPDATE geo_object o SET status = 'HIDDEN'
-     WHERE o.city_id = $1 AND o.status = 'ACTIVE' AND o.manually_edited_at IS NULL
-       AND NOT EXISTS (
-         SELECT 1 FROM osm_import.object s
-         WHERE s.city_id = $1 AND s.object_id = o.id AND s.district_id IS NOT NULL)`,
+     WHERE ${WILL_HIDE}`,
     [city.id],
   );
   const created = await db.query<{ id: string }>(
     `WITH fresh AS (
        UPDATE osm_import.object SET object_id = gen_random_uuid()
-       WHERE city_id = $1 AND object_id IS NULL AND district_id IS NOT NULL
+       WHERE ${WILL_CREATE}
        RETURNING object_id, city_id, district_id, type, geometry, ${columns()}
      )
      INSERT INTO geo_object (id, city_id, district_id, type, geometry, status, ${columns()})

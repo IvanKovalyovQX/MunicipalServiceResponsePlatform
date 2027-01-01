@@ -1,6 +1,6 @@
 /* `test:stack` with the whole platform: `up --system`, `start`, `stop` and `down`. */
 import { spawn } from 'node:child_process';
-import { openSync } from 'node:fs';
+import { existsSync, openSync } from 'node:fs';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +9,7 @@ import { docker, PREFIX, until } from './containers.ts';
 import { hostOfDocker } from './run.ts';
 import { CITY, Scenario } from './scenario.ts';
 import { folderNameOf, serviceFoldersIn, servicesOf } from './service-list.ts';
-import { portSetting } from './services.ts';
+import { IMPORT_PROCESS, portSetting } from './services.ts';
 import { tellStory } from './story.ts';
 import { SystemWorld, type Side } from './system.ts';
 import type { Env } from './targets.ts';
@@ -134,18 +134,22 @@ export async function startServices(name: string, folder: string, code = THIS_CO
   const pids: number[] = [];
   for (const service of present) {
     const cwd = join(code, 'services', folderNameOf(service));
-    const log = openSync(join(folder, 'logs', `${service}.log`), 'a');
-    const child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
-      ...{ cwd, detached: true, stdio: ['ignore', log, log] },
-      env: {
-        ...{ PATH: process.env.PATH, DOCKER_HOST: await hostOfDocker() },
-        ...{ HOME: join(folder, 'home'), TMPDIR: join(folder, 'tmp') },
-        ...env,
-      },
-    });
-    child.unref();
-    pids.push(child.pid ?? 0);
-    await writeFile(pidsOf(folder), pids.join('\n'));
+    const dockerHost = await hostOfDocker();
+    const run = async (file: string, name: string) => {
+      const log = openSync(join(folder, 'logs', `${name}.log`), 'a');
+      const child = spawn(process.execPath, ['--import', 'tsx', file], {
+        ...{ cwd, detached: true, stdio: ['ignore', log, log] },
+        env: {
+          ...{ PATH: process.env.PATH, DOCKER_HOST: dockerHost },
+          ...{ HOME: join(folder, 'home'), TMPDIR: join(folder, 'tmp') },
+          ...{ ...env, MAP_UPDATE_DIR: join(folder, 'map-updates') },
+        },
+      });
+      child.unref();
+      pids.push(child.pid ?? 0);
+      await writeFile(pidsOf(folder), pids.join('\n'));
+    };
+    await run('src/main.ts', service);
     const url = `http://127.0.0.1:${env[portSetting(service)]}/health/ready`;
     const isReady = () =>
       fetch(url).then(
@@ -153,6 +157,10 @@ export async function startServices(name: string, folder: string, code = THIS_CO
         () => false,
       );
     await until(`${service} to be ready`, isReady, 60_000);
+    // Older copies do not have it.
+    if (service === 'geo' && existsSync(join(cwd, IMPORT_PROCESS))) {
+      await run(IMPORT_PROCESS, 'geo-import');
+    }
   }
   if (missing.length > 0) console.log(`Not in this copy: ${missing.map(folderNameOf).join(', ')}`);
   console.log(`Running from ${code}. API: http://127.0.0.1:${env.API_GATEWAY_PORT}/api/v1`);
@@ -172,7 +180,7 @@ async function isService(pid: number): Promise<boolean> {
   const child = spawn('ps', ['-o', 'command=', '-p', String(pid)]);
   let output = '';
   for await (const part of child.stdout) output += String(part);
-  return output.includes('--import tsx src/main.ts');
+  return /--import tsx src\/(import-)?main\.ts/.test(output);
 }
 
 /** Only the containers and volumes of this name. The folder stays. */

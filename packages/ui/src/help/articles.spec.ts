@@ -22,8 +22,8 @@ test.each([
   [
     'PLATFORM_ADMIN',
     [
-      ...['complaints-view', 'statistics', 'staff-management', 'panel-first-steps', 'categories'],
-      ...['departments', 'routes'],
+      ...['complaints-view', 'statistics', 'staff-management', 'panel-first-steps', 'map-update'],
+      ...['categories', 'departments', 'routes'],
       ...['settings', 'rejection-reasons', 'overdue-thresholds', 'staff-access'],
       'platform-admin-setup',
     ],
@@ -54,7 +54,7 @@ test('stage1-help-portal AC-02 D-15, stage2-help-statistics AC-05 DOC-04: relate
     categories: ['routes', 'staff-access'],
     departments: ['categories', 'routes'],
     'panel-first-steps': [
-      ...['staff-management', 'categories', 'departments', 'routes', 'settings'],
+      ...['staff-management', 'map-update', 'categories', 'departments', 'routes', 'settings'],
       ...['rejection-reasons', 'overdue-thresholds', 'staff-access'],
     ],
     'overdue-thresholds': ['statistics'],
@@ -133,10 +133,21 @@ test('stage1-help-admin AC-06: the names in bold of the first steps are interfac
         auth.signOut,
         // stage3-cities AC-11: the buttons of a city.
         ...[admin.edit, admin.disable, admin.enable],
+        // stage3-map-prepare AC-10.
+        admin.mapUpdate.link,
       ],
     ];
     const { blocks } = helpArticle(locale, 'panel-first-steps');
     expect(new Set(boldIn(blocks))).toEqual(new Set(names));
+  }
+});
+
+test('stage3-map-prepare AC-10 (the article only) ADM-01 DOC-05: its names in bold are interface texts', () => {
+  for (const locale of LOCALES) {
+    const { admin, cities } = resources[locale].translation;
+    const { link, start, cancel } = admin.mapUpdate;
+    const { blocks } = helpArticle(locale, 'map-update');
+    expect(new Set(boldIn(blocks))).toEqual(new Set([cities, link, start, cancel]));
   }
 });
 

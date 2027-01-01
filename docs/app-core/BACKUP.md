@@ -106,7 +106,7 @@ These can be in `.env` or in the environment. The environment wins. The addresse
 
 - **Photos and videos that were still being processed**, and unfinished sign-ins and message queues.
 - **`.env` and the two keys.** After the loss of the computer, put the kept 2FA key into the new `.env` **before** the first `pnpm infra:up` (section 9). Otherwise that command makes a new 2FA key under the same ID, and no staff member can sign in.
-- **Rows of the last map import** (`osm_import`). A new import makes them again. The published map is saved.
+- **Rows of the last map import** (`osm_import`). A new import makes them again. The published map is saved. Map updates started in the admin panel are not saved either, nor their reports: start the update again after a restore.
 
 The statistics (database of `analytics-service`) are in the backup. A restore empties the facts, and the service builds them again from the restored complaints when it starts. It keeps the state of the overdue alerts as saved. Backups made before 30 December 2026 have no statistics. They can be checked and restored in the same way. A backup without the state of the overdue alerts, such a one included, makes every unit above its threshold be reported once more.
 

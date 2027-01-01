@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 /**
  * The API and browser tests use their own databases, broker space, Redis space and ports, so a
  * running `pnpm dev` is never touched and never answers a test.
@@ -19,6 +21,7 @@ export const PORTS = {
   identityClock: 4013,
   complaintClock: 4017,
   analyticsClock: 4018,
+  overpass: 4098,
   google: 4099,
   citizenWeb: 5273,
   servicePortal: 5274,
@@ -45,6 +48,10 @@ export const url = (name: keyof typeof PORTS) =>
   isHttps() && name in HTTPS_PORTS
     ? `https://localhost:${HTTPS_PORTS[name as keyof typeof HTTPS_PORTS]}`
     : innerUrl(name);
+/** Where the stand-in for OpenStreetMap listens. No test may reach the real server. */
+export const OVERPASS = `http://127.0.0.1:${PORTS.overpass}`;
+/** Downloads of map updates. It is emptied before each run. */
+export const MAP_UPDATES = new URL('../test-results/map-updates/', import.meta.url);
 export const LOGS = new URL('../test-results/logs/', import.meta.url);
 /** The first platform admin of the test stack. The value protects nothing. */
 export const ROOT = { email: 'root@example.test', password: 'Root-Harbor-2026' };
@@ -81,6 +88,10 @@ export function stackEnv() {
     REDIS_URL: withPath('REDIS_URL', '/1'),
     API_GATEWAY_PORT: String(PORTS.gateway),
     GEO_SERVICE_PORT: String(PORTS.geo),
+    OVERPASS_URL: `${OVERPASS}/api/interpreter`,
+    OVERPASS_DOUBLE_PORT: String(PORTS.overpass),
+    MAP_UPDATE_DIR: fileURLToPath(MAP_UPDATES),
+    MAP_UPDATE_POLL_SECONDS: '1',
     GEO_SERVICE_URL: url('geo'),
     GEO_GATEWAY_TOKEN: 'api-tests-geo-gateway',
     GEO_ANALYTICS_TOKEN: 'api-tests-geo-analytics',

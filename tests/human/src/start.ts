@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { PutBucketVersioningCommand } from '@aws-sdk/client-s3';
 import { hostOfDocker } from 'backup/test/support/run.ts';
 import { Scenario } from 'backup/test/support/scenario.ts';
-import { freePort, portSetting, SERVICES } from 'backup/test/support/services.ts';
+import { freePort, IMPORT_PROCESS, portSetting, SERVICES } from 'backup/test/support/services.ts';
 import type { SystemWorld } from 'backup/test/support/system.ts';
 import type { Env } from 'backup/test/support/targets.ts';
 import { databaseSettings } from 'perf-tests/speed/checks.ts';
@@ -204,5 +204,11 @@ export class Start {
         isReady: is200(`http://127.0.0.1:${env[portSetting(name)]}/health/ready`),
       });
     }
+    await start({
+      ...{ name: 'geo-import', folder: 'services/geo-service', file: IMPORT_PROCESS },
+      env: { ...env, MAP_UPDATE_DIR: join(FOLDER, 'map-updates') },
+      // It has no address. The page of a map says whether it answers.
+      isReady: () => Promise.resolve(true),
+    });
   }
 }

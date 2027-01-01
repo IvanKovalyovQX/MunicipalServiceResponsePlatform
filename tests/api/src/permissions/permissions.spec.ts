@@ -102,6 +102,7 @@ const TARGETS: Record<
 /** The acceptance criterion that a refused cell proves. */
 function criterion(path: string, target: string, actor: Actor, verdict: unknown): string {
   if (/^\/admin\/cities(\/\{cityId\})?$/.test(path)) return 'stage3-cities AC-01 (this cell only) ';
+  if (path.includes('/map-update')) return 'stage3-map-prepare AC-NFR-01 (this cell only) ';
   if (/^\/admin\/.*departments/.test(path)) return 'stage1-admin-departments AC-01 ';
   if (path.endsWith('/overdue-threshold')) return 'stage2-overdue-threshold AC-03 ';
   if (/^\/admin\/.*(routing-rules|units)/.test(path)) return 'stage1-admin-routes AC-01 ';
@@ -217,7 +218,10 @@ for (const { method, path, body, rows, success } of MATRIX) {
             : await visitor.call(method, url, method === 'GET' ? undefined : (data ?? {}));
 
         if (verdict === 'ok') {
-          expect([401, 403, 404]).not.toContain(response.status());
+          if (path.endsWith('/map-update/{updateId}/cancel')) {
+            // This 404 comes after the access check: the city was found, and it has no such update.
+            expect(await response.json()).toMatchObject({ title: 'Map update not found' });
+          } else expect([401, 403, 404]).not.toContain(response.status());
           if (operation === 'POST /auth/diia') expect(response.status()).toBe(501);
           else expect(response.status()).toBeLessThan(500);
           if (success !== undefined) {

@@ -400,6 +400,10 @@ export function answerAs(me: StaffMe | null) {
     spyOn(api, 'listUnits').mockResolvedValue(units),
     spyOn(api, 'getSettings').mockResolvedValue(initialSettings),
     spyOn(api, 'listReasons').mockResolvedValue([spam, duplicate, tooLittle]),
+    spyOn(api, 'getMapUpdate').mockResolvedValue({
+      ...{ cityId: cityA.id, cityName: cityA.name, enabled: true, hasSource: true },
+      processAnswers: true,
+    }),
   ];
   return () => mocks.forEach((mock) => mock.mockRestore());
 }

@@ -343,7 +343,14 @@ These go on the release page and into the trials of 12j-1, after the human's wor
 
 ## 8. As built
 
-Filled in at Stage 9 (spec sync).
+Built as specified, except for these points:
+
+- 5.1: the made-up test city (`map-import/domain/test-city.ts`) moved to `geo-service` too, because a moved test uses it and `geo-service` must not import `osm-import`.
+- 4.7: the page takes the time zone of the city from the list of cities, which it reads beside the state. It is not in the answer of the three routes.
+- 4.9: in the article "First steps" the line about the map update stands before the one about "Enable".
+- 5.2: the backup, speed and human test systems start the import process with an address at which nobody listens, so an update there fails at once. Those systems were not run; `scripts/map-update-starters.spec.mjs` checks their text only.
+- The list of reads of the speed test names the new read, because its unit test demands every read of the contract. Its time was not measured.
+- The memory of a job (4096 MB) and the time of an update of Kyiv were not measured.
 
 ## 9. New texts of the requirements and documents
 

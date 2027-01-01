@@ -68,7 +68,7 @@ If the documents disagree about product behaviour, `REQUIREMENTS.md` wins.
 
 **Done when:** a second city has been launched using only the admin panel.
 
-**Update from stage 2:** run `pnpm infra:up`, which adds `GEO_GATEWAY_TOKEN`, `GEO_ANALYTICS_TOKEN`, `GEO_IDENTITY_TOKEN` and `GEO_COMPLAINT_TOKEN` to `.env`, then `pnpm db:migrate`, and only then start the new version: `geo-service` first, then `catalog-service`, then `complaint-service`, `identity-service` and `analytics-service`, then `api-gateway`, the staff portal, the admin panel and `citizen-web`. Present cities get the default language `uk`. Going back to the older version has not been tried yet ([ROLLBACK.md](ROLLBACK.md), section 2).
+**Update from stage 2:** run `pnpm infra:up`, which adds `GEO_GATEWAY_TOKEN`, `GEO_ANALYTICS_TOKEN`, `GEO_IDENTITY_TOKEN` and `GEO_COMPLAINT_TOKEN` to `.env`, then `pnpm db:migrate`, and only then start the new version: `geo-service` first, with its new import process (`pnpm --filter geo-service start:import`), then `catalog-service`, then `complaint-service`, `identity-service` and `analytics-service`, then `api-gateway`, the staff portal, the admin panel and `citizen-web`. Present cities get the default language `uk`. Going back stops the import process before `geo-service`; the new columns and tables stay, and a leftover folder of a download (`MAP_UPDATE_DIR`) can be removed by hand. Going back to the older version has not been tried yet ([ROLLBACK.md](ROLLBACK.md), section 2).
 
 ## Assumptions
 
@@ -92,4 +92,5 @@ These decisions were made by default. The product owner confirmed all of them on
 - **Legal status.** Ask a lawyer whether a complaint counts as an official citizen appeal and which response deadlines would then be mandatory.
 - **Personal data.** Agree on retention periods and the consent text.
 - **Organisation.** Decide who on the city's side assigns executors and is responsible for moderation.
+- **Source of map data.** Decide which Overpass server production uses (`OVERPASS_URL`): the public one has no guarantee and limits its users.
 - **Diia.** Find out the terms and process for connecting real authentication.

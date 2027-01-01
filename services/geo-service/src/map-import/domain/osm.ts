@@ -33,15 +33,31 @@ export type OsmElement = OsmNode | OsmWay | OsmRelation;
 
 export const toPosition = ({ lon, lat }: LatLon): Position => [lon, lat];
 
+export interface OverpassAnswer {
+  readonly elements: OsmElement[];
+  /** When OpenStreetMap looked like this. Null when the server does not say. */
+  readonly dataDate: Date | null;
+}
+
+export const parseOverpassResponse = (text: string): OsmElement[] =>
+  parseOverpassAnswer(text).elements;
+
 /** Checks the response envelope. Overpass reports timeouts with status 200 and a `remark`. */
-export function parseOverpassResponse(text: string): OsmElement[] {
+export function parseOverpassAnswer(text: string): OverpassAnswer {
   const parsed: unknown = JSON.parse(text);
   if (typeof parsed !== 'object' || parsed === null || !('elements' in parsed)) {
     throw new Error('Overpass response has no elements');
   }
   if ('remark' in parsed) throw new Error(`Overpass: ${String(parsed.remark)}`);
   if (!Array.isArray(parsed.elements)) throw new Error('Overpass elements is not a list');
-  return parsed.elements.filter(isOsmElement);
+  return { elements: parsed.elements.filter(isOsmElement), dataDate: readDataDate(parsed) };
+}
+
+function readDataDate(answer: object): Date | null {
+  const { osm3s } = answer as { osm3s?: { timestamp_osm_base?: unknown } | null };
+  const text = osm3s?.timestamp_osm_base;
+  const date = new Date(typeof text === 'string' ? text : Number.NaN);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function isOsmElement(value: unknown): value is OsmElement {

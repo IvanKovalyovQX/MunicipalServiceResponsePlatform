@@ -33,7 +33,7 @@ const hasOwnLanguage = (parameters: Record<string, unknown>) => parameters.ownLa
 
 /** Data typed by people in the stories. It stays as it was written in both languages. */
 const TYPED_DATA =
-  /Petro Koval|Olena Test|Unknown person|Андрій Бондар|Ірина Мельник|Олена Шевчук|Олександра-Вікторія|Довге-ім’я|Подільський район|Печерський район/g;
+  /Petro Koval|Olena Test|Unknown person|Андрій Бондар|Ірина Мельник|Олена Шевчук|Олександра-Вікторія|Довге-ім’я|Подільський район|Печерський район|Східний район \/ East(?:ern)? District/g;
 
 /**
  * Everything a person reads or hears, except the names of the languages in themselves: in the

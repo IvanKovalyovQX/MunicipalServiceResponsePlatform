@@ -161,3 +161,79 @@ test.each([
     });
   },
 );
+
+const UPDATE = '5a0c9e52-7f1d-4d0c-8a53-1c2d3e4f5a01';
+const date = regex('^\\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z$', '2027-01-01T06:00:00.000Z');
+const mapUpdate = (state: string, more: object = {}) => ({
+  ...{ cityId: uuid(CITY), cityName: text, enabled: boolean(true), hasSource: boolean(true) },
+  ...{ mapPublishedAt: date, processAnswers: boolean(true) },
+  update: {
+    ...{ id: uuid(UPDATE), state, startedAt: date, startedByMe: boolean(true) },
+    ...{ waitingForImport: boolean(false), ...more },
+  },
+});
+const report = {
+  ...{ upToDate: boolean(false), dataDate: date, mapPublishedAt: date },
+  objects: eachLike({
+    type: 'BUILDING',
+    ...{ now: integer(20), added: integer(1), changed: integer(2), hidden: integer(1) },
+    ...{ returned: integer(0), after: integer(20), keptAsEdited: integer(0) },
+  }),
+  ...{ movedObjects: integer(3), editedDistricts: integer(0) },
+  districts: eachLike({
+    ...{ name: text, oldName: text, marks: eachLike('RENAMED') },
+    objects: eachLike({ type: 'BUILDING', now: integer(20), hidden: integer(1) }),
+  }),
+  quality: {
+    ...{ buildingsWithoutAddress: integer(2), objectsOutsideDistricts: integer(0) },
+    ...{ overlappingBuildings: integer(0), overlappingDistricts: integer(0) },
+    distantLabels: integer(0),
+  },
+};
+const emptied = { code: 'DISTRICT_EMPTIED', districts: eachLike(text) };
+const cancelPath = `/${UPDATE}/cancel`;
+test.each([
+  ['a report', 'the city has a report', 'GET', '', 200, mapUpdate('READY', { report })],
+  [
+    ...(['a failed update', 'the map update failed', 'GET', '', 200] as const),
+    mapUpdate('FAILED', { failure: emptied }),
+  ],
+  ['a start', 'the city has no map update', 'POST', '', 202, mapUpdate('QUEUED')],
+  [
+    ...(['a second start', 'a map update of the city waits', 'POST', '', 409] as const),
+    { code: 'CONFLICT' },
+  ],
+  [
+    ...(['a cancel', 'a map update of the city waits', 'POST', cancelPath, 200] as const),
+    mapUpdate('CANCELLED'),
+  ],
+  [
+    ...(['a second cancel', 'the map update is cancelled', 'POST', cancelPath, 409] as const),
+    { code: 'CONFLICT' },
+  ],
+  [
+    ...(['a cancel of no update', 'the city has no map update', 'POST', cancelPath, 404] as const),
+    { code: 'NOT_FOUND' },
+  ],
+] as const)(
+  'stage3-map-prepare AC-02 AC-05 AC-06 (answers only) ADM-01: %s',
+  async (what, state, method, rest, status, answer) => {
+    const path = `/api/v1/admin/cities/${CITY}/map-update${rest}`;
+    pact
+      .given(state)
+      .uponReceiving(`a request about the map: ${what}`)
+      .withRequest({
+        ...{ method, path },
+        headers: {
+          ...{ [SERVICE_TOKEN_HEADER]: string('contract-example') },
+          ...{ [ASSERTION_HEADER]: string('signed') },
+        },
+      })
+      .willRespondWith({ status, headers: status < 400 ? json : problem, body: answer });
+    await pact.executeTest(async ({ url }) => {
+      const headers = { [SERVICE_TOKEN_HEADER]: 'contract-example', [ASSERTION_HEADER]: 'signed' };
+      const request = { method, path, query: '', correlationId, headers };
+      expect((await new HttpUpstream(url).send(request)).status).toBe(status);
+    });
+  },
+);

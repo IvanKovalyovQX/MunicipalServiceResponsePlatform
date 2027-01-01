@@ -3,9 +3,11 @@ import { readPublicKey, requireEnv, requirePort, systemClock } from '@msrp/servi
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { createGeoApp } from './app.ts';
 import { CityAdmin } from './application/city-admin.ts';
+import { MapUpdates } from './application/map-update.ts';
 import { openAdminPool, openLimitedPool, openPool } from './infrastructure/pools.ts';
 import { PostgresCityStore } from './infrastructure/postgres-city-store.ts';
 import { PostgresMapCatalog } from './infrastructure/postgres-map-catalog.ts';
+import { PostgresMapUpdateStore } from './infrastructure/postgres-map-update-store.ts';
 import { PostgresObjectCatalog } from './infrastructure/postgres-object-catalog.ts';
 import { readSettings, readTokens } from './settings.ts';
 
@@ -13,12 +15,15 @@ const settings = readSettings();
 const database = requireEnv('GEO_DATABASE_URL');
 const limited = () => openLimitedPool(database, settings.searchTimeoutMs);
 
+const adminPool = openAdminPool(database);
+
 const app = await createGeoApp({
   catalog: new PostgresMapCatalog(drizzle(openPool(database))),
   objects: new PostgresObjectCatalog(limited(), limited(), settings),
   searchLimits: settings.searchLimits,
   tilesPublicUrl: requireEnv('TILES_PUBLIC_URL'),
-  cities: new CityAdmin(new PostgresCityStore(openAdminPool(database)), systemClock),
+  cities: new CityAdmin(new PostgresCityStore(adminPool), systemClock),
+  mapUpdates: new MapUpdates(new PostgresMapUpdateStore(adminPool), systemClock),
   access: {
     ...readTokens(),
     assertionKey: readPublicKey(requireEnv('ASSERTION_PUBLIC_KEY')),

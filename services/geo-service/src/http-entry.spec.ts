@@ -15,4 +15,11 @@ test('stage3-map-prepare AC-09 AC-NFR-01 (imports of the HTTP process) ADM-01: i
   expect(importer).toEqual(
     expect.arrayContaining(['map-import/tiles.ts', '@aws-sdk/client-s3', 'node:child_process']),
   );
+
+  const job = [...reachedFrom('import-job.ts')];
+  expect(job).toEqual(expect.arrayContaining(['map-import/stage.ts', 'map-import/count.ts']));
+  // It can neither draw nor store a map.
+  expect(job.filter((name) => /tiles\.ts$|^@aws-sdk\/|^(node:)?child_process$/.test(name))).toEqual(
+    [],
+  );
 });

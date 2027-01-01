@@ -23,6 +23,16 @@ export const openLimitedPool = (connectionString: string, timeoutMs: number): pg
     options: '-c jit=off',
   });
 
+/** For the import process: its signs of life and the states of updates, never the work itself. */
+export const openImportPool = (connectionString: string): pg.Pool =>
+  open({
+    ...{ connectionString, max: 2, connectionTimeoutMillis: 5_000 },
+    ...{ statement_timeout: 5_000, query_timeout: 6_000 },
+  });
+
+/** The one connection of a job, which `import-job.ts` opens. */
+export const JOB_CONNECTIONS = 1;
+
 /**
  * For admins, whose changes wait for a map import. The second limit is for a connection that was
  * lost silently: the server cannot answer then.

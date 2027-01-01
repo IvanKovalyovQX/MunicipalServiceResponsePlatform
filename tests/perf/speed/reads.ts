@@ -369,6 +369,11 @@ export const READS: readonly Read[] = [
   },
   { path: '/admin/cities', group: 'A', variants: listOf('platformAdmin', () => '/admin/cities') },
   {
+    path: '/admin/cities/{cityId}/map-update',
+    group: 'A',
+    variants: one('platformAdmin', inAdmin('/map-update'), () => has('processAnswers')),
+  },
+  {
     path: '/admin/cities/{cityId}/categories',
     group: 'A',
     variants: listOf('platformAdmin', inAdmin('/categories?limit=100')),

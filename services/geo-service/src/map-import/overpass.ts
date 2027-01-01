@@ -4,9 +4,16 @@ import type { CityConfig } from './domain/city.ts';
 import { AREA_LEISURE, ROAD_WIDTH_METRES } from './domain/features.ts';
 import { parseOverpassResponse, type OsmElement } from './domain/osm.ts';
 
-const ATTEMPTS = 10;
-const RETRY_STATUS = new Set([429, 502, 503, 504]);
+export const ATTEMPTS = 10;
+export const RETRY_STATUS = new Set([429, 502, 503, 504]);
 const areaOf = (relationId: number) => `area(${3_600_000_000 + relationId})->.k;`;
+
+/** The pause after a failed attempt. */
+export const pauseMs = (attempt: number) => Math.min(attempt * 10, 60) * 1_000;
+export const queryBody = (query: string) =>
+  new URLSearchParams({ data: `[out:json][timeout:180];${query}` });
+export const USER_AGENT = { 'user-agent': 'msrp-osm-import' };
+export const ATTEMPT_MS = 240_000;
 
 async function request(url: string, query: string): Promise<string> {
   for (let attempt = 1; ; attempt++) {
@@ -14,9 +21,9 @@ async function request(url: string, query: string): Promise<string> {
     try {
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'user-agent': 'msrp-osm-import' },
-        body: new URLSearchParams({ data: `[out:json][timeout:180];${query}` }),
-        signal: AbortSignal.timeout(240_000),
+        headers: USER_AGENT,
+        body: queryBody(query),
+        signal: AbortSignal.timeout(ATTEMPT_MS),
       });
       const text = await res.text();
       if (res.ok) {
@@ -30,7 +37,7 @@ async function request(url: string, query: string): Promise<string> {
     }
     if (attempt >= ATTEMPTS) throw new Error(`Overpass request failed: ${failure}`);
     console.log(`  Overpass: ${failure}, retrying`);
-    await delay(Math.min(attempt * 10, 60) * 1_000);
+    await delay(pauseMs(attempt));
   }
 }
 
@@ -55,6 +62,14 @@ export async function downloadCity(
     return parseOverpassResponse(text);
   };
 
+  return cityLayers(city, layer);
+}
+
+/** Asks for the layers of a city one after another. The districts come first. */
+export async function cityLayers(
+  city: Pick<CityConfig, 'osmRelationId' | 'districtAdminLevel'>,
+  layer: (name: string, query: string) => Promise<OsmElement[]>,
+): Promise<OsmElement[]> {
   const area = areaOf(city.osmRelationId);
   const roads = Object.keys(ROAD_WIDTH_METRES).join('|');
   const leisure = AREA_LEISURE.join('|');

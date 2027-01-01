@@ -37,8 +37,13 @@
   font-weight: 600;
 }
 /* The names in the list may be broken anywhere, the words on the buttons may not. */
-.actions button {
+.actions button,
+.actions a {
   overflow-wrap: normal;
+}
+/* A button, not a name: a list draws the links in its text closer to each other. */
+.actions > * > a {
+  margin-block: 0;
 }
 .names {
   display: grid;

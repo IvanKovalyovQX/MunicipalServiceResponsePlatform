@@ -1,0 +1,145 @@
+import type pg from 'pg';
+import { expect, test } from 'vitest';
+import { runJob } from './job.ts';
+import { mergeCity, WILL_CREATE, WILL_HIDE, WILL_UPDATE } from './publish.ts';
+import { saveSource } from './import-city.ts';
+import { testCityElements } from './domain/test-city.ts';
+
+const NOW = new Date('2027-01-10T10:00:00Z');
+const name = { uk: 'Східний', en: 'East' };
+const live = { name, isActive: true, isEdited: false };
+const staged = { name, isSameOutline: true };
+const plain = (text: string) => text.replaceAll(/\s+/g, ' ').trim();
+
+type Answer = { rows: unknown[]; rowCount?: number };
+/** Answers each statement by a part of its text and keeps them in order. */
+function fakeDatabase(answers: readonly (readonly [RegExp, () => Answer])[] = []) {
+  const statements: string[] = [];
+  const query = (text: string) => {
+    const statement = plain(text);
+    statements.push(statement);
+    const found = answers.find(([pattern]) => pattern.test(statement))?.[1]();
+    return Promise.resolve({ rowCount: 0, ...(found ?? { rows: [] }) });
+  };
+  return { statements, db: { query } as unknown as pg.ClientBase };
+}
+
+function setUp(
+  districts: unknown[],
+  { elements = testCityElements(), locks = [true], saved = 1 } = {},
+) {
+  const left = [...locks];
+  const { statements, db } = fakeDatabase([
+    [
+      /^SELECT c\.id AS "cityId"/,
+      () => ({ rows: [{ cityId: 'city-a', osmRelationId: 1, districtAdminLevel: 7 }] }),
+    ],
+    [/pg_try_advisory_lock/, () => ({ rows: [{ taken: left.shift() }] })],
+    [/AS srid/, () => ({ rows: [{ srid: 32636 }] })],
+    [/AS "stagedBuildings"/, () => ({ rows: districts })],
+    [
+      /^SELECT type, district_id AS "districtId"/,
+      () => ({ rows: [{ type: 'BUILDING', districtId: 'east', count: 3, kept: 0 }] }),
+    ],
+    [/AS "overlappingDistricts"/, () => ({ rows: [{}] })],
+    [/SET state = 'READY'/, () => ({ rows: [], rowCount: saved })],
+  ]);
+  const run = () =>
+    runJob(db, {
+      ...{ update: { id: 'update-1', holder: 'holder-1' }, clock: { now: () => NOW } },
+      download: () => Promise.resolve({ elements, dataDate: NOW }),
+      wait: () => Promise.resolve(),
+    });
+  return { statements, run };
+}
+const row = { id: 'east', live, staged, stagedBuildings: 3 };
+const at = (statements: string[], pattern: RegExp) =>
+  statements.findIndex((it) => pattern.test(it));
+
+test('stage3-map-prepare AC-05 AC-06 (statements only) ADM-01: staging, comparing and the report are one transaction of the holder', async () => {
+  const { statements, run } = setUp([row], { locks: [false, false, true] });
+  expect(await run()).toBe(true);
+  const order = [
+    ...[/SET waiting_for_import = \$3/, /^BEGIN$/, /^DELETE FROM osm_import\.object/],
+    ...[/UPDATE osm_import\.district SET update_id/, /UPDATE osm_import\.object SET update_id/],
+    ...[/UPDATE osm_import\.object s SET object_id/, /AS "stagedBuildings"/],
+    ...[/SET state = 'READY'/, /^COMMIT$/],
+  ].map((pattern) => at(statements, pattern));
+  expect(order).toEqual(order.toSorted((a, b) => a - b));
+  expect(order).not.toContain(-1);
+  // It said once that it waits and once that it goes on.
+  expect(statements.filter((it) => it.includes('SET waiting_for_import = $3'))).toHaveLength(2);
+  expect(statements.find((it) => it.includes("SET state = 'READY'"))).toMatch(
+    /WHERE id = \$1 AND holder = \$2 AND state = 'PREPARING' AND lease_until > \$3 AND started_at > \$7$/,
+  );
+  // Nothing live is written.
+  const written = statements.flatMap(
+    (it) => /^(?:INSERT INTO|UPDATE|DELETE FROM) ([\w.]+)/.exec(it)?.[1] ?? [],
+  );
+  expect(written.length).toBeGreaterThan(5);
+  for (const table of written) expect(table).toMatch(/^(osm_import\.|raw_|addressed$)/);
+
+  const lost = setUp([row], { saved: 0 });
+  expect(await lost.run()).toBe(false);
+  expect(lost.statements.at(-1)).toBe('ROLLBACK');
+});
+
+test('stage3-map-prepare AC-05 (refusals only) D-05 G-9: an emptied district and data without districts are undone', async () => {
+  const refusals: [unknown[], string][] = [
+    [[{ ...row, stagedBuildings: 0 }], 'DISTRICT_EMPTIED'],
+    // Kept because an admin edited it, and its buildings were not downloaded.
+    [
+      [row, { ...row, live: { ...live, isEdited: true }, staged: null, stagedBuildings: 0 }],
+      'DISTRICT_EMPTIED',
+    ],
+    [[{ ...row, staged: null }], 'NO_DISTRICTS'],
+  ];
+  for (const [districts, code] of refusals) {
+    const { statements, run } = setUp(districts);
+    await expect(run()).rejects.toMatchObject({ code });
+    expect(statements.at(-1)).toBe('ROLLBACK');
+    expect(at(statements, /SET state = 'READY'|^COMMIT$/)).toBe(-1);
+  }
+  await expect(setUp([{ ...row, stagedBuildings: 0 }]).run()).rejects.toMatchObject({
+    districts: [name],
+  });
+  // A district that disappears is only reported.
+  const gone = setUp([
+    { ...row, id: 'west' },
+    { ...row, staged: null, stagedBuildings: 0 },
+  ]);
+  expect(await gone.run()).toBe(true);
+
+  const none = setUp([row], {
+    elements: testCityElements().filter((it) => it.type !== 'relation'),
+  });
+  await expect(none.run()).rejects.toMatchObject({ code: 'NO_DISTRICTS' });
+  expect(at(none.statements, /^BEGIN$/)).toBe(-1);
+});
+
+test('stage3-map-prepare AC-03 (texts only) ADM-01: the report counts by the conditions of the publication', async () => {
+  const report = setUp([row]);
+  await report.run();
+  const merge = fakeDatabase();
+  await mergeCity(merge.db, { id: 'city-a', name, timezone: 'Europe/Kyiv' }, NOW);
+  for (const condition of [WILL_CREATE, WILL_HIDE, WILL_UPDATE].map(plain)) {
+    const holds = (it: string) => it.includes(condition);
+    expect(report.statements.filter(holds)).toHaveLength(1);
+    expect(merge.statements.filter(holds)).toHaveLength(1);
+  }
+  const matching = (statements: string[]) =>
+    statements.filter((it) => /UPDATE osm_import\.object s SET object_id/.test(it));
+  expect(matching(report.statements)).toHaveLength(2);
+  expect(matching(report.statements)).toEqual(matching(merge.statements));
+});
+
+test('stage3-map-prepare AC-08 (the statement only) G-1 ADM-01: an import fills the source of a city only when it is empty', async () => {
+  const { statements, db } = fakeDatabase();
+  const city = { id: 'city-a', name, timezone: 'Europe/Kyiv' };
+  await saveSource(db, city);
+  expect(statements).toEqual([]);
+  await saveSource(db, { ...city, osmRelationId: 5, districtAdminLevel: 7 });
+  expect(statements).toEqual([
+    'UPDATE city SET osm_relation_id = $2, osm_district_level = $3 WHERE id = $1 AND osm_relation_id IS NULL',
+  ]);
+});

@@ -106,6 +106,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/cities/{cityId}/map-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last map update of a city with its report. Platform admin only */
+        get: operations["getMapUpdate"];
+        put?: never;
+        /** Prepare an update of the map in the background. Nothing live changes. Platform admin only */
+        post: operations["startMapUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/cities/{cityId}/map-update/{updateId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop an update or discard its report. Platform admin only */
+        post: operations["cancelMapUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/cities/{cityId}/categories": {
         parameters: {
             query?: never;
@@ -1710,6 +1745,92 @@ export interface components {
             /** @description Without it the city keeps its present language */
             defaultLanguage?: components["schemas"]["Locale"];
         };
+        CityMapUpdate: {
+            /** Format: uuid */
+            cityId: string;
+            cityName: components["schemas"]["LocalizedText"];
+            enabled: boolean;
+            /** @description Without one the map cannot be updated here */
+            hasSource: boolean;
+            /** Format: date-time */
+            mapPublishedAt?: string;
+            /** @description The import process gave a sign of life in the last 30 seconds */
+            processAnswers: boolean;
+            /** @description The city whose map is being updated now, when it is another one */
+            runningElsewhere?: {
+                /** Format: uuid */
+                cityId: string;
+                name: components["schemas"]["LocalizedText"];
+            };
+            update?: components["schemas"]["MapUpdate"];
+        };
+        /** @description The last update of the city. Absent when there was none */
+        MapUpdate: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            state: "QUEUED" | "PREPARING" | "READY" | "CANCELLED" | "FAILED" | "EXPIRED" | "OUT_OF_DATE";
+            /** Format: date-time */
+            startedAt: string;
+            startedByMe: boolean;
+            /** @description Another import uses the staging area */
+            waitingForImport: boolean;
+            /** @description Only when FAILED */
+            failure?: {
+                /** @enum {string} */
+                code: "SOURCE_UNAVAILABLE" | "SOURCE_INVALID" | "SOURCE_TOO_LARGE" | "NO_DISTRICTS" | "DISTRICT_EMPTIED" | "TIMED_OUT" | "INTERRUPTED" | "INTERNAL";
+                /** @description Those that would lose all their buildings */
+                districts?: components["schemas"]["LocalizedText"][];
+            };
+            report?: components["schemas"]["MapReport"];
+        };
+        /** @enum {string} */
+        MapObjectType: "BUILDING" | "STREET_SEGMENT" | "AREA";
+        /** @description What publishing would change. Only when READY */
+        MapReport: {
+            upToDate: boolean;
+            /**
+             * Format: date-time
+             * @description Of the oldest part of the data
+             */
+            dataDate?: string;
+            /**
+             * Format: date-time
+             * @description The map that was compared
+             */
+            mapPublishedAt?: string;
+            objects: {
+                type: components["schemas"]["MapObjectType"];
+                now: number;
+                added: number;
+                changed: number;
+                hidden: number;
+                returned: number;
+                after: number;
+                keptAsEdited: number;
+            }[];
+            /** @description To another district */
+            movedObjects: number;
+            districts: {
+                name: components["schemas"]["LocalizedText"];
+                oldName?: components["schemas"]["LocalizedText"];
+                marks: ("NEW" | "RENAMED" | "RETURNED" | "DISAPPEARING" | "BOUNDARY")[];
+                objects: {
+                    type: components["schemas"]["MapObjectType"];
+                    now: number;
+                    hidden: number;
+                }[];
+            }[];
+            /** @description Kept as an admin edited them */
+            editedDistricts: number;
+            quality: {
+                buildingsWithoutAddress: number;
+                objectsOutsideDistricts: number;
+                overlappingBuildings: number;
+                overlappingDistricts: number;
+                distantLabels: number;
+            };
+        };
         AdminRejectionReason: {
             /** Format: uuid */
             id: string;
@@ -2878,6 +2999,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminCity"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getMapUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityMapUpdate"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    startMapUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityMapUpdate"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    cancelMapUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                cityId: string;
+                updateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityMapUpdate"];
                 };
             };
             400: components["responses"]["Problem"];

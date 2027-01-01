@@ -74,6 +74,9 @@ test.each([
   // stage2-overdue-threshold AC-08.
   [`${CITY}/overdue-thresholds`, `${CITY}/overdue-thresholds`],
   [`${CITY}/overdue-thresholds/x`, '/'],
+  // stage3-map-prepare AC-10.
+  [`${CITY}/map-update`, `${CITY}/map-update`],
+  [`${CITY}/map-update/x`, '/'],
   [`${CITY}/settings/x`, '/'],
   [`${CITY}/other`, '/'],
 ])('AC-01(c) D-06: after sign-in %s opens %s', (asked, opened) => {
