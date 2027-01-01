@@ -5,8 +5,8 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { TEST_CITY, testCityElements } from '../src/domain/test-city.ts';
-import { buildTiles } from '../src/tiles.ts';
+import { TEST_CITY, testCityElements } from 'geo-service/map-import/domain/test-city';
+import { buildTiles } from 'geo-service/map-import/tiles';
 import { emptyTables, openTestDatabase, runImport } from './kit.ts';
 
 const run = promisify(execFile);

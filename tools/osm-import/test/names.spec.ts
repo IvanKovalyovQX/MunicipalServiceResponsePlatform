@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { testCityElements } from '../src/domain/test-city.ts';
+import { testCityElements } from 'geo-service/map-import/domain/test-city';
 import { emptyTables, openTestDatabase, runImport } from './kit.ts';
 
 interface Row {

@@ -10,7 +10,7 @@ test('AC-01: photos and all previews are JPEG, videos are MP4', () => {
 });
 
 test('AC-01 D-15: the map gets the headers and the policy that its import gives it', () => {
-  const path = new URL('../../../osm-import/src/tiles.ts', import.meta.url);
+  const path = new URL('../../../../services/geo-service/src/map-import/tiles.ts', import.meta.url);
   const importer = readFileSync(path, 'utf8');
   expect(importer).toContain(`ContentType: '${MAP_HEADERS.contentType}'`);
   expect(importer).toContain(`CacheControl: '${MAP_HEADERS.cacheControl}'`);

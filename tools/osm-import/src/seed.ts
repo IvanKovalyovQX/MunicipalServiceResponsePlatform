@@ -1,6 +1,15 @@
 import { requireEnv } from '@msrp/service-kit';
-import { SECOND_TEST_CITY, TEST_CITY, testCityElements } from './domain/test-city.ts';
-import { ensureImported, importCity, publishedState, withDatabase } from './import-city.ts';
+import {
+  SECOND_TEST_CITY,
+  TEST_CITY,
+  testCityElements,
+} from 'geo-service/map-import/domain/test-city';
+import {
+  ensureImported,
+  importCity,
+  publishedState,
+  withDatabase,
+} from 'geo-service/map-import/import-city';
 
 const cities = [{ city: TEST_CITY, firstId: 1 }];
 if (process.env.SEED_SECOND_CITY === 'true') {

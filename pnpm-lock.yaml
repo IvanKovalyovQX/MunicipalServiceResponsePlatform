@@ -693,6 +693,9 @@ importers:
 
   services/geo-service:
     dependencies:
+      '@aws-sdk/client-s3':
+        specifier: ^3.1197.0
+        version: 3.1197.0
       '@msrp/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -1232,9 +1235,6 @@ importers:
 
   tools/osm-import:
     dependencies:
-      '@aws-sdk/client-s3':
-        specifier: ^3.1197.0
-        version: 3.1197.0
       '@msrp/service-kit':
         specifier: workspace:*
         version: link:../../packages/service-kit

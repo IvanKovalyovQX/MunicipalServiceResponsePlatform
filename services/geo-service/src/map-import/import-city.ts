@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { MAP_DATA_VERSION } from 'geo-service/tiles';
+import { MAP_DATA_VERSION } from '../domain/map.ts';
 import pg from 'pg';
 import type { CityIdentity } from './domain/city.ts';
 import { extractFeatures } from './domain/features.ts';
@@ -11,7 +11,7 @@ import { stageCity } from './stage.ts';
 import { buildTiles, uploadTiles } from './tiles.ts';
 
 export const cacheDir = (name: string) =>
-  fileURLToPath(new URL(`../../../.cache/osm/${name}`, import.meta.url));
+  fileURLToPath(new URL(`../../../../.cache/osm/${name}`, import.meta.url));
 
 export async function withDatabase<T>(
   connectionString: string,

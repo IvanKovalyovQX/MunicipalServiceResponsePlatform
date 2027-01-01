@@ -1,12 +1,12 @@
 import { requireEnv } from '@msrp/service-kit';
 import { migrateGeoDatabase } from 'geo-service/migrate';
 import pg from 'pg';
-import { extractFeatures } from '../src/domain/features.ts';
-import type { OsmElement } from '../src/domain/osm.ts';
-import { TEST_CITY } from '../src/domain/test-city.ts';
-import { inTransaction } from '../src/import-city.ts';
-import { mergeCity } from '../src/publish.ts';
-import { stageCity } from '../src/stage.ts';
+import { extractFeatures } from 'geo-service/map-import/domain/features';
+import type { OsmElement } from 'geo-service/map-import/domain/osm';
+import { TEST_CITY } from 'geo-service/map-import/domain/test-city';
+import { inTransaction } from 'geo-service/map-import/import-city';
+import { mergeCity } from 'geo-service/map-import/publish';
+import { stageCity } from 'geo-service/map-import/stage';
 
 export const NOW = new Date('2026-12-24T12:00:00Z');
 const TABLES =

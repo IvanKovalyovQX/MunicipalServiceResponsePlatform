@@ -1,12 +1,12 @@
 import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
-import type { OsmElement } from '../src/domain/osm.ts';
-import { testCityElements } from '../src/domain/test-city.ts';
-import { extractFeatures } from '../src/domain/features.ts';
-import { TEST_CITY } from '../src/domain/test-city.ts';
-import { inTransaction } from '../src/import-city.ts';
-import { districtChanges } from '../src/report.ts';
-import { stageCity } from '../src/stage.ts';
+import type { OsmElement } from 'geo-service/map-import/domain/osm';
+import { testCityElements } from 'geo-service/map-import/domain/test-city';
+import { extractFeatures } from 'geo-service/map-import/domain/features';
+import { TEST_CITY } from 'geo-service/map-import/domain/test-city';
+import { inTransaction } from 'geo-service/map-import/import-city';
+import { districtChanges } from 'geo-service/map-import/report';
+import { stageCity } from 'geo-service/map-import/stage';
 import { emptyTables, openTestDatabase, runImport, withTags } from './kit.ts';
 
 const [WEST, EAST] = [1, 2];

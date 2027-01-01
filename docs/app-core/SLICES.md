@@ -172,7 +172,8 @@ Decisions, approved by the human on 2026-12-30 with the plan:
 | 12a-1 | The platform admin sees all cities, edits the name and time zone, disables and enables; each change is logged | ADM-01 (name, time zone, status), ADM-10 | done |
 | 12a-2 | The statistics and the staff portal keep working for a disabled city | ANL-01, ADM-01 | done |
 | 12a-3 | The default language of a city; a true text when no city is open | ADM-01 (default language) | done |
-| 12b-1 | The map of a city is updated from the panel: import, report, confirmation, publishing | ADM-01 | todo |
+| 12b-1a | The platform admin starts a map update of a city and gets a report of what would change; nothing live changes | ADM-01 | in progress |
+| 12b-1b | The admin confirms the report and the map is published, all or nothing | ADM-01, ADM-04, ADM-10 | todo |
 | 12b-2 | A new city is added from the panel, ready for its first complaint | ADM-01 | todo |
 | 12c-1 | Boundary drafts; the server refuses self-intersecting ones and finds gaps and overlaps | ADM-03, ADM-11 | todo |
 | 12c-2 | City and district boundaries are edited on the map, also without a mouse | ADM-01, ADM-02, ADM-03, NFR-03 | todo |
@@ -188,7 +189,7 @@ Decisions, approved by the human on 2026-12-30 with the plan:
 | 12j-1 | Trials: a second city with the panel only, update, going back, recovery, speed | "Done when" of stage 3; NFR-04, NFR-05, NFR-07 | todo |
 | 12j-2 | Release page: every release rule of stage 3 is met or has a recorded exception | `TESTING.md` 9 | todo |
 
-12a-1 to 12d-2 are built in this order. 12a-1, 12a-2 and 12a-3 are released together. 12e to 12i do not depend on the map and can move earlier. Each slice brings its own help texts (DOC-05), translations and log entries. The runs of 12j-1 go beyond the usual tests, so the human is asked before them.
+12a-1 to 12d-2 are built in this order. 12a-1, 12a-2 and 12a-3 are released together, and so are 12b-1a and 12b-1b. 12e to 12i do not depend on the map and can move earlier. Each slice brings its own help texts (DOC-05), translations and log entries. The runs of 12j-1 go beyond the usual tests, so the human is asked before them.
 
 Decisions, approved by the human on 2027-01-01 with the plan:
 

@@ -2,15 +2,15 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { requireEnv } from '@msrp/service-kit';
-import type { CityConfig } from './domain/city.ts';
+import type { CityConfig } from 'geo-service/map-import/domain/city';
 import {
   cacheDir,
   ensureImported,
   importCity,
   publishedState,
   withDatabase,
-} from './import-city.ts';
-import { downloadCity } from './overpass.ts';
+} from 'geo-service/map-import/import-city';
+import { downloadCity } from 'geo-service/map-import/overpass';
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,

@@ -3,7 +3,7 @@ export interface ObjectHeaders {
   readonly cacheControl?: string;
 }
 
-/** The same as in tools/osm-import/src/tiles.ts. */
+/** The same as in services/geo-service/src/map-import/tiles.ts. */
 export const MAP_HEADERS: ObjectHeaders = {
   contentType: 'application/vnd.pmtiles',
   cacheControl: 'public, max-age=31536000, immutable',

@@ -1,6 +1,6 @@
-import { houseNumberKeys, nameKey, searchTerms, sortKey } from 'geo-service/search-text';
-import type { LocalizedText } from 'geo-service/tiles';
-import { transliterate } from 'geo-service/transliterate';
+import { houseNumberKeys, nameKey, searchTerms, sortKey } from '../../domain/search-text.ts';
+import type { LocalizedText } from '../../domain/map.ts';
+import { transliterate } from '../../domain/transliterate.ts';
 import type { ObjectType } from './features.ts';
 import { generatedLabel, numberRepeated, sectionDetails, withNumber } from './labels.ts';
 

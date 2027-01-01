@@ -1,4 +1,4 @@
-import type { LocalizedText } from 'geo-service/tiles';
+import type { LocalizedText } from '../../domain/map.ts';
 import type { ObjectType } from './features.ts';
 
 const WITHOUT_NAME: Readonly<Record<ObjectType, LocalizedText>> = {

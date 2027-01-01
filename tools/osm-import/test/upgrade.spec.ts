@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { migrateGeoDatabase } from 'geo-service/migrate';
 import pg from 'pg';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
-import { TEST_CITY, testCityElements } from '../src/domain/test-city.ts';
-import { cacheDir, importCity, publishedState } from '../src/import-city.ts';
+import { TEST_CITY, testCityElements } from 'geo-service/map-import/domain/test-city';
+import { cacheDir, importCity, publishedState } from 'geo-service/map-import/import-city';
 import { testDatabaseUrl } from './kit.ts';
 
 // Most tests here run whole imports as separate processes.

@@ -8,7 +8,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { requireEnv } from '@msrp/service-kit';
-import { cityTilesKey, districtTilesKey } from 'geo-service/tiles';
+import { cityTilesKey, districtTilesKey } from '../domain/map.ts';
 import type pg from 'pg';
 import { checkTiles, type TileObject } from './domain/tile-check.ts';
 
