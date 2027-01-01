@@ -110,7 +110,8 @@ test('AC-12 D-05: a connection that stalls and comes back leaves no city half fi
   through.host = `127.0.0.1:${proxy.port}`;
   const pool = openWritePool(through.href, 1_000);
   const lock = new PostgresWriterLock(pool);
-  const run = () => synchronise(new HttpPublishedCities(h.geo.url), lock, { now: () => NOW });
+  const run = () =>
+    synchronise(new HttpPublishedCities(h.geo.url, 'test'), lock, { now: () => NOW });
   const blocker = await h.sql.connect();
   try {
     // The first city stops in the middle of its initial data.

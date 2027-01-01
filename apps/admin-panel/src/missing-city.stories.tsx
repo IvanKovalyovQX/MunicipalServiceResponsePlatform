@@ -1,78 +1,23 @@
-import type { AdminCity, City } from '@msrp/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { useState } from 'react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
 import { expect, screen, spyOn, userEvent, waitFor } from 'storybook/test';
-import { panelRoutes } from './routes.tsx';
-import { api, queryClient } from './session.ts';
 import {
-  admin,
-  adminCityA,
-  answerAs,
-  cityA,
-  failsWith,
-  longName,
-  never,
-  SIZES,
-  texts,
-} from './story-kit.tsx';
+  answers,
+  goTo,
+  HOME,
+  listed,
+  nameOf,
+  nobody,
+  Panel,
+  published,
+  title,
+  tryAgain,
+  walk,
+  type Globals,
+} from './city-pages-story-kit.tsx';
+import { api } from './session.ts';
+import { failsWith, longName, never, SIZES, texts } from './story-kit.tsx';
 
 let publishFirstMap: () => void;
-type Router = ReturnType<typeof createMemoryRouter>;
-let router: Router;
-function Panel({ path }: { path: string }) {
-  const [own] = useState(
-    () => (router = createMemoryRouter(panelRoutes, { initialEntries: [path] })),
-  );
-  return (
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={own} />
-    </QueryClientProvider>
-  );
-}
-const HOME = `/cities/${cityA.id}`;
-const ENDS = [
-  ...['', '/departments', '/routes', '/settings', '/rejection-reasons', '/overdue-thresholds'],
-];
-const CATALOG = [
-  ...(['listCategories', 'listDepartments', 'listRouting', 'listUnits'] as const),
-  ...(['getSettings', 'listReasons'] as const),
-];
-
-interface Answers {
-  readonly all: () => Promise<AdminCity[]>;
-  readonly open: () => Promise<City[]>;
-  /** What the catalog says about every city. */
-  readonly catalog?: () => Promise<never>;
-}
-const answers = (given: Answers) => () => {
-  const restore = answerAs(admin);
-  spyOn(api, 'listAdminCities').mockImplementation(given.all);
-  spyOn(api, 'listCities').mockImplementation(given.open);
-  if (given.catalog) {
-    for (const name of CATALOG) spyOn(api, name).mockImplementation(given.catalog);
-  }
-  // The panel itself asks a failed service again twice, after a wait.
-  const before = queryClient.getDefaultOptions();
-  queryClient.setDefaultOptions({ queries: { ...before.queries, retry: false } });
-  // The focus follows a person, not a page that opens by itself.
-  Object.defineProperty(navigator, 'userActivation', {
-    configurable: true,
-    value: { hasBeenActive: true, isActive: true },
-  });
-  return () => {
-    Reflect.deleteProperty(navigator, 'userActivation');
-    queryClient.setDefaultOptions(before);
-    restore();
-  };
-};
-const listed =
-  (over: Partial<AdminCity> = {}) =>
-  () =>
-    Promise.resolve([{ ...adminCityA, ...over }]);
-const published = () => Promise.resolve([cityA]);
-const nobody = () => Promise.resolve([]);
 
 /** stage3-cities AC-07 D-10: the six pages of a city that cannot be opened. */
 const meta: Meta<typeof Panel> = {
@@ -83,25 +28,7 @@ const meta: Meta<typeof Panel> = {
 };
 export default meta;
 type Story = StoryObj<typeof Panel>;
-type Globals = Record<string, unknown>;
 
-const nameOf = (globals: Globals) => cityA.name[globals.locale === 'en' ? 'en' : 'uk'];
-const title = (name: string) => screen.findByRole('heading', { level: 1, name });
-async function goTo(path: string) {
-  const before = document.querySelector('main h1');
-  const isNew = router.state.location.pathname !== path;
-  await router.navigate(path);
-  // Each address has a page of its own, and the one before it must not be read.
-  if (isNew) await waitFor(() => expect(before?.isConnected).toBe(false));
-}
-/** The same at each of the six addresses. */
-async function walk(check: () => Promise<void>) {
-  for (const end of ENDS) {
-    await goTo(HOME + end);
-    await check();
-    await expect(router.state.location.pathname).toBe(HOME + end);
-  }
-}
 async function expectNoTabs(globals: Globals) {
   await expect(screen.queryByRole('navigation', { name: nameOf(globals) })).toBeNull();
 }
@@ -111,10 +38,10 @@ async function expectWayBack(globals: Globals) {
   await expectNoTabs(globals);
 }
 
-/** stage3-new-city AC-09 */
+/** stage3-new-city AC-09, stage3-new-city-catalog AC-10: it has no map yet. */
 export const ClosedNewPage: Story = {
   beforeEach: answers({
-    all: listed({ enabled: false, awaitsOpening: true, hasMap: true }),
+    all: listed({ enabled: false, awaitsOpening: true, hasMap: false }),
     open: nobody,
   }),
   play: async ({ globals }) => {
@@ -175,9 +102,6 @@ async function expectNotReady(globals: Globals) {
   await expect(screen.queryByText(t('admin.unknownCity'))).toBeNull();
   await expectWayBack(globals);
 }
-const tryAgain = (globals: Globals) =>
-  userEvent.click(screen.getByRole('button', { name: texts(globals)('state.retry') }));
-
 /** Enabled just now: residents do not see it yet. "Try again" opens the page once they do. */
 export const NotPublic: Story = {
   beforeEach: answers({ all: listed(), open: nobody }),

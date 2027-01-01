@@ -43,6 +43,13 @@
       "when": 1798718400000,
       "tag": "0005_overdue_threshold",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798804800000,
+      "tag": "0006_awaits_opening",
+      "breakpoints": true
     }
   ]
 }

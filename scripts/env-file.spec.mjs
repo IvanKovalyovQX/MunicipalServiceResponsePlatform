@@ -36,6 +36,21 @@ test('AC-NFR-12: secrets differ between installations and none is in the example
   }
 });
 
+test('stage3-new-city-catalog AC-01 (the file only) D-01: an installation gets the credential for the cities that are not open', () => {
+  assert.ok(
+    example.includes(
+      'GEO_COMPLAINT_TOKEN=<generate>\n' +
+        '# For catalog-service: cities that have a map and are not open yet, with their districts.\n' +
+        'GEO_CATALOG_TOKEN=<generate>\n',
+    ),
+  );
+  const before = completeEnv(example, '').text.replace(/^GEO_CATALOG_TOKEN=.*\n/m, '');
+  const values = parseEnv(completeEnv(example, before).text);
+  const geo = [...values].filter(([name]) => /^GEO_\w+_TOKEN$/.test(name)).map(([, it]) => it);
+  assert.equal(geo.length, 5);
+  assert.equal(new Set(geo).size, 5);
+});
+
 test('the generated public key belongs to the private key', () => {
   const values = parseEnv(completeEnv(example, '').text);
   const der = Buffer.from(values.get('ASSERTION_PRIVATE_KEY'), 'base64');

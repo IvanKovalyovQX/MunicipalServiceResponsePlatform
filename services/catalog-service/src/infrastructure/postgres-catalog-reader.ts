@@ -15,7 +15,7 @@ import {
   type Refusal,
 } from '../application/catalog.ts';
 import type { INITIAL_SETTINGS } from '../domain/initial-data.ts';
-import { cityRefusal, isCatalogReady } from './city-refusal.ts';
+import { cityRefusal, isCatalogReady, type Audience } from './city-refusal.ts';
 
 interface UnitRow {
   readonly id: string;
@@ -119,7 +119,7 @@ export class PostgresCatalogReader implements CatalogReader {
   }
 
   async activeUnits(cityId: string, { afterId, limit }: PageRequest): Promise<Unit[] | Refusal> {
-    const refusal = await this.refusal(cityId, true);
+    const refusal = await this.refusal(cityId, 'RESIDENTS');
     if (refusal) return refusal;
     // An inactive unit still marks a place in the order, so a walk goes on after a change.
     if (afterId && !(await this.exists(`${UNITS} AND u.id = $2`, cityId, afterId))) {
@@ -137,7 +137,7 @@ export class PostgresCatalogReader implements CatalogReader {
   }
 
   async categories(cityId: string, { afterId, limit }: PageRequest): Promise<Category[] | Refusal> {
-    const refusal = await this.refusal(cityId, true);
+    const refusal = await this.refusal(cityId, 'RESIDENTS');
     if (refusal) return refusal;
     const known = 'SELECT 1 FROM category WHERE city_id = $1 AND id = $2';
     if (afterId && !(await this.exists(known, cityId, afterId))) return 'UNKNOWN_CURSOR';
@@ -153,28 +153,28 @@ export class PostgresCatalogReader implements CatalogReader {
   }
 
   async allUnits(cityId: string): Promise<CityUnit[] | Refusal> {
-    const refusal = await this.refusal(cityId, false);
+    const refusal = await this.refusal(cityId, 'SERVICES');
     if (refusal) return refusal;
     const { rows } = await this.pool.query<UnitRow>(`${UNITS} ${UNIT_ORDER}`, [cityId]);
     return rows.map((row) => ({ ...toUnit(row), active: row.active }));
   }
 
   async structure(cityId: string): Promise<CityStructure | Refusal> {
-    const refusal = await this.refusal(cityId, false);
+    const refusal = await this.refusal(cityId, 'SERVICES');
     if (refusal) return refusal;
     const { rows } = await this.pool.query<CityStructure>(STRUCTURE, [cityId]);
     return rows[0] ?? 'NOT_READY';
   }
 
   async filters(cityId: string): Promise<CityFilters | Refusal> {
-    const refusal = await this.refusal(cityId, false);
+    const refusal = await this.refusal(cityId, 'SERVICES');
     if (refusal) return refusal;
     const { rows } = await this.pool.query<CityFilters>(FILTERS, [cityId]);
     return rows[0] ?? 'NOT_READY';
   }
 
   async fileLimits(cityId: string): Promise<FileLimits | Refusal> {
-    const settings = await this.settings(cityId, false);
+    const settings = await this.settings(cityId, 'SERVICES');
     if (typeof settings === 'string') return settings;
     const { published, value } = settings;
     return orNotReady(() => ({
@@ -187,7 +187,7 @@ export class PostgresCatalogReader implements CatalogReader {
   }
 
   async cityLimits(cityId: string): Promise<CityLimits | Refusal> {
-    const settings = await this.settings(cityId, true);
+    const settings = await this.settings(cityId, 'RESIDENTS');
     if (typeof settings === 'string') return settings;
     const { value } = settings;
     return orNotReady(() => ({
@@ -200,7 +200,7 @@ export class PostgresCatalogReader implements CatalogReader {
   }
 
   async rejectionReasons(cityId: string): Promise<RejectionReason[] | Refusal> {
-    const refusal = await this.refusal(cityId, false);
+    const refusal = await this.refusal(cityId, 'SERVICES');
     if (refusal) return refusal;
     return (await this.pool.query<RejectionReason>(REASONS, [cityId])).rows;
   }
@@ -210,7 +210,7 @@ export class PostgresCatalogReader implements CatalogReader {
     categoryId: string,
     districtId: string,
   ): Promise<SubmissionRules | Refusal> {
-    const settings = await this.settings(cityId, false);
+    const settings = await this.settings(cityId, 'SERVICES');
     if (typeof settings === 'string') return settings;
     const { rows } = await this.pool.query<RulesRow>(RULES, [cityId, categoryId, districtId]);
     const { category = null, district = null, unit_id = null, reasons = [] } = rows[0] ?? {};
@@ -229,8 +229,8 @@ export class PostgresCatalogReader implements CatalogReader {
   }
 
   /** Every setting of a city. `value` throws for a missing one: there is no built-in value. */
-  private async settings(cityId: string, mustBePublished: boolean) {
-    const refusal = await this.refusal(cityId, mustBePublished);
+  private async settings(cityId: string, audience: Audience) {
+    const refusal = await this.refusal(cityId, audience);
     if (refusal) return refusal;
     const { rows } = await this.pool.query<{
       published: boolean;
@@ -249,8 +249,8 @@ export class PostgresCatalogReader implements CatalogReader {
     return { published, value };
   }
 
-  private refusal(cityId: string, mustBePublished: boolean): Promise<Refusal | null> {
-    return cityRefusal(this.pool, cityId, { mustBePublished });
+  private refusal(cityId: string, audience: Audience): Promise<Refusal | null> {
+    return cityRefusal(this.pool, cityId, { audience });
   }
 
   private async exists(query: string, ...values: string[]): Promise<boolean> {

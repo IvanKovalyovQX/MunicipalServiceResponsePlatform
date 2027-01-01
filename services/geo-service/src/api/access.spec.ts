@@ -21,7 +21,9 @@ const NOW = new Date('2027-01-01T10:00:00Z');
 const clock = { now: () => NOW };
 const keys = generateKeyPairSync('ed25519');
 const stranger = generateKeyPairSync('ed25519');
-const callerTokens = { analytics: 'a-token', identity: 'i-token', complaint: 'c-token' };
+const callerTokens = {
+  ...{ analytics: 'a-token', identity: 'i-token', complaint: 'c-token', catalog: 'k-token' },
+};
 const guard = new CallerGuard({
   ...{ gatewayToken: TOKEN, callerTokens, assertionKey: keys.publicKey, clock },
 });
@@ -98,15 +100,17 @@ test('stage3-cities AC-01 (guard only) ROLE-01 ROLE-02: only a platform admin th
 });
 
 test('stage3-disabled-city AC-NFR-01 (guard only) E-09: three services read every city, and nothing else opens it', () => {
-  const routes = handlersOf(InternalCitiesController);
-  expect(routes.map(([name]) => name)).toEqual(['allCities']);
+  const { catalog, ...three } = callerTokens;
+  const all = handlersOf(InternalCitiesController);
+  expect(all.map(([name]) => name)).toEqual(['allCities', 'preparedCities']);
+  const routes = all.filter(([name]) => name === 'allCities');
   const admin = signed(staff('PLATFORM_ADMIN'));
   for (const [, handler] of routes) {
-    for (const token of Object.values(callerTokens)) {
+    for (const token of Object.values(three)) {
       expect(ask(handler, { [SERVICE_TOKEN_HEADER]: token }), token).toEqual(['passed', undefined]);
     }
     expect(ask(handler)).toEqual([401]);
-    for (const token of ['', 'guess', TOKEN]) {
+    for (const token of ['', 'guess', TOKEN, catalog]) {
       const headers = { [SERVICE_TOKEN_HEADER]: token, [ASSERTION_HEADER]: admin };
       expect(ask(handler, headers), token).toEqual([401]);
     }
@@ -116,5 +120,21 @@ test('stage3-disabled-city AC-NFR-01 (guard only) E-09: three services read ever
       const headers = { [SERVICE_TOKEN_HEADER]: token, [ASSERTION_HEADER]: admin };
       expect(ask(handler, headers), name).toEqual([401]);
     }
+  }
+});
+
+test('stage3-new-city-catalog AC-01 (guard only) D-01: only catalog-service reads the cities that wait to be opened', () => {
+  const [, prepared] = handlersOf(InternalCitiesController).find(
+    ([name]) => name === 'preparedCities',
+  )!;
+  const { catalog, ...others } = callerTokens;
+  expect(ask(prepared, { [SERVICE_TOKEN_HEADER]: catalog })).toEqual(['passed', undefined]);
+  expect(ask(prepared)).toEqual([401]);
+  for (const token of ['', 'guess', TOKEN, ...Object.values(others)]) {
+    const headers = {
+      ...{ [SERVICE_TOKEN_HEADER]: token },
+      [ASSERTION_HEADER]: signed(staff('PLATFORM_ADMIN')),
+    };
+    expect(ask(prepared, headers), token).toEqual([401]);
   }
 });

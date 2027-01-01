@@ -19,7 +19,7 @@ Choose **Publish map**. If a district disappears, or more than 10% of the buildi
 
 ## After publishing
 
-Give people to the units of new districts in the staff portal. A complaint sent from a new district in the first minute can arrive in "Unrouted". Units of a district that disappeared become inactive; their staff finish the open complaints. A disabled city stays disabled, and its new districts get units after it is enabled. Old map files are kept.
+Give people to the units of new districts in the staff portal. A complaint sent from a new district in the first minute can arrive in "Unrouted". Units of a district that disappeared become inactive; their staff finish the open complaints. A disabled city stays disabled, and its new districts get units after it is enabled. Old map files are kept. In a city that is not open yet, new districts get units and routes within about a minute, and staff can be given only after the opening.
 
 ## Cancel, expiry and failure
 

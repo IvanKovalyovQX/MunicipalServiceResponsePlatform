@@ -6,7 +6,7 @@ import type {
   FileLimits,
   SubmissionRules,
 } from '@msrp/contracts/internal';
-import type { PublishedDistrict } from '../domain/published.ts';
+import type { PreparedCity, PublishedDistrict } from '../domain/published.ts';
 
 export interface PageRequest {
   readonly afterId: string | null;
@@ -14,8 +14,8 @@ export interface PageRequest {
 }
 
 /**
- * `UNKNOWN_CITY`: no such city, or it is not published. `NOT_READY`: nothing is known about it
- * yet. `UNKNOWN_CURSOR`: the page to continue from does not exist.
+ * `UNKNOWN_CITY`: no such city, or this reader may not see it. `NOT_READY`: nothing is known about
+ * it yet. `UNKNOWN_CURSOR`: the page to continue from does not exist.
  */
 export type Refusal = 'UNKNOWN_CITY' | 'NOT_READY' | 'UNKNOWN_CURSOR';
 
@@ -49,12 +49,21 @@ export interface CatalogReader {
 export interface PublishedCities {
   cityIds(): Promise<string[]>;
   districts(cityId: string): Promise<PublishedDistrict[]>;
+  /** Those that have a map and were never open. */
+  preparedCities(): Promise<PreparedCity[]>;
 }
 
 export interface CatalogWriter {
   applyCityList(cityIds: readonly string[]): Promise<void>;
-  /** All or nothing: districts, units and, once, the initial data of the city. */
+  /**
+   * All or nothing: districts, units and, once, the initial data of the city. It is open from
+   * here on, for every reader at the same moment.
+   */
   applyCity(cityId: string, districts: readonly PublishedDistrict[], now: Date): Promise<void>;
+  /** The same for a city that was never open. Only the panel sees it. */
+  applyPreparedCity(city: PreparedCity, now: Date): Promise<void>;
+  /** Every other city is no longer waiting to be opened. */
+  keepPrepared(cityIds: readonly string[]): Promise<void>;
   markSynced(now: Date): Promise<void>;
 }
 

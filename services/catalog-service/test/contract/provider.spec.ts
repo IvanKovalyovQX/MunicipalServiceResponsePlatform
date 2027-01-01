@@ -182,6 +182,23 @@ async function withPastParts(parameters: unknown): Promise<void> {
   );
 }
 
+/** Written as a run of the synchronisation writes it, so a 404 is not the answer of an empty city. */
+async function withPreparedCity(parameters: unknown): Promise<void> {
+  const { cityId } = parameters as { cityId: string };
+  await wasRead(NOW)();
+  const name = { uk: 'Район', en: 'District' };
+  const districts = [{ id: 'd0000000-0000-4000-8000-0000000000f4', name }];
+  await service.lock.exclusively((writer) =>
+    writer.applyPreparedCity({ id: cityId, districts }, NOW),
+  );
+  const [stored] = await h.rows<{ units: number }>(
+    `SELECT count(*)::int AS units FROM unit u JOIN district d ON d.id = u.district_id
+     JOIN city c ON c.id = d.city_id WHERE c.id = $1 AND c.awaits_opening AND NOT c.published`,
+    [cityId],
+  );
+  if (stored?.units !== 5) throw new Error('The city was not prepared');
+}
+
 test.each([
   ['api-gateway', TOKENS.gateway],
   ['identity-service', TOKENS.identity],
@@ -228,6 +245,7 @@ test.each([
       'a reason was added': withAdminReason(1),
       'a reason was changed': withAdminReason(2),
       'a reason is the only enabled one': withAdminReason(1, true),
+      'the city has a map and is not open': withPreparedCity,
       'the city does not exist': wasRead(NOW),
       'the catalog is not ready': wasRead(null),
     },

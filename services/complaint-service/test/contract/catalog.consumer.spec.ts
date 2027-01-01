@@ -8,6 +8,8 @@ const { boolean, eachLike, integer, string, uuid } = MatchersV3;
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
 const DISTRICT = 'b3b8f6a2-0c57-4c36-8a53-9f6a1f0e2d11';
 const UNKNOWN = '00000000-0000-4000-8000-000000000000';
+/** It has a catalog that nobody but the panel sees. */
+const PREPARED = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a04';
 /** Of the city in the provider state, by its key. */
 const CATEGORY = '1e7f2f3e-52c5-4c0a-9d55-3f5a5b7a1c02';
 const TOKEN = 'contract-example';
@@ -112,5 +114,25 @@ test('stage3-disabled-city AC-05 (contract only): a city that the catalog does n
     .willRespondWith({ status: 404 });
   await pact.executeTest(async ({ url }) => {
     expect(await new HttpCatalog(url, TOKEN).filters(UNKNOWN, 5_000)).toBeNull();
+  });
+});
+
+test('stage3-new-city-catalog AC-04 AC-05 (contract only) ADM-01 D-03 D-05: nothing is known of a city that is not open yet', async () => {
+  const headers = { [SERVICE_TOKEN_HEADER]: string(TOKEN) };
+  const ask = (what: string, sent: object) =>
+    pact
+      .given('the city has a map and is not open', { cityId: PREPARED })
+      .uponReceiving(`a request for ${what} of a city that is not open`)
+      .withRequest({ ...request(PREPARED), ...sent })
+      .willRespondWith({ status: 404 });
+  ask('submission rules', {});
+  for (const list of ['filters', 'units']) {
+    ask(list, { path: `/internal/cities/${PREPARED}/${list}`, query: {}, headers });
+  }
+  await pact.executeTest(async ({ url }) => {
+    await expect(rules(url, PREPARED)).rejects.toThrow('catalog');
+    const catalog = new HttpCatalog(url, TOKEN);
+    expect(await catalog.filters(PREPARED, 5_000)).toBeNull();
+    expect(await catalog.units(PREPARED, 5_000)).toBeNull();
   });
 });

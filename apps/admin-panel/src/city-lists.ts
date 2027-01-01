@@ -8,8 +8,17 @@ export const ALL_CITIES = [ADMIN, 'cities'];
 /** Those that residents see. */
 export const PUBLIC_CITIES = ['cities'];
 
+/** Residents do not see it, and its pages work: everything is set up before it is opened. */
+export const isPrepared = ({
+  awaitsOpening,
+  hasMap,
+}: Pick<AdminCity, 'awaitsOpening' | 'hasMap'>) => awaitsOpening === true && hasMap === true;
+
 /** What the pages of a city need to know about it. */
-export interface PanelCity extends Pick<AdminCity, 'id' | 'name' | 'enabled' | 'awaitsOpening'> {
+export interface PanelCity extends Pick<
+  AdminCity,
+  'id' | 'name' | 'enabled' | 'awaitsOpening' | 'hasMap'
+> {
   /** Residents see it. A city that has just been enabled, or has no map yet, is not there. */
   readonly isPublic: boolean;
 }
@@ -26,9 +35,9 @@ export function useCities() {
   });
   const cities =
     open.data &&
-    all.data?.map(({ id, name, enabled, awaitsOpening }): PanelCity => {
+    all.data?.map(({ id, name, enabled, awaitsOpening, hasMap }): PanelCity => {
       const isPublic = open.data.some((city) => city.id === id);
-      return { id, name, enabled, awaitsOpening, isPublic };
+      return { id, name, enabled, awaitsOpening, hasMap, isPublic };
     });
   return toLoadable({
     ...{ data: cities, error: all.error ?? open.error },

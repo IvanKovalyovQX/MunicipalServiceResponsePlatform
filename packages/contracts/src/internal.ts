@@ -4,6 +4,8 @@ type Schemas = components['schemas'];
 
 export type Cities = Schemas['Cities'];
 export type CityState = Schemas['CityState'];
+export type PreparedCities = Schemas['PreparedCities'];
+export type PreparedCity = Schemas['PreparedCity'];
 export type CityFilters = Schemas['CityFilters'];
 export type CityUnit = Schemas['CityUnit'];
 export type CityUnits = Schemas['CityUnits'];

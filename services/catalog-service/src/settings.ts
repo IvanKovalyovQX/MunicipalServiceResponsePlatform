@@ -33,6 +33,18 @@ export function readTokens() {
   return { gateway, identity, media, complaint, analytics, notification };
 }
 
+/** What geo-service expects from this service. Equal to none that this service accepts or sends. */
+export function readGeoSettings() {
+  const token = requireEnv('GEO_CATALOG_TOKEN');
+  const others = [...Object.values(readTokens()), requireEnv('COMPLAINT_CATALOG_TOKEN')];
+  if (others.includes(token)) {
+    throw new Error(
+      'GEO_CATALOG_TOKEN must differ from COMPLAINT_CATALOG_TOKEN and every CATALOG_*_TOKEN',
+    );
+  }
+  return { url: requireEnv('GEO_SERVICE_URL'), token };
+}
+
 /** For the admin routes. The credential is what complaint-service expects from this service. */
 export const readAdminSettings = () => ({
   complaintUrl: requireEnv('COMPLAINT_SERVICE_URL'),

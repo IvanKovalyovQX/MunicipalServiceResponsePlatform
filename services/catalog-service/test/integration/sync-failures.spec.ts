@@ -106,7 +106,7 @@ test('AC-13 DF-03: failed runs are repeated soon, successful ones after the long
     const { lock, reader } = await fresh.instance();
     await fresh.geo.stop();
     loop = new SyncLoop({
-      published: new HttpPublishedCities(fresh.geo.url),
+      published: new HttpPublishedCities(fresh.geo.url, 'test'),
       lock,
       reader,
       clock: { now: () => NOW },
@@ -132,7 +132,7 @@ test('AC-NFR-03: each run writes one line without the answer or the address', as
   const lines: string[] = [];
   h.geo.faults.set('/cities#1', FAULTS.status500);
   const loop = new SyncLoop({
-    published: new HttpPublishedCities(h.geo.url),
+    published: new HttpPublishedCities(h.geo.url, 'test'),
     lock: service.lock,
     reader: service.reader,
     clock: { now: () => NOW },

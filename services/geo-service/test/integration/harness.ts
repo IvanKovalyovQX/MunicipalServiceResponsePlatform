@@ -59,7 +59,12 @@ export async function startGeo(databaseUrl: string, through = databaseUrl) {
     ),
     access: {
       ...{ gatewayToken: 'test', clock: systemClock },
-      callerTokens: { analytics: 'test-a', identity: 'test-i', complaint: 'test-c' },
+      callerTokens: {
+        analytics: 'test-a',
+        identity: 'test-i',
+        complaint: 'test-c',
+        catalog: 'test-k',
+      },
       assertionKey: generateKeyPairSync('ed25519').publicKey,
     },
   });

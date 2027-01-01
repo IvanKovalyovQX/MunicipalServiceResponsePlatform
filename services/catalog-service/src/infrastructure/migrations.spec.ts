@@ -27,3 +27,13 @@ test('stage2-overdue-threshold AC-01 (journal and text only) ANL-04: an existing
       `CHECK (overdue_threshold_percent BETWEEN ${min} AND ${max});`,
   );
 });
+
+test('stage3-new-city-catalog AC-02 (text only) ADM-01: the mark is only added, and nothing forbids it beside a published city', () => {
+  expect(entries.at(-1)?.tag).toBe('0006_awaits_opening');
+  const statement = read('0006_awaits_opening.sql')
+    .replaceAll(/^--.*$/gm, '')
+    .trim();
+  expect(statement).toBe(
+    'ALTER TABLE city ADD COLUMN awaits_opening boolean NOT NULL DEFAULT false;',
+  );
+});

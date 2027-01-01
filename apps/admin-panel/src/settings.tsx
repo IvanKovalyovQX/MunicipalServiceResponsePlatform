@@ -32,7 +32,7 @@ export const SettingsPage = ({ api, ...page }: SettingsPageProps) => (
 );
 
 function CitySettingsPage(props: ShownCity & Pick<SettingsPageProps, 'person' | 'api'>) {
-  const { person, cityId, cityName, api } = props;
+  const { person, cityId, cityName, isNotOpen, api } = props;
   const { t } = useTranslation();
   const client = useQueryClient();
   const queryKey = [ADMIN, 'settings', cityId];
@@ -93,7 +93,7 @@ function CitySettingsPage(props: ShownCity & Pick<SettingsPageProps, 'person' | 
       person={person}
       help="settings"
     >
-      <CityLinks cityId={cityId} cityName={cityName} />
+      <CityLinks cityId={cityId} cityName={cityName} isNotOpen={isNotOpen} />
       <NoticePlace
         notice={
           outcome && {

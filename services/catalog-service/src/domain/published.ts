@@ -5,6 +5,12 @@ export interface PublishedDistrict {
   readonly name: LocalizedText;
 }
 
+/** It has a map and was never open: geo-service tells only this service about it. */
+export interface PreparedCity {
+  readonly id: string;
+  readonly districts: readonly PublishedDistrict[];
+}
+
 export type ReadFailure = 'UNREACHABLE' | 'TIMEOUT' | 'STATUS' | 'NOT_FOUND' | 'INVALID';
 
 /** A list that could not be read completely. Nothing may be concluded from it. */
@@ -46,6 +52,20 @@ export function readDistrict(item: unknown): PublishedDistrict {
   const { name } = item as { name?: unknown };
   if (!isRecord(name) || !isText(name.uk) || !isText(name.en)) throw invalid();
   return { id, name: { uk: name.uk, en: name.en } };
+}
+
+/** One wrong city or district makes the whole answer wrong. */
+export function readPreparedCities(body: unknown): PreparedCity[] {
+  if (!isRecord(body) || !Array.isArray(body.items)) throw invalid();
+  const cities = (body.items as unknown[]).map((item) => {
+    const id = readCityId(item);
+    const { districts } = item as { districts?: unknown };
+    if (!Array.isArray(districts)) throw invalid();
+    return { id, districts: (districts as unknown[]).map(readDistrict) };
+  });
+  requireDistinct(cities.map(({ id }) => id));
+  requireDistinct(cities.flatMap(({ districts }) => districts.map(({ id }) => id)));
+  return cities;
 }
 
 /** The same ID twice means that the pages do not fit together. */

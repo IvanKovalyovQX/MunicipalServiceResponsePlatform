@@ -116,6 +116,54 @@ test('stage1-admin-routes AC-NFR-01 DOC-05: platform admins read how routes work
   }
 });
 
+/** stage3-new-city-catalog 4.8: the article about a new city, and six changes of other articles. */
+const catalogSpec = readFileSync(
+  new URL('../docs/specs/stage3-new-city-catalog/spec.md', import.meta.url),
+  'utf8',
+);
+const catalogHelp = catalogSpec.slice(
+  catalogSpec.indexOf('### 4.8'),
+  catalogSpec.indexOf('\n## 5. '),
+);
+const catalogTexts = (locale) =>
+  [...catalogHelp.matchAll(/^ {3}- (en|uk): "(.+)"$/gm)]
+    .filter(([, found]) => found === locale)
+    .map(([, , text]) => text);
+
+test('stage3-new-city-catalog AC-11 (the help only) ADM-01 DOC-03 DOC-05: the other articles say what can be done before a city is opened', () => {
+  const gone =
+    /A city that is not published|only after it is opened|Для неопублікованого міста|налаштувати лише після відкриття/;
+  for (const locale of ['uk', 'en']) {
+    const texts = catalogTexts(locale);
+    assert.equal(texts.length, 6);
+    const isUk = locale === 'uk';
+    const [cities, order, settings, reasons, departments, map] = texts;
+    for (const [file, text, before, after] of [
+      [
+        'panel-first-steps.md',
+        cities,
+        /(?:^|\n)(?:To return to|Щоб повернутися до) [^\n]+ $/,
+        /^\n\n## /,
+      ],
+      ['panel-first-steps.md', order, /\n\n[^\n]+ $/, /^\n\n1\. /],
+      ['settings.md', settings, /\n\n[^\n]+ $/, /^\n\n/],
+      ['rejection-reasons.md', reasons, /\n\n[^\n]+ $/, /^\n\n/],
+      ['departments.md', departments, /\n2\. [^\n]+\n\n$/, /^\n\n/],
+      ['map-update.md', map, /\n\n## [^\n]+\n\n[^\n]+ $/, /^\n\n## /],
+    ]) {
+      const parts = read(locale, file).split(text);
+      assert.equal(parts.length, 2, `${locale}: ${text}`);
+      assert.match(parts[0], before, `${locale} ${file}`);
+      assert.match(parts[1], after, `${locale} ${file}`);
+    }
+    const [, adding] = read(locale, 'departments.md').split(
+      isUk ? '## Додайте службу' : '## Add a department',
+    );
+    assert.ok(adding.split('\n## ')[0].includes(departments), locale);
+    for (const file of files) assert.doesNotMatch(read(locale, file), gone, `${locale} ${file}`);
+  }
+});
+
 test('stage1-admin-settings AC-NFR-01 DOC-05: platform admins read what the settings do', () => {
   const RANGES = [
     ...[
@@ -138,7 +186,7 @@ test('stage1-admin-settings AC-NFR-01 DOC-05: platform admins read what the sett
         ...['File limits and evidence', 'Choose the sizes', 'If somebody else', 'A stored value'],
       ],
       [
-        ...['A city that is not published has no such page', 'A day is 24 hours'],
+        ...[catalogTexts('en')[2], 'A day is 24 hours'],
         ...['1,048,576 bytes', 'There is no confirmation', 'nothing is saved, the valid values'],
         ...['before reopening was introduced', 'a priority before an older one'],
         ...['must remove some of them', 'names one to remove', 'within 15 minutes'],
@@ -153,7 +201,7 @@ test('stage1-admin-settings AC-NFR-01 DOC-05: platform admins read what the sett
         ...['Обмеження файлів і докази', 'Оберіть розміри', 'Якщо налаштування', 'Збережене'],
       ],
       [
-        ...['Для неопублікованого міста такої сторінки немає', 'Доба — це 24 години'],
+        ...[catalogTexts('uk')[2], 'Доба — це 24 години'],
         ...['1 048 576 байтів', 'підтвердження не буде', 'не збережеться нічого'],
         ...['до появи повторного відкриття', 'пріоритетним раніше за старіше'],
         ...['має видалити зайві', 'назве файл, який треба видалити', 'за 15 хвилин', '2,4 Мбіт/с'],
@@ -179,7 +227,7 @@ test('stage1-admin-reasons AC-NFR-01 DOC-05: the article about rejection reasons
     [
       ...['en', 'Rejection reasons'],
       {
-        'Rejection reasons': ['A city that is not published', 'Residents see the name'],
+        'Rejection reasons': [catalogTexts('en')[3], 'Residents see the name'],
         'Add a reason': [
           '2 to 80 characters',
           'not even a disabled one',
@@ -193,7 +241,7 @@ test('stage1-admin-reasons AC-NFR-01 DOC-05: the article about rejection reasons
     [
       ...['uk', 'Причини відхилення звернень'],
       {
-        'Причини відхилення звернень': ['Для неопублікованого міста', 'Мешканці бачать назву'],
+        'Причини відхилення звернень': [catalogTexts('uk')[3], 'Мешканці бачать назву'],
         'Додайте причину': ['від 2 до 80 символів', 'навіть вимкненої', 'Порядок змінити не можна'],
         'Перейменуйте причину': ['виправити формулювання', 'уже відкрив форму', 'попередню назву'],
         'Вимкніть або увімкніть причину': [
@@ -478,7 +526,9 @@ test('stage3-map-prepare AC-10 stage3-map-publish AC-10 (the help only) ADM-01 D
       text.replace('до черги нерозподілених', 'до черги «Нерозподілені»'),
     );
     const [, name, rest] = report.match(/^\*\*(.+?)\*\*( .+)$/);
-    const sections = [publishing, after, cancel].flatMap((text) => {
+    // stage3-new-city-catalog 4.8 adds a sentence about a city that is not open.
+    const withNew = `${after} ${catalogTexts(locale)[5]}`;
+    const sections = [publishing, withNew, cancel].flatMap((text) => {
       const [, heading, body] = text.match(/^\*\*(.+?)\.\*\* (.+)$/);
       return [`## ${heading}`, body];
     });
@@ -503,9 +553,10 @@ const newCityTexts = (locale) =>
     .filter(([, found]) => found === locale)
     .map(([, , text]) => text);
 
-test('stage3-new-city AC-11 (the help only) ADM-01 DOC-03 DOC-05: the article about a new city is the approved text', () => {
+test('stage3-new-city AC-11, stage3-new-city-catalog AC-11 (the help only) ADM-01 DOC-03 DOC-05: the article about a new city is the approved text', () => {
   for (const locale of ['uk', 'en']) {
-    const [, title, approved] = newCityHelp.match(
+    // The second slice approves the whole article again.
+    const [, title, approved] = catalogHelp.match(
       new RegExp(
         `\`docs/help/${locale}/new-city\\.md\`, title "(.+?)":\n\n~~~markdown\n(.+?)~~~`,
         's',
@@ -518,7 +569,8 @@ test('stage3-new-city AC-11 (the help only) ADM-01 DOC-03 DOC-05: the article ab
     });
     assert.equal(text.slice(text.indexOf('\n---\n') + 6), approved, locale);
     assert.equal(headOf(read(locale, 'map-update.md')).see, '[new-city]');
-    const [paragraph, sentence] = newCityTexts(locale);
+    const [paragraph] = newCityTexts(locale);
+    const [, sentence] = catalogTexts(locale);
     const steps = read(locale, 'panel-first-steps.md');
     const [cities = ''] = steps.match(CITY_TEXTS[locale === 'uk' ? 0 : 1].section) ?? [];
     // Right before the list of the buttons.
@@ -554,10 +606,14 @@ test('stage1-help-admin AC-06 DOC-01: the first steps article is the approved te
       .replace(see, 'rejection-reasons, overdue-thresholds, staff-access]')
       // stage3-map-prepare 4.9 names one more article.
       .replace(first, `${first}new-city, map-update, `)
-      // stage3-new-city 4.10 adds a sentence before the steps.
+      // stage3-new-city-catalog 4.8 adds one sentence to the way back and one before the steps.
+      .replace(
+        /^(?:To return to|Щоб повернутися до) .+$/m,
+        (found) => `${found} ${catalogTexts(locale)[0]}`,
+      )
       .replace(
         /^(## (?:Налаштуйте місто|Set up a city).*\n\n.+)$/m,
-        `$1 ${newCityTexts(locale)[1]}`,
+        `$1 ${catalogTexts(locale)[1]}`,
       )
       .replace(lastPage, `$1;\n${added[place][1]}`);
     // The test above is about the section that stage3-cities adds.

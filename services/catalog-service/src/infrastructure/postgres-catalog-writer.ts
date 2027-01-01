@@ -2,7 +2,7 @@ import type pg from 'pg';
 import type { CatalogWriter, WriterLock } from '../application/catalog.ts';
 import { categoryId, departmentId, unitId } from '../domain/ids.ts';
 import { INITIAL_CATEGORIES, INITIAL_REASONS, INITIAL_SETTINGS } from '../domain/initial-data.ts';
-import type { PublishedDistrict } from '../domain/published.ts';
+import type { PreparedCity, PublishedDistrict } from '../domain/published.ts';
 
 /** Any fixed number. It names the lock of a synchronisation run in this database. */
 const RUN_LOCK = 7_302_441;
@@ -72,14 +72,38 @@ class PostgresCatalogWriter implements CatalogWriter {
   ): Promise<void> {
     await this.inTransaction(async () => {
       await this.client.query(
-        `UPDATE city SET published = true, synced_at = coalesce(synced_at, $2)
-         WHERE id = $1 AND (NOT published OR synced_at IS NULL)`,
+        `UPDATE city SET published = true, awaits_opening = false,
+           synced_at = coalesce(synced_at, $2)
+         WHERE id = $1 AND (NOT published OR awaits_opening OR synced_at IS NULL)`,
         [cityId, now],
       );
-      await this.saveDistricts(cityId, districts);
-      await this.giveInitialData(cityId, now);
-      await this.addMissingUnits(cityId);
-      await this.giveInitialRoutes(cityId, now);
+      await this.fillCity(cityId, districts, now);
+    });
+  }
+
+  async applyPreparedCity({ id, districts }: PreparedCity, now: Date): Promise<void> {
+    await this.inTransaction(async () => {
+      // Two statements that leave an unchanged row alone: an admin who is saving does not wait.
+      await this.client.query(
+        `INSERT INTO city (id, published, awaits_opening, synced_at) VALUES ($1, false, true, $2)
+         ON CONFLICT (id) DO NOTHING`,
+        [id, now],
+      );
+      await this.client.query(
+        `UPDATE city SET awaits_opening = true, synced_at = coalesce(synced_at, $2)
+         WHERE id = $1 AND (NOT awaits_opening OR synced_at IS NULL)`,
+        [id, now],
+      );
+      await this.fillCity(id, districts, now);
+    });
+  }
+
+  async keepPrepared(cityIds: readonly string[]): Promise<void> {
+    await this.inTransaction(async () => {
+      await this.client.query(
+        'UPDATE city SET awaits_opening = false WHERE awaits_opening AND id <> ALL($1::uuid[])',
+        [cityIds],
+      );
     });
   }
 
@@ -89,6 +113,13 @@ class PostgresCatalogWriter implements CatalogWriter {
       'UPDATE catalog_state SET first_synced_at = $1 WHERE first_synced_at IS NULL',
       [now],
     );
+  }
+
+  private async fillCity(cityId: string, districts: readonly PublishedDistrict[], now: Date) {
+    await this.saveDistricts(cityId, districts);
+    await this.giveInitialData(cityId, now);
+    await this.addMissingUnits(cityId);
+    await this.giveInitialRoutes(cityId, now);
   }
 
   private async saveDistricts(cityId: string, districts: readonly PublishedDistrict[]) {

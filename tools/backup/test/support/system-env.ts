@@ -64,7 +64,7 @@ export const TOKENS = [
   ...['MEDIA_COMPLAINT', 'COMPLAINT_GATEWAY', 'COMPLAINT_NOTIFICATION', 'COMPLAINT_CATALOG'],
   ...['COMPLAINT_ANALYTICS', 'ANALYTICS_GATEWAY', 'CATALOG_ANALYTICS'],
   ...['CATALOG_NOTIFICATION', 'GEO_GATEWAY', 'GEO_ANALYTICS', 'GEO_IDENTITY', 'GEO_COMPLAINT'],
-  'COMPLAINT_GEO',
+  ...['GEO_CATALOG', 'COMPLAINT_GEO'],
 ];
 
 /** Every setting of one system. Nothing is taken from the environment or from `.env`. */

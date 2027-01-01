@@ -8,6 +8,7 @@ import type {
 } from '../application/department-admin.ts';
 import type { Department, DepartmentUnit, DepartmentUse } from '../domain/department.ts';
 import { inCity, readPage, writeAudit } from './admin-database.ts';
+import { IN_PANEL } from './city-refusal.ts';
 import { ADMIN_WRITE_MS } from './postgres-category-store.ts';
 
 interface DepartmentRow {
@@ -40,7 +41,7 @@ export class PostgresDepartmentStore implements DepartmentStore {
   async cityOf(id: string): Promise<string | null> {
     const { rows } = await this.pool.query<{ city_id: string }>(
       `SELECT p.city_id FROM department p JOIN city c ON c.id = p.city_id
-       WHERE p.id = $1 AND p.deleted_at IS NULL AND c.published`,
+       WHERE p.id = $1 AND p.deleted_at IS NULL AND ${IN_PANEL}`,
       [id],
     );
     return rows[0]?.city_id ?? null;

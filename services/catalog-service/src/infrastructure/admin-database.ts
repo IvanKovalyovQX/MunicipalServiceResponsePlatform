@@ -19,7 +19,7 @@ export async function inCity<T>(
     await client.query('BEGIN');
     await client.query(`SELECT set_config('transaction_timeout', $1, true)`, [String(limitMs)]);
     const refusal = await cityRefusal(client, cityId, {
-      ...{ mustBePublished: true, lock: 'FOR UPDATE' },
+      ...{ audience: 'PANEL', lock: 'FOR UPDATE' },
     });
     const result = refusal ?? (await work(client));
     await client.query('COMMIT');
@@ -41,14 +41,14 @@ export interface AdminList {
   readonly shown?: string;
 }
 
-/** A page of a published city, in the order of the admins. One row more when more follow. */
+/** A page of a city that the panel has, in the order of the admins. One row more when more follow. */
 export async function readPage<Row extends { readonly id: string }>(
   pool: pg.Pool,
   { table, columns, shown = 'true' }: AdminList,
   cityId: string,
   { afterId, limit }: PageRequest,
 ): Promise<Row[] | Refusal> {
-  const refusal = await cityRefusal(pool, cityId, { mustBePublished: true });
+  const refusal = await cityRefusal(pool, cityId, { audience: 'PANEL' });
   if (refusal) return refusal;
   if (afterId) {
     const known = `SELECT 1 FROM ${table} WHERE city_id = $1 AND id = $2`;

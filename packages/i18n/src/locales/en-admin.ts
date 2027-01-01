@@ -77,6 +77,8 @@ export const enAdmin: typeof ukAdmin = {
     reused: 'A department with this name already exists.',
     added:
       'Department added: {{name}}. Its units have no executors yet. Assign them in the staff portal before you choose this department for a category.',
+    addedNotOpen:
+      'Department added: {{name}}. Its units have no executors yet. They can be given after the city is opened.',
     deleteTitle: 'Delete the department?',
     deleteWarning:
       '{{name}} will be deleted for good. This cannot be undone. Its units become inactive: their staff keep them and finish their complaints, reopened ones too, but the units get no new staff and no new complaints. A unit without executors cannot get one any more: a portal administrator can only reject its complaints or move them by changing the category or district. If you add the department again, you have to assign its staff again.',
@@ -244,10 +246,10 @@ export const enAdmin: typeof ukAdmin = {
     open: 'Open',
     openTitle: 'Open the city?',
     openText:
-      '{{city}}: residents will see the city at once and can send complaints. Categories, departments and the other pages of the city appear within about a minute. They and the staff can be set up only after the opening. Until a unit has executors, nobody in the city works on its complaints, while their deadlines run. A complaint sent in the first minute can take a moment to appear on its page.',
+      '{{city}}: residents will see the city at once and can send complaints within about a minute. Check its categories, routes and settings first. Staff can be given only after the opening. Until a unit has executors, nobody in the city works on its complaints, while their deadlines run. A complaint sent in the first minute can take a moment to appear on its page.',
     openConfirm: 'Open city',
     opened:
-      'City opened: {{city}}. Its pages open within about a minute. Now give people to its units in the staff portal.',
+      'City opened: {{city}}. In about a minute, give people to its units in the staff portal.',
     noMapRefused: 'The map of this city is not published yet.',
     sourceHint: 'Changing the source removes the last report.',
     sourceFixed: 'The map source cannot be changed after the first map is published.',
@@ -255,7 +257,9 @@ export const enAdmin: typeof ukAdmin = {
       'The map source cannot be changed now: an update of the map runs or a report waits. Cancel the update or wait until it has finished.',
     closedTitle: 'This city is not open yet: {{city}}',
     closedText:
-      'Its pages open after the city is opened. You can open it in the list under "All cities" once its map is published.',
+      'Its pages open after its first map is published. Start with "Map update" beside the city in the list under "All cities".',
+    pageNotice:
+      'The city is not open yet: residents do not see it. Staff can be given to its units after the opening.',
   },
   /** ADM-01 (stage3-map-prepare 4.8). */
   mapUpdate: {
@@ -281,7 +285,7 @@ export const enAdmin: typeof ukAdmin = {
         'The map is being published. Residents do not see the city. You may close the page.',
       published:
         'The map was published: {{time}}. Residents do not see the city until it is opened.',
-      next: 'Next, open the city in the list of cities. Its categories and staff can be set up only after the opening.',
+      next: 'Next, check the categories, routes and settings of the city: its pages open within about a minute. Then open the city in the list of cities.',
       publishedOpen: 'The map was published: {{time}}.',
       noDistricts:
         'The data has no districts. Check the boundary and the district level of the city. A city without districts in OpenStreetMap cannot be added yet.',

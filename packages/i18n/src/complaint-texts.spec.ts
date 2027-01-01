@@ -48,9 +48,16 @@ const withDisabledCity = ([use = '', english = '', ukrainian = '']: string[]) =>
 ];
 
 /** stage3-new-city 4.9: some are about adding and opening, the others about a first map. */
-const NEW_CITY_TEXTS = adminTexts('stage3-new-city', '### 4.9', '### 4.10').filter(
-  ([use]) => use !== '---' && use !== 'Use (key)',
-);
+const rowsOfCity = (slug: string, start: string, end: string) =>
+  adminTexts(slug, start, end).filter(([use]) => use !== '---' && use !== 'Use (key)');
+/** stage3-new-city-catalog 4.7: four of them replace those of the first slice, two are new. */
+const CATALOG_TEXTS = rowsOfCity('stage3-new-city-catalog', '### 4.7', '### 4.8');
+const NEW_CITY_TEXTS = [
+  ...rowsOfCity('stage3-new-city', '### 4.9', '### 4.10').map(
+    (row) => CATALOG_TEXTS.find(([use]) => use === row[0]) ?? row,
+  ),
+  ...CATALOG_TEXTS.filter(([use]) => use === '`pageNotice`'),
+];
 const FIRST_MAP = [
   ...['`sourceLine`', '`notOpen`', '`introNew`', '`sourceName`', '`sourceNoName`'],
   ...['Warning `FIRST_MAP`', '`publishTextNew`', '`publishingNew`', '`publishedNew`', '`next`'],
@@ -103,8 +110,12 @@ test.each([
   },
   {
     name: 'stage1-admin-departments AC-NFR-01 NFR-01',
-    rows: withReplaced(adminTexts('stage1-admin-departments', '### 4.4', '### 4.5')),
-    atLeast: 18,
+    rows: [
+      ...withReplaced(adminTexts('stage1-admin-departments', '### 4.4', '### 4.5')),
+      // stage3-new-city-catalog AC-11 (texts only)
+      ...CATALOG_TEXTS.filter(([use]) => use === '`addedNotOpen`'),
+    ],
+    atLeast: 19,
     used: ({ admin }: Translation) => texts(admin.departments),
   },
   {
@@ -195,9 +206,9 @@ test.each([
     used: ({ admin }: Translation) => texts(admin.mapUpdate),
   },
   {
-    name: 'stage3-new-city AC-09 AC-10 (texts only) ADM-01 NFR-01',
+    name: 'stage3-new-city AC-09 AC-10, stage3-new-city-catalog AC-11 (texts only) ADM-01 NFR-01',
     rows: NEW_CITY_TEXTS.filter(([use = '']) => ![...FIRST_MAP, NO_CITIES].includes(use)),
-    atLeast: 28,
+    atLeast: 29,
     used: ({ admin }: Translation) => texts(admin.newCity),
   },
   {
@@ -223,6 +234,14 @@ test.each([
   const cells = (column: 1 | 2) => rows.map((row) => row[column]).join('\n');
   expect(en.filter((text) => !cells(1).includes(text))).toEqual([]);
   expect(uk.filter((text) => !cells(2).includes(text))).toEqual([]);
+});
+
+test('stage3-new-city-catalog AC-11 (texts only) ADM-01 NFR-01: the second slice approves six texts', () => {
+  expect(CATALOG_TEXTS.map(([use]) => use)).toEqual(
+    ['openText', 'opened', 'closedNewText', 'next', 'pageNotice', 'addedNotOpen'].map(
+      (use) => `\`${use}\``,
+    ),
+  );
 });
 
 test('stage3-city-language AC-05 (texts only) ADM-01: nothing says any more that a city has no map yet', () => {

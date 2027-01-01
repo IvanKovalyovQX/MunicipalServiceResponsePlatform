@@ -44,7 +44,7 @@ export const ThresholdsPage = ({ api, ...page }: ThresholdsPageProps) => (
 );
 
 function CityThresholds(props: ShownCity & Pick<ThresholdsPageProps, 'person' | 'api'>) {
-  const { person, cityId, cityName, api } = props;
+  const { person, cityId, cityName, isNotOpen, api } = props;
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
   const client = useQueryClient();
@@ -115,7 +115,7 @@ function CityThresholds(props: ShownCity & Pick<ThresholdsPageProps, 'person' | 
       person={person}
       help="overdue-thresholds"
     >
-      <CityLinks cityId={cityId} cityName={cityName} />
+      <CityLinks cityId={cityId} cityName={cityName} isNotOpen={isNotOpen} />
       <NoticePlace
         notice={
           last && {

@@ -1,7 +1,14 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { MapCatalog } from '../application/map-catalog.ts';
-import type { BoundingBox, City, District, KnownCity, LocalizedText } from '../domain/map.ts';
+import type {
+  BoundingBox,
+  City,
+  District,
+  KnownCity,
+  LocalizedText,
+  PreparedCity,
+} from '../domain/map.ts';
 import { toPage, type Page, type PageRequest } from '../domain/page.ts';
 
 type BoxColumns = { west: number; south: number; east: number; north: number };
@@ -78,6 +85,18 @@ export class PostgresMapCatalog implements MapCatalog {
       SELECT c.id, c.name, c.timezone, c.status = 'ACTIVE' AS enabled,
              EXISTS (SELECT 1 FROM map_release r WHERE r.city_id = c.id) AS "hasMap"
       FROM city c ORDER BY c.id`);
+    return rows;
+  }
+
+  async preparedCities(): Promise<PreparedCity[]> {
+    type Row = { [Field in keyof PreparedCity]: PreparedCity[Field] };
+    const { rows } = await this.db.execute<Row>(sql`
+      SELECT c.id, (
+        SELECT coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'name', d.name) ORDER BY d.id), '[]')
+        FROM district d WHERE d.city_id = c.id AND d.status = 'ACTIVE') AS districts
+      FROM city c
+      WHERE c.awaits_opening AND EXISTS (SELECT 1 FROM map_release r WHERE r.city_id = c.id)
+      ORDER BY c.id`);
     return rows;
   }
 

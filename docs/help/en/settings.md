@@ -6,7 +6,7 @@ roles: [PLATFORM_ADMIN]
 
 # Settings of a city
 
-Seven settings decide how long the work on a complaint may take and how much residents and executors may send. Each published city has its own. A city that is not published has no such page.
+Seven settings decide how long the work on a complaint may take and how much residents and executors may send. Each city has its own. The page opens once the first map of the city is published. It is closed while the city is disabled.
 
 Settings are managed in the admin panel. Choose a city, then select **Settings**.
 

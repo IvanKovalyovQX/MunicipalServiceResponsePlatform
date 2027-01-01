@@ -31,6 +31,7 @@ export type DepartmentsApi = Pick<
 
 const DONE = {
   added: 'admin.departments.added',
+  addedNotOpen: 'admin.departments.addedNotOpen',
   saved: 'admin.saved',
   deleted: 'admin.departments.deleted',
 } as const;
@@ -72,7 +73,7 @@ function CategoryNames({ categories }: { readonly categories: readonly AdminCate
 
 type CityDepartmentsProps = ShownCity & Pick<DepartmentsPageProps, 'person' | 'api'>;
 
-function CityDepartments({ person, cityId, cityName, api }: CityDepartmentsProps) {
+function CityDepartments({ person, cityId, cityName, isNotOpen, api }: CityDepartmentsProps) {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
   const client = useQueryClient();
@@ -147,7 +148,9 @@ function CityDepartments({ person, cityId, cityName, api }: CityDepartmentsProps
 
   const save = (name: LocalizedText) => {
     if (dialog?.action !== 'edit') {
-      return run(() => api.addDepartment(cityId, { name }), { text: 'added', name });
+      return run(() => api.addDepartment(cityId, { name }), {
+        ...{ text: isNotOpen ? 'addedNotOpen' : 'added', name },
+      });
     }
     const { id, version } = dialog.department;
     return run(() => api.changeDepartment(id, { version, name }), { text: 'saved', name });
@@ -168,7 +171,7 @@ function CityDepartments({ person, cityId, cityName, api }: CityDepartmentsProps
       person={person}
       help="departments"
     >
-      <CityLinks cityId={cityId} cityName={cityName} />
+      <CityLinks cityId={cityId} cityName={cityName} isNotOpen={isNotOpen} />
       <NoticePlace
         notice={
           last && {

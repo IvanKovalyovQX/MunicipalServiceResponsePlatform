@@ -8,6 +8,8 @@ const { boolean, string, uuid } = MatchersV3;
 /** Not the city of the other contracts, which has a catalog of its own. */
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a02';
 const UNKNOWN = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a03';
+/** It has a catalog that nobody but the panel sees. */
+const PREPARED = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a04';
 const HIDDEN = 'd0000000-0000-4000-8000-0000000000f1';
 const DELETED = 'd0000000-0000-4000-8000-0000000000f2';
 const UNIT = 'd0000000-0000-4000-8000-0000000000f3';
@@ -72,5 +74,14 @@ test('stage2-statistics-breakdown AC-07 (contract only): an unknown city', async
     await expect(new HttpCatalog(url, 'contract-example').structureOf(UNKNOWN)).rejects.toThrow(
       'CATALOG_404',
     );
+  });
+});
+
+test('stage3-new-city-catalog AC-04 (contract only) ADM-01 D-03: a city that is not open yet has no structure', async () => {
+  const name = 'a request for the structure of a city that is not open';
+  ask('the city has a map and is not open', name, PREPARED).willRespondWith({ status: 404 });
+  await pact.executeTest(async ({ url }) => {
+    const catalog = new HttpCatalog(url, 'contract-example');
+    await expect(catalog.structureOf(PREPARED)).rejects.toThrow('CATALOG_404');
   });
 });

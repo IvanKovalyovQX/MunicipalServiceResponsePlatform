@@ -87,7 +87,7 @@ export const List: Story = {
       await expect(reason).toHaveLength(city === newTown ? 1 : 0);
       const links = entry.getAllByRole('link').map((it) => it.getAttribute('href'));
       await expect(links).toEqual([
-        ...(city.enabled ? [`/cities/${city.id}`] : []),
+        ...(city.enabled || city === mapped ? [`/cities/${city.id}`] : []),
         `/cities/${city.id}/map-update`,
       ]);
     }

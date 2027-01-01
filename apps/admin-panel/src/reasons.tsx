@@ -61,7 +61,7 @@ export const ReasonsPage = ({ api, ...page }: ReasonsPageProps) => (
 );
 
 function CityReasons(props: ShownCity & Pick<ReasonsPageProps, 'person' | 'api'>) {
-  const { person, cityId, cityName, api } = props;
+  const { person, cityId, cityName, isNotOpen, api } = props;
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
   const client = useQueryClient();
@@ -162,7 +162,7 @@ function CityReasons(props: ShownCity & Pick<ReasonsPageProps, 'person' | 'api'>
       person={person}
       help="rejection-reasons"
     >
-      <CityLinks cityId={cityId} cityName={cityName} />
+      <CityLinks cityId={cityId} cityName={cityName} isNotOpen={isNotOpen} />
       <NoticePlace
         notice={
           outcome && {

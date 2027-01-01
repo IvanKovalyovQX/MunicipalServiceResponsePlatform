@@ -49,7 +49,7 @@ export const RoutingPage = ({ api, ...page }: RoutingPageProps) => (
 );
 
 function CityRouting(props: ShownCity & Pick<RoutingPageProps, 'person' | 'api'>) {
-  const { person, cityId, cityName, api } = props;
+  const { person, cityId, cityName, isNotOpen, api } = props;
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
   const client = useQueryClient();
@@ -127,7 +127,7 @@ function CityRouting(props: ShownCity & Pick<RoutingPageProps, 'person' | 'api'>
   }
   return (
     <PanelPage title={t('admin.routes.title', { city: cityName })} person={person} help="routes">
-      <CityLinks cityId={cityId} cityName={cityName} />
+      <CityLinks cityId={cityId} cityName={cityName} isNotOpen={isNotOpen} />
       <NoticePlace
         notice={
           last && {

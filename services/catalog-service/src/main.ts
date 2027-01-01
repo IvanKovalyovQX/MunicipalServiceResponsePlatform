@@ -19,11 +19,12 @@ import { PostgresRouteStore } from './infrastructure/postgres-route-store.ts';
 import { PostgresSettingsStore } from './infrastructure/postgres-settings-store.ts';
 import { PostgresThresholdStore } from './infrastructure/postgres-threshold-store.ts';
 import { SyncLoop } from './infrastructure/sync-loop.ts';
-import { readAdminSettings, readSyncSettings, readTokens } from './settings.ts';
+import { readAdminSettings, readGeoSettings, readSyncSettings, readTokens } from './settings.ts';
 
 const database = requireEnv('CATALOG_DATABASE_URL');
 const reader = new PostgresCatalogReader(openReadPool(database));
 const { complaintUrl, usageToken, assertionPublicKey } = readAdminSettings();
+const geo = readGeoSettings();
 // All of them share the few connections of the admins.
 const admins = openAdminPool(database);
 const app = await createCatalogApp({
@@ -45,7 +46,7 @@ const app = await createCatalogApp({
   },
 });
 const loop = new SyncLoop({
-  published: new HttpPublishedCities(requireEnv('GEO_SERVICE_URL')),
+  published: new HttpPublishedCities(geo.url, geo.token),
   lock: new PostgresWriterLock(openWritePool(database)),
   reader,
   clock: systemClock,

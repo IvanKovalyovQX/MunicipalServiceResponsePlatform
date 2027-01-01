@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP internal API
-  version: 0.12.0
+  version: 0.13.0
   description: Calls between services. api-gateway never routes these paths.
 security: [{ serviceToken: [] }]
 paths:
@@ -63,6 +63,17 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Cities' }
+        '401': { description: No valid service credential }
+  /internal/prepared-cities:
+    get:
+      operationId: listPreparedCities
+      summary: Every city that has a map and was never open, with its active districts. Called by catalog-service
+      responses:
+        '200':
+          description: All of them at one moment, not paged
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PreparedCities' }
         '401': { description: No valid service credential }
   /internal/cities/{cityId}/controllers:
     get:
@@ -691,6 +702,27 @@ components:
         timezone: { type: string }
         enabled: { description: An admin has not disabled it, type: boolean }
         published: { description: Residents see it. It is enabled and has a map, type: boolean }
+    PreparedCities:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/PreparedCity' } }
+    PreparedCity:
+      type: object
+      additionalProperties: false
+      required: [id, districts]
+      properties:
+        id: { type: string, format: uuid }
+        districts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { $ref: '#/components/schemas/LocalizedText' }
     CityFilters:
       type: object
       additionalProperties: false

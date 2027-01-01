@@ -6,7 +6,7 @@ roles: [PLATFORM_ADMIN]
 
 # Rejection reasons
 
-Staff choose one of these reasons when they reject a complaint. Each published city has its own list. A city that is not published has no such page.
+Staff choose one of these reasons when they reject a complaint. Each city has its own list. The page opens once the first map of the city is published. It is closed while the city is disabled.
 
 Reasons are managed in the admin panel. Choose a city, then select **Rejection reasons**.
 

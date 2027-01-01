@@ -31,7 +31,7 @@ After sign-in you see **Cities**, both enabled and disabled. The name of an enab
 - **Rejection reasons**: what can be chosen when a complaint is rejected;
 - **Overdue thresholds**: how large a share of overdue complaints a unit may have.
 
-To return to the list of cities, choose **All cities**. Each of these pages has a link to its help article, which opens in a new tab.
+To return to the list of cities, choose **All cities**. Each of these pages has a link to its help article, which opens in a new tab. The name of a city that is not open yet opens these pages once its first map is published.
 
 ## Cities
 
@@ -54,7 +54,7 @@ Every change is recorded in an audit log that cannot be edited.
 
 ## Set up a city in this order
 
-This way new complaints go straight to units that have executors. A new city is different: its pages and staff can be set up only after it is opened, see "Adding a city".
+This way new complaints go straight to units that have executors. A new city is different: its pages work before it is opened, once its first map is published, and staff can be given only after the opening, see "Adding a city".
 
 1. In the panel, check **Departments** and add those that are missing. Each has a unit in every district.
 2. In the staff portal, open **Staff** and choose **Change role** to give executors the units of every department that gets complaints, not only of new ones. Or ask the portal administrator of the city to do it.

@@ -9,12 +9,12 @@ import type {
 } from '../application/route-admin.ts';
 import { ADMIN_UNIT } from './admin-unit.ts';
 import { inCity, readPage, writeAudit } from './admin-database.ts';
-import { cityRefusal } from './city-refusal.ts';
+import { cityRefusal, IN_PANEL } from './city-refusal.ts';
 import { ADMIN_WRITE_MS } from './postgres-category-store.ts';
 
 /**
  * One route of a district `place`, with its unit if there is one. `active` is what a submission
- * takes for an active unit: `ACTIVE` in `postgres-catalog-reader.ts`, in a published city.
+ * takes for an active unit: `ACTIVE` in `postgres-catalog-reader.ts`, once the city is open.
  */
 const RULE = `jsonb_build_object(
   'district', jsonb_build_object('id', place.id, 'name', place.name, 'active', place.active),
@@ -39,7 +39,7 @@ export class PostgresRouteStore implements RouteStore {
   }
 
   async units(cityId: string, { afterId, limit }: PageRequest): Promise<AdminUnit[] | Refusal> {
-    const refusal = await cityRefusal(this.pool, cityId, { mustBePublished: true });
+    const refusal = await cityRefusal(this.pool, cityId, { audience: 'PANEL' });
     if (refusal) return refusal;
     const all = `FROM ${ADMIN_UNIT.from} WHERE d.city_id = $1`;
     if (afterId) {
@@ -61,7 +61,7 @@ export class PostgresRouteStore implements RouteStore {
   async cityOf(categoryId: string): Promise<string | null> {
     const { rows } = await this.pool.query<{ city_id: string }>(
       `SELECT k.city_id FROM category k JOIN city c ON c.id = k.city_id
-       WHERE k.id = $1 AND c.published`,
+       WHERE k.id = $1 AND ${IN_PANEL}`,
       [categoryId],
     );
     return rows[0]?.city_id ?? null;

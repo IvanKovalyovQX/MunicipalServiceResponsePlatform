@@ -8,6 +8,7 @@ import type {
 } from '../application/threshold-admin.ts';
 import { ADMIN_UNIT } from './admin-unit.ts';
 import { inCity, writeAudit } from './admin-database.ts';
+import { IN_PANEL } from './city-refusal.ts';
 import { ADMIN_WRITE_MS } from './postgres-category-store.ts';
 
 export class PostgresThresholdStore implements ThresholdStore {
@@ -16,7 +17,7 @@ export class PostgresThresholdStore implements ThresholdStore {
   async cityOf(unitId: string): Promise<string | null> {
     const { rows } = await this.pool.query<{ city_id: string }>(
       `SELECT d.city_id FROM unit u JOIN district d ON d.id = u.district_id
-       JOIN city c ON c.id = d.city_id WHERE u.id = $1 AND c.published`,
+       JOIN city c ON c.id = d.city_id WHERE u.id = $1 AND ${IN_PANEL}`,
       [unitId],
     );
     return rows[0]?.city_id ?? null;

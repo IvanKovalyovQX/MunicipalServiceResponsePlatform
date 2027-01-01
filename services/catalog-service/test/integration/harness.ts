@@ -180,7 +180,7 @@ export class Harness {
   }
 
   sync(instance: Instance, now = NOW): Promise<RunOutcome> {
-    const published = new HttpPublishedCities(this.geo.url);
+    const published = new HttpPublishedCities(this.geo.url, 'test');
     return synchronise(published, instance.lock, { now: () => now });
   }
 

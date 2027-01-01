@@ -41,7 +41,7 @@ export class PostgresSettingsStore implements SettingsStore {
   constructor(private readonly pool: pg.Pool) {}
 
   async read(cityId: string): Promise<CitySettings | Refusal> {
-    const refusal = await cityRefusal(this.pool, cityId, { mustBePublished: true });
+    const refusal = await cityRefusal(this.pool, cityId, { audience: 'PANEL' });
     return refusal ?? (await readSettings(this.pool, cityId)) ?? 'NOT_READY';
   }
 

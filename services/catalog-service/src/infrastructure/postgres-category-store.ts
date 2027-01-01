@@ -5,6 +5,7 @@ import type { AuditRecord, CategoryStore, CityChange } from '../application/cate
 import type { Category } from '../domain/category.ts';
 import type { Route, Unit } from '../domain/routes.ts';
 import { inCity, readPage, writeAudit } from './admin-database.ts';
+import { IN_PANEL } from './city-refusal.ts';
 
 /** The whole transaction, with its waiting for the city. `DELETION_WAIT_MS` counts on it. */
 export const ADMIN_WRITE_MS = 3_000;
@@ -40,7 +41,7 @@ export class PostgresCategoryStore implements CategoryStore {
   async find(id: string): Promise<Category | null> {
     const { rows } = await this.pool.query<CategoryRow>(
       `SELECT ${COLUMNS} FROM category k JOIN city c ON c.id = k.city_id
-       WHERE k.id = $1 AND c.published`,
+       WHERE k.id = $1 AND ${IN_PANEL}`,
       [id],
     );
     return rows[0] ? toCategory(rows[0]) : null;

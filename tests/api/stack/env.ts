@@ -97,6 +97,7 @@ export function stackEnv() {
     GEO_ANALYTICS_TOKEN: 'api-tests-geo-analytics',
     GEO_IDENTITY_TOKEN: 'api-tests-geo-identity',
     GEO_COMPLAINT_TOKEN: 'api-tests-geo-complaint',
+    GEO_CATALOG_TOKEN: 'api-tests-geo-catalog',
     IDENTITY_SERVICE_PORT: String(PORTS.identity),
     IDENTITY_SERVICE_URL: url('identity'),
     IDENTITY_COMPLAINT_TOKEN: 'api-tests-identity-complaint',

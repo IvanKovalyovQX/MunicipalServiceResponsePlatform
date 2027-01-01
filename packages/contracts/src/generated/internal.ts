@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/prepared-cities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every city that has a map and was never open, with its active districts. Called by catalog-service */
+        get: operations["listPreparedCities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/cities/{cityId}/controllers": {
         parameters: {
             query?: never;
@@ -611,6 +628,18 @@ export interface components {
             /** @description Residents see it. It is enabled and has a map */
             published: boolean;
         };
+        PreparedCities: {
+            items: components["schemas"]["PreparedCity"][];
+        };
+        PreparedCity: {
+            /** Format: uuid */
+            id: string;
+            districts: {
+                /** Format: uuid */
+                id: string;
+                name: components["schemas"]["LocalizedText"];
+            }[];
+        };
         CityFilters: {
             /** @description Disabled ones too */
             categories: {
@@ -867,6 +896,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Cities"];
+                };
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listPreparedCities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All of them at one moment, not paged */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreparedCities"];
                 };
             };
             /** @description No valid service credential */

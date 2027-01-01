@@ -214,6 +214,26 @@ export const Added: Story = {
     await expect(await card(GREEN[locale])).toHaveTextContent(t('admin.departments.noCategories'));
   },
 };
+/** stage3-new-city-catalog AC-10 ADM-01: nobody can be given to the units before the opening. */
+export const AddedNotOpen: Story = {
+  args: {
+    ...{ api: fakeApi([roads, repairs]) },
+    cities: ready([
+      { ...openCity, enabled: false, isPublic: false, awaitsOpening: true, hasMap: true },
+    ]),
+  },
+  play: async (context) => {
+    const page = open(context);
+    const { t, canvas, locale } = page;
+    await userEvent.click(await canvas.findByRole('button', { name: t('admin.departments.add') }));
+    await page.typeNames(GREEN);
+    await userEvent.keyboard('{Enter}');
+    await page.notice(t('admin.departments.addedNotOpen', { name: GREEN[locale] }));
+    await page.noDialog();
+    const other = t('admin.departments.added', { name: GREEN[locale] });
+    await expect(canvas.queryByText(other)).toBeNull();
+  },
+};
 /** AC-06: with the version that was seen. */
 export const Renamed: Story = {
   args: { api: fakeApi([roads, repairs]) },

@@ -44,10 +44,12 @@ export function readTokens() {
     analytics: requireEnv('GEO_ANALYTICS_TOKEN'),
     identity: requireEnv('GEO_IDENTITY_TOKEN'),
     complaint: requireEnv('GEO_COMPLAINT_TOKEN'),
+    catalog: requireEnv('GEO_CATALOG_TOKEN'),
   };
-  if (new Set([gatewayToken, ...Object.values(callerTokens)]).size < 4) {
+  if (new Set([gatewayToken, ...Object.values(callerTokens)]).size < 5) {
     throw new Error(
-      'GEO_GATEWAY_TOKEN, GEO_ANALYTICS_TOKEN, GEO_IDENTITY_TOKEN and GEO_COMPLAINT_TOKEN must differ',
+      'GEO_GATEWAY_TOKEN, GEO_ANALYTICS_TOKEN, GEO_IDENTITY_TOKEN, GEO_COMPLAINT_TOKEN ' +
+        'and GEO_CATALOG_TOKEN must differ',
     );
   }
   return { gatewayToken, callerTokens };

@@ -6,7 +6,7 @@ import { ApiError } from '@msrp/ui/http';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import type { AdminApi } from './api.ts';
-import { ALL_CITIES, PUBLIC_CITIES } from './city-lists.ts';
+import { ALL_CITIES, isPrepared, PUBLIC_CITIES } from './city-lists.ts';
 import { hasStatus } from './city-page.tsx';
 import { goToHeading } from './go-to-heading.ts';
 import { isLastEnabled } from './last-enabled.ts';
@@ -207,7 +207,9 @@ export function CitiesPage({ person, api }: CitiesPageProps) {
                   },
                 ]}
                 items={cities.toSorted(byName)}
-                linkOf={({ id, enabled }) => (enabled ? `/cities/${id}` : undefined)}
+                linkOf={(city) =>
+                  city.enabled || isPrepared(city) ? `/cities/${city.id}` : undefined
+                }
                 actions={actionsOf}
                 enabling={enabling}
                 page={{

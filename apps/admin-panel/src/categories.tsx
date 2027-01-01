@@ -65,7 +65,7 @@ function deletionRefusal(t: TFunction, failure: unknown): string | undefined {
 
 type CityCategoriesProps = ShownCity & Pick<CategoriesPageProps, 'person' | 'api'>;
 
-function CityCategories({ person, cityId, cityName, api }: CityCategoriesProps) {
+function CityCategories({ person, cityId, cityName, isNotOpen, api }: CityCategoriesProps) {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
   const client = useQueryClient();
@@ -166,7 +166,7 @@ function CityCategories({ person, cityId, cityName, api }: CityCategoriesProps) 
   }
   return (
     <PanelPage title={t('admin.title', { city: cityName })} person={person} help="categories">
-      <CityLinks cityId={cityId} cityName={cityName} />
+      <CityLinks cityId={cityId} cityName={cityName} isNotOpen={isNotOpen} />
       <NoticePlace
         notice={
           last && {

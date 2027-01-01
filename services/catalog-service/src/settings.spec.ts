@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { readAdminSettings, readSyncSettings, readTokens } from './settings.ts';
+import { readAdminSettings, readGeoSettings, readSyncSettings, readTokens } from './settings.ts';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -55,3 +55,27 @@ test.each(['COMPLAINT_SERVICE_URL', 'COMPLAINT_CATALOG_TOKEN', 'ASSERTION_PUBLIC
     expect(() => readAdminSettings()).toThrow(missing);
   },
 );
+
+test('stage3-new-city-catalog AC-01 (settings only) D-01: the credential for geo-service is required and equal to no other', () => {
+  const others = [...CALLERS.map(variable), 'COMPLAINT_CATALOG_TOKEN'];
+  const all = () => {
+    for (const name of others) vi.stubEnv(name, `value of ${name}`);
+    vi.stubEnv('GEO_SERVICE_URL', 'http://geo.test');
+    vi.stubEnv('GEO_CATALOG_TOKEN', 'own');
+  };
+  all();
+  expect(readGeoSettings()).toEqual({ url: 'http://geo.test', token: 'own' });
+  vi.stubEnv('GEO_CATALOG_TOKEN', '');
+  expect(readGeoSettings).toThrow('GEO_CATALOG_TOKEN');
+  expect(others).toHaveLength(7);
+  for (const other of others) {
+    all();
+    vi.stubEnv('GEO_CATALOG_TOKEN', `value of ${other}`);
+    // The names of the variables, and no value.
+    expect(readGeoSettings, other).toThrow(
+      new Error(
+        'GEO_CATALOG_TOKEN must differ from COMPLAINT_CATALOG_TOKEN and every CATALOG_*_TOKEN',
+      ),
+    );
+  }
+});

@@ -4,6 +4,7 @@ import type { PageRequest, Refusal } from '../application/catalog.ts';
 import type { ReasonChange, ReasonRecord, ReasonStore } from '../application/reason-admin.ts';
 import type { Reason } from '../domain/rejection-reason.ts';
 import { inCity, readPage, writeAudit } from './admin-database.ts';
+import { IN_PANEL } from './city-refusal.ts';
 import { ADMIN_WRITE_MS } from './postgres-category-store.ts';
 
 interface ReasonRow {
@@ -25,7 +26,7 @@ export class PostgresReasonStore implements ReasonStore {
   async cityOf(id: string): Promise<string | null> {
     const { rows } = await this.pool.query<{ city_id: string }>(
       `SELECT r.city_id FROM rejection_reason r JOIN city c ON c.id = r.city_id
-       WHERE r.id = $1 AND c.published`,
+       WHERE r.id = $1 AND ${IN_PANEL}`,
       [id],
     );
     return rows[0]?.city_id ?? null;

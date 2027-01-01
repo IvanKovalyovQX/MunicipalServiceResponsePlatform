@@ -34,6 +34,7 @@ export interface CallerTokens {
   readonly analytics: string;
   readonly identity: string;
   readonly complaint: string;
+  readonly catalog: string;
 }
 export type Caller = keyof CallerTokens;
 

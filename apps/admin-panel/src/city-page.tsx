@@ -5,7 +5,7 @@ import type { HelpSlug } from '@msrp/ui/help';
 import { ApiError } from '@msrp/ui/http';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
-import { useReadAgain, type PanelCity } from './city-lists.ts';
+import { isPrepared, useReadAgain, type PanelCity } from './city-lists.ts';
 import { goToHeading } from './go-to-heading.ts';
 import { PanelPage, type PersonActions } from './panel-page.tsx';
 
@@ -16,6 +16,8 @@ export interface ShownCity {
   readonly cityId: string;
   /** In the language of the page. */
   readonly cityName: string;
+  /** It has its map, and residents do not see it until it is opened. */
+  readonly isNotOpen: boolean;
 }
 export interface CityPageProps {
   readonly person: PersonActions;
@@ -24,7 +26,7 @@ export interface CityPageProps {
   readonly cities: Loadable<readonly PanelCity[]>;
 }
 
-/** A page about one open city, once it is known that there is such a city. */
+/** A page about one city that is open or has its first map, once it is known that there is one. */
 export function CityPage(
   props: CityPageProps & {
     /** The article about the page. */
@@ -44,11 +46,12 @@ export function CityPage(
   const city = cities.data.find(({ id }) => id === cityId.toLowerCase());
   if (!city) return <UnknownCity person={person} />;
   const cityName = city.name[toLocale(i18n.language)];
+  if (isPrepared(city)) return children({ cityId: city.id, cityName, isNotOpen: true });
   if (!city.enabled) {
     return <ClosedCity person={person} cityName={cityName} isNew={city.awaitsOpening === true} />;
   }
   if (!city.isPublic) return <CityNotReady person={person} cityName={cityName} />;
-  return children({ cityId: city.id, cityName });
+  return children({ cityId: city.id, cityName, isNotOpen: false });
 }
 
 export function UnknownCity({ person }: { person: PersonActions }) {
@@ -65,7 +68,7 @@ interface MissingCityProps {
   readonly cityName: string;
 }
 
-/** D-10: its pages open when it is enabled in the list, for the first time or again. */
+/** D-10: its pages open when it gets its first map, or when it is enabled again. */
 function ClosedCity({ person, cityName, isNew }: MissingCityProps & { isNew: boolean }) {
   const { t } = useTranslation();
   const texts = isNew ? 'admin.newCity' : 'admin.cityEdit';
@@ -139,7 +142,7 @@ function AllCities() {
 }
 
 /** The way back, and what can be managed in this city. */
-export function CityLinks({ cityId, cityName }: ShownCity) {
+export function CityLinks({ cityId, cityName, isNotOpen }: ShownCity) {
   const { t } = useTranslation();
   const page = `/cities/${cityId}`;
   const links = [
@@ -165,6 +168,7 @@ export function CityLinks({ cityId, cityName }: ShownCity) {
           ),
         }))}
       />
+      {isNotOpen && <p>{t('admin.newCity.pageNotice')}</p>}
     </>
   );
 }

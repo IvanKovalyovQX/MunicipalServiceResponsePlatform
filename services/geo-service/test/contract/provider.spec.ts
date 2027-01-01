@@ -69,6 +69,18 @@ const catalog: MapCatalog = {
         ...{ enabled: false, hasMap: true },
       },
     ]),
+  preparedCities: () =>
+    Promise.resolve([
+      {
+        id: CITY,
+        districts: [
+          {
+            id: 'b3b8f6a2-0c57-4c36-8a53-9f6a1f0e2d11',
+            name: { uk: 'Подільський район', en: 'Podilskyi District' },
+          },
+        ],
+      },
+    ]),
   ping: () => Promise.resolve(),
 };
 
@@ -102,7 +114,12 @@ const setSearchFails = (value: boolean) => () => {
 };
 
 const TOKEN = 'contract';
-const callerTokens = { analytics: 'for-a', identity: 'for-i', complaint: 'for-c' };
+const callerTokens = {
+  analytics: 'for-a',
+  identity: 'for-i',
+  complaint: 'for-c',
+  catalog: 'for-k',
+};
 const keys = generateKeyPairSync('ed25519');
 const admin: StaffActor = {
   ...{ accountId: RELEASE, sessionId: 's', sessionStartedAt: new Date(0).toISOString() },
@@ -299,7 +316,8 @@ test('geo-service honours the contracts of its consumers', { timeout: 30_000 }, 
     // Only the admin and internal routes get a real credential: the others must answer without any.
     requestFilter: (req, _res, next) => {
       if (req.path.startsWith('/internal/')) {
-        req.headers[SERVICE_TOKEN_HEADER] = callerTokens.identity;
+        const isPrepared = req.path === '/internal/prepared-cities';
+        req.headers[SERVICE_TOKEN_HEADER] = callerTokens[isPrepared ? 'catalog' : 'identity'];
       }
       if (req.headers[ASSERTION_HEADER]) {
         req.headers[SERVICE_TOKEN_HEADER] = TOKEN;
@@ -314,6 +332,7 @@ test('geo-service honours the contracts of its consumers', { timeout: 30_000 }, 
       'a disabled city exists': () => Promise.resolve(),
       'the city was changed': setVersion(2),
       'a city waits to be opened': setNotOpen(),
+      'a city with a map was never open': () => Promise.resolve(),
       'the map of a new city is being prepared': setNotOpen(true),
       'the city does not exist': () => Promise.resolve(),
       'the city has no map update': setUpdate(() => null),
