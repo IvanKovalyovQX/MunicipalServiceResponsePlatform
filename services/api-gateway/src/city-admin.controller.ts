@@ -14,6 +14,7 @@ import type { Upstream } from './upstream.ts';
 /** The admin routes of geo-service. The service itself checks the role. */
 export const CITY_ADMIN_ROUTES: readonly string[] = [
   'GET /admin/cities',
+  'POST /admin/cities',
   'PUT /admin/cities/:cityId',
   'GET /admin/cities/:cityId/map-update',
   'POST /admin/cities/:cityId/map-update',
@@ -42,6 +43,11 @@ export class CityAdminController {
 
   @Get()
   list(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.forward(req, res);
+  }
+
+  @Post()
+  add(@Req() req: Request, @Res() res: Response): Promise<void> {
     return this.forward(req, res);
   }
 

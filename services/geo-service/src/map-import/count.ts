@@ -60,6 +60,10 @@ async function readCounts(db: pg.ClientBase, cityId: string) {
       `SELECT o.type, o.district_id AS "districtId", count(*)::int AS count, array_agg(o.id) AS ids
        FROM geo_object o WHERE ${WILL_HIDE} GROUP BY 1, 2`,
     ),
+    inside: await ask<{ hasObjects: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM osm_import.object
+         WHERE city_id = $1 AND district_id IS NOT NULL) AS "hasObjects"`,
+    ),
     districts: await ask<DistrictCounts>(
       `SELECT COALESCE(live.id, s.district_id) AS id,
          CASE WHEN live.id IS NOT NULL THEN jsonb_build_object('name', live.name,
@@ -84,15 +88,21 @@ export interface CountedCity {
   /** Districts that stay, have buildings now and would have none. */
   readonly emptied: readonly LocalizedText[];
   readonly hasDistricts: boolean;
+  /** Something of the new data lies in a district. Without it there is no map. */
+  readonly hasObjects: boolean;
 }
 
 /** What publishing the staged data would do. Run it after `matchObjects`. */
 export async function countChanges(
   db: pg.ClientBase,
   cityId: string,
-  dates: { readonly dataDate: Date | null; readonly mapPublishedAt: Date | null },
+  basis: {
+    readonly dataDate: Date | null;
+    readonly mapPublishedAt: Date | null;
+    readonly sourceName: LocalizedText | null;
+  },
 ): Promise<CountedCity> {
-  const { live, created, updated, hidden, districts } = await readCounts(db, cityId);
+  const { live, created, updated, hidden, districts, inside } = await readCounts(db, cityId);
 
   const objects = REPORT_TYPES.map((type): ObjectFigures => {
     const of = <T extends Counted>(items: readonly T[]) => items.filter((it) => it.type === type);
@@ -133,6 +143,7 @@ export async function countChanges(
   const quality = await buildReport(db, cityId);
   return {
     hasDistricts: districts.some(({ staged }) => staged !== null),
+    hasObjects: inside[0]?.hasObjects === true,
     emptied: emptied.map(({ live: known }) => known!.name),
     effects: {
       hiddenObjects: hidden.flatMap(({ ids }) => ids),
@@ -144,8 +155,9 @@ export async function countChanges(
     },
     report: {
       upToDate: isUpToDate(objects, figures),
-      ...(dates.dataDate && { dataDate: dates.dataDate.toISOString() }),
-      ...(dates.mapPublishedAt && { mapPublishedAt: dates.mapPublishedAt.toISOString() }),
+      ...(basis.dataDate && { dataDate: basis.dataDate.toISOString() }),
+      ...(basis.mapPublishedAt && { mapPublishedAt: basis.mapPublishedAt.toISOString() }),
+      sourceName: basis.sourceName,
       objects,
       movedObjects: sum(updated.map(({ moved }) => moved)),
       districts: figures,

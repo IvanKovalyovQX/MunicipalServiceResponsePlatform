@@ -16,6 +16,7 @@ const CHANGE_CATALOG = [
   'catalog-sync.spec.ts',
   'disabled-city.spec.ts',
   'map-update.spec.ts',
+  'new-city.spec.ts',
   'staff-unrouted.spec.ts',
 ];
 const isCi = Boolean(process.env.CI);
@@ -42,6 +43,7 @@ export default defineConfig({
         'analytics-thresholds.spec.ts',
         'log-scan.spec.ts',
         'map-publish.spec.ts',
+        'new-city-map.spec.ts',
         'root.setup.ts',
         'threshold-emails.spec.ts',
       ],
@@ -93,7 +95,14 @@ export default defineConfig({
       testMatch: 'map-publish.spec.ts',
       fullyParallel: false,
     },
-    { name: 'log-scan', dependencies: ['map-publish'], testMatch: 'log-scan.spec.ts' },
+    // For the same reason after it: new cities get their first map here.
+    {
+      name: 'new-city',
+      dependencies: ['map-publish'],
+      testMatch: 'new-city-map.spec.ts',
+      fullyParallel: false,
+    },
+    { name: 'log-scan', dependencies: ['new-city'], testMatch: 'log-scan.spec.ts' },
   ],
   webServer: services(),
 });

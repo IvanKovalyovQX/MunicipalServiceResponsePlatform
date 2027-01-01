@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.21.0
+  version: 0.22.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -100,10 +100,33 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createCity
+      summary: Add a city that residents do not see until it is opened. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCity' }
+      responses:
+        '201':
+          description: The new city, not open and without a map
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCity' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /admin/cities/{cityId}:
     put:
       operationId: changeCity
-      summary: Change the name and the time zone of a city, disable or enable it. Platform admin only
+      summary: Change a city, disable, enable or open it. Platform admin only
       security: [{ staffSession: [] }]
       parameters:
         - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2586,6 +2609,43 @@ components:
           description: Always sent; optional for an older service
           allOf: [{ $ref: '#/components/schemas/Locale' }]
         version: { type: integer, minimum: 1 }
+        awaitsOpening:
+          description: Added in the panel and never opened. Always sent; optional for an older service
+          type: boolean
+        hasMap:
+          description: A map was published. Always sent; optional for an older service
+          type: boolean
+        source: { $ref: '#/components/schemas/MapSource' }
+    MapSource:
+      description: Where the map of a city comes from. Absent when it is not known
+      type: object
+      additionalProperties: false
+      required: [relationId, districtLevel]
+      properties:
+        relationId: { description: The boundary in OpenStreetMap, type: integer, minimum: 1 }
+        districtLevel: { description: Its admin_level, type: integer, minimum: 1 }
+    WantedMapSource:
+      type: object
+      additionalProperties: false
+      required: [boundary, districtLevel]
+      properties:
+        boundary:
+          description: >-
+            The number of a relation, or its link on openstreetmap.org. Only the number is taken
+            from it, and no other city may have it
+          type: string
+          maxLength: 200
+        districtLevel: { type: integer, minimum: 1, maximum: 11 }
+    CreateCity:
+      description: The name is checked as in a change
+      type: object
+      additionalProperties: false
+      required: [name, timezone, defaultLanguage, source]
+      properties:
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        timezone: { description: A region name such as Europe/Kyiv, type: string }
+        defaultLanguage: { $ref: '#/components/schemas/Locale' }
+        source: { $ref: '#/components/schemas/WantedMapSource' }
     AdminCityPage:
       type: object
       additionalProperties: false
@@ -2608,6 +2668,9 @@ components:
         defaultLanguage:
           description: Without it the city keeps its present language
           allOf: [{ $ref: '#/components/schemas/Locale' }]
+        source:
+          description: Only before the first map. Without it the city keeps its present source
+          allOf: [{ $ref: '#/components/schemas/WantedMapSource' }]
     CityMapUpdate:
       type: object
       additionalProperties: false
@@ -2666,6 +2729,7 @@ components:
                 - SOURCE_INVALID
                 - SOURCE_TOO_LARGE
                 - NO_DISTRICTS
+                - NO_OBJECTS
                 - DISTRICT_EMPTIED
                 - MAP_CHANGED
                 - PUBLISH_UNAVAILABLE
@@ -2692,7 +2756,7 @@ components:
       additionalProperties: false
       required: [kind]
       properties:
-        kind: { type: string, enum: [DISTRICT_DISAPPEARS, MANY_HIDDEN] }
+        kind: { type: string, enum: [DISTRICT_DISAPPEARS, MANY_HIDDEN, FIRST_MAP] }
         type: { $ref: '#/components/schemas/MapObjectType' }
         district: { $ref: '#/components/schemas/LocalizedText' }
     MapPublication:
@@ -2733,6 +2797,10 @@ components:
         upToDate: { type: boolean }
         dataDate: { description: Of the oldest part of the data, type: string, format: date-time }
         mapPublishedAt: { description: The map that was compared, type: string, format: date-time }
+        sourceName:
+          description: >-
+            Of the boundary in OpenStreetMap, null without one. Absent in an older report
+          oneOf: [{ $ref: '#/components/schemas/LocalizedText' }, { type: 'null' }]
         objects:
           type: array
           items:

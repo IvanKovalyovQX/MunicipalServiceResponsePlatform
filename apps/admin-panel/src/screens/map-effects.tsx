@@ -21,7 +21,8 @@ export function NewDistricts({ report }: { readonly report: MapReport }) {
 
 export interface MapEffectsViewProps {
   readonly effects: Loadable<MapEffects>;
-  readonly report: MapReport;
+  /** Absent when its new districts are not worth a word yet: nobody can work there. */
+  readonly report?: MapReport;
 }
 
 /** ADM-04: what publishing means for the open complaints. The two kinds of figures overlap. */
@@ -46,7 +47,7 @@ export function MapEffectsView({ effects, report }: MapEffectsViewProps) {
                 })}
               </p>
             ))}
-            <NewDistricts report={report} />
+            {report && <NewDistricts report={report} />}
           </Stack>
         )}
       </Loaded>
@@ -65,6 +66,7 @@ export function MapWarnings({ warnings, inDialog = false }: MapWarningsProps) {
   const { t, nameOf } = useNames();
   const Heading = inDialog ? 'h3' : 'h2';
   const textOf = ({ kind, type, district: place }: MapWarning) => {
+    if (kind === 'FIRST_MAP') return t('admin.mapUpdate.warnings.firstMap');
     const district = place && nameOf(place);
     if (kind === 'DISTRICT_DISAPPEARS')
       return t('admin.mapUpdate.warnings.disappears', { district });

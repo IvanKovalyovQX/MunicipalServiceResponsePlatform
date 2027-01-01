@@ -44,7 +44,7 @@ test('stage3-cities AC-08 (settings only) C-2: the pool of the admins is small a
 test('stage3-cities AC-08 AC-09 (statements only) C-2: limits, the lock of the city, that of all changes, then the work', async () => {
   const { pool, statements, values, release } = standIn();
   await new PostgresCityStore(pool).inCity(CITY, async (change) => {
-    await change.otherNames();
+    await change.others();
     await change.save({ ...change.known, enabled: false, version: 2 });
     await change.record({
       ...{ actorId: CITY, cityId: CITY, action: 'disabled', at: new Date(0) },
@@ -53,7 +53,8 @@ test('stage3-cities AC-08 AC-09 (statements only) C-2: limits, the lock of the c
   });
   const expected = [
     ...['BEGIN', /lock_timeout.*statement_timeout.*transaction_timeout/, /FROM city .*FOR UPDATE$/],
-    ...[/pg_advisory_xact_lock/, /^SELECT name FROM city/, /^UPDATE city SET/],
+    /^SELECT EXISTS \(SELECT 1 FROM map_release/,
+    ...[/pg_advisory_xact_lock/, /^SELECT name, osm_relation_id/, /^UPDATE city SET/],
     ...[/^INSERT INTO geo_audit_log/, 'COMMIT'],
   ];
   expect(statements).toHaveLength(expected.length);

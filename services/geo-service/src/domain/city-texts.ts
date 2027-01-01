@@ -31,14 +31,15 @@ const toKey = (text: string) => normaliseName(text).normalize('NFC').toLowerCase
 
 /**
  * The languages in which another city has the same name (D-08). A language in which the name of the
- * city stays is left out: it may be in use twice already, and must not stand in the way of a change.
+ * city stays is left out (a new city has none): it may be in use twice already, and must not stand in the way of a change.
  */
 export const reusedNames = (
   name: LocalizedText,
   others: readonly LocalizedText[],
-  known: LocalizedText,
+  known: LocalizedText | null,
 ): Language[] =>
   LANGUAGES.filter((language) => {
     const key = toKey(name[language]);
-    return key !== toKey(known[language]) && others.some((other) => toKey(other[language]) === key);
+    const isOwn = known !== null && key === toKey(known[language]);
+    return !isOwn && others.some((other) => toKey(other[language]) === key);
   });

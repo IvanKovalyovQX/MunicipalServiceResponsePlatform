@@ -167,10 +167,10 @@ test('stage1-admin-categories AC-02 stage1-admin-departments stage1-admin-routes
   }
 });
 
-test('stage3-cities AC-01 stage3-map-publish AC-01 (direct calls only) ADM-01 ROLE-02: geo-service changes nothing without a signed admin, and its public reads stay open', async () => {
+test('stage3-cities AC-01 stage3-map-publish AC-01 stage3-new-city AC-01 (direct calls only) ADM-01 ROLE-02: geo-service changes nothing without a signed admin, and its public reads stay open', async () => {
   const env = stackEnv();
   const operations = MATRIX.filter(({ path }) => GEO_ADMIN_PATHS.includes(path));
-  expect(operations).toHaveLength(7);
+  expect(operations).toHaveLength(8);
   const own = { [TOKEN]: env.GEO_GATEWAY_TOKEN };
   for (const { method, path } of operations) {
     const target = `/api/v1${path.replace(/\{\w+\}/g, CITY_A)}`;
@@ -211,7 +211,7 @@ test('stage3-disabled-city AC-NFR-01 (direct calls only) ROLE-02 E-09: the list 
   }
   expect(await send(PORTS.geo, 'GET', path, INVENTED)).toBe(401);
   const admin = MATRIX.filter((operation) => GEO_ADMIN_PATHS.includes(operation.path));
-  expect(admin).toHaveLength(7);
+  expect(admin).toHaveLength(8);
   for (const token of services) {
     expect(await ask(PORTS.geo, path, token)).toBe(200);
     for (const { method, path: closed } of admin) {

@@ -73,7 +73,7 @@ test('stage3-cities AC-01 (guard only) ADM-01 O-2: every present read and health
 test('stage3-cities AC-01 (guard only) ROLE-01 ROLE-02: only a platform admin through the gateway passes', () => {
   const admin = signed(staff('PLATFORM_ADMIN'));
   const routes = handlersOf(CityAdminController);
-  expect(routes.map(([name]) => name)).toEqual(['cities', 'change']);
+  expect(routes.map(([name]) => name)).toEqual(['cities', 'add', 'change']);
   for (const [name, handler] of routes) {
     const withToken = (assertion?: string) =>
       ask(handler, { [SERVICE_TOKEN_HEADER]: TOKEN, [ASSERTION_HEADER]: assertion });

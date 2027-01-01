@@ -2,7 +2,7 @@
 slug: map-update
 title: Updating the map of a city
 roles: [PLATFORM_ADMIN]
-see: []
+see: [new-city]
 ---
 
 # Updating the map of a city

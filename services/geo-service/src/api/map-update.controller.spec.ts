@@ -8,7 +8,9 @@ const CITY = '7C0E5A52-6a0b-4b53-9d0c-6b1f0f6f0a01';
 const UPDATE = '5a0c9e52-7f1d-4d0c-8a53-1c2d3e4f5a01';
 const at = new Date('2027-01-10T10:00:00Z');
 const east = { uk: 'Східний', en: 'East' };
-const report = { upToDate: true, objects: [], districts: [] } as unknown as MapReport;
+const report = {
+  ...{ upToDate: true, objects: [], districts: [], mapPublishedAt: '2026-12-01T06:00:00.000Z' },
+} as unknown as MapReport;
 
 const view = (over: Partial<MapUpdateView> = {}): MapUpdateView => ({
   snapshot: {

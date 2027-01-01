@@ -121,7 +121,7 @@ test('stage3-cities AC-02 (the data only) ADM-01 D-05: the list has disabled cit
   const cities = await read();
   const common = {
     ...{ name: { uk: 'Власне місто', en: 'Own City' }, timezone: 'Europe/Kyiv' },
-    defaultLanguage: 'uk',
+    ...{ defaultLanguage: 'uk', awaitsOpening: false, hasMap: true },
   };
   expect(cities.find(({ id }) => id === a.id)).toEqual({
     ...{ ...common, id: a.id, enabled: true, version: 1 },

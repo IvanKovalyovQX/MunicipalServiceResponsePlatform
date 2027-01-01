@@ -47,6 +47,22 @@ const withDisabledCity = ([use = '', english = '', ukrainian = '']: string[]) =>
   ukrainian.replace('Запити на доступ у це місто можна лише відхилити.', REQUESTS[2] ?? ''),
 ];
 
+/** stage3-new-city 4.9: some are about adding and opening, the others about a first map. */
+const NEW_CITY_TEXTS = adminTexts('stage3-new-city', '### 4.9', '### 4.10').filter(
+  ([use]) => use !== '---' && use !== 'Use (key)',
+);
+const FIRST_MAP = [
+  ...['`sourceLine`', '`notOpen`', '`introNew`', '`sourceName`', '`sourceNoName`'],
+  ...['Warning `FIRST_MAP`', '`publishTextNew`', '`publishingNew`', '`publishedNew`', '`next`'],
+  ...['`publishedFirst`', '`NO_DISTRICTS`, no map', '`NO_OBJECTS`', '`NO_OBJECTS`, no map'],
+];
+const NO_CITIES = '`admin.noCities` (replaced)';
+/** Cities can be added now, so an empty list says something else. */
+const withNoCities = (row: string[]) =>
+  row[1]?.includes('There are no published cities yet.')
+    ? (NEW_CITY_TEXTS.find(([use]) => use === NO_CITIES) ?? row)
+    : row;
+
 type Translation = (typeof resources)[Locale]['translation'];
 
 test.each([
@@ -75,12 +91,14 @@ test.each([
   },
   {
     name: 'stage1-admin-categories AC-NFR-01 NFR-01',
-    rows: withReplaced(adminTexts('stage1-admin-categories', '### 4.4', 'On "Changed meanwhile"')),
+    rows: withReplaced(
+      adminTexts('stage1-admin-categories', '### 4.4', 'On "Changed meanwhile"'),
+    ).map(withNoCities),
     atLeast: 35,
     used: ({ admin }: Translation) =>
       texts({
         ...{ ...admin, departments: {}, routes: {}, settings: {}, reasons: {}, thresholds: {} },
-        ...{ cityEdit: {}, cityLanguage: {}, mapUpdate: {} },
+        ...{ cityEdit: {}, cityLanguage: {}, newCity: {}, mapUpdate: {} },
       }),
   },
   {
@@ -166,13 +184,21 @@ test.each([
         ([use]) => use !== 'No publish',
       ),
       ...adminTexts('stage3-map-publish', '### 4.9', '### 4.10'),
+      // stage3-new-city AC-06 (texts only)
+      ...NEW_CITY_TEXTS.filter(([use = '']) => FIRST_MAP.includes(use)),
     ]
       .filter(([use]) => use !== '---')
       .map((row) =>
         row.map((cell) => cell.replaceAll(' / ', '; ').replace('`common.cancel`; ', '')),
       ),
-    atLeast: 65,
+    atLeast: 79,
     used: ({ admin }: Translation) => texts(admin.mapUpdate),
+  },
+  {
+    name: 'stage3-new-city AC-09 AC-10 (texts only) ADM-01 NFR-01',
+    rows: NEW_CITY_TEXTS.filter(([use = '']) => ![...FIRST_MAP, NO_CITIES].includes(use)),
+    atLeast: 28,
+    used: ({ admin }: Translation) => texts(admin.newCity),
   },
   {
     name: 'stage2-overdue-alert AC-07 AC-09 (texts only) NFR-01',

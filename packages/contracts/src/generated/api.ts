@@ -82,7 +82,8 @@ export interface paths {
         /** Every city, disabled ones and those without a map too. Platform admin only */
         get: operations["listAdminCities"];
         put?: never;
-        post?: never;
+        /** Add a city that residents do not see until it is opened. Platform admin only */
+        post: operations["createCity"];
         delete?: never;
         options?: never;
         head?: never;
@@ -97,7 +98,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change the name and the time zone of a city, disable or enable it. Platform admin only */
+        /** Change a city, disable, enable or open it. Platform admin only */
         put: operations["changeCity"];
         post?: never;
         delete?: never;
@@ -1763,6 +1764,31 @@ export interface components {
             /** @description Always sent; optional for an older service */
             defaultLanguage?: components["schemas"]["Locale"];
             version: number;
+            /** @description Added in the panel and never opened. Always sent; optional for an older service */
+            awaitsOpening?: boolean;
+            /** @description A map was published. Always sent; optional for an older service */
+            hasMap?: boolean;
+            source?: components["schemas"]["MapSource"];
+        };
+        /** @description Where the map of a city comes from. Absent when it is not known */
+        MapSource: {
+            /** @description The boundary in OpenStreetMap */
+            relationId: number;
+            /** @description Its admin_level */
+            districtLevel: number;
+        };
+        WantedMapSource: {
+            /** @description The number of a relation, or its link on openstreetmap.org. Only the number is taken from it, and no other city may have it */
+            boundary: string;
+            districtLevel: number;
+        };
+        /** @description The name is checked as in a change */
+        CreateCity: {
+            name: components["schemas"]["LocalizedText"];
+            /** @description A region name such as Europe/Kyiv */
+            timezone: string;
+            defaultLanguage: components["schemas"]["Locale"];
+            source: components["schemas"]["WantedMapSource"];
         };
         AdminCityPage: {
             items: components["schemas"]["AdminCity"][];
@@ -1778,6 +1804,8 @@ export interface components {
             enabled: boolean;
             /** @description Without it the city keeps its present language */
             defaultLanguage?: components["schemas"]["Locale"];
+            /** @description Only before the first map. Without it the city keeps its present source */
+            source?: components["schemas"]["WantedMapSource"];
         };
         CityMapUpdate: {
             /** Format: uuid */
@@ -1812,7 +1840,7 @@ export interface components {
             /** @description Only when FAILED */
             failure?: {
                 /** @enum {string} */
-                code: "SOURCE_UNAVAILABLE" | "SOURCE_INVALID" | "SOURCE_TOO_LARGE" | "NO_DISTRICTS" | "DISTRICT_EMPTIED" | "MAP_CHANGED" | "PUBLISH_UNAVAILABLE" | "TIMED_OUT" | "INTERRUPTED" | "INTERNAL";
+                code: "SOURCE_UNAVAILABLE" | "SOURCE_INVALID" | "SOURCE_TOO_LARGE" | "NO_DISTRICTS" | "NO_OBJECTS" | "DISTRICT_EMPTIED" | "MAP_CHANGED" | "PUBLISH_UNAVAILABLE" | "TIMED_OUT" | "INTERRUPTED" | "INTERNAL";
                 /** @description Those that would lose all their buildings */
                 districts?: components["schemas"]["LocalizedText"][];
             };
@@ -1831,7 +1859,7 @@ export interface components {
         };
         MapWarning: {
             /** @enum {string} */
-            kind: "DISTRICT_DISAPPEARS" | "MANY_HIDDEN";
+            kind: "DISTRICT_DISAPPEARS" | "MANY_HIDDEN" | "FIRST_MAP";
             type?: components["schemas"]["MapObjectType"];
             district?: components["schemas"]["LocalizedText"];
         };
@@ -1864,6 +1892,8 @@ export interface components {
              * @description The map that was compared
              */
             mapPublishedAt?: string;
+            /** @description Of the boundary in OpenStreetMap, null without one. Absent in an older report */
+            sourceName?: components["schemas"]["LocalizedText"] | null;
             objects: {
                 type: components["schemas"]["MapObjectType"];
                 now: number;
@@ -3035,6 +3065,39 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    createCity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCity"];
+            };
+        };
+        responses: {
+            /** @description The new city, not open and without a map */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCity"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

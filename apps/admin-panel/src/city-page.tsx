@@ -44,7 +44,9 @@ export function CityPage(
   const city = cities.data.find(({ id }) => id === cityId.toLowerCase());
   if (!city) return <UnknownCity person={person} />;
   const cityName = city.name[toLocale(i18n.language)];
-  if (!city.enabled) return <ClosedCity person={person} cityName={cityName} />;
+  if (!city.enabled) {
+    return <ClosedCity person={person} cityName={cityName} isNew={city.awaitsOpening === true} />;
+  }
   if (!city.isPublic) return <CityNotReady person={person} cityName={cityName} />;
   return children({ cityId: city.id, cityName });
 }
@@ -63,12 +65,13 @@ interface MissingCityProps {
   readonly cityName: string;
 }
 
-/** D-10: its pages open again when it is enabled in the list. */
-function ClosedCity({ person, cityName }: MissingCityProps) {
+/** D-10: its pages open when it is enabled in the list, for the first time or again. */
+function ClosedCity({ person, cityName, isNew }: MissingCityProps & { isNew: boolean }) {
   const { t } = useTranslation();
+  const texts = isNew ? 'admin.newCity' : 'admin.cityEdit';
   return (
-    <MissingCity title={t('admin.cityEdit.closedTitle', { city: cityName })} person={person}>
-      <p>{t('admin.cityEdit.closedText')}</p>
+    <MissingCity title={t(`${texts}.closedTitle`, { city: cityName })} person={person}>
+      <p>{t(`${texts}.closedText`)}</p>
       <AllCities />
     </MissingCity>
   );

@@ -1,36 +1,48 @@
 import type { AdminCity, ChangeCity } from '@msrp/contracts';
-import { TIME_ZONES } from '@msrp/contracts/time-zones';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Actions, Button, Dialog, LANGUAGE_NAMES, revealFocus, SelectField } from '@msrp/ui';
+import { Actions, Button, Dialog, revealFocus } from '@msrp/ui';
 import { Form, serverReasons, useForm } from '@msrp/ui/app';
 import { ApiError } from '@msrp/ui/http';
 import { useEffect, useState } from 'react';
+import { LanguageField, SOURCE_FIELDS, SourceFields, ZoneField } from './city-fields.tsx';
 import { ConfirmDialog } from './confirm-dialog.tsx';
+import { MapSourceLine } from './map-source-line.tsx';
 import { NAME_FIELDS, NameFields } from './name-form.tsx';
 
 /** Above all a running map import, which holds the city. */
 export const isBusy = (failure: unknown) =>
   failure instanceof ApiError && failure.code === 'SERVICE_UNAVAILABLE';
 
-const FIELDS = [...NAME_FIELDS, 'timezone', 'defaultLanguage'] as const;
-type Content = Pick<ChangeCity, 'name' | 'timezone' | 'defaultLanguage'>;
+const FIELDS = [...NAME_FIELDS, 'timezone', 'defaultLanguage', ...SOURCE_FIELDS] as const;
+type Content = Pick<ChangeCity, 'name' | 'timezone' | 'defaultLanguage' | 'source'>;
 
 export interface CityFormProps {
   readonly city: AdminCity;
+  /** The name of another city that has this boundary, if it is known. */
+  readonly ownerOf: (boundary: string) => string | undefined;
   readonly onClose: () => void;
   /** The server checks everything, and its answer names every field that is wrong. */
   readonly onSave: (content: Content) => Promise<void>;
 }
 
 /** ADM-01: the names, the time zone and the default language. Another zone is confirmed before it is sent (D-01). */
-export function CityForm({ city, onClose, onSave }: CityFormProps) {
+export function CityForm({ city, ownerOf, onClose, onSave }: CityFormProps) {
   const { t, i18n } = useTranslation();
   const form = useForm(FIELDS);
   const busy = t('admin.cityEdit.busy');
   const [name, setName] = useState(city.name);
   const [timezone, setTimezone] = useState(city.timezone);
   const [language, setLanguage] = useState(toLocale(city.defaultLanguage));
-  const content: Content = { name, timezone, defaultLanguage: language };
+  // D-04: only before the first map.
+  const [source, setSource] = useState(
+    city.awaitsOpening && !city.hasMap && city.source
+      ? { boundary: String(city.source.relationId), districtLevel: city.source.districtLevel }
+      : undefined,
+  );
+  const content: Content = {
+    ...{ name, timezone, defaultLanguage: language },
+    ...(source && { source }),
+  };
   const [isConfirming, setIsConfirming] = useState(false);
   // The message above the fields can push the button that was used out of sight.
   useEffect(revealFocus, [form.failure]);
@@ -52,8 +64,6 @@ export function CityForm({ city, onClose, onSave }: CityFormProps) {
       await form.submit({}, () => Promise.reject(failure as Error));
     }
   };
-  // A stored zone that the list does not have stays possible.
-  const zones = [...new Set([...TIME_ZONES, city.timezone])].toSorted();
   return (
     <>
       <Dialog
@@ -67,26 +77,29 @@ export function CityForm({ city, onClose, onSave }: CityFormProps) {
             reused={t('admin.cityEdit.reused')}
             onChange={setName}
           />
-          <SelectField
-            label={t('admin.cityEdit.timezone')}
-            hint={t('admin.cityEdit.timezoneHint')}
-            name="timezone"
+          <ZoneField
             value={timezone}
-            options={zones.map((zone) => ({ value: zone, label: zone }))}
+            stored={city.timezone}
+            isWrong={form.reasons.timezone !== undefined}
             onChange={setTimezone}
-            error={form.reasons.timezone && t('admin.cityEdit.wrongZone')}
           />
-          <SelectField
-            label={t('admin.cityLanguage.label')}
-            hint={t('admin.cityLanguage.hint')}
-            name="defaultLanguage"
+          <LanguageField
             value={language}
-            options={LANGUAGE_NAMES.map(({ code, name: label }) => ({
-              ...{ value: code, label, lang: code },
-            }))}
-            onChange={(value) => setLanguage(toLocale(value))}
-            error={form.reasons.defaultLanguage && t('fieldError.INVALID')}
+            isWrong={form.reasons.defaultLanguage !== undefined}
+            onChange={setLanguage}
           />
+          {source && (
+            <>
+              <p>{t('admin.newCity.sourceHint')}</p>
+              <SourceFields
+                source={source}
+                reasons={form.reasons}
+                usedBy={ownerOf(source.boundary)}
+                onChange={setSource}
+              />
+            </>
+          )}
+          {city.awaitsOpening && !source && city.source && <MapSourceLine source={city.source} />}
           <Actions>
             <Button variant="secondary" unavailable={form.pending} onClick={close}>
               {t('common.cancel')}

@@ -2,7 +2,7 @@
 slug: panel-first-steps
 title: First steps in the admin panel
 roles: [PLATFORM_ADMIN]
-see: [staff-management, map-update, categories, departments, routes, settings, rejection-reasons, overdue-thresholds, staff-access]
+see: [staff-management, new-city, map-update, categories, departments, routes, settings, rejection-reasons, overdue-thresholds, staff-access]
 ---
 
 # First steps in the admin panel
@@ -35,6 +35,8 @@ To return to the list of cities, choose **All cities**. Each of these pages has 
 
 ## Cities
 
+**Add city** adds a new city, which is **Not open yet** until you choose **Open** after its first map: see "Adding a city".
+
 Each city has these buttons:
 
 - **Edit**: its names, its time zone and its default language;
@@ -52,7 +54,7 @@ Every change is recorded in an audit log that cannot be edited.
 
 ## Set up a city in this order
 
-This way new complaints go straight to units that have executors.
+This way new complaints go straight to units that have executors. A new city is different: its pages and staff can be set up only after it is opened, see "Adding a city".
 
 1. In the panel, check **Departments** and add those that are missing. Each has a unit in every district.
 2. In the staff portal, open **Staff** and choose **Change role** to give executors the units of every department that gets complaints, not only of new ones. Or ask the portal administrator of the city to do it.

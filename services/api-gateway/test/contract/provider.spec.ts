@@ -83,9 +83,30 @@ const CITY_CHANGED = 'an admin is signed in and the city has changed';
 let isCityChanged = false;
 /** The same for the admin routes. */
 function cityAdminAnswer(method: string): [status: number, body: unknown] {
+  const agreed = CITY_STATES[cityState];
+  if (agreed) return agreed(method);
   if (method === 'GET') return [200, { items: [adminCity], nextCursor: null }];
   return isCityChanged ? [409, { code: 'VERSION_CONFLICT' }] : [200, adminCity];
 }
+const waitingCity: AdminCity = {
+  ...{ ...adminCity, enabled: false, awaitsOpening: true, hasMap: false },
+  source: { relationId: 5, districtLevel: 10 },
+};
+const refusal = (status: number, code: string, field: string, reason: string) =>
+  [status, { code, errors: [{ field, reason }] }] as [number, unknown];
+/** The states of a city before it is opened. */
+const CITY_STATES: Record<string, (method: string) => [status: number, body: unknown]> = {
+  'the name is free': () => [201, waitingCity],
+  'the new city is wrong': () => refusal(400, 'VALIDATION_FAILED', 'source.boundary', 'INVALID'),
+  'another city has the boundary': () => refusal(409, 'CONFLICT', 'source.boundary', 'REUSED'),
+  'a city is not open': (method) => [
+    200,
+    method === 'GET' ? { items: [waitingCity], nextCursor: null } : waitingCity,
+  ],
+  'the city has no map': () => refusal(409, 'CONFLICT', 'enabled', 'INVALID'),
+  'the map of a new city is being prepared': () => refusal(409, 'CONFLICT', 'mapUpdate', 'INVALID'),
+};
+let cityState = '';
 type Update = NonNullable<CityMapUpdate['update']>;
 const date = '2027-01-01T06:00:00.000Z';
 const figures = { now: 20, added: 1, changed: 2, hidden: 1, returned: 0, after: 20 };
@@ -125,6 +146,21 @@ const effects: MapEffects = {
   openOnHidden: 2,
   districts: [{ name: { uk: 'Поділ', en: 'Podil' }, openComplaints: 3 }],
 };
+const firstMap = (sourceName: NonNullable<Update['report']>['sourceName']): CityMapUpdate => {
+  const rest = { ...report };
+  Reflect.deleteProperty(rest, 'mapPublishedAt');
+  const districts = [
+    {
+      ...{ name: { uk: 'Поділ', en: 'Podil' }, marks: ['NEW' as const] },
+      objects: [{ type: 'BUILDING' as const, now: 0, hidden: 0 }],
+    },
+  ];
+  const city = mapUpdate('READY', {
+    ...{ report: { ...rest, sourceName, districts }, warnings: [{ kind: 'FIRST_MAP' }] },
+  });
+  Reflect.deleteProperty(city, 'mapPublishedAt');
+  return city;
+};
 const MAP_STATES: Record<string, [status: number, body: unknown]> = {
   'the city has a report': [200, mapUpdate('READY', { report, warnings })],
   'the map is being published': [200, mapUpdate('PUBLISHING', confirmed)],
@@ -138,6 +174,8 @@ const MAP_STATES: Record<string, [status: number, body: unknown]> = {
   'the map update failed': [200, mapUpdate('FAILED', { failure: emptied })],
   'the city has no map update': [202, mapUpdate('QUEUED')],
   'the map update is cancelled': CONFLICT,
+  'the city has its first report': [200, firstMap({ uk: 'Київ', en: 'Kyiv' })],
+  'the boundary has no name': [200, firstMap(null)],
 };
 let mapState = '';
 function mapAnswer(path: string): [status: number, body: unknown] {
@@ -187,6 +225,7 @@ const setSearchFails = (value: boolean) => () => {
 };
 const setAdminState = (name: string) => async () => {
   isCityChanged = false;
+  cityState = '';
   await setCatalogState(name)();
 };
 const stateHandlers = {
@@ -203,6 +242,15 @@ const stateHandlers = {
       async () => {
         mapState = name;
         await setAdminState('an admin is signed in')();
+      },
+    ]),
+  ),
+  ...Object.fromEntries(
+    Object.keys(CITY_STATES).map((name) => [
+      `an admin is signed in and ${name}`,
+      async () => {
+        await setAdminState('an admin is signed in')();
+        cityState = name;
       },
     ]),
   ),

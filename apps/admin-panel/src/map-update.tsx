@@ -14,6 +14,7 @@ import { PanelPage, type PersonActions } from './panel-page.tsx';
 import { ConfirmDialog } from './screens/confirm-dialog.tsx';
 import { MapEffectsView, MapWarnings, NewDistricts } from './screens/map-effects.tsx';
 import { MapReportView } from './screens/map-report.tsx';
+import { MapSourceLine } from './screens/map-source-line.tsx';
 import { PublishDialog } from './screens/publish-dialog.tsx';
 import { ADMIN } from './session.ts';
 import { useFocusBack } from './use-focus-back.ts';
@@ -49,7 +50,11 @@ const canCancel = (update: MapUpdate | undefined) =>
 const stepOf = (map: CityMapUpdate | undefined) => `${map?.update?.id}/${map?.update?.state}`;
 
 /** What happens with the update, in the words of the page. */
-function stateText(t: TFunction, { update, processAnswers }: CityMapUpdate, say: Words) {
+function stateText(
+  t: TFunction,
+  { update, processAnswers, mapPublishedAt }: CityMapUpdate,
+  say: Words,
+) {
   if (!update) return undefined;
   const { state, failure, report, waitingForImport } = update;
   if (isIn(update, 'QUEUED', 'CONFIRMED') && !processAnswers) return t('admin.mapUpdate.silent');
@@ -58,14 +63,26 @@ function stateText(t: TFunction, { update, processAnswers }: CityMapUpdate, say:
   if (state === 'READY' && report?.upToDate) return t('admin.mapUpdate.upToDate');
   if (state === 'PUBLISHED') {
     const time = update.publishedAt && say.time(update.publishedAt);
+    if (say.isNew) return t('admin.mapUpdate.first.published', { time });
+    // Nobody can have an older map open.
+    if (report && !report.mapPublishedAt) return t('admin.mapUpdate.first.publishedOpen', { time });
     return t('admin.mapUpdate.state.PUBLISHED', { time });
   }
+  if (state === 'PUBLISHING' && say.isNew) return t('admin.mapUpdate.first.publishing');
   if (state !== 'FAILED') return t(`admin.mapUpdate.state.${state}`);
   const districts = (failure?.districts ?? []).map(say.name).join(', ');
-  const reason = t(`admin.mapUpdate.failure.${failure?.code ?? 'INTERNAL'}`, { districts });
+  const code = failure?.code ?? 'INTERNAL';
+  const reason =
+    !mapPublishedAt && code in TO_CHECK
+      ? t(`admin.mapUpdate.first.${TO_CHECK[code as keyof typeof TO_CHECK]}`)
+      : t(`admin.mapUpdate.failure.${code}`, { districts });
   return t('admin.mapUpdate.state.FAILED', { reason });
 }
+/** What to check in the source, which can still be changed before the first map. */
+const TO_CHECK = { NO_DISTRICTS: 'noDistricts', NO_OBJECTS: 'noObjects' } as const;
 interface Words {
+  /** The city was never open. */
+  readonly isNew: boolean;
   readonly name: (name: CityMapUpdate['cityName']) => string;
   readonly time: (time: string) => string;
 }
@@ -159,13 +176,16 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
     settle(() => api.publishMapUpdate(cityId, id, confirmation), 'publishRefused');
 
   if (isUnknown || hasStatus(map.error, 404)) return <UnknownCity person={person} />;
+  const isNew = city?.awaitsOpening === true;
   const nameOf: Words['name'] = (name) => name[locale];
   const data = shown.status === 'ready' ? shown.data : undefined;
   const update = data?.update;
   const timeOf = (time: string) => formatTime(time, city?.timezone ?? 'UTC', locale);
-  const state = data && stateText(t, data, { name: nameOf, time: timeOf });
+  const state = data && stateText(t, data, { name: nameOf, time: timeOf, isNew });
   const notices = data && [
-    ...(data.enabled ? [] : [t('admin.mapUpdate.cityDisabled')]),
+    ...(data.enabled
+      ? []
+      : [t(isNew ? 'admin.mapUpdate.first.notOpen' : 'admin.mapUpdate.cityDisabled')]),
     ...(data.hasSource ? [] : [t('admin.mapUpdate.noSource')]),
     ...(data.runningElsewhere
       ? [t('admin.mapUpdate.otherCity', { city: nameOf(data.runningElsewhere.name) })]
@@ -184,7 +204,8 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
       <LoneLink>
         <Link to="/">{t('admin.allCities')}</Link>
       </LoneLink>
-      <p>{t('admin.mapUpdate.intro')}</p>
+      <p>{t(isNew ? 'admin.mapUpdate.first.intro' : 'admin.mapUpdate.intro')}</p>
+      {city?.source && <MapSourceLine source={city.source} />}
       <NoticePlace
         notice={
           refusal.why && refusal.step === stepOf(data)
@@ -204,6 +225,7 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
       <Loaded value={shown}>
         {({ mapPublishedAt, timezone }) => (
           <>
+            {isNew && isIn(update, 'PUBLISHED') && <p>{t('admin.mapUpdate.first.next')}</p>}
             {update && (
               <p>
                 {t(`admin.mapUpdate.${update.startedByMe ? 'startedByMe' : 'startedByOther'}`, {
@@ -228,7 +250,9 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
             {update?.notDrawn !== undefined && update.notDrawn > 0 && (
               <p>{t('admin.mapUpdate.notDrawn', { count: update.notDrawn })}</p>
             )}
-            {update?.report && isIn(update, 'PUBLISHED') && <NewDistricts report={update.report} />}
+            {update?.report && isIn(update, 'PUBLISHED') && !isNew && (
+              <NewDistricts report={update.report} />
+            )}
             {/* `useFocusBack` finds the button here. */}
             <div data-actions="">
               <Actions>
@@ -260,7 +284,11 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
             </div>
             {update?.report && hasChanges(update) && (
               <>
-                <MapEffectsView key={update.id} effects={effects} report={update.report} />
+                <MapEffectsView
+                  key={update.id}
+                  effects={effects}
+                  report={isNew ? undefined : update.report}
+                />
                 <MapWarnings warnings={update.warnings ?? []} />
               </>
             )}
@@ -281,6 +309,7 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
         <PublishDialog
           cityName={cityName ?? ''}
           enabled={data?.enabled !== false}
+          isNew={isNew}
           warnings={asking.update.warnings ?? []}
           onClose={() => setAsking(undefined)}
           onConfirm={(confirmation) => publish(asking.update, confirmation)}

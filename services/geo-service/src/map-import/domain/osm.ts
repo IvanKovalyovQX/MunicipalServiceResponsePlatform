@@ -1,7 +1,7 @@
 /** Elements as returned by Overpass `out body geom`. */
 export type Position = [lon: number, lat: number];
 export type OsmType = 'node' | 'way' | 'relation';
-type Tags = Readonly<Record<string, string>>;
+export type Tags = Readonly<Record<string, string>>;
 interface LatLon {
   readonly lat: number;
   readonly lon: number;
@@ -42,15 +42,30 @@ export interface OverpassAnswer {
 export const parseOverpassResponse = (text: string): OsmElement[] =>
   parseOverpassAnswer(text).elements;
 
+export const parseOverpassAnswer = (text: string): OverpassAnswer => {
+  const { elements, dataDate } = readEnvelope(text);
+  return { elements: elements.filter(isOsmElement), dataDate };
+};
+
+/** What `out tags` says about one relation: no members and no outline. Undefined without it. */
+export function parseRelationTags(text: string, relationId: number): { tags: unknown } | undefined {
+  const found = readEnvelope(text).elements.find((value): value is { tags?: unknown } => {
+    if (typeof value !== 'object' || value === null) return false;
+    const { type, id } = value as { type?: unknown; id?: unknown };
+    return type === 'relation' && id === relationId;
+  });
+  return found && { tags: found.tags };
+}
+
 /** Checks the response envelope. Overpass reports timeouts with status 200 and a `remark`. */
-export function parseOverpassAnswer(text: string): OverpassAnswer {
+function readEnvelope(text: string): { elements: unknown[]; dataDate: Date | null } {
   const parsed: unknown = JSON.parse(text);
   if (typeof parsed !== 'object' || parsed === null || !('elements' in parsed)) {
     throw new Error('Overpass response has no elements');
   }
   if ('remark' in parsed) throw new Error(`Overpass: ${String(parsed.remark)}`);
   if (!Array.isArray(parsed.elements)) throw new Error('Overpass elements is not a list');
-  return { elements: parsed.elements.filter(isOsmElement), dataDate: readDataDate(parsed) };
+  return { elements: parsed.elements, dataDate: readDataDate(parsed) };
 }
 
 function readDataDate(answer: object): Date | null {

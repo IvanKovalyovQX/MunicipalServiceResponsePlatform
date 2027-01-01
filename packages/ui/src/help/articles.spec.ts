@@ -22,8 +22,8 @@ test.each([
   [
     'PLATFORM_ADMIN',
     [
-      ...['complaints-view', 'statistics', 'staff-management', 'panel-first-steps', 'map-update'],
-      ...['categories', 'departments', 'routes'],
+      ...['complaints-view', 'statistics', 'staff-management', 'panel-first-steps', 'new-city'],
+      ...['map-update', 'categories', 'departments', 'routes'],
       ...['settings', 'rejection-reasons', 'overdue-thresholds', 'staff-access'],
       'platform-admin-setup',
     ],
@@ -54,9 +54,13 @@ test('stage1-help-portal AC-02 D-15, stage2-help-statistics AC-05 DOC-04: relate
     categories: ['routes', 'staff-access'],
     departments: ['categories', 'routes'],
     'panel-first-steps': [
-      ...['staff-management', 'map-update', 'categories', 'departments', 'routes', 'settings'],
-      ...['rejection-reasons', 'overdue-thresholds', 'staff-access'],
+      ...['staff-management', 'new-city', 'map-update', 'categories', 'departments', 'routes'],
+      ...['settings', 'rejection-reasons', 'overdue-thresholds', 'staff-access'],
     ],
+    'new-city': [
+      ...['staff-management', 'panel-first-steps', 'map-update', 'categories', 'departments'],
+    ],
+    'map-update': ['new-city'],
     'overdue-thresholds': ['statistics'],
     'platform-admin-setup': ['staff-access'],
   } as Readonly<Record<string, string[]>>;
@@ -135,6 +139,8 @@ test('stage1-help-admin AC-06: the names in bold of the first steps are interfac
         ...[admin.edit, admin.disable, admin.enable],
         // stage3-map-prepare AC-10.
         admin.mapUpdate.link,
+        // stage3-new-city AC-11.
+        ...[admin.newCity.add, admin.newCity.state, admin.newCity.open],
       ],
     ];
     const { blocks } = helpArticle(locale, 'panel-first-steps');
@@ -148,6 +154,18 @@ test('stage3-map-prepare AC-10 stage3-map-publish AC-10 (the article only) ADM-0
     const { link, start, publish, cancel } = admin.mapUpdate;
     const { blocks } = helpArticle(locale, 'map-update');
     expect(new Set(boldIn(blocks))).toEqual(new Set([cities, link, start, publish, cancel]));
+  }
+});
+
+test('stage3-new-city AC-11 (the article only) ADM-01 DOC-05: its names in bold are interface texts', () => {
+  for (const locale of LOCALES) {
+    const { admin, cities } = resources[locale].translation;
+    const { add, state, open } = admin.newCity;
+    const { link, start, publish } = admin.mapUpdate;
+    const { blocks } = helpArticle(locale, 'new-city');
+    expect(new Set(boldIn(blocks))).toEqual(
+      new Set([cities, add, state, link, start, publish, admin.edit, open]),
+    );
   }
 });
 

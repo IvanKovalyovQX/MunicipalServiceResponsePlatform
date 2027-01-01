@@ -6,6 +6,8 @@ import { Link } from 'react-router';
 import styles from '../panel.module.css';
 
 export type EntryAction = 'edit' | 'disable' | 'enable' | 'delete';
+/** A city is opened once, before it can be disabled and enabled. */
+type ShownAction = EntryAction | 'open';
 
 interface Entry {
   readonly id: string;
@@ -18,7 +20,7 @@ export interface Fact<T> {
   /** Nothing while it is not known. */
   readonly of: (item: T) => ReactNode;
 }
-export interface EntryListProps<T extends Entry, A extends EntryAction> {
+export interface EntryListProps<T extends Entry, A extends ShownAction> {
   readonly label: string;
   /** The header of the column with the names. */
   readonly nameLabel: string;
@@ -57,11 +59,12 @@ export function StateBadge({ enabled, text }: StateBadgeProps) {
 }
 
 /** What a city has of one kind, with the same facts and buttons as a table and as cards. */
-export function EntryList<T extends Entry, A extends EntryAction>(props: EntryListProps<T, A>) {
+export function EntryList<T extends Entry, A extends ShownAction>(props: EntryListProps<T, A>) {
   const { label, nameLabel, facts, items, actions, enabling, linkOf, page, onAction } = props;
   const { t, i18n } = useTranslation();
   const place = useRef<HTMLDivElement>(null);
-  const textOf = (action: EntryAction) => t(`admin.${action}`);
+  const textOf = (action: ShownAction) =>
+    t(action === 'open' ? 'admin.newCity.open' : `admin.${action}`);
   const nameOf = ({ name }: T) => name[toLocale(i18n.language)];
   const shownName = (item: T) => {
     const to = linkOf?.(item);

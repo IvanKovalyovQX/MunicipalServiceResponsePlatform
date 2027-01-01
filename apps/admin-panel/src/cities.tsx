@@ -1,6 +1,6 @@
-import type { AdminCity, ChangeCity, LocalizedText } from '@msrp/contracts';
+import type { AdminCity, ChangeCity, CreateCity, LocalizedText } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { LANGUAGE_NAMES, NoticePlace, StateMessage } from '@msrp/ui';
+import { Button, LANGUAGE_NAMES, NoticePlace, Stack, StateMessage } from '@msrp/ui';
 import { Loaded, problemText, toLoadable } from '@msrp/ui/app';
 import { ApiError } from '@msrp/ui/http';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,30 +11,48 @@ import { hasStatus } from './city-page.tsx';
 import { goToHeading } from './go-to-heading.ts';
 import { isLastEnabled } from './last-enabled.ts';
 import { PanelPage, type PersonActions } from './panel-page.tsx';
+import { CityAddForm } from './screens/city-add-form.tsx';
+import { relationIn } from './screens/city-fields.tsx';
 import { CityForm, isBusy } from './screens/city-form.tsx';
 import { ConfirmDialog } from './screens/confirm-dialog.tsx';
 import { EntryList, STATE_WIDTH, StateBadge } from './screens/entry-list.tsx';
 import { useFocusBack } from './use-focus-back.ts';
 
 /** What the page needs from the server. Stories give their own. */
-export type CitiesApi = Pick<AdminApi, 'listAdminCities' | 'changeCity'>;
+export type CitiesApi = Pick<AdminApi, 'listAdminCities' | 'createCity' | 'changeCity'>;
 
 const DONE = {
   saved: 'admin.saved',
+  added: 'admin.newCity.added',
+  opened: 'admin.newCity.opened',
   disabled: 'admin.cityEdit.wasDisabled',
   enabled: 'admin.cityEdit.wasEnabled',
 } as const;
-const REFUSED = { changed: 'admin.cityEdit.changed', gone: 'admin.unknownCity' } as const;
+const REFUSED = {
+  changed: 'admin.cityEdit.changed',
+  gone: 'admin.unknownCity',
+  noMap: 'admin.newCity.noMapRefused',
+} as const;
 type Outcome =
   | { readonly text: keyof typeof DONE; readonly name: LocalizedText }
   | { readonly text: keyof typeof REFUSED }
   | { readonly failure: unknown };
 
 /** The city as it was when the dialog opened: its version is what the admin has seen. */
-interface Open {
-  readonly action: 'edit' | 'disable';
-  readonly city: AdminCity;
-}
+type Open =
+  | { readonly action: 'add' }
+  | { readonly action: 'edit' | 'disable' | 'open'; readonly city: AdminCity };
+
+const isRefusedFor = (failure: unknown, ...fields: string[]) =>
+  failure instanceof ApiError &&
+  failure.status === 409 &&
+  failure.errors.some(({ field }) => fields.includes(field));
+
+/** A city that was never open is opened in a dialog, and only when it has a map. */
+const actionsOf = ({ enabled, awaitsOpening, hasMap }: AdminCity) => {
+  if (awaitsOpening) return hasMap ? (['edit', 'open'] as const) : (['edit'] as const);
+  return ['edit', enabled ? 'disable' : 'enable'] as const;
+};
 
 export interface CitiesPageProps {
   readonly person: PersonActions;
@@ -57,7 +75,13 @@ export function CitiesPage({ person, api }: CitiesPageProps) {
   /** How many attempts have ended. The message goes when the next one starts. */
   const [ended, setEnded] = useState(0);
   const [outcome, setOutcome] = useState<Outcome>();
-  useFocusBack(dialog && { id: dialog.city.id, label: t(`admin.${dialog.action}`) });
+  const openerOf = (opened: Open) => {
+    if (opened.action === 'add') return { label: t('admin.newCity.add') };
+    const { action, city } = opened;
+    const label = t(action === 'open' ? 'admin.newCity.open' : `admin.${action}`);
+    return { id: city.id, label };
+  };
+  useFocusBack(dialog && openerOf(dialog));
   useEffect(() => {
     // The button that was used may be gone together with the state of its city.
     if (ended > 0 && (document.activeElement ?? document.body) === document.body) goToHeading();
@@ -67,7 +91,21 @@ export function CitiesPage({ person, api }: CitiesPageProps) {
     setOutcome(next);
     setEnded((count) => count + 1);
   };
-  /** Rejects when the dialog can show what is wrong. Otherwise it closes over the new list. */
+  /** Closes the dialog over the new list. */
+  const finish = async (next: Outcome) => {
+    // The next page of a city must not begin with what residents saw before.
+    client.removeQueries({ queryKey: PUBLIC_CITIES });
+    await client.invalidateQueries({ queryKey: ALL_CITIES });
+    // Not a dialog that was opened while "Enable" was running.
+    setDialog((now) => (now === dialog ? undefined : now));
+    end(next);
+  };
+  const add = async (city: CreateCity) => {
+    setOutcome(undefined);
+    const added = await api.createCity(city);
+    await finish({ text: 'added', name: added.name });
+  };
+  /** Rejects when the dialog can show what is wrong. */
   const change = async (
     { id, version, name, timezone, enabled, defaultLanguage }: AdminCity,
     over: Partial<Omit<ChangeCity, 'version'>>,
@@ -83,14 +121,16 @@ export function CitiesPage({ person, api }: CitiesPageProps) {
       if (failure instanceof ApiError && failure.code === 'VERSION_CONFLICT') {
         next = { text: 'changed' };
       } else if (hasStatus(failure, 404)) next = { text: 'gone' };
-      else throw failure;
+      else if (isRefusedFor(failure, 'enabled')) next = { text: 'noMap' };
+      else {
+        // The first map was published meanwhile. The next dialog then shows the source as it is.
+        if (isRefusedFor(failure, 'source')) {
+          void client.invalidateQueries({ queryKey: ALL_CITIES });
+        }
+        throw failure;
+      }
     }
-    // The next page of a city must not begin with what residents saw before.
-    client.removeQueries({ queryKey: PUBLIC_CITIES });
-    await client.invalidateQueries({ queryKey: ALL_CITIES });
-    // Not a dialog that was opened while "Enable" was running.
-    setDialog((now) => (now === dialog ? undefined : now));
-    end(next);
+    await finish(next);
   };
   const enable = async (city: AdminCity) => {
     setEnabling(city.id);
@@ -103,6 +143,8 @@ export function CitiesPage({ person, api }: CitiesPageProps) {
     }
   };
   const close = () => setDialog(undefined);
+  const ownerOf = (boundary: string) =>
+    data?.find(({ source }) => source?.relationId === relationIn(boundary))?.name[locale];
   const busyText = (failure: unknown) => (isBusy(failure) ? t('admin.cityEdit.busy') : undefined);
   const outcomeText = (shown: Outcome) => {
     if ('failure' in shown) return busyText(shown.failure) ?? problemText(t, shown.failure);
@@ -124,55 +166,78 @@ export function CitiesPage({ person, api }: CitiesPageProps) {
         }
       />
       <Loaded value={list}>
-        {(cities) =>
-          cities.length === 0 ? (
-            <StateMessage kind="empty" text={t('admin.noCities')} />
-          ) : (
-            <EntryList
-              label={t('cities')}
-              nameLabel={t('admin.cityEdit.city')}
-              facts={[
-                {
-                  ...{ label: t('admin.status'), width: STATE_WIDTH },
-                  of: ({ enabled }) => (
-                    <StateBadge
-                      enabled={enabled}
-                      text={t(enabled ? 'admin.cityEdit.enabled' : 'admin.cityEdit.disabled')}
-                    />
-                  ),
-                },
-                {
-                  ...{ label: t('admin.cityEdit.timezone'), width: '10rem' },
-                  of: ({ timezone }) => timezone,
-                },
-                {
-                  ...{ label: t('admin.cityLanguage.label'), width: '8rem' },
-                  of: ({ defaultLanguage }) => (
-                    <span lang={defaultLanguage}>
-                      {LANGUAGE_NAMES.find(({ code }) => code === defaultLanguage)?.name}
-                    </span>
-                  ),
-                },
-              ]}
-              items={cities.toSorted(byName)}
-              linkOf={({ id, enabled }) => (enabled ? `/cities/${id}` : undefined)}
-              actions={({ enabled }) => ['edit', enabled ? 'disable' : 'enable'] as const}
-              enabling={enabling}
-              page={{
-                text: t('admin.mapUpdate.link'),
-                to: ({ id }) => `/cities/${id}/map-update`,
-              }}
-              onAction={(action, city) => {
-                if (action === 'enable') void enable(city);
-                else setDialog({ action, city });
-              }}
-            />
-          )
-        }
+        {(cities) => (
+          <Stack>
+            <div data-actions="">
+              <Button onClick={() => setDialog({ action: 'add' })}>{t('admin.newCity.add')}</Button>
+            </div>
+            {cities.length === 0 ? (
+              <StateMessage kind="empty" text={t('admin.noCities')} />
+            ) : (
+              <EntryList
+                label={t('cities')}
+                nameLabel={t('admin.cityEdit.city')}
+                facts={[
+                  {
+                    ...{ label: t('admin.status'), width: STATE_WIDTH },
+                    of: ({ enabled, awaitsOpening, hasMap }) =>
+                      awaitsOpening ? (
+                        <>
+                          <StateBadge enabled={false} text={t('admin.newCity.state')} />
+                          {!hasMap && <p>{t('admin.newCity.noMap')}</p>}
+                        </>
+                      ) : (
+                        <StateBadge
+                          enabled={enabled}
+                          text={t(enabled ? 'admin.cityEdit.enabled' : 'admin.cityEdit.disabled')}
+                        />
+                      ),
+                  },
+                  {
+                    ...{ label: t('admin.cityEdit.timezone'), width: '10rem' },
+                    of: ({ timezone }) => timezone,
+                  },
+                  {
+                    ...{ label: t('admin.cityLanguage.label'), width: '8rem' },
+                    of: ({ defaultLanguage }) => (
+                      <span lang={defaultLanguage}>
+                        {LANGUAGE_NAMES.find(({ code }) => code === defaultLanguage)?.name}
+                      </span>
+                    ),
+                  },
+                ]}
+                items={cities.toSorted(byName)}
+                linkOf={({ id, enabled }) => (enabled ? `/cities/${id}` : undefined)}
+                actions={actionsOf}
+                enabling={enabling}
+                page={{
+                  text: t('admin.mapUpdate.link'),
+                  to: ({ id }) => `/cities/${id}/map-update`,
+                }}
+                onAction={(action, city) => {
+                  if (action === 'enable') void enable(city);
+                  else setDialog({ action, city });
+                }}
+              />
+            )}
+          </Stack>
+        )}
       </Loaded>
+      {dialog?.action === 'add' && <CityAddForm ownerOf={ownerOf} onClose={close} onSave={add} />}
+      {dialog?.action === 'open' && (
+        <ConfirmDialog
+          title={t('admin.newCity.openTitle')}
+          text={t('admin.newCity.openText', { city: dialog.city.name[locale] })}
+          confirm={t('admin.newCity.openConfirm')}
+          failureText={busyText}
+          onClose={close}
+          onConfirm={() => change(dialog.city, { enabled: true }, 'opened')}
+        />
+      )}
       {dialog?.action === 'edit' && (
         <CityForm
           city={dialog.city}
+          ownerOf={ownerOf}
           onClose={close}
           onSave={(content) => change(dialog.city, content, 'saved')}
         />

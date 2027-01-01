@@ -174,7 +174,10 @@ Decisions, approved by the human on 2026-12-30 with the plan:
 | 12a-3 | The default language of a city; a true text when no city is open | ADM-01 (default language) | done |
 | 12b-1a | The platform admin starts a map update of a city and gets a report of what would change; nothing live changes | ADM-01 | done |
 | 12b-1b | The admin confirms the report and the map is published, all or nothing | ADM-01, ADM-04, ADM-10 | done |
-| 12b-2 | A new city is added from the panel, ready for its first complaint | ADM-01 | todo |
+| 12b-2a | The platform admin adds a city with its map source, publishes its first map and opens it | ADM-01, ADM-10 | done |
+| 12b-2b | The catalog of a city with a map exists and its panel pages work before it is opened | ADM-01, ADM-06, ADM-08 | todo |
+| 12b-2c | Staff can be given to a city before it is opened | ADM-01, STF-01 to STF-03 | todo |
+| 12b-2d | A new version keeps the map data of cities added in the panel | ADM-01 | todo |
 | 12c-1 | Boundary drafts; the server refuses self-intersecting ones and finds gaps and overlaps | ADM-03, ADM-11 | todo |
 | 12c-2 | City and district boundaries are edited on the map, also without a mouse | ADM-01, ADM-02, ADM-03, NFR-03 | todo |
 | 12c-3 | The admin sees which objects change district, then publishes; old complaints keep their district | ADM-04, ADM-11 | todo |
@@ -190,6 +193,8 @@ Decisions, approved by the human on 2026-12-30 with the plan:
 | 12j-2 | Release page: every release rule of stage 3 is met or has a recorded exception | `TESTING.md` 9 | todo |
 
 12a-1 to 12d-2 are built in this order. 12a-1, 12a-2 and 12a-3 are released together, and so are 12b-1a and 12b-1b. Before launch, for 12b-1b: a storage key for the import process that may only put objects into the map bucket, and the decision that this process may use Docker, which is root on its host. 12e to 12i do not depend on the map and can move earlier. Each slice brings its own help texts (DOC-05), translations and log entries. The runs of 12j-1 go beyond the usual tests, so the human is asked before them.
+
+12b-2 was cut into four on 2027-01-01 with the agreement of the human (`reviews/reconcile.stage3-new-city.md`). A real second city opens only after 12b-2a to 12b-2c. 12b-2d is built before `MAP_DATA_VERSION` next grows. Before launch, for 12b-2a: `VITE_DEFAULT_CITY_ID` of `citizen-web` is set, so that a new city cannot become the first page.
 
 Decisions, approved by the human on 2027-01-01 with the plan:
 

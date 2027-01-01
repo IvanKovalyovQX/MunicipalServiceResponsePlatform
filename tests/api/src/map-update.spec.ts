@@ -100,7 +100,9 @@ test('stage3-map-prepare AC-02 AC-06 (while it is prepared) AC-NFR-01 ADM-01: on
   expect({ hasSource, enabled }).toEqual({ hasSource: true, enabled: false });
   expect(update).toMatchObject({ startedByMe: true, waitingForImport: false });
   expect(['QUEUED', 'PREPARING']).toContain(update!.state);
-  await expect.poll(async () => (await requests()).length).toBe(asked + 1);
+  // stage3-new-city 4.4: the name of the boundary is asked first, once.
+  await expect.poll(async () => (await requests()).length).toBe(asked + 2);
+  expect((await requests()).at(-2)).toMatchObject({ relation: city.relation, layer: 'tags' });
   expect((await requests()).at(-1)).toMatchObject({ relation: city.relation, layer: 'districts' });
 
   for (const id of [city.id, second.id]) {
@@ -130,7 +132,7 @@ test('stage3-map-prepare AC-02 AC-06 (while it is prepared) AC-NFR-01 ADM-01: on
   await city.serve(city.first);
   const refused = await cancel(admin, city.id, update!.id, 409);
   expect(await refused.json()).toMatchObject({ code: 'CONFLICT' });
-  expect((await requests()).length).toBe(asked + 1);
+  expect((await requests()).length).toBe(asked + 2);
 
   expect((await readUpdate(admin, city.id)).enabled).toBe(false);
   await inGeo(`UPDATE city SET status = 'ACTIVE' WHERE id = $1`, [city.id]);

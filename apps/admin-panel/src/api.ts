@@ -19,6 +19,7 @@ import type {
   City,
   CityMapUpdate,
   CitySettings,
+  CreateCity,
   Locale,
   MapEffects,
   MapPublication,
@@ -63,6 +64,10 @@ export class AdminApi extends HttpClient {
   /** Disabled ones too. */
   listAdminCities(signal?: AbortSignal): Promise<AdminCity[]> {
     return this.all('/admin/cities', signal);
+  }
+
+  createCity(city: CreateCity): Promise<AdminCity> {
+    return this.json('POST', '/admin/cities', { body: city });
   }
 
   changeCity(id: string, change: ChangeCity): Promise<AdminCity> {

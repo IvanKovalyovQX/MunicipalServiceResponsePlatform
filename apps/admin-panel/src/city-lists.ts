@@ -9,7 +9,7 @@ export const ALL_CITIES = [ADMIN, 'cities'];
 export const PUBLIC_CITIES = ['cities'];
 
 /** What the pages of a city need to know about it. */
-export interface PanelCity extends Pick<AdminCity, 'id' | 'name' | 'enabled'> {
+export interface PanelCity extends Pick<AdminCity, 'id' | 'name' | 'enabled' | 'awaitsOpening'> {
   /** Residents see it. A city that has just been enabled, or has no map yet, is not there. */
   readonly isPublic: boolean;
 }
@@ -26,9 +26,9 @@ export function useCities() {
   });
   const cities =
     open.data &&
-    all.data?.map(({ id, name, enabled }): PanelCity => {
+    all.data?.map(({ id, name, enabled, awaitsOpening }): PanelCity => {
       const isPublic = open.data.some((city) => city.id === id);
-      return { id, name, enabled, isPublic };
+      return { id, name, enabled, awaitsOpening, isPublic };
     });
   return toLoadable({
     ...{ data: cities, error: all.error ?? open.error },

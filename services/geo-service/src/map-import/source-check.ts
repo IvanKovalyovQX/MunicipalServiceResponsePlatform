@@ -1,6 +1,6 @@
 import type { LocalizedText } from '../domain/map.ts';
 import type { FailureCode } from '../domain/map-update.ts';
-import type { OsmElement } from './domain/osm.ts';
+import type { OsmElement, Tags } from './domain/osm.ts';
 
 /** Ends an update. It carries a code only: nothing that the source wrote may reach a log. */
 export class UpdateFailure extends Error {
@@ -27,7 +27,7 @@ const isPlace = (value: unknown) => {
   return isWithin(lat, 90) && isWithin(lon, 180);
 };
 
-function hasTexts(tags: unknown): boolean {
+function hasTexts(tags: unknown): tags is Tags | undefined {
   if (tags === undefined) return true;
   if (typeof tags !== 'object' || tags === null) return false;
   return Object.entries(tags).every(([key, value]) => isText(key) && isText(value));
@@ -44,6 +44,12 @@ function isUsable(element: OsmElement): boolean {
     const { geometry } = member as { geometry?: unknown };
     return geometry === undefined || (Array.isArray(geometry) && geometry.every(isPlace));
   });
+}
+
+/** The same for the tags of the boundary, which come without anything else. */
+export function checkTags(tags: unknown): Tags {
+  if (!hasTexts(tags)) throw new UpdateFailure('SOURCE_INVALID');
+  return tags ?? {};
 }
 
 /** Values from outside, before anything uses them. One wrong value refuses all of the data. */

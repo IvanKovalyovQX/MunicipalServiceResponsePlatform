@@ -8,7 +8,7 @@ export const enAdmin: typeof ukAdmin = {
   toPortal: 'Open the staff portal',
   noAccessTitle: 'No access',
   noAccessText: 'Only a platform administrator can use the admin panel.',
-  noCities: 'There are no published cities yet.',
+  noCities: 'There are no cities yet.',
   unknownCity: 'This city does not exist.',
   title: 'Categories: {{city}}',
   allCities: 'All cities',
@@ -220,6 +220,43 @@ export const enAdmin: typeof ukAdmin = {
     notReadyTitle: 'The pages of this city are not ready yet: {{city}}',
     notReadyText: 'Try again in about a minute.',
   },
+  /** ADM-01 (stage3-new-city 4.9). */
+  newCity: {
+    add: 'Add city',
+    title: 'New city',
+    intro: 'Residents do not see the city until you open it. A city cannot be deleted.',
+    chooseZone: 'Choose a time zone',
+    boundary: 'City boundary in OpenStreetMap',
+    boundaryHint:
+      'The link of the boundary relation on openstreetmap.org, or its number, for example https://www.openstreetmap.org/relation/421866.',
+    level: 'District level',
+    levelHint: 'The admin_level of the district boundaries in OpenStreetMap. In Kyiv it is 10.',
+    chooseLevel: 'Choose a level',
+    submit: 'Add',
+    boundaryWrong: 'Paste the link of a boundary relation from openstreetmap.org, or its number.',
+    levelWrong: 'Choose the district level.',
+    boundaryUsed: 'Another city already uses this boundary: {{city}}.',
+    boundaryUsedUnknown: 'Another city already uses this boundary.',
+    added:
+      'City added: {{city}}. Residents do not see it. Now publish its first map on its "Map update" page.',
+    state: 'Not open yet',
+    noMap: 'No map yet. The city can be opened after its map is published.',
+    open: 'Open',
+    openTitle: 'Open the city?',
+    openText:
+      '{{city}}: residents will see the city at once and can send complaints. Categories, departments and the other pages of the city appear within about a minute. They and the staff can be set up only after the opening. Until a unit has executors, nobody in the city works on its complaints, while their deadlines run. A complaint sent in the first minute can take a moment to appear on its page.',
+    openConfirm: 'Open city',
+    opened:
+      'City opened: {{city}}. Its pages open within about a minute. Now give people to its units in the staff portal.',
+    noMapRefused: 'The map of this city is not published yet.',
+    sourceHint: 'Changing the source removes the last report.',
+    sourceFixed: 'The map source cannot be changed after the first map is published.',
+    sourceBusy:
+      'The map source cannot be changed now: an update of the map runs or a report waits. Cancel the update or wait until it has finished.',
+    closedTitle: 'This city is not open yet: {{city}}',
+    closedText:
+      'Its pages open after the city is opened. You can open it in the list under "All cities" once its map is published.',
+  },
   /** ADM-01 (stage3-map-prepare 4.8). */
   mapUpdate: {
     link: 'Map update',
@@ -230,6 +267,27 @@ export const enAdmin: typeof ukAdmin = {
     notPublished: 'No map is published yet.',
     cityDisabled: 'The city is disabled. Updating its map does not enable it.',
     noSource: 'The map of this city cannot be updated from the panel.',
+    source: 'Source: OpenStreetMap relation {{relation}}, district level {{level}}.',
+    first: {
+      notOpen:
+        'The city is not open yet: residents do not see it. Publishing its map does not open it.',
+      intro:
+        'The OpenStreetMap data of the city is downloaded, and a report shows what was found. Residents see nothing until the city is opened.',
+      sourceName: 'Name in OpenStreetMap: {{name}}',
+      sourceNoName: 'This boundary has no name in OpenStreetMap.',
+      publishText:
+        '{{city}}: the map will be published. Residents do not see the city until it is opened. Publishing cannot be undone in the panel.',
+      publishing:
+        'The map is being published. Residents do not see the city. You may close the page.',
+      published:
+        'The map was published: {{time}}. Residents do not see the city until it is opened.',
+      next: 'Next, open the city in the list of cities. Its categories and staff can be set up only after the opening.',
+      publishedOpen: 'The map was published: {{time}}.',
+      noDistricts:
+        'The data has no districts. Check the boundary and the district level of the city. A city without districts in OpenStreetMap cannot be added yet.',
+      noObjects:
+        'There are no buildings, streets or other areas inside the districts. Check the boundary and the district level of the city.',
+    },
     start: 'Start update',
     cancel: 'Cancel update',
     cancelTitle: 'Cancel the update?',
@@ -251,6 +309,8 @@ export const enAdmin: typeof ukAdmin = {
     reviewedRequired: 'Tick that you have checked these changes.',
     warnings: {
       title: 'Warning',
+      firstMap:
+        'This is the first map of the city. Check the name and the districts: after publishing, the source cannot be changed and the map cannot be taken back.',
       disappears: 'District {{district}} disappears.',
       manyInCity: 'More than 10% would be hidden in the city: {{type}}.',
       manyInDistrict: 'More than 10% would be hidden in district {{district}}: {{type}}.',
@@ -296,6 +356,7 @@ export const enAdmin: typeof ukAdmin = {
       SOURCE_INVALID: 'The data received cannot be used.',
       SOURCE_TOO_LARGE: 'The data is larger than the limit allows.',
       NO_DISTRICTS: 'The data has no districts.',
+      NO_OBJECTS: 'There are no buildings, streets or other areas inside the districts.',
       DISTRICT_EMPTIED: 'The data has no buildings in districts that have them now: {{districts}}.',
       MAP_CHANGED: 'The map, or the way it is built, has changed since the report.',
       PUBLISH_UNAVAILABLE: 'The server cannot publish maps now. Ask whoever runs the server.',

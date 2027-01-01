@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import type { ChangeCity } from '@msrp/contracts';
+import type { ChangeCity, CreateCity } from '@msrp/contracts';
 import { MatchersV3, PactV3 } from '@pact-foundation/pact';
 import { expect, test } from 'vitest';
 import { AdminApi } from '../../src/api.ts';
@@ -575,6 +575,108 @@ test.each([
       const answer = call.run(new AdminApi(url));
       if (result) expect(await answer).toMatchObject(result);
       else await expect(answer).rejects.toMatchObject({ status: call.status, ...call.answer });
+    });
+  },
+);
+
+const wantedSource = { boundary: 'https://www.openstreetmap.org/relation/5', districtLevel: 10 };
+const newCity: CreateCity = {
+  ...{ name: { uk: 'Нове місто', en: 'New Town' }, timezone: 'Asia/Tokyo', defaultLanguage: 'en' },
+  source: wantedSource,
+};
+const waitingCity = {
+  ...{ ...adminCity, enabled: false, awaitsOpening: true, hasMap: false },
+  source: { relationId: integer(5), districtLevel: integer(10) },
+};
+const notOpen = { awaitsOpening: true, hasMap: false, source: { relationId: 5 } };
+const refusal = (field: string, reason = 'INVALID', code = 'CONFLICT') => ({
+  ...{ code, errors: eachLike({ field, reason }) },
+});
+const refusedWith = (field: string, reason = 'INVALID', code = 'CONFLICT') => ({
+  ...{ code, errors: [{ field, reason }] },
+});
+// A new district has no name of before.
+const newDistrict = {
+  ...{ name: name, marks: eachLike('NEW') },
+  objects: eachLike({ type: 'BUILDING', now: integer(0), hidden: integer(0) }),
+};
+const firstMap = (sourceName: object | null) => {
+  const rest = { ...report };
+  Reflect.deleteProperty(rest, 'mapPublishedAt');
+  const city = mapUpdate('READY', {
+    report: { ...rest, sourceName, districts: eachLike(newDistrict) },
+    warnings: eachLike({ kind: 'FIRST_MAP' }),
+  });
+  Reflect.deleteProperty(city, 'mapPublishedAt');
+  return city;
+};
+const adding = { method: 'POST', path: '/admin/cities' };
+const add = (city: CreateCity) => ({ sent: city, run: (api: AdminApi) => api.createCity(city) });
+const editing = { method: 'PUT', path: inCity };
+const edit = (change: ChangeCity) => ({
+  ...{ sent: change, run: (api: AdminApi) => api.changeCity(CITY, change) },
+});
+const otherSource = { ...cityChange, source: { ...wantedSource, districtLevel: 9 } };
+test.each([
+  {
+    ...{ ...adding, ...add(newCity), what: 'adding a city', why: 'the name is free' },
+    ...{ status: 201, answer: waitingCity, result: notOpen },
+  },
+  {
+    ...{ ...adding, what: 'adding a city from a wrong link', why: 'the new city is wrong' },
+    ...add({ ...newCity, source: { ...wantedSource, boundary: 'map' } }),
+    ...{ status: 400, answer: refusal('source.boundary', 'INVALID', 'VALIDATION_FAILED') },
+    refused: refusedWith('source.boundary', 'INVALID', 'VALIDATION_FAILED'),
+  },
+  {
+    ...{ ...adding, what: 'adding a city twice', why: 'another city has the boundary' },
+    ...{ ...add(newCity), status: 409, answer: refusal('source.boundary', 'REUSED') },
+    refused: refusedWith('source.boundary', 'REUSED'),
+  },
+  {
+    ...{ method: 'GET', path: '/admin/cities', run: (api: AdminApi) => api.listAdminCities() },
+    ...{ what: 'a city that is not open', why: 'a city is not open', status: 200 },
+    ...{ answer: page(waitingCity), result: [notOpen] },
+  },
+  {
+    ...{ ...editing, ...edit(otherSource), what: 'another source', why: 'a city is not open' },
+    ...{ status: 200, answer: waitingCity, result: notOpen },
+  },
+  {
+    ...{ ...editing, what: 'opening a city without a map', why: 'the city has no map' },
+    ...{ ...edit({ ...cityChange, enabled: true }), status: 409, answer: refusal('enabled') },
+    refused: refusedWith('enabled'),
+  },
+  {
+    ...{ ...editing, ...edit(otherSource), what: 'another source during an update' },
+    ...{ why: 'the map of a new city is being prepared', status: 409 },
+    ...{ answer: refusal('mapUpdate'), refused: refusedWith('mapUpdate') },
+  },
+  {
+    ...{ ...reading, what: 'the report of a first map', why: 'the city has its first report' },
+    ...{ status: 200, answer: firstMap(name) },
+    result: {
+      update: { report: { sourceName: { en: 'Name' } }, warnings: [{ kind: 'FIRST_MAP' }] },
+    },
+  },
+  {
+    ...{ ...reading, what: 'a boundary without a name', why: 'the boundary has no name' },
+    ...{
+      status: 200,
+      answer: firstMap(null),
+      result: { update: { report: { sourceName: null } } },
+    },
+  },
+])(
+  'stage3-new-city AC-02 AC-03 AC-04 AC-05 AC-06 AC-07 (the request and the answer) ADM-01: $what',
+  async ({ why, ...call }) => {
+    browser.cookie = SESSION;
+    const { result, refused } = { result: undefined, refused: undefined, ...call };
+    expectRequest({ ...call, result, state: `${admin} and ${why}`, cookie: SESSION });
+    await pact.executeTest(async ({ url }) => {
+      const answer = call.run(new AdminApi(url));
+      if (result) expect(await answer).toMatchObject(result);
+      else await expect(answer).rejects.toMatchObject({ status: call.status, ...refused });
     });
   },
 );

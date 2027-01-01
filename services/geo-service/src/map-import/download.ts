@@ -1,17 +1,25 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
+import type { LocalizedText } from '../domain/map.ts';
+import { boundaryName } from '../domain/map-source.ts';
 import type { CityConfig } from './domain/city.ts';
-import { parseOverpassAnswer, type OsmElement, type OverpassAnswer } from './domain/osm.ts';
+import {
+  parseOverpassAnswer,
+  parseRelationTags,
+  type OsmElement,
+  type OverpassAnswer,
+} from './domain/osm.ts';
 import {
   ATTEMPT_MS,
   ATTEMPTS,
+  boundaryQuery,
   cityLayers,
   pauseMs,
   queryBody,
   RETRY_STATUS,
   USER_AGENT,
 } from './overpass.ts';
-import { checkSource, MAX_DISTRICTS, UpdateFailure } from './source-check.ts';
+import { checkSource, checkTags, MAX_DISTRICTS, UpdateFailure } from './source-check.ts';
 
 const MIB = 1024 * 1024;
 /** Kyiv needs 17 and 102. */
@@ -24,6 +32,11 @@ export interface UpdateDownloadOptions {
   readonly limits?: { readonly layerBytes: number; readonly totalBytes: number };
   readonly fetch?: typeof fetch;
   readonly wait?: (ms: number) => Promise<unknown>;
+}
+
+export interface UpdateData extends OverpassAnswer {
+  /** Of the boundary, for the admin to see whether it is the right city. Null without one. */
+  readonly sourceName: LocalizedText | null;
 }
 
 /** Counted as it arrives and after decompression, so a small answer cannot grow without limit. */
@@ -46,7 +59,7 @@ async function readBody(response: Response, limit: number): Promise<Buffer> {
 export async function downloadForUpdate(
   city: Pick<CityConfig, 'osmRelationId' | 'districtAdminLevel'>,
   options: UpdateDownloadOptions,
-): Promise<OverpassAnswer> {
+): Promise<UpdateData> {
   const { url, folder, limits = DOWNLOAD_LIMITS, wait = delay } = options;
   const ask = options.fetch ?? fetch;
   let bytesLeft = limits.totalBytes;
@@ -54,7 +67,10 @@ export async function downloadForUpdate(
   let isDateKnown = true;
   await mkdir(folder, { recursive: true });
 
-  const attemptOnce = async (query: string): Promise<[Buffer, OverpassAnswer] | 'again'> => {
+  const attemptOnce = async <T>(
+    query: string,
+    parse: (text: string) => T,
+  ): Promise<[Buffer, T] | 'again'> => {
     const response = await ask(url, {
       method: 'POST',
       headers: USER_AGENT,
@@ -68,14 +84,17 @@ export async function downloadForUpdate(
       throw new UpdateFailure('SOURCE_UNAVAILABLE');
     }
     const body = await readBody(response, Math.min(limits.layerBytes, bytesLeft));
-    return [body, parseOverpassAnswer(body.toString('utf8'))];
+    return [body, parse(body.toString('utf8'))];
   };
 
-  const request = async (query: string): Promise<[Buffer, OverpassAnswer]> => {
+  const request = async <T>(query: string, parse: (text: string) => T): Promise<[Buffer, T]> => {
     for (let attempt = 1; ; attempt++) {
       try {
-        const answer = await attemptOnce(query);
-        if (answer !== 'again') return answer;
+        const answer = await attemptOnce(query, parse);
+        if (answer !== 'again') {
+          bytesLeft -= answer[0].byteLength;
+          return answer;
+        }
       } catch (error) {
         if (error instanceof UpdateFailure) throw error;
         // Not reached, cut off, or not readable. It may be better the next time.
@@ -85,9 +104,13 @@ export async function downloadForUpdate(
     }
   };
 
+  const [, found] = await request(boundaryQuery(city.osmRelationId), (text) =>
+    parseRelationTags(text, city.osmRelationId),
+  );
+  const sourceName = boundaryName(checkTags(found?.tags));
+
   const elements = await cityLayers(city, async (name, query): Promise<OsmElement[]> => {
-    const [body, answer] = await request(query);
-    bytesLeft -= body.byteLength;
+    const [body, answer] = await request(query, parseOverpassAnswer);
     checkSource(answer.elements);
     if (name === 'districts' && answer.elements.length > MAX_DISTRICTS) {
       throw new UpdateFailure('SOURCE_INVALID');
@@ -97,5 +120,5 @@ export async function downloadForUpdate(
     await writeFile(`${folder}/${name}.json`, body);
     return answer.elements;
   });
-  return { elements, dataDate: isDateKnown ? oldest : null };
+  return { elements, dataDate: isDateKnown ? oldest : null, sourceName };
 }

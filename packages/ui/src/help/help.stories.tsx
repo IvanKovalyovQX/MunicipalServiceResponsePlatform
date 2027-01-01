@@ -73,7 +73,7 @@ export const ListExecutor = showsAll('EXECUTOR', 'complaints-executor', 'staff-a
 export const ListPlatformAdmin = showsAll(
   'PLATFORM_ADMIN',
   ...(['complaints-view', 'statistics', 'staff-management'] as const),
-  ...(['panel-first-steps', 'map-update', 'categories'] as const),
+  ...(['panel-first-steps', 'new-city', 'map-update', 'categories'] as const),
   ...(['departments', 'routes'] as const),
   ...(['settings', 'rejection-reasons', 'overdue-thresholds'] as const),
   ...(['staff-access', 'platform-admin-setup'] as const),
@@ -231,6 +231,8 @@ export const Statistics: Story = {
 export const StaffManagement = shows('staff-management');
 /** stage1-help-admin AC-06 */
 export const PanelFirstSteps = shows('panel-first-steps');
+/** stage3-new-city AC-11 */
+export const NewCity = shows('new-city');
 /** stage3-map-prepare AC-10 */
 export const MapUpdate = shows('map-update');
 export const Categories = shows('categories');

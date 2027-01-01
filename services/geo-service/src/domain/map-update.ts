@@ -9,7 +9,7 @@ export type UpdateState = StoredState | 'EXPIRED' | 'OUT_OF_DATE';
 
 export const FAILURE_CODES = [
   ...(['SOURCE_UNAVAILABLE', 'SOURCE_INVALID', 'SOURCE_TOO_LARGE', 'NO_DISTRICTS'] as const),
-  ...(['DISTRICT_EMPTIED', 'MAP_CHANGED', 'PUBLISH_UNAVAILABLE'] as const),
+  ...(['NO_OBJECTS', 'DISTRICT_EMPTIED', 'MAP_CHANGED', 'PUBLISH_UNAVAILABLE'] as const),
   ...(['TIMED_OUT', 'INTERRUPTED', 'INTERNAL'] as const),
 ] as const;
 export type FailureCode = (typeof FAILURE_CODES)[number];
@@ -85,6 +85,9 @@ export function stateOf(update: UpdateTimes, facts: MapFacts, now: Date): FoundS
 
 export const isRunning = (state: UpdateState): boolean =>
   RUNNING_STATES.some((running) => running === state);
+
+/** What is being made from the source of the city, or waits to be published, must stay true. */
+export const holdsSource = (state: UpdateState): boolean => isRunning(state) || state === 'READY';
 
 /** What was confirmed is published or fails, but nobody stops it any more. */
 export const canCancel = (state: UpdateState): boolean =>

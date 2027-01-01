@@ -102,6 +102,7 @@ test('AC-NFR-09 AUTH-03 STF-05: no service printed personal data or a secret', (
     'staff comment',
     'reopening reason',
     'hiding comment',
+    'boundary name',
   ]) {
     expect(values.filter((entry) => entry.kind === kind).length, kind).toBeGreaterThan(0);
   }

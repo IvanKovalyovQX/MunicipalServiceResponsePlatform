@@ -49,7 +49,9 @@ test('stage3-map-publish AC-06 (the rule only) ADM-01 D-05: more than 10 percent
     keptAsEdited: 0,
   });
   const warnings = (objects: ObjectFigures[], districts: DistrictFigures[] = []) =>
-    warningsOf({ objects, districts, movedObjects: 50 } as unknown as MapReport);
+    warningsOf({
+      ...{ objects, districts, movedObjects: 50, mapPublishedAt: '2027-01-01T00:00:00Z' },
+    } as unknown as MapReport);
   const district = (
     objects: ObjectFigures[],
     marks: DistrictFigures['marks'] = [],
@@ -76,4 +78,16 @@ test('stage3-map-publish AC-06 (the rule only) ADM-01 D-05: more than 10 percent
     { kind: 'DISTRICT_DISAPPEARS', district: name },
   ]);
   expect(warnings([], [district([], ['NEW', 'RENAMED'])])).toEqual([]);
+});
+
+test('stage3-new-city AC-06 (the rule only) ADM-01 D-06: a first map always needs a look', () => {
+  const figures: ObjectFigures = {
+    ...{ type: 'BUILDING', now: 0, added: 9, changed: 0, hidden: 0, returned: 0, after: 9 },
+    keptAsEdited: 0,
+  };
+  const report = {
+    ...{ objects: [figures], districts: [{ name, marks: ['NEW'], objects: [figures] }] },
+  } as unknown as MapReport;
+  expect(warningsOf(report)).toEqual([{ kind: 'FIRST_MAP' }]);
+  expect(warningsOf({ ...report, mapPublishedAt: '2027-01-01T00:00:00Z' })).toEqual([]);
 });

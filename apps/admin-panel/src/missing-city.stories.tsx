@@ -18,6 +18,7 @@ import {
   texts,
 } from './story-kit.tsx';
 
+let publishFirstMap: () => void;
 type Router = ReturnType<typeof createMemoryRouter>;
 let router: Router;
 function Panel({ path }: { path: string }) {
@@ -109,6 +110,47 @@ async function expectWayBack(globals: Globals) {
   await expect(back).toHaveAttribute('href', '/');
   await expectNoTabs(globals);
 }
+
+/** stage3-new-city AC-09 */
+export const ClosedNewPage: Story = {
+  beforeEach: answers({
+    all: listed({ enabled: false, awaitsOpening: true, hasMap: true }),
+    open: nobody,
+  }),
+  play: async ({ globals }) => {
+    const t = texts(globals);
+    await walk(async () => {
+      await title(t('admin.newCity.closedTitle', { city: nameOf(globals) }));
+      await expect(screen.getByText(t('admin.newCity.closedText'))).toBeVisible();
+      await expect(screen.queryByText(t('admin.cityEdit.closedText'))).toBeNull();
+      await expectWayBack(globals);
+    });
+  },
+};
+/** stage3-new-city AC-09: a map may have been published since the list was read. */
+export const OpenAppears: Story = {
+  args: { path: '/' },
+  beforeEach: () => {
+    let hasMap = false;
+    const restore = answers({
+      all: () => listed({ enabled: false, awaitsOpening: true, hasMap })(),
+      open: nobody,
+    })();
+    publishFirstMap = () => (hasMap = true);
+    return restore;
+  },
+  play: async ({ globals }) => {
+    const t = texts(globals);
+    const name = `${t('admin.newCity.open')}: ${nameOf(globals)}`;
+    await screen.findByText(t('admin.newCity.noMap'));
+    await expect(screen.queryByRole('button', { name })).toBeNull();
+    await goTo('/help');
+    publishFirstMap();
+    await goTo('/');
+    await expect(await screen.findByRole('button', { name })).toBeVisible();
+    await expect(screen.queryByText(t('admin.newCity.noMap'))).toBeNull();
+  },
+};
 
 export const Disabled: Story = {
   beforeEach: answers({ all: listed({ enabled: false }), open: nobody }),

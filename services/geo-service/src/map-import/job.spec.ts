@@ -9,33 +9,37 @@ const NOW = new Date('2027-01-10T10:00:00Z');
 const name = { uk: 'Східний', en: 'East' };
 const live = { name, isActive: true, isEdited: false };
 const staged = { name, isSameOutline: true };
+const BOUNDARY = { uk: 'Тестове місто', en: 'Test City' };
 const plain = (text: string) => text.replaceAll(/\s+/g, ' ').trim();
 
 type Answer = { rows: unknown[]; rowCount?: number };
 /** Answers each statement by a part of its text and keeps them in order. */
 function fakeDatabase(answers: readonly (readonly [RegExp, () => Answer])[] = []) {
   const statements: string[] = [];
-  const query = (text: string) => {
+  const values: unknown[][] = [];
+  const query = (text: string, given: unknown[] = []) => {
     const statement = plain(text);
     statements.push(statement);
+    values.push(given);
     const found = answers.find(([pattern]) => pattern.test(statement))?.[1]();
     return Promise.resolve({ rowCount: 0, ...(found ?? { rows: [] }) });
   };
-  return { statements, db: { query } as unknown as pg.ClientBase };
+  return { statements, values, db: { query } as unknown as pg.ClientBase };
 }
 
 function setUp(
   districts: unknown[],
-  { elements = testCityElements(), locks = [true], saved = 1 } = {},
+  { elements = testCityElements(), locks = [true], saved = 1, hasObjects = true } = {},
 ) {
   const left = [...locks];
-  const { statements, db } = fakeDatabase([
+  const { statements, values, db } = fakeDatabase([
     [
       /^SELECT c\.id AS "cityId"/,
       () => ({ rows: [{ cityId: 'city-a', osmRelationId: 1, districtAdminLevel: 7 }] }),
     ],
     [/pg_try_advisory_lock/, () => ({ rows: [{ taken: left.shift() }] })],
     [/AS srid/, () => ({ rows: [{ srid: 32636 }] })],
+    [/AS "hasObjects"/, () => ({ rows: [{ hasObjects }] })],
     [/AS "stagedBuildings"/, () => ({ rows: districts })],
     [
       /^SELECT type, district_id AS "districtId"/,
@@ -47,10 +51,10 @@ function setUp(
   const run = () =>
     runJob(db, {
       ...{ update: { id: 'update-1', holder: 'holder-1' }, clock: { now: () => NOW } },
-      download: () => Promise.resolve({ elements, dataDate: NOW }),
+      download: () => Promise.resolve({ elements, dataDate: NOW, sourceName: BOUNDARY }),
       wait: () => Promise.resolve(),
     });
-  return { statements, run };
+  return { statements, values, run };
 }
 const row = { id: 'east', live, staged, stagedBuildings: 3 };
 const at = (statements: string[], pattern: RegExp) =>
@@ -144,4 +148,27 @@ test('stage3-map-prepare AC-08 (the statement only) G-1 ADM-01: an import fills 
   expect(statements).toEqual([
     'UPDATE city SET osm_relation_id = $2, osm_district_level = $3 WHERE id = $1 AND osm_relation_id IS NULL',
   ]);
+});
+
+test('stage3-new-city AC-06 (statements only) ADM-01 D-07: a report needs districts with something in them', async () => {
+  const refused = async (districts: unknown[], code: string) => {
+    const { statements, run } = setUp(districts, { hasObjects: false });
+    await expect(run()).rejects.toMatchObject({ code });
+    expect(statements.at(-1)).toBe('ROLLBACK');
+  };
+  const added = { ...row, live: null };
+  await refused([added], 'NO_OBJECTS');
+  // What says more comes first.
+  await refused([{ ...row, staged: null }], 'NO_DISTRICTS');
+  await refused([{ ...row, stagedBuildings: 0 }], 'DISTRICT_EMPTIED');
+
+  // One of two new districts may be empty.
+  const first = setUp([added, { ...added, id: 'west', stagedBuildings: 0 }]);
+  expect(await first.run()).toBe(true);
+  const saved = first.values[at(first.statements, /SET state = 'READY'/)];
+  expect(saved?.[3]).toMatchObject({ sourceName: BOUNDARY });
+  expect(saved?.[3]).not.toHaveProperty('mapPublishedAt');
+  expect(first.statements.find((it) => it.includes('AS "hasObjects"'))).toContain(
+    'WHERE city_id = $1 AND district_id IS NOT NULL',
+  );
 });

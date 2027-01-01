@@ -72,6 +72,9 @@ export async function downloadCity(
   return cityLayers(city, layer);
 }
 
+/** Only the tags of the boundary of a city, for its name. */
+export const boundaryQuery = (relationId: number) => `rel(${relationId});out tags;`;
+
 /** Asks for the layers of a city one after another. The districts come first. */
 export async function cityLayers(
   city: Pick<CityConfig, 'osmRelationId' | 'districtAdminLevel'>,

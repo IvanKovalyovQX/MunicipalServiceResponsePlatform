@@ -109,22 +109,44 @@ const admin: StaffActor = {
   ...{ type: 'STAFF', role: 'PLATFORM_ADMIN', cityId: null, unitIds: [] },
 };
 let stored: ManagedCity;
+const LVIV = { name: { uk: 'Львів', en: 'Lviv' }, relationId: 6 };
+let isUpdateBusy = false;
 const setVersion = (version: number) => () => {
+  isUpdateBusy = false;
   stored = {
     ...{ id: CITY, name: { uk: 'Київ', en: 'Kyiv' }, timezone: 'Europe/Kyiv', enabled: true },
-    ...{ defaultLanguage: 'en', version },
+    ...{ defaultLanguage: 'en', version, awaitsOpening: false, hasMap: true },
   };
   return Promise.resolve();
 };
+const setNotOpen =
+  (isBusy = false) =>
+  async () => {
+    await setVersion(1)();
+    isUpdateBusy = isBusy;
+    stored = {
+      ...{ ...stored, enabled: false, awaitsOpening: true, hasMap: false },
+      source: { relationId: 5, districtLevel: 10 },
+    };
+  };
 const cities = new CityAdmin(
   {
     list: () => Promise.resolve([stored]),
+    adding: (work) =>
+      work({
+        others: () => Promise.resolve([LVIV]),
+        add: () => Promise.resolve(),
+        record: () => Promise.resolve(),
+      }),
     inCity: (cityId, work) =>
       cityId !== CITY
         ? Promise.resolve(null)
         : work({
             known: stored,
-            otherNames: () => Promise.resolve([]),
+            others: () => Promise.resolve([LVIV]),
+            mapUpdate: () =>
+              Promise.resolve({ update: isUpdateBusy ? mapUpdate({}) : null, facts }),
+            dropMapUpdate: () => Promise.resolve(),
             save: () => Promise.resolve(),
             record: () => Promise.resolve(),
           }),
@@ -174,6 +196,17 @@ const withReport = () =>
       },
     },
   });
+/** Of a city that has no map yet. */
+const firstReport = (isNamed: boolean) => {
+  const found = withReport();
+  const report = { ...found.report!, mapPublishedAt: undefined };
+  const sourceName = isNamed ? { uk: 'Київ', en: 'Kyiv' } : null;
+  const district = {
+    ...{ name: { uk: 'Поділ', en: 'Podil' }, marks: ['NEW' as const] },
+    objects: [{ type: 'BUILDING' as const, now: 0, hidden: 0 }],
+  };
+  return { ...found, report: { ...report, sourceName, districts: [district] } };
+};
 let update: Update | null = null;
 let areComplaintsDown = false;
 const setUpdate = (make: () => Update | null) => () => {
@@ -280,10 +313,14 @@ test('geo-service honours the contracts of its consumers', { timeout: 30_000 }, 
       'a published city exists': setVersion(1),
       'a disabled city exists': () => Promise.resolve(),
       'the city was changed': setVersion(2),
+      'a city waits to be opened': setNotOpen(),
+      'the map of a new city is being prepared': setNotOpen(true),
       'the city does not exist': () => Promise.resolve(),
       'the city has no map update': setUpdate(() => null),
       'a map update of the city waits': setUpdate(() => mapUpdate({})),
       'the city has a report': setMap(withReport),
+      'the city has the report of its first map': setMap(() => firstReport(true)),
+      'the boundary has no name': setMap(() => firstReport(false)),
       'complaints cannot be counted': setMap(withReport, true),
       'the map is being published': setMap(() => ({
         ...withReport(),

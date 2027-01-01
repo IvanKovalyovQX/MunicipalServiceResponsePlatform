@@ -67,7 +67,14 @@ const FIND = `SELECT c.id AS "cityId", c.name AS "cityName", c.status = 'ACTIVE'
   LEFT JOIN city its ON its.id = u.city_id
   WHERE c.id = $1`;
 
-async function find(
+/** One change after another on the whole platform. */
+export async function lockMapUpdates(client: pg.PoolClient): Promise<void> {
+  await client.query(`SELECT pg_advisory_xact_lock(hashtext('map-update'))`);
+  // The job does not wait for its turn, so without this it could end after the look.
+  await client.query('SELECT 1 FROM osm_import.map_update ORDER BY city_id FOR UPDATE');
+}
+
+export async function findMapUpdate(
   db: pg.Pool | pg.PoolClient,
   cityId: string,
 ): Promise<MapUpdateSnapshot | null> {
@@ -89,7 +96,7 @@ async function find(
 export class PostgresMapUpdateStore implements MapUpdateStore {
   constructor(private readonly pool: pg.Pool) {}
 
-  read = (cityId: string) => answered(find(this.pool, cityId));
+  read = (cityId: string) => answered(findMapUpdate(this.pool, cityId));
 
   async effects(updateId: string): Promise<EffectBasis | null> {
     const { rows } = await answered(
@@ -103,10 +110,8 @@ export class PostgresMapUpdateStore implements MapUpdateStore {
 
   inCity<T>(cityId: string, work: (change: MapUpdateChange) => Promise<T>): Promise<T | null> {
     return inTransaction(this.pool, async (client) => {
-      await client.query(`SELECT pg_advisory_xact_lock(hashtext('map-update'))`);
-      // The job does not wait for its turn, so without this it could end after the look.
-      await client.query('SELECT 1 FROM osm_import.map_update ORDER BY city_id FOR UPDATE');
-      const found = await find(client, cityId);
+      await lockMapUpdates(client);
+      const found = await findMapUpdate(client, cityId);
       if (!found) return null;
       return work({
         found,

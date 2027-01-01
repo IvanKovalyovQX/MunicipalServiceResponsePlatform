@@ -574,6 +574,8 @@ test('stage3-cities AC-01 (gateway only) ADM-01 ROLE-02: the cities of the admin
   for (const cookie of ['', RESIDENT]) {
     expect((await call('GET', '/admin/cities', { ...FORGED, cookie })).status).toBe(401);
     expect((await call('PUT', one, { ...headers, cookie }, '{}')).status).toBe(401);
+    // stage3-new-city AC-01
+    expect((await call('POST', '/admin/cities', { ...headers, cookie }, '{}')).status).toBe(401);
   }
   const cookie = `${RESIDENT}; ${STAFF}`;
   const res = await call('PUT', '/admin/cities/..%2fcities', { ...headers, cookie }, '{}');
@@ -595,6 +597,22 @@ test('stage3-cities AC-01 (gateway only) ADM-01 ROLE-02: the cities of the admin
   expect((await call('PUT', one, { ...headers, cookie }, '{"version":1}')).status).toBe(200);
   expect(calls[1]).toMatchObject({ to: 'geo', path: `/api/v1${one}`, body: '{"version":1}' });
   expect(calls[1]?.headers).toEqual({ ...sent, 'content-type': 'application/json' });
+});
+
+test('stage3-new-city AC-01 (gateway only) ADM-01 ROLE-02: a new city is passed on as it was sent', async () => {
+  const headers = { ...SAFE, ...FORGED, 'content-type': 'application/json' };
+  const sent = '{"source":{"boundary":"5"}}';
+  const cookie = `${RESIDENT}; ${STAFF}`;
+  const unsafe = { ...FORGED, 'content-type': 'application/json' };
+  expect((await call('POST', '/admin/cities', { ...unsafe, cookie }, sent)).status).toBe(403);
+  expect(calls).toEqual([]);
+  const res = await call('POST', '/admin/cities', { ...headers, cookie }, sent);
+  expect([res.status, res.headers.get('cache-control')]).toEqual([200, 'no-store']);
+  expect(calls[1]).toMatchObject({ to: 'geo', path: '/api/v1/admin/cities', body: sent });
+  expect(calls[1]?.headers).toEqual({
+    ...{ 'x-msrp-service-token': 'geo-credential', 'x-msrp-assertion': 'signed' },
+    'content-type': 'application/json',
+  });
 });
 
 test('stage3-map-prepare AC-01 AC-NFR-02 stage3-map-publish AC-01 (gateway only) ADM-01 ROLE-02: the map of a city needs a staff session', async () => {
@@ -649,7 +667,6 @@ test('stage3-map-publish AC-01 AC-06 (gateway only) ADM-01: a confirmation is pa
 test('stage3-cities AC-01 (gateway only) ROLE-02: no other way to change a city exists', async () => {
   const both = { ...SAFE, cookie: `${RESIDENT}; ${STAFF}` };
   for (const [method, path] of [
-    ['POST', '/admin/cities'],
     ['DELETE', `/admin/cities/${MEDIA_ID}`],
     ['PATCH', `/admin/cities/${MEDIA_ID}`],
     ['GET', `/admin/cities/${MEDIA_ID}`],

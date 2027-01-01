@@ -460,7 +460,7 @@ test('stage3-map-prepare AC-10 stage3-map-publish AC-10 (the help only) ADM-01 D
     const [found = ''] = text.match(CITY_TEXTS[place].section) ?? [];
     assert.ok(bullet && found.includes(`\n- ${bullet}\n`), `${locale}: ${bullet}`);
     assert.ok(open.length > 20 && found.includes(open), `${locale}: ${open}`);
-    assert.match(text, /^see: \[staff-management, map-update, /m);
+    assert.match(text, /^see: \[staff-management, new-city, map-update, /m);
   }
   // The approved text of both languages, whose bold beginnings are headings of the article.
   const paragraphs = approved
@@ -486,6 +486,44 @@ test('stage3-map-prepare AC-10 stage3-map-publish AC-10 (the help only) ADM-01 D
       ...[intro.replace(/^\*\*.+?\*\* /, ''), `## ${name}`, `${name}${rest}`],
       ...[...sections, last],
     ]);
+  }
+});
+
+const newCitySpec = readFileSync(
+  new URL('../docs/specs/stage3-new-city/spec.md', import.meta.url),
+  'utf8',
+);
+const newCityHelp = newCitySpec.slice(
+  newCitySpec.indexOf('### 4.10'),
+  newCitySpec.indexOf('\n## 5. '),
+);
+/** stage3-new-city 4.10: of each language the paragraph about cities, then the added sentence. */
+const newCityTexts = (locale) =>
+  [...newCityHelp.matchAll(/^ {3}- (en|uk): "(.+)"$/gm)]
+    .filter(([, found]) => found === locale)
+    .map(([, , text]) => text);
+
+test('stage3-new-city AC-11 (the help only) ADM-01 DOC-03 DOC-05: the article about a new city is the approved text', () => {
+  for (const locale of ['uk', 'en']) {
+    const [, title, approved] = newCityHelp.match(
+      new RegExp(
+        `\`docs/help/${locale}/new-city\\.md\`, title "(.+?)":\n\n~~~markdown\n(.+?)~~~`,
+        's',
+      ),
+    );
+    const text = read(locale, 'new-city.md');
+    assert.deepEqual(headOf(text), {
+      ...{ slug: 'new-city', title, roles: '[PLATFORM_ADMIN]' },
+      see: '[staff-management, panel-first-steps, map-update, categories, departments]',
+    });
+    assert.equal(text.slice(text.indexOf('\n---\n') + 6), approved, locale);
+    assert.equal(headOf(read(locale, 'map-update.md')).see, '[new-city]');
+    const [paragraph, sentence] = newCityTexts(locale);
+    const steps = read(locale, 'panel-first-steps.md');
+    const [cities = ''] = steps.match(CITY_TEXTS[locale === 'uk' ? 0 : 1].section) ?? [];
+    // Right before the list of the buttons.
+    assert.match(cities.split(`\n${paragraph}\n\n`)[1] ?? '', /^[^\n]+:\n\n- /, locale);
+    assert.ok(sentence && steps.includes(` ${sentence}\n\n1. `), locale);
   }
 });
 
@@ -515,7 +553,12 @@ test('stage1-help-admin AC-06 DOC-01: the first steps article is the approved te
       .replace(...choice)
       .replace(see, 'rejection-reasons, overdue-thresholds, staff-access]')
       // stage3-map-prepare 4.9 names one more article.
-      .replace(first, `${first}map-update, `)
+      .replace(first, `${first}new-city, map-update, `)
+      // stage3-new-city 4.10 adds a sentence before the steps.
+      .replace(
+        /^(## (?:Налаштуйте місто|Set up a city).*\n\n.+)$/m,
+        `$1 ${newCityTexts(locale)[1]}`,
+      )
       .replace(lastPage, `$1;\n${added[place][1]}`);
     // The test above is about the section that stage3-cities adds.
     assert.equal(read(locale, 'panel-first-steps.md').replace(section, ''), wanted, locale);

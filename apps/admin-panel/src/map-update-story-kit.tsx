@@ -90,10 +90,18 @@ export const mapOf = (
 });
 
 /** A server that keeps what it is told. `store` is what happens there meanwhile. */
-export function fakeMap(start: CityMapUpdate = mapOf(), over: Partial<MapUpdateApi> = {}) {
+export function fakeMap(
+  start: CityMapUpdate = mapOf(),
+  over: Partial<MapUpdateApi> = {},
+  /** What the list of cities says about it besides. */
+  own: Partial<AdminCity> = {},
+) {
   let now = start;
   const store = (next: CityMapUpdate) => (now = next);
-  const cities: AdminCity[] = [{ ...adminCityA, enabled: start.enabled }, adminCityB, fairTown];
+  const cities: AdminCity[] = [
+    { ...adminCityA, enabled: start.enabled, ...own },
+    ...[adminCityB, fairTown],
+  ];
   return {
     listAdminCities: fn<MapUpdateApi['listAdminCities']>(() => Promise.resolve(cities)),
     getMapUpdate: fn<MapUpdateApi['getMapUpdate']>(

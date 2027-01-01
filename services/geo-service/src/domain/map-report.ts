@@ -43,6 +43,8 @@ export interface MapReport {
   /** The oldest part of the data. */
   readonly dataDate?: string;
   readonly mapPublishedAt?: string;
+  /** Of the boundary in OpenStreetMap, null without one. Absent in an older report. */
+  readonly sourceName?: LocalizedText | null;
   readonly objects: ObjectFigures[];
   readonly movedObjects: number;
   readonly districts: DistrictFigures[];
@@ -75,7 +77,7 @@ export const isUpToDate = (
   objects.every((it) => it.added + it.changed + it.hidden + it.returned === 0) &&
   districts.every(({ marks }) => marks.length === 0);
 
-export type WarningKind = 'DISTRICT_DISAPPEARS' | 'MANY_HIDDEN';
+export type WarningKind = 'FIRST_MAP' | 'DISTRICT_DISAPPEARS' | 'MANY_HIDDEN';
 /** Without a district it is about the whole city. */
 export interface MapWarning {
   readonly kind: WarningKind;
@@ -88,7 +90,7 @@ const isMany = ({ hidden, now }: { readonly hidden: number; readonly now: number
   hidden * 10 > now;
 
 /** What an admin has to look at before publishing (D-05). */
-export function warningsOf({ objects, districts }: MapReport): MapWarning[] {
+export function warningsOf({ mapPublishedAt, objects, districts }: MapReport): MapWarning[] {
   const manyOf = (
     figures: readonly {
       readonly type: ReportType;
@@ -98,6 +100,8 @@ export function warningsOf({ objects, districts }: MapReport): MapWarning[] {
     of: Pick<MapWarning, 'district'>,
   ) => figures.filter(isMany).map(({ type }): MapWarning => ({ kind: 'MANY_HIDDEN', type, ...of }));
   return [
+    // It cannot be taken back, and its source is fixed from then on.
+    ...(mapPublishedAt ? [] : [{ kind: 'FIRST_MAP' } as const]),
     ...manyOf(objects, {}),
     ...districts.flatMap(({ name: district, marks, objects: own }): MapWarning[] =>
       marks.includes('DISAPPEARING')

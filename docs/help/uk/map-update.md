@@ -2,7 +2,7 @@
 slug: map-update
 title: Оновлення мапи міста
 roles: [PLATFORM_ADMIN]
-see: []
+see: [new-city]
 ---
 
 # Оновлення мапи міста

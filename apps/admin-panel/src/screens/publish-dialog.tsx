@@ -8,6 +8,8 @@ import { MapWarnings } from './map-effects.tsx';
 export interface PublishDialogProps {
   readonly cityName: string;
   readonly enabled: boolean;
+  /** The city was never open, so residents will see nothing. */
+  readonly isNew: boolean;
   readonly warnings: readonly MapWarning[];
   readonly onClose: () => void;
   readonly onConfirm: (confirmation: MapPublication) => Promise<void>;
@@ -17,7 +19,7 @@ const FIELDS = ['reviewed'] as const;
 
 /** ADM-01: the last question before residents get another map. */
 export function PublishDialog(props: PublishDialogProps) {
-  const { cityName, enabled, warnings, onClose, onConfirm } = props;
+  const { cityName, enabled, isNew, warnings, onClose, onConfirm } = props;
   const { t } = useTranslation();
   const form = useForm(FIELDS);
   const [isReviewed, setReviewed] = useState(false);
@@ -32,10 +34,12 @@ export function PublishDialog(props: PublishDialogProps) {
   return (
     <Dialog
       title={t('admin.mapUpdate.publishTitle')}
-      warning={t('admin.mapUpdate.publishText', { city: cityName })}
+      warning={t(isNew ? 'admin.mapUpdate.first.publishText' : 'admin.mapUpdate.publishText', {
+        city: cityName,
+      })}
       onClose={close}
     >
-      {!enabled && <p>{t('admin.mapUpdate.publishDisabled')}</p>}
+      {!enabled && !isNew && <p>{t('admin.mapUpdate.publishDisabled')}</p>}
       <MapWarnings warnings={warnings} inDialog />
       <Form form={form} onSubmit={submit}>
         {mustReview && (

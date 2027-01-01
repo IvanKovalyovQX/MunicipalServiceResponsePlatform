@@ -151,6 +151,7 @@ All of this comes back with the way forward.
 
 - Going back repairs no data.
 - A map that was published stays published, from the admin panel as well. There is no earlier map to switch to, and a restore loses the complaints that came after the backup. A mistake in the data is corrected in OpenStreetMap and published again.
+- A city that was added in the panel stays. Before going back, cancel waiting map reports of cities that are not open. The older version cannot open such a city.
 - Only the way back to `e28fb1a` applies now. The way back to `176750b` was tried in December 2026, before stage 2. Not tried: going back over the earlier changes of the admin panel, slices 8a-1, 8a-2 and 8b-1 (`catalog-service` `0001` to `0003`, `complaint-service` `0004`). Slices 7a (only the notification service) and 7b were tried when they were built.
 - **Every release that changes a database repeats this trial** and adds a row below. Then section 2 and the names of the versions change too.
 

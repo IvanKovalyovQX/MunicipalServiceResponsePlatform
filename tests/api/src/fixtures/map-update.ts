@@ -40,7 +40,7 @@ export interface Edition {
 }
 
 /** What OpenStreetMap says about the city, in the layers that an import asks for. */
-function firstEdition(firstId: number): Edition {
+export function firstEdition(firstId: number): Edition {
   const all = testCityElements(firstId);
   const districts = all.filter((it): it is OsmRelation => it.type === 'relation');
   const buildings = all.filter((it) => it.tags?.building !== undefined);
@@ -126,6 +126,18 @@ export async function houseOf(cityId: string, number: string): Promise<string> {
   return row!.id;
 }
 
+/** Sets what the stand-in answers about a relation. */
+export async function serveData(
+  relation: number,
+  edition: Edition,
+  other: Partial<CityData> = {},
+): Promise<void> {
+  const data: CityData = { ...edition, date: DATE, ...other };
+  const url = `${OVERPASS}/control/${relation}`;
+  const answer = await fetch(url, { method: 'PUT', body: JSON.stringify(data) });
+  expect(answer.status).toBe(200);
+}
+
 /** A city that only these tests use. It is made by the import command. */
 export async function mapCity(): Promise<MapCity> {
   const id = randomUUID();
@@ -138,12 +150,8 @@ export async function mapCity(): Promise<MapCity> {
   const first = firstEdition(firstId);
   const [west, east] = first.districts.map((it) => it.id);
 
-  const serve: MapCity['serve'] = async (edition, other = {}, area = relation) => {
-    const data: CityData = { ...edition, date: DATE, ...other };
-    const url = `${OVERPASS}/control/${area}`;
-    const answer = await fetch(url, { method: 'PUT', body: JSON.stringify(data) });
-    expect(answer.status).toBe(200);
-  };
+  const serve: MapCity['serve'] = (edition, other = {}, area = relation) =>
+    serveData(area, edition, other);
   const run: MapCity['run'] = async (flags, area = relation) => {
     const env = { ...process.env, ...stackEnv(), OSM_CITIES_DIR: folder };
     // The settings of development, which the tests have read too, name the real server.

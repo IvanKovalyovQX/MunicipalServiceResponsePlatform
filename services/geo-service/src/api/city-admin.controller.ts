@@ -1,9 +1,9 @@
 import type { AdminCity, AdminCityPage } from '@msrp/contracts';
 import { toApiPage } from '@msrp/service-kit';
-import { Body, Controller, Get, Header, Inject, Param, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, Inject, Param, Post, Put, Query } from '@nestjs/common';
 import type { CityAdmin } from '../application/city-admin.ts';
 import { AllowStaff, StaffId } from './access.ts';
-import { readCityChange } from './city-requests.ts';
+import { readCityChange, readNewCity } from './city-requests.ts';
 import { parsePageRequest, parseUuid } from './pagination.ts';
 
 export const CITY_ADMIN = Symbol('CITY_ADMIN');
@@ -19,6 +19,13 @@ export class CityAdminController {
   async cities(@Query() query: Record<string, unknown>): Promise<AdminCityPage> {
     const page = parsePageRequest(query);
     return toApiPage(await this.admin.list(page), page.limit);
+  }
+
+  @Post()
+  @Header('Cache-Control', 'no-store')
+  @AllowStaff('PLATFORM_ADMIN')
+  add(@Body() body: unknown, @StaffId() staffId: string): Promise<AdminCity> {
+    return this.admin.add(readNewCity(body), staffId);
   }
 
   @Put(':cityId')

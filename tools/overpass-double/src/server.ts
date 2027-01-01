@@ -13,13 +13,15 @@ export interface CityData {
   readonly areas: readonly unknown[];
   /** By the relation of the district. One that is not named has no buildings. */
   readonly buildings: Readonly<Record<string, readonly unknown[]>>;
+  /** Of the boundary of the city. Without them it is not in the answer. */
+  readonly tags?: Readonly<Record<string, string>>;
   /** What is answered instead. */
   readonly failure?: { readonly status: number; readonly body: string; readonly location?: string };
-  /** Answers wait until other data is set for the city. */
+  /** Layers wait until other data is set for the city. */
   readonly isHeld?: boolean;
 }
 
-export type Layer = 'districts' | 'streets' | 'areas' | 'buildings';
+export type Layer = 'districts' | 'streets' | 'areas' | 'buildings' | 'tags';
 export interface SeenRequest {
   readonly path: string;
   readonly relation: number | null;
@@ -58,8 +60,10 @@ export function createOverpassDouble(): Server {
   async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const query = new URLSearchParams(await readBody(req)).get('data') ?? '';
     const area = Number(/area\((\d+)\)/.exec(query)?.[1]);
-    const layer = LAYERS.find(([, sign]) => query.includes(sign))?.[0] ?? null;
-    const relation = area > AREA_OF_RELATION ? area - AREA_OF_RELATION : null;
+    const named = /rel\((\d+)\);out tags;$/.exec(query)?.[1];
+    const layer = named ? 'tags' : (LAYERS.find(([, sign]) => query.includes(sign))?.[0] ?? null);
+    const ofArea = area > AREA_OF_RELATION ? area - AREA_OF_RELATION : null;
+    const relation = named ? Number(named) : ofArea;
     const request: SeenRequest = { path: req.url ?? '', relation, layer, isCutOff: false };
     seen.push(request);
     res.on('close', () => {
@@ -69,7 +73,7 @@ export function createOverpassDouble(): Server {
       sendJson(res, { error: 'unknown query' }, 400);
       return;
     }
-    while (cityOf(relation)?.isHeld && !request.isCutOff) {
+    while (layer !== 'tags' && cityOf(relation)?.isHeld && !request.isCutOff) {
       await new Promise<void>((resolve) => {
         released.push(resolve);
         res.on('close', resolve);
@@ -86,7 +90,13 @@ export function createOverpassDouble(): Server {
       res.writeHead(status, { ...(location && { location }) }).end(body);
       return;
     }
-    const elements = layer === 'buildings' ? city.buildings[String(relation)] : city[layer];
+    const ofLayer = () => {
+      if (layer === 'buildings') return city.buildings[String(relation)];
+      if (layer !== 'tags') return city[layer];
+      // As the real server with `out tags`: no members and no outline.
+      return city.tags && [{ type: 'relation', id: relation, tags: city.tags }];
+    };
+    const elements = ofLayer();
     const osm3s = { ...(city.date && { timestamp_osm_base: city.date }) };
     sendJson(res, { version: 0.6, osm3s, elements: elements ?? [] });
   }

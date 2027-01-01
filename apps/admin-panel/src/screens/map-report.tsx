@@ -55,6 +55,13 @@ export function MapReportView({ report, timeZone }: MapReportViewProps) {
   const typeNames = types.map((type) => t(`admin.mapUpdate.types.${type}`));
   return (
     <Stack>
+      {report.sourceName !== undefined && (
+        <p>
+          {report.sourceName
+            ? t('admin.mapUpdate.first.sourceName', { name: report.sourceName[locale] })
+            : t('admin.mapUpdate.first.sourceNoName')}
+        </p>
+      )}
       <p>
         {report.dataDate
           ? t('admin.mapUpdate.dataDate', { date: formatDay(report.dataDate, timeZone, locale) })

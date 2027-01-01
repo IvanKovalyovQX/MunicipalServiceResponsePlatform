@@ -300,3 +300,99 @@ test.each([
     });
   },
 );
+
+const wantedSource = { boundary: 'https://www.openstreetmap.org/relation/5', districtLevel: 10 };
+const newCity = {
+  ...{ name: { uk: 'Нове місто', en: 'New Town' }, timezone: 'Asia/Tokyo', defaultLanguage: 'en' },
+  source: wantedSource,
+};
+const waitingCity = {
+  ...{ ...adminCity, enabled: false, awaitsOpening: true, hasMap: false },
+  source: { relationId: integer(5), districtLevel: integer(10) },
+};
+const refusal = (code: string, field: string, reason = 'INVALID') => ({
+  ...{ code, errors: eachLike({ field, reason }) },
+});
+const isOpening = { ...change, enabled: true };
+// A new district has no name of before.
+const newDistrict = {
+  ...{ name: text, marks: eachLike('NEW') },
+  objects: eachLike({ type: 'BUILDING', now: integer(0), hidden: integer(0) }),
+};
+const firstMap = (sourceName: object | null) => {
+  const rest = { ...report };
+  Reflect.deleteProperty(rest, 'mapPublishedAt');
+  const city = mapUpdate('READY', {
+    report: { ...rest, sourceName, districts: eachLike(newDistrict) },
+    warnings: eachLike({ kind: 'FIRST_MAP' }),
+  });
+  Reflect.deleteProperty(city, 'mapPublishedAt');
+  return city;
+};
+const NOT_OPEN = 'a city waits to be opened';
+const MAP_OF_CITY = `/${CITY}/map-update`;
+test.each([
+  ['an added city', NOT_OPEN, 'POST', '', 201, waitingCity, newCity],
+  [
+    ...(['a city without fields', NOT_OPEN, 'POST', '', 400] as const),
+    ...([refusal('VALIDATION_FAILED', 'source.boundary', 'REQUIRED'), {}] as const),
+  ],
+  [
+    ...(['a boundary of another city', NOT_OPEN, 'POST', '', 409] as const),
+    refusal('CONFLICT', 'source.boundary', 'REUSED'),
+    { ...newCity, source: { ...wantedSource, boundary: '6' } },
+  ],
+  [
+    ...(['a city that is not open', NOT_OPEN, 'GET', '', 200] as const),
+    ...([{ items: eachLike(waitingCity), nextCursor: null }, undefined] as const),
+  ],
+  [
+    ...(['another source', NOT_OPEN, 'PUT', `/${CITY}`, 200, waitingCity] as const),
+    { ...change, source: { ...wantedSource, districtLevel: 9 } },
+  ],
+  [
+    ...(['opening without a map', NOT_OPEN, 'PUT', `/${CITY}`, 409] as const),
+    ...([refusal('CONFLICT', 'enabled'), isOpening] as const),
+  ],
+  [
+    'another source during an update',
+    'the map of a new city is being prepared',
+    ...(['PUT', `/${CITY}`, 409, refusal('CONFLICT', 'mapUpdate')] as const),
+    { ...change, source: { ...wantedSource, districtLevel: 9 } },
+  ],
+  [
+    ...(['a first report', 'the city has the report of its first map', 'GET'] as const),
+    ...([MAP_OF_CITY, 200, firstMap(text), undefined] as const),
+  ],
+  [
+    ...(['a boundary without a name', 'the boundary has no name', 'GET'] as const),
+    ...([MAP_OF_CITY, 200, firstMap(null), undefined] as const),
+  ],
+] as const)(
+  'stage3-new-city AC-02 AC-03 AC-04 AC-05 AC-06 AC-07 (answers only) ADM-01: %s',
+  async (what, state, method, rest, status, answer, body) => {
+    const path = `/api/v1/admin/cities${rest}`;
+    pact
+      .given(state)
+      .uponReceiving(`a request about a new city: ${what}`)
+      .withRequest({
+        ...{ method, path, ...(body && { body }) },
+        headers: {
+          ...{ [SERVICE_TOKEN_HEADER]: string('contract-example') },
+          ...{ [ASSERTION_HEADER]: string('signed'), ...(body && json) },
+        },
+      })
+      .willRespondWith({ status, headers: status < 400 ? json : problem, body: answer });
+    await pact.executeTest(async ({ url }) => {
+      const res = await new HttpUpstream(url).send({
+        ...{ method, path, query: '', correlationId },
+        headers: {
+          ...{ [SERVICE_TOKEN_HEADER]: 'contract-example', [ASSERTION_HEADER]: 'signed' },
+          ...(body && { 'content-type': 'application/json' }),
+        },
+        ...(body && { body: JSON.stringify(body) }),
+      });
+      expect(res.status).toBe(status);
+    });
+  },
+);

@@ -10,6 +10,7 @@ export const HELP_ORDER = [
   'statistics',
   'staff-management',
   'panel-first-steps',
+  'new-city',
   'map-update',
   'categories',
   'departments',

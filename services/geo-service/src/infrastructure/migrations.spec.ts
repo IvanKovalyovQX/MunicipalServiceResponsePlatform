@@ -115,3 +115,20 @@ test('stage3-map-publish AC-04 AC-09 (text only) ADM-01 NFR-07: 0005 only adds, 
   );
   expect(entries.find(({ tag }) => tag === '0005_map_publish')?.when).toBe(1_798_502_400_000);
 });
+
+test('stage3-new-city AC-02 (text only) ADM-01 NFR-07: 0006 lets a boundary be empty and adds the mark', () => {
+  const found = read('0006_new_city.sql')
+    .replaceAll(/^\s*--.*$/gm, '')
+    .split(';')
+    .map((it) => it.replaceAll(/\s+/g, ' ').trim())
+    .filter((it) => it !== '');
+  // Present cities were opened long ago, and no row is written.
+  expect(found).toEqual([
+    'ALTER TABLE city ALTER COLUMN boundary DROP NOT NULL',
+    'ALTER TABLE city ADD COLUMN awaits_opening boolean NOT NULL DEFAULT false, ' +
+      "ADD CONSTRAINT city_awaits_opening CHECK (NOT awaits_opening OR status = 'DISABLED')",
+  ]);
+  const last = entries.at(-1);
+  expect(last?.tag).toBe('0006_new_city');
+  expect(last?.when).toBeGreaterThan(entries.at(-2)?.when ?? Infinity);
+});

@@ -4,7 +4,7 @@ import { MAP_DATA_VERSION } from '../domain/map.ts';
 import { UPDATE_LIMIT_MS } from '../domain/map-update.ts';
 import { countChanges } from './count.ts';
 import { extractFeatures } from './domain/features.ts';
-import type { OverpassAnswer } from './domain/osm.ts';
+import type { UpdateData } from './download.ts';
 import { takeStaging, type HeldUpdate } from './job-session.ts';
 import { matchObjects } from './publish.ts';
 import { UpdateFailure } from './source-check.ts';
@@ -19,7 +19,7 @@ export interface JobSource {
 export interface JobOptions {
   readonly update: HeldUpdate;
   readonly clock: Clock;
-  readonly download: (city: JobSource) => Promise<OverpassAnswer>;
+  readonly download: (city: JobSource) => Promise<UpdateData>;
   readonly wait?: (ms: number) => Promise<unknown>;
 }
 
@@ -41,7 +41,7 @@ export async function runJob(db: pg.ClientBase, options: JobOptions): Promise<bo
   if (!city) return false;
   const { cityId } = city;
 
-  const { elements, dataDate } = await options.download(city);
+  const { elements, dataDate, sourceName } = await options.download(city);
   const features = extractFeatures(elements);
   if (features.districts.length === 0) throw new UpdateFailure('NO_DISTRICTS');
 
@@ -65,9 +65,12 @@ export async function runJob(db: pg.ClientBase, options: JobOptions): Promise<bo
     const counted = await countChanges(db, cityId, {
       dataDate,
       mapPublishedAt: release?.published_at ?? null,
+      sourceName,
     });
     if (!counted.hasDistricts) throw new UpdateFailure('NO_DISTRICTS');
     if (counted.emptied.length > 0) throw new UpdateFailure('DISTRICT_EMPTIED', counted.emptied);
+
+    if (!counted.hasObjects) throw new UpdateFailure('NO_OBJECTS');
 
     const now = clock.now();
     const { rowCount } = await db.query(

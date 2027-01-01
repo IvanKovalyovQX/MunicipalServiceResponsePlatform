@@ -18,7 +18,7 @@ const update = (over: Partial<StoredMapUpdate> = {}): StoredMapUpdate => ({
 });
 const reportOf = (upToDate: boolean, hidden = 0): MapReport =>
   ({
-    ...{ upToDate, districts: [] },
+    ...{ upToDate, districts: [], mapPublishedAt: '2026-12-01T06:00:00.000Z' },
     objects: [{ type: 'BUILDING', now: 100, hidden }],
   }) as unknown as MapReport;
 const ready = (upToDate: boolean, over: Partial<StoredMapUpdate> = {}) =>
@@ -232,6 +232,24 @@ test('stage3-map-publish AC-04 AC-06 (rules only) ADM-01: when a confirmation is
     await answer;
     expect(writes).toEqual([`fail other ${code}`, written]);
   }
+});
+
+test('stage3-new-city AC-06 (rule only) ADM-01 D-06: a first map is not confirmed without the tick', async () => {
+  // Nothing else in this report needs a look.
+  const first = ready(false, {
+    report: { ...reportOf(false), mapPublishedAt: undefined } as unknown as MapReport,
+  });
+  const confirm = (isReviewed: boolean) => {
+    const { updates, writes } = setUp(first);
+    const by = { actorId: 'staff-2', isReviewed };
+    return { answer: updates.confirm('city-a', 'update-1', by), writes };
+  };
+  const refused = confirm(false);
+  await expect(refused.answer).rejects.toMatchObject(CONFLICT);
+  expect(refused.writes).toEqual([]);
+  const reviewed = confirm(true);
+  await reviewed.answer;
+  expect(reviewed.writes).toHaveLength(1);
 });
 
 test('stage3-map-publish AC-04 (rules only) ADM-01: no cancel and no start while one publishes', async () => {
