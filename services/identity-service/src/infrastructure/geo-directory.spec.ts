@@ -15,17 +15,24 @@ const shown = (id: string, enabled = true) => ({
 });
 const page = (items: object[], nextCursor: string | null = null) =>
   Response.json({ items, nextCursor });
-type Call = [url: string, init?: { headers?: Record<string, string> }];
+type Call = [url: string, init?: { headers?: Record<string, string>; redirect?: string }];
 const stubFetch = (answer: (url: string) => Response) => {
   const fetch = vi.fn((...[url]: Call) => Promise.resolve(answer(url)));
   vi.stubGlobal('fetch', fetch);
   return fetch;
 };
-/** Both lists of geo-service: the internal one of every city, and the public one. */
-const geoWith = (cities: ReturnType<typeof state>[]) => (url: string) =>
-  url.includes('/internal/')
-    ? Response.json({ items: cities })
-    : page(cities.filter(({ published }) => published));
+const PREPARED = 'http://geo.test/internal/prepared-cities';
+/** The lists of geo-service: the two internal ones, and the public one. */
+const geoWith =
+  (cities: ReturnType<typeof state>[], waiting: readonly string[] = []) =>
+  (url: string) => {
+    if (url === PREPARED)
+      return Response.json({ items: waiting.map((id) => ({ id, districts: [] })) });
+    return url.includes('/internal/')
+      ? Response.json({ items: cities })
+      : page(cities.filter(({ published }) => published));
+  };
+const urlsOf = (fetch: ReturnType<typeof stubFetch>) => fetch.mock.calls.map(([url]) => url);
 const directory = () => new HttpGeoDirectory('http://geo.test', 'geo-token');
 const useClock = () => vi.useFakeTimers({ toFake: ['performance'] });
 const minutes = (count: number) => vi.advanceTimersByTime(count * 60_000);
@@ -69,7 +76,8 @@ test('stage3-disabled-city AC-03 (reading only) ADM-01 E-01: a service that know
   expect(await geo.cityForDisplay(ID)).toEqual(shown(ID, false));
   // O-1: a city without a map is not a disabled one. The same answer named it too.
   expect(await geo.cityForDisplay(OTHER)).toEqual(shown(OTHER));
-  expect(fetch).toHaveBeenCalledOnce();
+  // The second one asks whether the disabled city waits to be opened.
+  expect(urlsOf(fetch)).toEqual(['http://geo.test/internal/cities', PREPARED]);
   const [url, init] = fetch.mock.calls[0] ?? [];
   expect(url).toBe('http://geo.test/internal/cities');
   expect(init?.headers).toEqual({ 'x-msrp-service-token': 'geo-token' });
@@ -135,3 +143,94 @@ test.each<[string, () => Response | Promise<Response>]>([
     await expect(started).rejects.toMatchObject({ code: 'UPSTREAM_UNAVAILABLE' });
   },
 );
+
+test('stage3-new-city-staff AC-01 AC-04 (reading only) D-04: a decision asks for waiting cities with the credential, and follows no redirect', async () => {
+  const fetch = stubFetch(geoWith([state(ID, false), state(OTHER, false)], [ID]));
+  const geo = directory();
+  expect(await geo.isWaiting(ID)).toBe(true);
+  // D-05: a city that was opened and disabled does not wait.
+  expect(await geo.isWaiting(OTHER)).toBe(false);
+  expect(urlsOf(fetch)).toEqual([PREPARED, PREPARED]);
+  const headers = { 'x-msrp-service-token': 'geo-token' };
+  expect(fetch.mock.calls[0]?.[1]).toMatchObject({ headers, redirect: 'error' });
+});
+
+test.each<[string, () => Response | Promise<Response>]>([
+  ['401', () => new Response('', { status: 401 })],
+  ['404', () => new Response('', { status: 404 })],
+  ['another body', () => Response.json({ items: [{ id: ID }] })],
+  ['no list', () => Response.json({})],
+  ['a redirect', () => Promise.reject(new TypeError('unexpected redirect'))],
+  ['no answer', () => Promise.reject(new DOMException('late', 'TimeoutError'))],
+])(
+  'stage3-new-city-staff AC-06 AC-08 (reading only) D-04: %s is neither a waiting city nor an unknown one, and only takes the mark from a screen',
+  async (_what, answer) => {
+    const good = geoWith([state(ID, false), state(OTHER)]);
+    const fetch = stubFetch(good);
+    fetch.mockImplementation((url) => Promise.resolve(url === PREPARED ? answer() : good(url)));
+    const geo = directory();
+    await expect(geo.isWaiting(ID)).rejects.toMatchObject({
+      ...{ status: 502, code: 'UPSTREAM_UNAVAILABLE' },
+    });
+    expect(await geo.cityForDisplay(ID)).toEqual(shown(ID, false));
+    // Decisions about an open city never ask.
+    fetch.mockClear();
+    expect(await geo.city(OTHER)).toEqual(other);
+    expect(await geo.cityForDisplay(OTHER)).toEqual(shown(OTHER));
+    expect(urlsOf(fetch)).not.toContain(PREPARED);
+  },
+);
+
+test('stage3-new-city-staff AC-06 (reading only) D-04: all readings of one decision end at its limit', async () => {
+  const fetch = vi.fn(
+    (_url: string, { signal }: { signal: AbortSignal }) =>
+      new Promise<Response>((_resolve, reject) => {
+        const refuse = () => reject(signal.reason as Error);
+        if (signal.aborted) refuse();
+        else signal.addEventListener('abort', refuse);
+      }),
+  );
+  vi.stubGlobal('fetch', fetch);
+  const limit = new AbortController();
+  const geo = directory();
+  const readings = [geo.city(ID, limit.signal), geo.isWaiting(ID, limit.signal)];
+  limit.abort(new Error('limit'));
+  // At once, and not when the time of a single reading ends.
+  expect(fetch.mock.calls.map(([, { signal }]) => signal.aborted)).toEqual([true, true]);
+  for (const reading of readings) {
+    await expect(reading).rejects.toMatchObject({ code: 'UPSTREAM_UNAVAILABLE' });
+  }
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test('stage3-new-city-staff AC-08 (reading only) D-04: only a city that waits has the mark, for five minutes, and never looks disabled after its opening', async () => {
+  useClock();
+  const cities = [state(ID, false), state(OTHER, false)];
+  const waiting = [ID];
+  const fetch = stubFetch((url) => geoWith(cities, waiting)(url));
+  const geo = directory();
+  const marked = { ...shown(ID, false), awaitsOpening: true };
+  expect(await geo.cityForDisplay(ID)).toEqual(marked);
+  expect(await geo.cityForDisplay(OTHER)).toEqual(shown(OTHER, false));
+  expect(fetch).toHaveBeenCalledTimes(2);
+
+  cities[0] = state(ID);
+  waiting.pop();
+  minutes(4);
+  expect(await geo.cityForDisplay(ID)).toEqual(marked);
+  minutes(1);
+  expect(await geo.cityForDisplay(ID)).toEqual(shown(ID));
+});
+
+test('stage3-new-city-staff AC-08 (reading only) D-04: a city that was opened while the mark could not be read is open', async () => {
+  const cities = [state(ID, false)];
+  const good = (url: string) => geoWith(cities, [ID])(url);
+  const fetch = stubFetch(good);
+  fetch.mockImplementation((url) =>
+    Promise.resolve(url === PREPARED ? new Response('', { status: 503 }) : good(url)),
+  );
+  const geo = directory();
+  expect(await geo.cityForDisplay(ID)).toEqual(shown(ID, false));
+  cities[0] = state(ID);
+  expect(await geo.cityForDisplay(ID)).toEqual(shown(ID));
+});

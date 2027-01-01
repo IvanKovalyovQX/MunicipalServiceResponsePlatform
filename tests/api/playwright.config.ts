@@ -45,6 +45,7 @@ export default defineConfig({
         'map-publish.spec.ts',
         'new-city-catalog.spec.ts',
         'new-city-map.spec.ts',
+        'new-city-staff.spec.ts',
         'root.setup.ts',
         'threshold-emails.spec.ts',
       ],
@@ -110,7 +111,13 @@ export default defineConfig({
       testMatch: 'new-city-catalog.spec.ts',
       fullyParallel: false,
     },
-    { name: 'log-scan', dependencies: ['new-city-catalog'], testMatch: 'log-scan.spec.ts' },
+    {
+      name: 'new-city-staff',
+      dependencies: ['new-city-catalog'],
+      testMatch: 'new-city-staff.spec.ts',
+      fullyParallel: false,
+    },
+    { name: 'log-scan', dependencies: ['new-city-staff'], testMatch: 'log-scan.spec.ts' },
   ],
   webServer: services(),
 });

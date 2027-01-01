@@ -1,4 +1,4 @@
-import type { AccessRequest, City, Locale, StaffMe } from '@msrp/contracts';
+import type { AccessRequest, AdminCity, City, Locale, StaffMe } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import { Actions, Alert, Button, Dialog, StateMessage, TextField } from '@msrp/ui';
 import { collect, fieldText, Form, Loaded, useForm, type Loadable } from '@msrp/ui/app';
@@ -12,8 +12,9 @@ import {
   hasCity,
   type Assignment,
 } from '../assignment.ts';
-import { citiesFor, isCityDisabled } from '../city-options.ts';
+import { citiesFor, roleBlock } from '../city-options.ts';
 import { PortalPage } from '../portal-page.tsx';
+import { readyOr } from '../ready-or.ts';
 import styles from '../portal.module.css';
 import { reviewUnits, type UnitsByCity } from '../unit-options.ts';
 import type { RequestDraft } from '../work.tsx';
@@ -31,6 +32,8 @@ export interface RequestsScreenProps {
   readonly onLanguage: (locale: Locale) => void;
   readonly requests: Loadable<readonly AccessRequest[]>;
   readonly cities: readonly City[];
+  /** Every city, for a platform admin only. */
+  readonly closedCities?: Loadable<readonly AdminCity[]> | undefined;
   readonly units: UnitsByCity;
   readonly drafts: Readonly<Record<string, RequestDraft>>;
   readonly onDraft: (id: string, draft: RequestDraft) => void;
@@ -89,7 +92,7 @@ export function RequestsScreen(props: RequestsScreenProps) {
 
 type RequestCardProps = Pick<
   RequestsScreenProps,
-  'me' | 'cities' | 'units' | 'onApprove' | 'onReject'
+  'me' | 'cities' | 'closedCities' | 'units' | 'onApprove' | 'onReject'
 > & {
   readonly request: AccessRequest;
   readonly draft: RequestDraft;
@@ -97,15 +100,16 @@ type RequestCardProps = Pick<
 };
 
 function RequestCard(props: RequestCardProps) {
-  const { me, cities, units, onApprove, onReject, request, draft, onDraft } = props;
+  const { me, cities, closedCities, units, onApprove, onReject, request, draft, onDraft } = props;
   const { t, i18n } = useTranslation();
   const headingId = useId();
   const form = useForm(ASSIGNMENT_FIELDS);
   const { value: assignment, own, ...reviewed } = reviewUnits(draft.assignment, units, request);
   const showCity = hasCity(assignment.role);
   const problemId = useId();
-  const cityChoice = citiesFor(me, cities, request);
-  const canSave = reviewed.canSave && !isCityDisabled(assignment, cityChoice);
+  const cityChoice = citiesFor(me, cities, request, readyOr(closedCities, []));
+  const block = roleBlock(me, assignment, cityChoice);
+  const canSave = reviewed.canSave && !block;
   // The browser's own zone only while nobody can say where the city is.
   const zoneOf = () => cities.find(({ id }) => id === request.city?.id)?.timezone;
   const requestedAt = new Intl.DateTimeFormat(toLocale(i18n.language), {
@@ -146,6 +150,8 @@ function RequestCard(props: RequestCardProps) {
               onChange={(value) => onDraft({ ...draft, assignment: value })}
               roles={grantableRoles(me.role)}
               cities={cityChoice}
+              closedCities={closedCities}
+              block={block}
               units={units}
               own={own}
               reasons={form.reasons}

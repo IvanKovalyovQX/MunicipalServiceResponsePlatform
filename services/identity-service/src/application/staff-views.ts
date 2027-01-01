@@ -14,6 +14,17 @@ interface Scope {
 const UNKNOWN_NAME = { uk: '—', en: '—' };
 const NOTHING_KNOWN: KnownUnits = { units: [], isCurrent: false };
 
+/** `read`, or a refusal when the whole request has to stop reading. */
+const within = <T>(read: Promise<T>, until: AbortSignal | undefined): Promise<T> => {
+  if (!until) return read;
+  const stop = new Promise<never>((_resolve, reject) => {
+    const refuse = () => reject(new Error('Too late'));
+    if (until.aborted) refuse();
+    else until.addEventListener('abort', refuse, { once: true });
+  });
+  return Promise.race([read, stop]);
+};
+
 /** The answers for each of `ids`, asked in parallel and once for each. */
 async function lookUpAll<T>(ids: readonly (string | null)[], read: (id: string) => Promise<T>) {
   const distinct = [...new Set(ids)].filter((id) => id !== null);
@@ -24,7 +35,8 @@ async function lookUpAll<T>(ids: readonly (string | null)[], read: (id: string) 
  * Adds city and unit names. A failed lookup never fails the request: the change that is being
  * shown may already be committed. Cities and units fail separately (DF-09), and the catalog is
  * asked only for cities where someone has units. `read` holds units that this request has read
- * already: waiting for a slow catalog twice would take longer than the gateway waits.
+ * already: waiting for a slow catalog twice would take longer than the gateway waits. For the same
+ * reason the names are given up when its limit ends.
  */
 export async function describeScopes<T extends Scope>(
   { geo, catalog }: Pick<Context, 'geo' | 'catalog'>,
@@ -35,7 +47,7 @@ export async function describeScopes<T extends Scope>(
   const [cities, units] = await Promise.all([
     lookUpAll(
       rows.map(({ cityId }) => cityId),
-      (id) => geo.cityForDisplay(id).catch(() => ({ id, name: UNKNOWN_NAME })),
+      (id) => within(geo.cityForDisplay(id), read?.until).catch(() => ({ id, name: UNKNOWN_NAME })),
     ),
     lookUpAll(
       withUnits.map(({ cityId }) => cityId),

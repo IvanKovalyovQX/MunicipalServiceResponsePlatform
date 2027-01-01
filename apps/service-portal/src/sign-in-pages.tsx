@@ -19,7 +19,7 @@ export function RequestAccessPage() {
   return (
     <RequestAccessScreen
       cities={toLoadable(cities)}
-      units={useUnits([cityId])}
+      units={useUnits([{ cityId, isWaiting: false }])}
       onCity={setCityId}
       onSubmit={(form) =>
         withFreshUnits(api.requestAccess({ ...form, locale: toLocale(i18n.language) }))

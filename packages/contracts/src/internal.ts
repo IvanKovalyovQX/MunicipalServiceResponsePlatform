@@ -64,3 +64,9 @@ const isCityState = (value: unknown): value is CityState =>
 /** Anything else is no answer: only a valid list without a city means that there is none. */
 export const isCities = (value: unknown): value is Cities =>
   isRecord(value) && Array.isArray(value.items) && value.items.every(isCityState);
+
+const isPreparedCity = (value: unknown): value is PreparedCity =>
+  isRecord(value) && typeof value.id === 'string' && Array.isArray(value.districts);
+/** For a reader that needs the cities only, not their districts. */
+export const isPreparedCities = (value: unknown): value is PreparedCities =>
+  isRecord(value) && Array.isArray(value.items) && value.items.every(isPreparedCity);

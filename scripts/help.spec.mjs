@@ -125,10 +125,86 @@ const catalogHelp = catalogSpec.slice(
   catalogSpec.indexOf('### 4.8'),
   catalogSpec.indexOf('\n## 5. '),
 );
-const catalogTexts = (locale) =>
-  [...catalogHelp.matchAll(/^ {3}- (en|uk): "(.+)"$/gm)]
+/**
+ * stage3-new-city-staff 4.11: three of those six texts, one of stage3-disabled-city and some of the
+ * article about a new city are approved again, and there are new ones.
+ */
+const staffSpec = readFileSync(
+  new URL('../docs/specs/stage3-new-city-staff/spec.md', import.meta.url),
+  'utf8',
+);
+const staffHelp = staffSpec.slice(staffSpec.indexOf('### 4.11'), staffSpec.indexOf('\n## 5. '));
+const staffTexts = (locale) =>
+  [...staffHelp.matchAll(/^- (en|uk): "(.+)"$/gm)]
     .filter(([, found]) => found === locale)
     .map(([, , text]) => text);
+/** The sections of the article about a new city: a new one, then two that replace earlier ones. */
+const staffSections = (locale) =>
+  [...staffHelp.matchAll(/^- (en|uk), "(## .+?)": "(.+)"$/gm)]
+    .filter(([, found]) => found === locale)
+    .map(([, , heading, text]) => [heading, text]);
+const catalogTexts = (locale) => {
+  const [order, departments, map] = staffTexts(locale);
+  return [...catalogHelp.matchAll(/^ {3}- (en|uk): "(.+)"$/gm)]
+    .filter(([, found]) => found === locale)
+    .map(([, , text], place) => ({ 1: order, 4: departments, 5: map })[place] ?? text);
+};
+/** The article that the slice before approved, with what this one approves. */
+function withStaff(locale, article) {
+  const isUk = locale === 'uk';
+  const gone = isUk
+    ? ' Призначити працівників у місто ще не можна.'
+    : ' Staff cannot be given to the city yet.';
+  assert.equal(article.split(gone).length, 2);
+  const [[giving, how], ...replaced] = staffSections(locale);
+  assert.equal(replaced.length, 2);
+  const sections = article.replace(gone, '').trimEnd().split('\n\n## ');
+  const wanted = sections.flatMap((section) => {
+    const [heading] = section.split('\n');
+    const found = replaced.findIndex(([name]) => name === `## ${heading}`);
+    if (found < 0) return [section];
+    const own = `${heading}\n\n${replaced[found][1]}`;
+    return found === 0 ? [`${giving.slice(3)}\n\n${how}`, own] : [own];
+  });
+  assert.equal(wanted.length, sections.length + 1);
+  return `${wanted.join('\n\n## ')}\n`;
+}
+
+test('stage3-new-city-staff AC-10 (the help only) ADM-01 DOC-03 DOC-05: staff read how people are given to a city before it is opened', () => {
+  const gone =
+    /can be given (?:to it )?(?:only )?after the opening|Staff cannot be given|another, enabled city|лише після відкриття|працівників у місто ще не можна|іншого, увімкненого міста/;
+  for (const [locale, heading, next, before] of [
+    [
+      ...['en', '## A city that is not open yet', '## Inactive units'],
+      'You get an email saying that the first one is still waiting.',
+    ],
+    [
+      ...['uk', '## Місто, яке ще не відкрите', '## Неактивні підрозділи'],
+      'Ви отримаєте лист про те, що перший ще розглядають.',
+    ],
+  ]) {
+    const texts = staffTexts(locale);
+    assert.equal(texts.length, 6);
+    const [, , , request, asking, signingIn] = texts;
+    const points = [
+      ...staffHelp
+        .slice(staffHelp.indexOf(`"${heading}"`))
+        .split('\n\n')[1]
+        .matchAll(/^- "(.+)"$/gm),
+    ].map(([, text]) => `- ${text}`);
+    assert.equal(points.length, 3);
+    const managing = read(locale, 'staff-management.md');
+    assert.ok(managing.includes(`\n\n${heading}\n\n${points.join('\n')}\n\n${next}\n`), locale);
+    assert.match(managing, /\n- [^\n]+\n\n[^\n]+\n\n[^\n]+\n$/);
+    const city = managing.split('\n').find((line) => line.endsWith(` ${request}`));
+    assert.ok(city?.startsWith(locale === 'uk' ? '- Поки місто вимкнене' : '- While a city'));
+    assert.ok(
+      read(locale, 'staff-access.md').includes(` ${before}\n\n${asking}\n\n${signingIn}\n\n## `),
+      locale,
+    );
+    for (const file of files) assert.doesNotMatch(read(locale, file), gone, `${locale} ${file}`);
+  }
+});
 
 test('stage3-new-city-catalog AC-11 (the help only) ADM-01 DOC-03 DOC-05: the other articles say what can be done before a city is opened', () => {
   const gone =
@@ -567,7 +643,8 @@ test('stage3-new-city AC-11, stage3-new-city-catalog AC-11 (the help only) ADM-0
       ...{ slug: 'new-city', title, roles: '[PLATFORM_ADMIN]' },
       see: '[staff-management, panel-first-steps, map-update, categories, departments]',
     });
-    assert.equal(text.slice(text.indexOf('\n---\n') + 6), approved, locale);
+    // stage3-new-city-staff 4.11 approves some of its parts once more.
+    assert.equal(text.slice(text.indexOf('\n---\n') + 6), withStaff(locale, approved), locale);
     assert.equal(headOf(read(locale, 'map-update.md')).see, '[new-city]');
     const [paragraph] = newCityTexts(locale);
     const [, sentence] = catalogTexts(locale);
@@ -752,8 +829,16 @@ test('stage3-disabled-city AC-08 DOC-03 DOC-05 E-01 E-06: staff read what stays 
     ],
   );
   for (const { name, uk, en } of named) {
-    assert.ok(read('uk', `${name}.md`).includes(uk), `uk: ${name}`);
-    assert.ok(read('en', `${name}.md`).includes(en), `en: ${name}`);
+    // stage3-new-city-staff 4.11 approves the last sentence about approving requests again.
+    const [wantedUk, wantedEn] =
+      name === 'staff-management'
+        ? [
+            uk.replace(/Адміністратор платформи може також [^.]+\.$/, staffTexts('uk')[3]),
+            en.replace(/A platform administrator can also [^.]+\.$/, staffTexts('en')[3]),
+          ]
+        : [uk, en];
+    assert.ok(read('uk', `${name}.md`).includes(wantedUk), `uk: ${name}`);
+    assert.ok(read('en', `${name}.md`).includes(wantedEn), `en: ${name}`);
     assert.doesNotMatch(read('en', `${name}.md`), /switched off/, name);
   }
   assert.doesNotMatch(read('en', 'panel-first-steps.md'), /switched off/);

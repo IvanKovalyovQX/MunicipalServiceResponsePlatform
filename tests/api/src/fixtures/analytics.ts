@@ -73,6 +73,16 @@ export async function end(child: ChildProcess): Promise<void> {
   await ended;
 }
 
+/**
+ * For a file that needs the statistics and can run after `analytics-outage.spec.ts`, which ends the
+ * program it started. Returns what to call at the end.
+ */
+export async function needAnalytics(): Promise<() => Promise<void>> {
+  if (await answers()) return () => Promise.resolve();
+  const child = await startAnalytics();
+  return () => end(child);
+}
+
 /** Returns what the command prints. Fails when it fails. */
 export const rebuildFacts = () =>
   execFileSync('pnpm', ['run', 'facts:rebuild'], {

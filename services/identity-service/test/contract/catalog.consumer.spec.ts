@@ -67,3 +67,26 @@ test('AC-26 DF-09: a catalog that is not ready gives no answer', async () => {
     });
   });
 });
+
+test('stage3-new-city-staff AC-04 (contract only) STF-03 D-04: a city that waits to be opened has active units', async () => {
+  const waiting = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a04';
+  pact
+    .given('the city has a map and is not open', { cityId: waiting })
+    .uponReceiving('a request for the units of a waiting city')
+    .withRequest(request(waiting))
+    .willRespondWith({
+      ...{ status: 200, headers: { 'Content-Type': 'application/json' } },
+      // The state itself is the point here, so it is no example.
+      body: {
+        items: eachLike({
+          ...{ id: uuid(), districtId: uuid(), active: true },
+          name: { uk: string('Назва'), en: string('Name') },
+        }),
+      },
+    });
+  await pact.executeTest(async ({ url }) => {
+    expect(await new HttpCatalogDirectory(url, TOKEN).units(waiting)).toMatchObject([
+      { active: true },
+    ]);
+  });
+});

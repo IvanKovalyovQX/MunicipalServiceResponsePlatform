@@ -1,6 +1,13 @@
-import type { StaffUnit, Unit } from '@msrp/contracts';
+import type { AdminDepartment, AdminUnit, StaffUnit, Unit } from '@msrp/contracts';
 import { expect, test } from 'vitest';
-import { canSaveUnits, linesOf, onlyOffered, ownUnits, unitOptions } from './unit-options.ts';
+import {
+  canSaveUnits,
+  linesOf,
+  onlyOffered,
+  ownUnits,
+  unitOptions,
+  unitsBeforeOpening,
+} from './unit-options.ts';
 
 const name = (text: string) => ({ uk: text, en: text });
 const unit = (id: string): Unit => ({ id, districtId: 'd', name: name(id) });
@@ -76,4 +83,19 @@ test('AC-26 DF-10: an executor is saved only when every unit is known', () => {
     expect(canSaveUnits('CONTROLLER', units, [])).toBe(true);
   }
   expect(canSaveUnits('EXECUTOR', undefined, [])).toBe(true);
+});
+
+test('stage3-new-city-staff AC-09 (the names only) ADM-01 D-01: units before the opening are named as after it, without those of hidden districts', () => {
+  const roads: AdminDepartment = {
+    ...{ id: 'roads', name: { uk: 'Дороги', en: 'Roads' } },
+    ...{ enabled: true, version: 1 },
+  };
+  const at = (id: string, districtActive: boolean, departmentId = 'roads'): AdminUnit => ({
+    ...{ id, districtActive, departmentId, districtId: 'north', overdueThresholdPercent: 20 },
+    districtName: { uk: 'Північ', en: 'North' },
+  });
+  const units = [at('a', true), at('hidden', false), at('unnamed', true, 'deleted')];
+  expect(unitsBeforeOpening(units, [roads])).toEqual([
+    { id: 'a', districtId: 'north', name: { uk: 'Дороги, Північ', en: 'Roads, North' } },
+  ]);
 });

@@ -1,6 +1,6 @@
 import type { AdminCity, CreateCity, FieldReason } from '@msrp/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, waitFor, within, type Mock } from 'storybook/test';
+import { expect, fn, isMockFunction, userEvent, waitFor, within, type Mock } from 'storybook/test';
 import { fakeCities, newTown, open } from './cities-story-kit.tsx';
 import { CitiesPage } from './cities.tsx';
 import {
@@ -345,10 +345,19 @@ export const Open: Story = {
   play: async (context) => {
     const { t, locale, button, press, canvas, finished, heading, row } = open(context);
     const city = mapped.name[locale];
-    await userEvent.click(await button('open', mapped));
+    const opener = await button('open', mapped);
+    const calls = () =>
+      Object.values(context.args.api).flatMap((call) =>
+        isMockFunction(call) ? [call.mock.calls.length] : [],
+      );
+    const before = calls();
+    await userEvent.click(opener);
     const dialog = await canvas.findByRole('dialog');
     await expect(dialog).toHaveAccessibleName(t('admin.newCity.openTitle'));
     await expect(within(dialog).getByText(t('admin.newCity.openText', { city }))).toBeVisible();
+    // stage3-new-city-staff AC-10 D-06: it counts nothing, so it asks the server for nothing.
+    await expect(before.length).toBeGreaterThan(1);
+    await expect(calls()).toEqual(before);
     await expect(context.args.api.changeCity).not.toHaveBeenCalled();
     await press('admin.newCity.openConfirm');
     await finished(t('admin.newCity.opened', { city }));

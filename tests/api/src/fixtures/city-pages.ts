@@ -20,6 +20,8 @@ export const names = (what: string) => {
 const PAGES = ['categories', 'departments', 'routing-rules', 'units', 'settings'] as const;
 export const READS = [...PAGES, 'rejection-reasons'];
 export const inCity = (id: string, page: string) => `/admin/cities/${id}/${page}`;
+export const listAdminUnits = (admin: Visitor, id: string) =>
+  listAll<AdminUnit>(admin, inCity(id, 'units'));
 export interface Pages {
   readonly settings: CitySettings;
   readonly categories: readonly AdminCategory[];
@@ -99,7 +101,7 @@ export function cityPages(admin: Visitor) {
       listAll<AdminCategory>(admin, inCity(id, 'categories')),
       listAll<AdminDepartment>(admin, inCity(id, 'departments')),
       listAll<AdminCategoryRouting>(admin, inCity(id, 'routing-rules')),
-      listAll<AdminUnit>(admin, inCity(id, 'units')),
+      listAdminUnits(admin, id),
       listAll<AdminRejectionReason>(admin, inCity(id, 'rejection-reasons')),
     ]);
     return { settings, categories, departments, routes, units, reasons };

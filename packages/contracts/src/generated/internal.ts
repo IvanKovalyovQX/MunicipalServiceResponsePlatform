@@ -96,7 +96,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every city that has a map and was never open, with its active districts. Called by catalog-service */
+        /** Every city that has a map and was never open, with its active districts. Called by catalog-service and identity-service */
         get: operations["listPreparedCities"];
         put?: never;
         post?: never;
@@ -1317,7 +1317,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description All units, not paged. The same for a disabled city */
+            /** @description All units, not paged. The same for a disabled city. Only identity-service also gets those of a city that has a map and was never open, active as in an open one; the others get 404 */
             200: {
                 headers: {
                     [name: string]: unknown;

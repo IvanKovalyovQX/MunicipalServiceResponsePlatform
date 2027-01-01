@@ -1,4 +1,4 @@
-import type { Locale, StaffAccount, StaffMe } from '@msrp/contracts';
+import type { AdminCity, Locale, StaffAccount, StaffMe } from '@msrp/contracts';
 import { useTranslation } from '@msrp/i18n';
 import { Actions, Alert, Badge, Button, Dialog, StateMessage } from '@msrp/ui';
 import { Form, Loaded, useForm, type Loadable } from '@msrp/ui/app';
@@ -7,8 +7,9 @@ import { grantableRoles, helpFor } from '../access.ts';
 import type { AccountAction } from '../api.ts';
 import { AssignmentFields } from '../assignment-fields.tsx';
 import { ASSIGNMENT_FIELDS, assignmentOf, checkAssignment, hasCity } from '../assignment.ts';
-import { citiesFor, isCityDisabled, type CityOption } from '../city-options.ts';
+import { citiesFor, roleBlock, type CityOption } from '../city-options.ts';
 import { PortalPage } from '../portal-page.tsx';
+import { readyOr } from '../ready-or.ts';
 import styles from '../portal.module.css';
 import { reviewUnits, type UnitsByCity } from '../unit-options.ts';
 import type { StaffDialog } from '../work.tsx';
@@ -26,6 +27,8 @@ export interface StaffScreenProps {
   readonly onLanguage: (locale: Locale) => void;
   readonly staff: Loadable<readonly StaffAccount[]>;
   readonly cities: readonly CityOption[];
+  /** Every city, for a platform admin only. */
+  readonly closedCities?: Loadable<readonly AdminCity[]> | undefined;
   readonly units: UnitsByCity;
   readonly dialog?: StaffDialog;
   readonly onDialog: (dialog: StaffDialog | undefined) => void;
@@ -35,6 +38,7 @@ export interface StaffScreenProps {
 
 export function StaffScreen(props: StaffScreenProps) {
   const { me, onLanguage, staff, cities, units, dialog, onDialog, notice, onConfirm } = props;
+  const { closedCities } = props;
   const { t } = useTranslation();
   return (
     <PortalPage
@@ -68,7 +72,8 @@ export function StaffScreen(props: StaffScreenProps) {
                   account={chosen}
                   dialog={dialog}
                   onDialog={onDialog}
-                  cities={citiesFor(me, cities, chosen)}
+                  cities={citiesFor(me, cities, chosen, readyOr(closedCities, []))}
+                  closedCities={closedCities}
                   units={units}
                   onConfirm={(confirmed) => onConfirm(chosen, confirmed)}
                 />
@@ -188,16 +193,18 @@ interface RoleDialogProps {
   readonly dialog: RoleDraft;
   readonly onDialog: StaffScreenProps['onDialog'];
   readonly cities: readonly CityOption[];
+  readonly closedCities: StaffScreenProps['closedCities'];
   readonly units: UnitsByCity;
   readonly onConfirm: (dialog: RoleDraft) => Promise<void>;
 }
 
 function RoleDialog(props: RoleDialogProps) {
-  const { me, account, dialog, onDialog, cities, units, onConfirm } = props;
+  const { me, account, dialog, onDialog, cities, closedCities, units, onConfirm } = props;
   const { t } = useTranslation();
   const form = useForm(ASSIGNMENT_FIELDS);
   const { value: assignment, own, ...reviewed } = reviewUnits(dialog.assignment, units, account);
-  const canSave = reviewed.canSave && !isCityDisabled(assignment, cities);
+  const block = roleBlock(me, assignment, cities);
+  const canSave = reviewed.canSave && !block;
   const showCity = hasCity(assignment.role);
   const problemId = useId();
   const close = () => onDialog(undefined);
@@ -217,6 +224,8 @@ function RoleDialog(props: RoleDialogProps) {
           onChange={(value) => onDialog({ ...dialog, assignment: value })}
           roles={grantableRoles(me.role)}
           cities={cities}
+          closedCities={closedCities}
+          block={block}
           units={units}
           own={own}
           inactiveHint

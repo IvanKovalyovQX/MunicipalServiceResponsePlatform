@@ -53,6 +53,7 @@ test.each<[Audience, readonly (string | null)[]]>([
   ['RESIDENTS', [null, 'UNKNOWN_CITY', 'UNKNOWN_CITY', null]],
   ['SERVICES', [null, null, 'UNKNOWN_CITY', null]],
   ['PANEL', [null, 'UNKNOWN_CITY', null, null]],
+  ['ROLES', [null, null, null, null]],
 ])(
   'stage3-new-city-catalog AC-04 AC-07 (refusal only) ADM-01 D-03: which cities %s have',
   async (audience, expected) => {
@@ -78,7 +79,7 @@ const READS: Record<string, (reader: PostgresCatalogReader) => Promise<unknown>>
   activeUnits: (reader) => reader.activeUnits(CITY, PAGE),
   cityLimits: (reader) => reader.cityLimits(CITY),
   rejectionReasons: (reader) => reader.rejectionReasons(CITY),
-  allUnits: (reader) => reader.allUnits(CITY),
+  allUnits: (reader) => reader.allUnits(CITY, 'SERVICES'),
   structure: (reader) => reader.structure(CITY),
   filters: (reader) => reader.filters(CITY),
   fileLimits: (reader) => reader.fileLimits(CITY),
@@ -102,6 +103,25 @@ test.each(Object.entries(READS))(
     }
   },
 );
+
+test('stage3-new-city-staff AC-04 (statement only) ADM-06 D-04: units of a waiting city are active for the service that gives roles, and for nobody else', async () => {
+  const activeFor = async (audience: 'ROLES' | 'SERVICES', city: Stored) => {
+    const texts: string[] = [];
+    const { pool } = database(city);
+    const query = (text: string) => {
+      texts.push(text);
+      return pool.query(text);
+    };
+    await new PostgresCatalogReader({ query } as unknown as pg.Pool).allUnits(CITY, audience);
+    return texts.flatMap((text) => /(\S.*) AS active/.exec(text)?.[1] ?? []);
+  };
+  const forRoles = 'd.active AND (c.published OR c.awaits_opening) AND p.deleted_at IS NULL';
+  expect(await activeFor('ROLES', PREPARED)).toEqual([forRoles]);
+  expect(await activeFor('SERVICES', PREPARED)).toEqual([]);
+  // A disabled city has no active unit for either: neither of the two columns is true.
+  const forOthers = 'd.active AND c.published AND p.deleted_at IS NULL';
+  expect(await activeFor('SERVICES', DISABLED)).toEqual([forOthers]);
+});
 
 test('stage3-new-city-catalog AC-03 (one condition) ADM-06: no page of the panel asks for a published city in its own words', () => {
   const folder = new URL('./', import.meta.url);

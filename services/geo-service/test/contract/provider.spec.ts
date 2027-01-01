@@ -27,9 +27,11 @@ import type { MapObject } from '../../src/domain/map.ts';
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
 const RELEASE = '0b9d2a0e-6f0e-4b3a-8f0e-0d3c1b2a4f55';
 const CONSUMERS = [
-  ...['api-gateway', 'identity-service', 'catalog-service', 'complaint-service'],
-  'analytics-service',
-];
+  ...(['identity', 'catalog', 'complaint', 'analytics'] as const).map(
+    (caller) => [`${caller}-service`, caller] as const,
+  ),
+  ['api-gateway', undefined],
+] as const;
 const catalog: MapCatalog = {
   listCities: () =>
     Promise.resolve({
@@ -305,65 +307,69 @@ beforeAll(async () => {
 });
 afterAll(() => app.close());
 
-test('geo-service honours the contracts of its consumers', { timeout: 30_000 }, async () => {
-  const { port } = (app.getHttpServer() as { address(): AddressInfo }).address();
-  await new Verifier({
-    provider: 'geo-service',
-    providerBaseUrl: `http://127.0.0.1:${port}`,
-    pactUrls: CONSUMERS.map((consumer) =>
-      fileURLToPath(new URL(`../../../../pacts/${consumer}-geo-service.json`, import.meta.url)),
-    ),
-    // Only the admin and internal routes get a real credential: the others must answer without any.
-    requestFilter: (req, _res, next) => {
-      if (req.path.startsWith('/internal/')) {
-        const isPrepared = req.path === '/internal/prepared-cities';
-        req.headers[SERVICE_TOKEN_HEADER] = callerTokens[isPrepared ? 'catalog' : 'identity'];
-      }
-      if (req.headers[ASSERTION_HEADER]) {
-        req.headers[SERVICE_TOKEN_HEADER] = TOKEN;
-        req.headers[ASSERTION_HEADER] = signAssertion(
-          ...([admin, 'geo-service', keys.privateKey, systemClock] as const),
-        );
-      }
-      next();
-    },
-    stateHandlers: {
-      'a published city exists': setVersion(1),
-      'a disabled city exists': () => Promise.resolve(),
-      'the city was changed': setVersion(2),
-      'a city waits to be opened': setNotOpen(),
-      'a city with a map was never open': () => Promise.resolve(),
-      'the map of a new city is being prepared': setNotOpen(true),
-      'the city does not exist': () => Promise.resolve(),
-      'the city has no map update': setUpdate(() => null),
-      'a map update of the city waits': setUpdate(() => mapUpdate({})),
-      'the city has a report': setMap(withReport),
-      'the city has the report of its first map': setMap(() => firstReport(true)),
-      'the boundary has no name': setMap(() => firstReport(false)),
-      'complaints cannot be counted': setMap(withReport, true),
-      'the map is being published': setMap(() => ({
-        ...withReport(),
-        ...{ state: 'PUBLISHING', confirmedBy: RELEASE, confirmedAt: systemClock.now() },
-        leaseUntil: new Date(systemClock.now().getTime() + 60_000),
-      })),
-      'the map was published': setMap(() => ({
-        ...withReport(),
-        ...{ state: 'PUBLISHED', confirmedBy: RELEASE, confirmedAt: systemClock.now() },
-        notDrawn: 1,
-      })),
-      'the map update is cancelled': setUpdate(() =>
-        mapUpdate({ state: 'CANCELLED', finishedAt: systemClock.now() }),
-      ),
-      'the map update failed': setUpdate(() =>
-        mapUpdate({
-          ...{ state: 'FAILED', finishedAt: systemClock.now(), failureCode: 'DISTRICT_EMPTIED' },
-          failureDistricts: [{ uk: 'Поділ', en: 'Podil' }],
-        }),
-      ),
-      'the city has objects': setSearchFails(false),
-      'the object does not exist': () => Promise.resolve(),
-      'the search is unavailable': setSearchFails(true),
-    },
-    logLevel: 'warn',
-  }).verifyProvider();
-});
+test.each(CONSUMERS)(
+  'geo-service honours the %s contract',
+  { timeout: 30_000 },
+  async (consumer, caller) => {
+    const { port } = (app.getHttpServer() as { address(): AddressInfo }).address();
+    await new Verifier({
+      provider: 'geo-service',
+      providerBaseUrl: `http://127.0.0.1:${port}`,
+      pactUrls: [
+        fileURLToPath(new URL(`../../../../pacts/${consumer}-geo-service.json`, import.meta.url)),
+      ],
+      // Only the admin and internal routes get a real credential: the others must answer without any.
+      // An internal route gets that of this consumer, so a route that refuses it is noticed.
+      requestFilter: (req, _res, next) => {
+        if (caller && req.path.startsWith('/internal/')) {
+          req.headers[SERVICE_TOKEN_HEADER] = callerTokens[caller];
+        }
+        if (req.headers[ASSERTION_HEADER]) {
+          req.headers[SERVICE_TOKEN_HEADER] = TOKEN;
+          req.headers[ASSERTION_HEADER] = signAssertion(
+            ...([admin, 'geo-service', keys.privateKey, systemClock] as const),
+          );
+        }
+        next();
+      },
+      stateHandlers: {
+        'a published city exists': setVersion(1),
+        'a disabled city exists': () => Promise.resolve(),
+        'the city was changed': setVersion(2),
+        'a city waits to be opened': setNotOpen(),
+        'a city with a map was never open': () => Promise.resolve(),
+        'the map of a new city is being prepared': setNotOpen(true),
+        'the city does not exist': () => Promise.resolve(),
+        'the city has no map update': setUpdate(() => null),
+        'a map update of the city waits': setUpdate(() => mapUpdate({})),
+        'the city has a report': setMap(withReport),
+        'the city has the report of its first map': setMap(() => firstReport(true)),
+        'the boundary has no name': setMap(() => firstReport(false)),
+        'complaints cannot be counted': setMap(withReport, true),
+        'the map is being published': setMap(() => ({
+          ...withReport(),
+          ...{ state: 'PUBLISHING', confirmedBy: RELEASE, confirmedAt: systemClock.now() },
+          leaseUntil: new Date(systemClock.now().getTime() + 60_000),
+        })),
+        'the map was published': setMap(() => ({
+          ...withReport(),
+          ...{ state: 'PUBLISHED', confirmedBy: RELEASE, confirmedAt: systemClock.now() },
+          notDrawn: 1,
+        })),
+        'the map update is cancelled': setUpdate(() =>
+          mapUpdate({ state: 'CANCELLED', finishedAt: systemClock.now() }),
+        ),
+        'the map update failed': setUpdate(() =>
+          mapUpdate({
+            ...{ state: 'FAILED', finishedAt: systemClock.now(), failureCode: 'DISTRICT_EMPTIED' },
+            failureDistricts: [{ uk: 'Поділ', en: 'Podil' }],
+          }),
+        ),
+        'the city has objects': setSearchFails(false),
+        'the object does not exist': () => Promise.resolve(),
+        'the search is unavailable': setSearchFails(true),
+      },
+      logLevel: 'warn',
+    }).verifyProvider();
+  },
+);

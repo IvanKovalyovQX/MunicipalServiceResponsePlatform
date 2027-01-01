@@ -15,7 +15,7 @@ import {
   type Refusal,
 } from '../application/catalog.ts';
 import type { INITIAL_SETTINGS } from '../domain/initial-data.ts';
-import { cityRefusal, isCatalogReady, type Audience } from './city-refusal.ts';
+import { cityRefusal, IN_PANEL, isCatalogReady, type Audience } from './city-refusal.ts';
 
 interface UnitRow {
   readonly id: string;
@@ -27,15 +27,18 @@ interface UnitRow {
 
 /** A unit with new staff and new complaints. Its department is `p`, its district `d` (ADM-06). */
 const ACTIVE = 'd.active AND c.published AND p.deleted_at IS NULL';
+/** The same, and staff can be given to it before its city is opened. */
+const ACTIVE_FOR_ROLES = `d.active AND ${IN_PANEL} AND p.deleted_at IS NULL`;
 
-const UNITS = `
+const unitsWith = (active: string) => `
   SELECT u.id, u.district_id, p.name AS department, d.name AS district,
-         ${ACTIVE} AS active
+         ${active} AS active
   FROM unit u
   JOIN department p ON p.id = u.department_id
   JOIN district d ON d.id = u.district_id
   JOIN city c ON c.id = d.city_id
   WHERE d.city_id = $1`;
+const UNITS = unitsWith(ACTIVE);
 const UNIT_ORDER = 'ORDER BY u.district_id, p.position, u.id';
 
 const toUnit = ({ id, district_id, department, district }: UnitRow): Unit => ({
@@ -152,10 +155,11 @@ export class PostgresCatalogReader implements CatalogReader {
     return rows;
   }
 
-  async allUnits(cityId: string): Promise<CityUnit[] | Refusal> {
-    const refusal = await this.refusal(cityId, 'SERVICES');
+  async allUnits(cityId: string, audience: 'ROLES' | 'SERVICES'): Promise<CityUnit[] | Refusal> {
+    const refusal = await this.refusal(cityId, audience);
     if (refusal) return refusal;
-    const { rows } = await this.pool.query<UnitRow>(`${UNITS} ${UNIT_ORDER}`, [cityId]);
+    const units = audience === 'ROLES' ? unitsWith(ACTIVE_FOR_ROLES) : UNITS;
+    const { rows } = await this.pool.query<UnitRow>(`${units} ${UNIT_ORDER}`, [cityId]);
     return rows.map((row) => ({ ...toUnit(row), active: row.active }));
   }
 

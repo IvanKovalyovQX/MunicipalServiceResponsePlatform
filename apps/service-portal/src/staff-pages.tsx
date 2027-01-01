@@ -7,9 +7,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { canOpen, toPortalPath, type PortalPath } from './access.ts';
 import { toRoleRequest } from './assignment.ts';
-import { citiesFor, isCityDisabled } from './city-options.ts';
+import { citiesFor, roleBlock, unitSource } from './city-options.ts';
 import { PortalPage } from './portal-page.tsx';
-import { useCities, useUnits, withFreshUnits } from './queries.ts';
+import { useCities, useClosedCities, useUnits, withFreshUnits } from './queries.ts';
+import { readyOr } from './ready-or.ts';
 import { HomeScreen, NoAccessScreen } from './screens/home-screen.tsx';
 import { RequestsScreen, type RequestsNotice } from './screens/requests-screen.tsx';
 import { StaffScreen, type StaffNotice } from './screens/staff-screen.tsx';
@@ -130,12 +131,14 @@ function Requests({ me }: { me: StaffMe }) {
     queryFn: ({ signal }) => api.listPendingRequests(signal),
   });
   const cities = useCities();
+  const closedCities = useClosedCities(me);
   const units = useUnits(
     Object.entries(drafts).flatMap(([id, { open, assignment }]) => {
       const request = requests.data?.find((it) => it.id === id);
-      // Nobody chooses units of a disabled city, and they are not public.
-      const isOff = isCityDisabled(assignment, citiesFor(me, cities.data ?? [], request));
-      return open && !isOff ? [assignment.cityId] : [];
+      const choice = citiesFor(me, cities.data ?? [], request, readyOr(closedCities, []));
+      // Nobody chooses units where no role can be saved, and they are not public.
+      const isOff = !open || roleBlock(me, assignment, choice);
+      return isOff ? [] : [unitSource(assignment, choice)];
     }),
   );
 
@@ -161,6 +164,7 @@ function Requests({ me }: { me: StaffMe }) {
       onLanguage={saveLocale}
       requests={toLoadable(requests)}
       cities={cities.data ?? []}
+      closedCities={closedCities}
       units={units}
       drafts={drafts}
       onDraft={(id, draft) =>
@@ -186,10 +190,12 @@ function Staff({ me }: { me: StaffMe }) {
     queryFn: ({ signal }) => api.listStaff(signal),
   });
   const cities = useCities();
+  const closedCities = useClosedCities(me);
   const edited = dialog?.action === 'role' ? dialog.assignment : undefined;
   const account = staff.data?.find(({ id }) => id === dialog?.id);
-  const isOff = edited && isCityDisabled(edited, citiesFor(me, cities.data ?? [], account));
-  const units = useUnits(edited && !isOff ? [edited.cityId] : []);
+  const choice = citiesFor(me, cities.data ?? [], account, readyOr(closedCities, []));
+  const isOff = !edited || roleBlock(me, edited, choice);
+  const units = useUnits(isOff ? [] : [unitSource(edited, choice)]);
 
   return (
     <StaffScreen
@@ -197,6 +203,7 @@ function Staff({ me }: { me: StaffMe }) {
       onLanguage={saveLocale}
       staff={toLoadable(staff)}
       cities={cities.data ?? []}
+      closedCities={closedCities}
       units={units}
       dialog={dialog}
       onDialog={(next) => update(me.id, (current) => ({ ...current, dialog: next }))}

@@ -72,7 +72,7 @@ export interface KnownCity {
 /** Whether residents see it: the rule of the public list. */
 export const isPublished = ({ enabled, hasMap }: KnownCity): boolean => enabled && hasMap;
 
-/** It has a map and was never open. Only the platform admin and the catalog know it. */
+/** It has a map and was never open. Only the platform admin, the catalog and identity-service know it. */
 export interface PreparedCity {
   readonly id: string;
   /** Active ones only. */

@@ -135,7 +135,11 @@ export class Harness {
       limiter: new RateLimiter(redis, limits, 'test-key', prefix),
       links: new LinkTokens('test-key'),
       cipher: new TotpCipher(encodeKey(randomBytes(32)), '1'),
-      geo: { city: async (id) => lookUp(id), cityForDisplay: async (id) => lookUp(id) },
+      geo: {
+        city: async (id) => lookUp(id),
+        cityForDisplay: async (id) => lookUp(id),
+        isWaiting: () => Promise.resolve(false),
+      },
       catalog: new HttpCatalogDirectory(catalog.url, catalog.token),
       commonPasswords: readCommonPasswords(),
       google: options.google ?? null,

@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type {
   AdminCategory,
   AdminDepartment,
@@ -6,24 +6,19 @@ import type {
   AdminUnit,
   City,
 } from '@msrp/contracts';
-import type { OsmElement } from 'geo-service/map-import/domain/osm';
 import { photo } from 'media-service/test-files';
-import pg from 'pg';
 import { stackEnv } from '../stack/env.ts';
 import { complaintRows, photoInCity, query, send, TEXT } from './fixtures/complaints.ts';
 import { expectHidden, inner, prepared, PUBLIC } from './fixtures/hidden-city.ts';
+import { houseOf, serveData, type Edition } from './fixtures/map-update.ts';
 import {
-  cancel,
-  ended,
-  firstEdition,
-  houseOf,
-  place,
-  publish,
-  readUpdate,
-  report,
-  serveData,
-  type Edition,
-} from './fixtures/map-update.ts';
+  catalogHold,
+  closeAll,
+  fullData,
+  moved,
+  newMapCity,
+  publishMap,
+} from './fixtures/waiting-city.ts';
 import {
   categoryAt,
   cityPages,
@@ -40,7 +35,7 @@ import {
   writesOf,
   type Pages,
 } from './fixtures/city-pages.ts';
-import { addedCity, changed, cityNow, newRelation } from './fixtures/new-city.ts';
+import { changed, cityNow } from './fixtures/new-city.ts';
 import { CITY_A, listAll, newAddress, rootVisitor, signedInResident } from './fixtures/people.ts';
 import { card, member, UNKNOWN } from './fixtures/staff-work.ts';
 import { expect, test } from './fixtures/test.ts';
@@ -58,50 +53,13 @@ let admin: Visitor;
 let guest: Visitor;
 let panel: ReturnType<typeof cityPages>;
 const made: string[] = [];
-const fullData = () => firstEdition(randomInt(10_000_000, 2_000_000_000));
-/** Another element of the same shape, 800 m to the east of where the city ends. */
-const moved = <T extends OsmElement>(element: T): T => {
-  const shift = place(800, 0).lon - place(0, 0).lon;
-  const copy = JSON.parse(JSON.stringify(element), (key, value: unknown) =>
-    key === 'lon' && typeof value === 'number' ? value + shift : value,
-  ) as T;
-  return { ...copy, id: element.id + 5_000 };
-};
-
-async function publishMap(id: string) {
-  const [updateId] = await report(admin, id);
-  await publish(admin, id, updateId, { reviewed: true }, 202);
-  expect(await ended(admin, id)).toMatchObject({ id: updateId, state: 'PUBLISHED' });
-}
-async function newCity(edition: Edition) {
-  const relation = newRelation();
-  await serveData(relation, edition);
-  const { id } = await addedCity(admin, relation);
-  made.push(id);
-  return { id, relation };
-}
+const newCity = (data: Edition) => newMapCity(admin, made, data);
 
 const statusOf = async (path: string, by = admin) => (await by.get(path)).status();
 const hasCatalog = (id: string) =>
   expect.poll(() => statusOf(inCity(id, 'categories')), SOON).toBe(200);
 const isCounted = (id: string) =>
   expect.poll(() => statusOf(`/cities/${id}/categories`, guest), SOON).toBe(200);
-
-/** A session that keeps the catalog from counting a city as open. */
-let holder: pg.Client | undefined;
-async function holdCatalogRow(id: string): Promise<void> {
-  holder = new pg.Client({ connectionString: stackEnv().CATALOG_DATABASE_URL });
-  holder.on('error', () => undefined);
-  await holder.connect();
-  await holder.query(`BEGIN; SET LOCAL idle_in_transaction_session_timeout = '60s'`);
-  const { rowCount } = await holder.query('SELECT 1 FROM city WHERE id = $1 FOR UPDATE', [id]);
-  expect(rowCount).toBe(1);
-}
-async function letGo(): Promise<void> {
-  const client = holder;
-  holder = undefined;
-  await client?.end();
-}
 
 /**
  * Nobody can send a file for a city that is not open: its limits are not there. So it is sent for
@@ -120,16 +78,9 @@ test.beforeAll(async () => {
   [admin, guest] = await Promise.all([rootVisitor('adminPanel'), Visitor.open()]);
   panel = cityPages(admin);
 });
+const { holdCatalogRow, letGo } = catalogHold();
 test.afterEach(letGo);
-test.afterAll(async () => {
-  for (const id of made) {
-    const { update } = await readUpdate(admin, id);
-    if (update) await cancel(admin, id, update.id);
-    await query(stackEnv().GEO_DATABASE_URL, `UPDATE city SET status = 'DISABLED' WHERE id = $1`, [
-      id,
-    ]);
-  }
-});
+test.afterAll(() => closeAll(admin, made));
 
 const edition = fullData();
 let cityP: Awaited<ReturnType<typeof newCity>>;
@@ -139,7 +90,7 @@ test('stage3-new-city-catalog AC-02 AC-01 (the list) ADM-01 ADM-06 D-01 D-02: a 
   [cityP, cityN] = [await newCity(edition), await newCity(fullData())];
   const { id } = cityP;
   for (const page of READS) await admin.get(inCity(id, page), 404);
-  await publishMap(id);
+  await publishMap(admin, id);
   await hasCatalog(id);
 
   const { settings, categories, departments, routes, units, reasons } = await panel.pagesOf(id);
@@ -334,7 +285,7 @@ test('stage3-new-city-catalog AC-08 ADM-04 ADM-06 D-07: a second map before the 
       [third.id]: edition.buildings[east!.id]!.map(moved),
     },
   });
-  await publishMap(id);
+  await publishMap(admin, id);
   await expect.poll(async () => (await panel.pagesOf(id)).units.length, SOON).toBe(15);
 
   const now = await panel.pagesOf(id);
@@ -456,7 +407,7 @@ test('stage3-new-city-catalog AC-07 ADM-01 D-03 D-04: an opened city that is dis
 
 test('stage3-new-city-catalog AC-06 (an unready city) ADM-01 D-06: a city with a missing route and no enabled category is opened', async () => {
   const { id } = cityN;
-  await publishMap(id);
+  await publishMap(admin, id);
   await hasCatalog(id);
   const first = await panel.pagesOf(id);
   const { id: categoryId, rules } = first.routes[0]!;

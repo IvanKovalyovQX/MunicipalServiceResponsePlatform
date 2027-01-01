@@ -21,6 +21,8 @@ export type Caller = 'open' | keyof CallerTokens;
 interface CatalogRequest {
   header(name: string): string | undefined;
   staffId?: string;
+  /** The service whose credential was sent. */
+  caller?: keyof CallerTokens;
 }
 
 const CALLER = Symbol('CALLER');
@@ -60,8 +62,12 @@ export class CallerGuard implements CanActivate {
     }
     const callers = (Reflect.getMetadata(CALLER, context.getHandler()) ?? []) as Caller[];
     if (callers.includes('open')) return true;
-    if (callers.some((one) => one !== 'open' && isServiceToken(token, tokens[one]))) return true;
-    throw unauthenticated();
+    const caller = callers
+      .filter((one) => one !== 'open')
+      .find((one) => isServiceToken(token, tokens[one]));
+    if (!caller) throw unauthenticated();
+    req.caller = caller;
+    return true;
   }
 
   /** Before anything is read, so that a refusal tells nothing about a city or a category. */
@@ -73,6 +79,12 @@ export class CallerGuard implements CanActivate {
     return actor.accountId;
   }
 }
+
+export const CallerName = createParamDecorator((_data: unknown, context: ExecutionContext) => {
+  const { caller } = context.switchToHttp().getRequest<CatalogRequest>();
+  if (!caller) throw unauthenticated();
+  return caller;
+});
 
 export const StaffId = createParamDecorator((_data: unknown, context: ExecutionContext) => {
   const { staffId } = context.switchToHttp().getRequest<CatalogRequest>();

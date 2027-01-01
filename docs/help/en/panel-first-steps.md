@@ -54,7 +54,7 @@ Every change is recorded in an audit log that cannot be edited.
 
 ## Set up a city in this order
 
-This way new complaints go straight to units that have executors. A new city is different: its pages work before it is opened, once its first map is published, and staff can be given only after the opening, see "Adding a city".
+This way new complaints go straight to units that have executors. A new city is different: once its first map is published, its pages work and staff can be given to it before it is opened, so follow these steps before you open it. Until then only a platform administrator can give roles there, see "Adding a city".
 
 1. In the panel, check **Departments** and add those that are missing. Each has a unit in every district.
 2. In the staff portal, open **Staff** and choose **Change role** to give executors the units of every department that gets complaints, not only of new ones. Or ask the portal administrator of the city to do it.

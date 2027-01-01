@@ -25,8 +25,11 @@ export interface CatalogReader {
   /** Active units, one more than `limit` when more follow. */
   activeUnits(cityId: string, page: PageRequest): Promise<Unit[] | Refusal>;
   categories(cityId: string, page: PageRequest): Promise<Category[] | Refusal>;
-  /** Every unit, also of a city that is no longer published. */
-  allUnits(cityId: string): Promise<CityUnit[] | Refusal>;
+  /**
+   * Every unit, also of a city that is no longer published. `ROLES` is for the service that gives
+   * roles: it also has a city that waits to be opened, with units as active as in an open one.
+   */
+  allUnits(cityId: string, audience: 'ROLES' | 'SERVICES'): Promise<CityUnit[] | Refusal>;
   /** Hidden districts and deleted departments too, of one moment. Also of a disabled city. */
   structure(cityId: string): Promise<CityStructure | Refusal>;
   /** By what staff filter complaints, also in a disabled city, where they go on working. */

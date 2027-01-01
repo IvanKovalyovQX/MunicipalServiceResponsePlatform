@@ -10,7 +10,7 @@ import { isUuid, parsePageRequest, parseUuid, toApiPage } from '@msrp/service-ki
 import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
 import type { CatalogReader } from '../application/catalog.ts';
 import { badRequest } from '../application/problems.ts';
-import { AllowCaller } from './access.ts';
+import { AllowCaller, CallerName, type Caller } from './access.ts';
 import { answer } from './answer.ts';
 
 export const CATALOG_READER = Symbol('CATALOG_READER');
@@ -55,8 +55,12 @@ export class CatalogController {
 
   @Get('internal/cities/:cityId/units')
   @AllowCaller('identity', 'complaint', 'notification')
-  async allUnits(@Param('cityId') cityId: string): Promise<CityUnits> {
-    return { items: await answer(this.catalog.allUnits(parseUuid('cityId', cityId))) };
+  async allUnits(
+    @Param('cityId') cityId: string,
+    @CallerName() caller: Caller,
+  ): Promise<CityUnits> {
+    const audience = caller === 'identity' ? 'ROLES' : 'SERVICES';
+    return { items: await answer(this.catalog.allUnits(parseUuid('cityId', cityId), audience)) };
   }
 
   @Get('internal/cities/:cityId/structure')

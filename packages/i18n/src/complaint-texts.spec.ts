@@ -51,7 +51,16 @@ const withDisabledCity = ([use = '', english = '', ukrainian = '']: string[]) =>
 const rowsOfCity = (slug: string, start: string, end: string) =>
   adminTexts(slug, start, end).filter(([use]) => use !== '---' && use !== 'Use (key)');
 /** stage3-new-city-catalog 4.7: four of them replace those of the first slice, two are new. */
-const CATALOG_TEXTS = rowsOfCity('stage3-new-city-catalog', '### 4.7', '### 4.8');
+/** stage3-new-city-staff 4.10: four of these six are approved again, and the portal has four new. */
+const STAFF_TEXTS = rowsOfCity('stage3-new-city-staff', '### 4.10', '### 4.11');
+const STAFF_ADMIN = STAFF_TEXTS.filter(([use]) => use?.startsWith('`admin.'));
+const keyOf = (use = '') => use.replaceAll('`', '').split('.').at(-1) ?? '';
+const CATALOG_TEXTS = rowsOfCity('stage3-new-city-catalog', '### 4.7', '### 4.8').map(
+  ([use = '', ...row]) => [
+    use,
+    ...(STAFF_ADMIN.find(([key]) => keyOf(key) === keyOf(use))?.slice(1) ?? row),
+  ],
+);
 const NEW_CITY_TEXTS = [
   ...rowsOfCity('stage3-new-city', '### 4.9', '### 4.10').map(
     (row) => CATALOG_TEXTS.find(([use]) => use === row[0]) ?? row,
@@ -171,10 +180,14 @@ test.each([
   },
   {
     name: 'stage3-disabled-city AC-04 AC-07 (texts only) ADM-01 NFR-01',
-    rows: adminTexts('stage3-disabled-city', '### 4.7', 'Changed (texts of 12a-1').filter(
-      ([use]) => use !== '---',
-    ),
-    atLeast: 2,
+    rows: [
+      ...adminTexts('stage3-disabled-city', '### 4.7', 'Changed (texts of 12a-1').filter(
+        ([use]) => use !== '---',
+      ),
+      // stage3-new-city-staff AC-10 (texts only)
+      ...STAFF_TEXTS.filter(([use]) => use?.startsWith('`portal.city.')),
+    ],
+    atLeast: 4,
     used: ({ portal }: Translation) => texts(portal.city),
   },
   {
@@ -242,6 +255,20 @@ test('stage3-new-city-catalog AC-11 (texts only) ADM-01 NFR-01: the second slice
       (use) => `\`${use}\``,
     ),
   );
+});
+
+test('stage3-new-city-staff AC-10 (texts only) ADM-01 NFR-01: eight texts are approved, word for word', () => {
+  const at = (texts: unknown, use = ''): unknown =>
+    use
+      .replaceAll('`', '')
+      .split('.')
+      .reduce<unknown>((part, key) => (part as Record<string, unknown>)[key], texts);
+  expect(STAFF_TEXTS).toHaveLength(8);
+  expect(STAFF_ADMIN).toHaveLength(4);
+  for (const [use, english, ukrainian] of STAFF_TEXTS) {
+    expect(at(resources.en.translation, use), use).toBe(english);
+    expect(at(resources.uk.translation, use), use).toBe(ukrainian);
+  }
 });
 
 test('stage3-city-language AC-05 (texts only) ADM-01: nothing says any more that a city has no map yet', () => {

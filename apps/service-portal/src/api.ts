@@ -2,6 +2,8 @@ import type {
   AccessDecisionRequest,
   AccessRequest,
   AdminCity,
+  AdminDepartment,
+  AdminUnit,
   AnalyticsSummary,
   Category,
   City,
@@ -72,6 +74,15 @@ export class PortalApi extends HttpClient {
 
   listUnits(cityId: string, signal?: AbortSignal): Promise<Unit[]> {
     return this.all(`/cities/${segment(cityId)}/units`, signal);
+  }
+
+  /** Also of a city that is not open yet, hidden districts too. Only a platform admin may ask. */
+  listAdminUnits(cityId: string, signal?: AbortSignal): Promise<AdminUnit[]> {
+    return this.all(`/admin/cities/${segment(cityId)}/units`, signal);
+  }
+
+  listDepartments(cityId: string, signal?: AbortSignal): Promise<AdminDepartment[]> {
+    return this.all(`/admin/cities/${segment(cityId)}/departments`, signal);
   }
 
   requestAccess(request: CreateAccessRequest): Promise<void> {

@@ -1584,6 +1584,8 @@ export interface components {
             name: components["schemas"]["LocalizedText"];
             /** @description False for a city that an admin has disabled. Absent when it is not known */
             enabled?: boolean;
+            /** @description True for a city that was added in the panel and never opened. Absent otherwise, or when it is not known */
+            awaitsOpening?: boolean;
             /** @description Absent when it is not known */
             timezone?: string;
         };

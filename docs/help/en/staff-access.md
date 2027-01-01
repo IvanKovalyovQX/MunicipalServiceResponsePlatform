@@ -16,6 +16,10 @@ An administrator reviews the request. The decision arrives by email in the langu
 
 If you send the form again while a request is waiting, no second request is created. You get an email saying that the first one is still waiting.
 
+A city that is not open yet is not in the list. If you will work there, choose a city from the list, and any unit if you are an executor, and tell your administrator: they choose your city when they approve the request.
+
+You can sign in before your city is opened. It is marked "(not open yet)", and its lists of complaints are empty. Until the opening the filters offer no units, districts or categories, and the statistics show districts, departments and overdue thresholds as temporarily unavailable.
+
 ## Sign in for the first time
 
 1. Open the link in the approval email. It works once, for 72 hours.

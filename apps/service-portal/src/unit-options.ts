@@ -1,4 +1,12 @@
-import type { Locale, LocalizedText, StaffRole, StaffUnit, Unit } from '@msrp/contracts';
+import type {
+  AdminDepartment,
+  AdminUnit,
+  Locale,
+  LocalizedText,
+  StaffRole,
+  StaffUnit,
+  Unit,
+} from '@msrp/contracts';
 import type { Loadable } from '@msrp/ui/app';
 import type { Assignment } from './assignment.ts';
 
@@ -44,6 +52,20 @@ export function unitOptions(
   named.sort((a, b) => a.name[locale].localeCompare(b.name[locale], locale));
   const nameless = missing.filter(({ name }) => !name).map(({ id }) => ({ id, inactive: true }));
   return numbered([...named, ...nameless]);
+}
+
+/** The units of a city that waits to be opened, named as the public list will name them. */
+export function unitsBeforeOpening(
+  units: readonly AdminUnit[],
+  departments: readonly AdminDepartment[],
+): Unit[] {
+  const nameOf = new Map(departments.map(({ id, name }) => [id, name]));
+  return units.flatMap(({ id, districtId, districtName, districtActive, departmentId }) => {
+    const department = nameOf.get(departmentId);
+    if (!districtActive || !department) return [];
+    const inLocale = (locale: Locale) => `${department[locale]}, ${districtName[locale]}`;
+    return [{ id, districtId, name: { uk: inLocale('uk'), en: inLocale('en') } }];
+  });
 }
 
 /** Who the form is about. */

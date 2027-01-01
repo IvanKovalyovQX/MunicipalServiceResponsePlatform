@@ -11,14 +11,16 @@ export async function isCatalogReady(client: pg.Pool | pg.PoolClient): Promise<b
 /**
  * Who asks. `RESIDENTS` see open cities. `SERVICES` also work for a city that was disabled, and so
  * does the public list of rejection reasons, which its staff read. The `PANEL` also has the cities
- * that wait to be opened, which nobody else learns of (stage3-new-city-catalog 4.3).
+ * that wait to be opened (stage3-new-city-catalog 4.3). `ROLES`, the service that gives roles, has
+ * all of these, for the units only (stage3-new-city-staff 4.5). Nobody else learns of a waiting city.
  */
-export type Audience = 'RESIDENTS' | 'SERVICES' | 'PANEL';
+export type Audience = 'RESIDENTS' | 'SERVICES' | 'ROLES' | 'PANEL';
 /** The city is `c`. */
 export const IN_PANEL = '(c.published OR c.awaits_opening)';
 const SEEN: Record<Audience, string> = {
   RESIDENTS: 'c.published',
   SERVICES: '(c.published OR NOT c.awaits_opening)',
+  ROLES: 'true',
   PANEL: IN_PANEL,
 };
 

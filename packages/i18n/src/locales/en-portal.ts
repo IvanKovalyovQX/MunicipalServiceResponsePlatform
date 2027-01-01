@@ -13,6 +13,9 @@ export const enPortal: typeof ukPortal = {
   city: {
     disabled: '{{name}} (disabled)',
     noRole: 'No role can be saved while the city is disabled.',
+    awaitsOpening: '{{name}} (not open yet)',
+    noRoleWaiting:
+      'Until the city is opened, only a platform administrator can give and change roles there.',
   },
   unit: {
     inactive: '{{name}} (inactive)',
@@ -31,6 +34,8 @@ export const enPortal: typeof ukPortal = {
     unitsNoCity: 'Choose a city first.',
     unitsEmpty: 'This city has no units yet.',
     unitsUnknown: 'The units could not be loaded. Refresh the page before changing anything.',
+    unitsNotReady: 'The units of this city are not ready yet. Try again in a minute.',
+    waitingCitiesUnknown: 'Cities that are not open yet could not be loaded.',
     status: 'Status',
     requestedAt: 'Requested',
   },

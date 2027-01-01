@@ -24,7 +24,7 @@ The new department stands last in the list. It gets a unit in every district at 
 1. In the staff portal, give the units to executors, or ask the portal administrator of the city to do it. Staff can also request access to the units themselves.
 2. Then choose the department for a category on the **Categories** page. From then on it gets the new complaints of this category where the route led to the old main department. You can also send single districts to it on the **Routes** page.
 
-In a city that is not open yet, staff can be given only after the opening. There, choose the department for a category first and give the units to executors right after the opening.
+In a city that is not open yet, only a platform administrator can give units to executors, and the city is not in the access request form.
 
 Extra spaces and invisible characters are removed when you save.
 

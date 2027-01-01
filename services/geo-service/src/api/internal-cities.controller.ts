@@ -21,7 +21,7 @@ export class InternalCitiesController {
   }
 
   @Get('prepared-cities')
-  @AllowCaller('catalog')
+  @AllowCaller('catalog', 'identity')
   async preparedCities(): Promise<PreparedCities> {
     const cities = await this.catalog.preparedCities();
     return {

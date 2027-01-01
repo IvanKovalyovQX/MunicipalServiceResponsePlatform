@@ -11,9 +11,10 @@ import { conflict, forbidden, notFound } from './problems.ts';
 import { endChallenges, revokeSessions } from './sessions.ts';
 import { loadStaff, loadStaffList, saveRole, type StaffRecord } from './staff-records.ts';
 import {
-  readCityUnits,
+  readCityUnitsFor,
   requireApprover,
   requireAssignment,
+  requireOpeningRight,
   requireScope,
   type CityUnits,
 } from './staff-scope.ts';
@@ -133,7 +134,7 @@ export class StaffAdministration {
     const { role } = body;
     const cityId = body.cityId ?? current.target.cityId;
     requireScope(current.approver, { role, cityId });
-    const cityUnits = await readCityUnits(this.context, { role, cityId });
+    const cityUnits = await readCityUnitsFor(current.approver, this.context, { role, cityId });
     const check = (target: StaffRecord) => {
       const wanted = { role, cityId, unitIds: body.unitIds ?? target.unitIds };
       return requireAssignment(wanted, cityUnits, heldUnits(target, cityId));
@@ -149,6 +150,7 @@ export class StaffAdministration {
       // Again with the locked row: a unit that was removed meanwhile is no longer held (DF-12).
       const assignment = check(target);
       requireScope(approver, assignment);
+      requireOpeningRight(approver, cityUnits);
       if (assignment.role !== 'PLATFORM_ADMIN') await this.keepOnePlatformAdmin(tx, target);
       await saveRole(tx, staffId, assignment);
       await announceAccess(tx, staffId, info, now);

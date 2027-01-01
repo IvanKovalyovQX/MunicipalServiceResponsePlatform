@@ -123,12 +123,14 @@ test('stage3-disabled-city AC-NFR-01 (guard only) E-09: three services read ever
   }
 });
 
-test('stage3-new-city-catalog AC-01 (guard only) D-01: only catalog-service reads the cities that wait to be opened', () => {
+test('stage3-new-city-catalog AC-01, stage3-new-city-staff AC-04 (guard only) D-04: two services read the cities that wait to be opened', () => {
   const [, prepared] = handlersOf(InternalCitiesController).find(
     ([name]) => name === 'preparedCities',
   )!;
-  const { catalog, ...others } = callerTokens;
-  expect(ask(prepared, { [SERVICE_TOKEN_HEADER]: catalog })).toEqual(['passed', undefined]);
+  const { catalog, identity, ...others } = callerTokens;
+  for (const token of [catalog, identity]) {
+    expect(ask(prepared, { [SERVICE_TOKEN_HEADER]: token })).toEqual(['passed', undefined]);
+  }
   expect(ask(prepared)).toEqual([401]);
   for (const token of ['', 'guess', TOKEN, ...Object.values(others)]) {
     const headers = {

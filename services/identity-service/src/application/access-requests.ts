@@ -19,8 +19,10 @@ import { conflict, invalidFields, notFound } from './problems.ts';
 import { saveRole } from './staff-records.ts';
 import {
   readCityUnits,
+  readCityUnitsFor,
   requireApprover,
   requireAssignment,
+  requireOpeningRight,
   requireScope,
   type CityUnits,
 } from './staff-scope.ts';
@@ -135,7 +137,7 @@ export class AccessRequests {
     if (isApproval) requireScope(approver, wanted);
     if (request.status !== PENDING) throw alreadyDecided();
     // A unit that became inactive after the request is refused here (D-02).
-    const read = isApproval ? await readCityUnits(this.context, wanted) : undefined;
+    const read = isApproval ? await readCityUnitsFor(approver, this.context, wanted) : undefined;
     const assignment = read ? requireAssignment(wanted, read) : wanted;
 
     const decided = await db.transaction(async (tx) => {
@@ -143,6 +145,7 @@ export class AccessRequests {
       const decider = await requireApprover(tx, actor);
       requireScope(decider, request);
       if (isApproval) requireScope(decider, assignment);
+      requireOpeningRight(decider, read);
       const [current] = await tx
         .select()
         .from(accessRequest)

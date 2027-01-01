@@ -159,12 +159,16 @@ test('stage3-map-prepare AC-10 stage3-map-publish AC-10 (the article only) ADM-0
 
 test('stage3-new-city AC-11 (the article only) ADM-01 DOC-05: its names in bold are interface texts', () => {
   for (const locale of LOCALES) {
-    const { admin, cities } = resources[locale].translation;
+    const { admin, cities, portal } = resources[locale].translation;
     const { add, state, open } = admin.newCity;
     const { link, start, publish } = admin.mapUpdate;
     const { blocks } = helpArticle(locale, 'new-city');
     expect(new Set(boldIn(blocks))).toEqual(
-      new Set([cities, add, state, link, start, publish, admin.edit, open]),
+      new Set([
+        ...[cities, add, state, link, start, publish, admin.edit, open],
+        // stage3-new-city-staff 4.11: where people are given to the city.
+        ...[portal.requests.title, portal.staff.title, portal.staff.changeRole],
+      ]),
     );
   }
 });

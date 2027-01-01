@@ -1,10 +1,11 @@
 import type { StaffRole, StaffUnit } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import { CheckboxGroup, SelectField } from '@msrp/ui';
-import { fieldText, Loaded, type Reasons } from '@msrp/ui/app';
+import { fieldText, Loaded, type Loadable, type Reasons } from '@msrp/ui/app';
+import { ApiError } from '@msrp/ui/http';
 import type { ReactNode } from 'react';
 import type { Assignment, AssignmentField } from './assignment.ts';
-import { isCityDisabled, type CityOption } from './city-options.ts';
+import { unitSource, type CityOption, type RoleBlock } from './city-options.ts';
 import { byCityName, useCityText } from './city-text.ts';
 import { useUnitText } from './unit-lines.tsx';
 import { canSaveUnits, unitOptions, type UnitLine, type UnitsByCity } from './unit-options.ts';
@@ -15,6 +16,10 @@ export interface AssignmentFieldsProps {
   readonly roles: readonly StaffRole[];
   readonly cities: readonly CityOption[];
   readonly units: UnitsByCity;
+  /** The list that has the cities that wait to be opened, for who may choose one. */
+  readonly closedCities?: Loadable<unknown> | undefined;
+  /** Why no role can be saved in the chosen city. */
+  readonly block?: RoleBlock | undefined;
   /** Units that the person has or asked for in the chosen city, active or not. */
   readonly own?: readonly StaffUnit[];
   /** Says that an inactive unit cannot be given back. For units that are held already. */
@@ -27,10 +32,9 @@ export interface AssignmentFieldsProps {
 
 export function AssignmentFields(props: AssignmentFieldsProps) {
   const { value, onChange, roles, cities, units, reasons, showCity } = props;
-  const { own = [], inactiveHint = false, problemId } = props;
+  const { own = [], inactiveHint = false, problemId, closedCities, block } = props;
   const { t, i18n } = useTranslation();
   const unitText = useUnitText();
-  const isDisabled = isCityDisabled(value, cities);
   const locale = toLocale(i18n.language);
   const cityText = useCityText();
   const toOption = (city: CityOption) => ({ value: city.id, label: cityText(city) });
@@ -56,6 +60,12 @@ export function AssignmentFields(props: AssignmentFieldsProps) {
     const ofCity = units.get(value.cityId);
     if (!ofCity) return unitGroup([], t('portal.field.unitsNoCity'));
     const isUnknown = !canSaveUnits(value.role, ofCity, own) && ofCity.status !== 'loading';
+    // The first map was published less than about a minute ago.
+    const isNotReady =
+      ofCity.status === 'error' &&
+      ofCity.error instanceof ApiError &&
+      ofCity.error.status === 404 &&
+      unitSource(value, cities).isWaiting;
     const problem = (
       <span id={problemId} role="status">
         {t('portal.field.unitsUnknown')}
@@ -64,17 +74,22 @@ export function AssignmentFields(props: AssignmentFieldsProps) {
     // `Loaded` keeps its place in all states, because it holds the focus after "Try again".
     return (
       <>
-        {isUnknown && unitGroup([], problem)}
-        <Loaded value={ofCity}>
-          {(active) => {
-            if (isUnknown) return null;
-            const options = unitOptions(active, own, locale);
-            return unitGroup(
-              options,
-              options.length === 0 ? t('portal.field.unitsEmpty') : undefined,
-            );
-          }}
-        </Loaded>
+        {isUnknown && !isNotReady && unitGroup([], problem)}
+        <div id={isNotReady ? problemId : undefined}>
+          <Loaded
+            value={ofCity}
+            {...(isNotReady && { errorText: t('portal.field.unitsNotReady') })}
+          >
+            {(active) => {
+              if (isUnknown) return null;
+              const options = unitOptions(active, own, locale);
+              return unitGroup(
+                options,
+                options.length === 0 ? t('portal.field.unitsEmpty') : undefined,
+              );
+            }}
+          </Loaded>
+        </div>
       </>
     );
   };
@@ -102,12 +117,17 @@ export function AssignmentFields(props: AssignmentFieldsProps) {
           error={fieldText(t, 'cityId', reasons.cityId)}
         />
       )}
-      {isDisabled && (
+      {showCity && closedCities && (
+        <Loaded value={closedCities} errorText={t('portal.field.waitingCitiesUnknown')}>
+          {() => null}
+        </Loaded>
+      )}
+      {block && (
         <p id={problemId} role="status">
-          {t('portal.city.noRole')}
+          {t(`portal.city.${block}`)}
         </p>
       )}
-      {value.role === 'EXECUTOR' && !isDisabled && chooseUnits()}
+      {value.role === 'EXECUTOR' && !block && chooseUnits()}
     </>
   );
 }

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP internal API
-  version: 0.13.0
+  version: 0.14.0
   description: Calls between services. api-gateway never routes these paths.
 security: [{ serviceToken: [] }]
 paths:
@@ -67,7 +67,7 @@ paths:
   /internal/prepared-cities:
     get:
       operationId: listPreparedCities
-      summary: Every city that has a map and was never open, with its active districts. Called by catalog-service
+      summary: Every city that has a map and was never open, with its active districts. Called by catalog-service and identity-service
       responses:
         '200':
           description: All of them at one moment, not paged
@@ -208,7 +208,10 @@ paths:
         - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200':
-          description: All units, not paged. The same for a disabled city
+          description: >-
+            All units, not paged. The same for a disabled city. Only identity-service also gets
+            those of a city that has a map and was never open, active as in an open one; the others
+            get 404
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CityUnits' }

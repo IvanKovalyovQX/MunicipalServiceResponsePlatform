@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.22.0
+  version: 0.23.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -2374,6 +2374,11 @@ components:
         name: { $ref: '#/components/schemas/LocalizedText' }
         enabled:
           description: False for a city that an admin has disabled. Absent when it is not known
+          type: boolean
+        awaitsOpening:
+          description: >-
+            True for a city that was added in the panel and never opened. Absent otherwise, or when
+            it is not known
           type: boolean
         timezone: { description: Absent when it is not known, type: string }
     Unit:

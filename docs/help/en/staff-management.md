@@ -42,6 +42,12 @@ When you block a person, or take a role, city or unit from them, the complaints 
 
 The last active platform administrator cannot be blocked or given another role.
 
+## A city that is not open yet
+
+- Only a platform administrator can give and change roles there: by choosing the city while approving a request, or with **Change role**. The city needs a published map; an executor also needs its units, which are ready within about 2 minutes of the first map.
+- A portal administrator of such a city sees its executors and controllers, and can block and unblock them and reset their two-step verification, but cannot change their role or units until the city is opened.
+- A person has one city: whoever you move from a working city to a city that is not open yet leaves the present city at once and their complaints in progress return to the queue, so move them shortly before the opening.
+
 ## Inactive units
 
 A unit is inactive when its district is no longer shown on the map, its city is disabled or its department has been deleted. It is marked **(inactive)**. If its name is no longer known, it is shown as **Unknown unit**.
@@ -49,7 +55,7 @@ A unit is inactive when its district is no longer shown on the map, its city is 
 - People who already have an inactive unit keep it, also when you save other changes to their role.
 - An inactive unit cannot be given to anyone else. If a request names one, choose another unit before you approve it.
 - If you remove an inactive unit and save, it cannot be assigned again while it is inactive. A unit of a deleted department stays inactive for good.
-- While a city is disabled, no role can be saved in it. You can reject a request, block and unblock staff and reset their two-step verification. A platform administrator can also approve a request for another, enabled city.
+- While a city is disabled, no role can be saved in it. You can reject a request, block and unblock staff and reset their two-step verification. A platform administrator can also approve a request for another city that is open, or for one that is not open yet and has a published map.
 
 If you see that the units could not be loaded, refresh the page before you change anything.
 

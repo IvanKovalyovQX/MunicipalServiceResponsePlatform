@@ -29,7 +29,10 @@ export const inner = async (id: string) => {
   );
 };
 export const PUBLIC = ['categories', 'units', 'limits', 'rejection-reasons'];
-/** Residents and other services get the same as for a city that does not exist. */
+/**
+ * Residents and other services get the same as for a city that does not exist. Only identity reads
+ * its units: staff are given to them before the opening (stage3-new-city-staff D-04).
+ */
 export async function expectHidden(guest: Visitor, id: string) {
   for (const read of PUBLIC) {
     const [answer, unknown] = await Promise.all(
@@ -42,15 +45,18 @@ export async function expectHidden(guest: Visitor, id: string) {
   const [answers, unknown] = await Promise.all([inner(id), inner(UNKNOWN)]);
   expect(answers).toHaveLength(5);
   for (const [index, { read, status, body }] of answers.entries()) {
-    expect([status, body.code], read).toEqual([404, 'NOT_FOUND']);
+    if (read === 'units') expect(status, read).toBe(200);
+    else expect([status, body.code], read).toEqual([404, 'NOT_FOUND']);
     expect([unknown[index]!.status, unknown[index]!.body.code]).toEqual([404, 'NOT_FOUND']);
   }
   expect((await listAll<City>(guest, '/cities')).map((city) => city.id)).not.toContain(id);
   await guest.get(`/cities/${id}/districts`, 404);
 }
-export async function prepared(): Promise<PreparedCities['items']> {
+export async function prepared(
+  token = stackEnv().GEO_CATALOG_TOKEN,
+): Promise<PreparedCities['items']> {
   const answer = await fetch(`${innerUrl('geo')}/internal/prepared-cities`, {
-    headers: { 'x-msrp-service-token': stackEnv().GEO_CATALOG_TOKEN },
+    headers: { 'x-msrp-service-token': token },
   });
   expect(answer.status).toBe(200);
   return ((await answer.json()) as PreparedCities).items;

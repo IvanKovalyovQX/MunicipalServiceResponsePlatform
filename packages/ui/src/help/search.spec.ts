@@ -97,7 +97,10 @@ test.each([
 ] as const)(
   'stage2-help-statistics AC-02 DOC-03: in %s a controller finds the article with "%s"',
   (locale, query) => {
-    expect(search(locale, 'CONTROLLER', query)).toEqual(['statistics']);
-    expect(search(locale, 'EXECUTOR', query)).toEqual([]);
+    // stage3-new-city-staff 4.11: the article for all staff names the thresholds of a city that is
+    // not open yet, after the article that explains them.
+    const named = query === 'threshold' ? ['staff-access'] : [];
+    expect(search(locale, 'CONTROLLER', query)).toEqual(['statistics', ...named]);
+    expect(search(locale, 'EXECUTOR', query)).toEqual(named);
   },
 );
