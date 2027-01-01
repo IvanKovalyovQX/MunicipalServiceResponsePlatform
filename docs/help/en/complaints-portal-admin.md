@@ -8,6 +8,8 @@ roles: [PORTAL_ADMIN]
 
 You see every complaint of your city, and you decide what the public sees of it. You do not take complaints or mark them as resolved: executors do that.
 
+A disabled city is marked "(disabled)". It takes no new complaints, and its open ones still have to be finished, without transfer. The filters work as before.
+
 ## The list of complaints
 
 Open **Complaints**. At first it shows the complaints of your city that are waiting or in progress. Priority ones come first, then the oldest.
@@ -72,11 +74,11 @@ If you see that no active unit handles the category in the district, nothing was
 | **Transfer** | It is waiting or in progress | Choose another category or district and write a comment. It goes to the unit that handles them, and waits there |
 | **Reject** | It is waiting or in progress | Choose a reason and write a comment. The resident sees both. This cannot be undone |
 
-When you reject a complaint, its author and the residents who follow it get an email with the reason from the list. Your comment is not in the email. While your city is switched off, followers get no emails.
+When you reject a complaint, its author and the residents who follow it get an email with the reason from the list. Your comment is not in the email. While your city is disabled, followers get no emails.
 
 Use **Return to the queue** when an executor is ill or away. When you block a person, their complaints return to the queue by themselves. When you take a unit from them, the complaints of that unit do.
 
-While your city is switched off, complaints cannot be transferred.
+While your city is disabled, complaints cannot be transferred.
 
 A resident can reopen a resolved complaint for a limited time. It then waits in the same unit as before. If that unit is no longer active, transfer the complaint to another district.
 

@@ -82,4 +82,6 @@ test('DF-33: only requests that need the session count as activity', () => {
   expect(usesSession('POST', '/staff/access-requests')).toBe(false);
   expect(usesSession('POST', '/staff/auth/login')).toBe(false);
   expect(usesSession('GET', '/cities')).toBe(false);
+  // stage3-disabled-city AC-02 (the rule only): the cities of a platform admin.
+  expect(usesSession('GET', '/admin/cities')).toBe(true);
 });

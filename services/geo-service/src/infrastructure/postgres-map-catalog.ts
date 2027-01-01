@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { MapCatalog } from '../application/map-catalog.ts';
-import type { BoundingBox, City, District, LocalizedText } from '../domain/map.ts';
+import type { BoundingBox, City, District, KnownCity, LocalizedText } from '../domain/map.ts';
 import { toPage, type Page, type PageRequest } from '../domain/page.ts';
 
 type BoxColumns = { west: number; south: number; east: number; north: number };
@@ -68,6 +68,15 @@ export class PostgresMapCatalog implements MapCatalog {
       releaseId: row.release_id,
     }));
     return toPage(districts, limit);
+  }
+
+  async allCities(): Promise<KnownCity[]> {
+    type Row = { [Field in keyof KnownCity]: KnownCity[Field] };
+    const { rows } = await this.db.execute<Row>(sql`
+      SELECT c.id, c.name, c.timezone, c.status = 'ACTIVE' AS enabled,
+             EXISTS (SELECT 1 FROM map_release r WHERE r.city_id = c.id) AS "hasMap"
+      FROM city c ORDER BY c.id`);
+    return rows;
   }
 
   async ping(): Promise<void> {

@@ -1198,7 +1198,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Units by which the caller can filter, also inactive ones */
+        /** Units by which the caller can filter, also inactive ones, and the categories and districts of the city */
         get: operations["listStaffComplaintUnits"];
         put?: never;
         post?: never;
@@ -1510,6 +1510,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: components["schemas"]["LocalizedText"];
+            /** @description False for a city that an admin has disabled. Absent when it is not known */
+            enabled?: boolean;
+            /** @description Absent when it is not known */
+            timezone?: string;
         };
         /** @description A department in one district */
         Unit: {
@@ -2254,6 +2258,21 @@ export interface components {
         };
         StaffComplaintUnits: {
             items: components["schemas"]["StaffFilterUnit"][];
+            /** @description Of the whole city, disabled ones too. Always sent */
+            categories?: components["schemas"]["StaffFilterCategory"][];
+            /** @description Active ones of the whole city. Always sent */
+            districts?: components["schemas"]["StaffFilterDistrict"][];
+        };
+        StaffFilterCategory: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
+            enabled: boolean;
+        };
+        StaffFilterDistrict: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
         };
         StaffComplaintItem: {
             /** Format: uuid */

@@ -1,10 +1,15 @@
 import type { CityPage, GeoObject } from '@msrp/contracts';
-import type { Geo, PublishedCity } from '../application/ports.ts';
+import { isCities, type CityState } from '@msrp/contracts/internal';
+import { SERVICE_TOKEN_HEADER } from '@msrp/service-kit';
+import { OutageError, type Geo, type PublishedCity } from '../application/ports.ts';
 import { call } from './http-call.ts';
 
-/** The public API of geo-service: it shows only published cities and their objects. */
+/** The public API of geo-service shows only published cities and their objects. */
 export class HttpGeo implements Geo {
-  constructor(private readonly baseUrl: string) {}
+  constructor(
+    private readonly baseUrl: string,
+    private readonly token: string,
+  ) {}
 
   async object(id: string, limitMs: number): Promise<GeoObject | null> {
     const { status, body } = await call(`${this.baseUrl}/api/v1/objects/${id}`, {
@@ -28,5 +33,15 @@ export class HttpGeo implements Geo {
       cursor = page.nextCursor;
     } while (cursor !== null);
     return cities;
+  }
+
+  /** The internal list. An answer that is not one is an outage, never a list without cities. */
+  async allCities(limitMs: number): Promise<CityState[]> {
+    const { body } = await call(`${this.baseUrl}/internal/cities`, {
+      ...{ dependency: 'geo', limitMs, accept: [200] },
+      headers: { [SERVICE_TOKEN_HEADER]: this.token },
+    });
+    if (!isCities(body)) throw new OutageError('geo', new Error('not a list of cities'));
+    return body.items;
   }
 }

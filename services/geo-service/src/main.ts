@@ -7,7 +7,7 @@ import { openAdminPool, openLimitedPool, openPool } from './infrastructure/pools
 import { PostgresCityStore } from './infrastructure/postgres-city-store.ts';
 import { PostgresMapCatalog } from './infrastructure/postgres-map-catalog.ts';
 import { PostgresObjectCatalog } from './infrastructure/postgres-object-catalog.ts';
-import { readSettings } from './settings.ts';
+import { readSettings, readTokens } from './settings.ts';
 
 const settings = readSettings();
 const database = requireEnv('GEO_DATABASE_URL');
@@ -20,7 +20,7 @@ const app = await createGeoApp({
   tilesPublicUrl: requireEnv('TILES_PUBLIC_URL'),
   cities: new CityAdmin(new PostgresCityStore(openAdminPool(database)), systemClock),
   access: {
-    gatewayToken: requireEnv('GEO_GATEWAY_TOKEN'),
+    ...readTokens(),
     assertionKey: readPublicKey(requireEnv('ASSERTION_PUBLIC_KEY')),
     clock: systemClock,
   },

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { stackEnv } from '../../stack/env.ts';
+import { innerUrl, stackEnv } from '../../stack/env.ts';
 import { CITY_A, unitsOf } from './people.ts';
 
 export interface OwnCity {
@@ -91,3 +91,11 @@ export const showDistrict = (districtId: string, isShown: boolean) =>
       ...[districtId, isShown ? 'ACTIVE' : 'HIDDEN'],
     ]),
   );
+
+/** An enabled city that is not on the public list, as before its first map import. */
+export const withoutMap = (cityId: string) =>
+  inGeo((geo) => geo.query('DELETE FROM map_release WHERE city_id = $1', [cityId]));
+
+/** The internal list of geo-service, which has every city. */
+export const askAllCities = (token = stackEnv().GEO_IDENTITY_TOKEN) =>
+  fetch(`${innerUrl('geo')}/internal/cities`, { headers: { 'x-msrp-service-token': token } });

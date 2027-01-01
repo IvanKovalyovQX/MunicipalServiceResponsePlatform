@@ -1,5 +1,6 @@
 import type {
   AccessRequest,
+  AdminCity,
   City,
   ProblemCode,
   StaffAccount,
@@ -29,6 +30,10 @@ export const cityB: City = {
   name: { uk: 'Інше місто', en: 'Other City' },
 };
 export const cities = [cityA, cityB];
+/** As `GET /admin/cities` gives a city. */
+export const asAdmin = ({ id, name, timezone }: City): AdminCity => ({
+  ...{ id, name, timezone, enabled: true, version: 1 },
+});
 
 const DEPARTMENTS = [
   ['public-amenities', 'Служба благоустрою', 'Public amenities'],

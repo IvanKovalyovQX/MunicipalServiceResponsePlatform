@@ -1,6 +1,7 @@
 import type { Category, CityLimits, LocalizedText, RejectionReason, Unit } from '@msrp/contracts';
 import {
   FILE_CEILING_BYTES,
+  type CityFilters,
   type CityStructure,
   type CityUnit,
   type FileLimits,
@@ -90,6 +91,15 @@ const STRUCTURE = `
                                ORDER BY u.id), '[]')
      FROM unit u JOIN department p ON p.id = u.department_id WHERE p.city_id = $1) AS units`;
 
+const FILTERS = `
+  SELECT
+    (SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name,
+                                                  'enabled', status = 'ENABLED')
+                               ORDER BY position, id), '[]')
+     FROM category WHERE city_id = $1) AS categories,
+    (SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name) ORDER BY id), '[]')
+     FROM district WHERE city_id = $1 AND active) AS districts`;
+
 class MissingSetting extends Error {}
 
 function orNotReady<T>(build: () => T): T | Refusal {
@@ -153,6 +163,13 @@ export class PostgresCatalogReader implements CatalogReader {
     const refusal = await this.refusal(cityId, false);
     if (refusal) return refusal;
     const { rows } = await this.pool.query<CityStructure>(STRUCTURE, [cityId]);
+    return rows[0] ?? 'NOT_READY';
+  }
+
+  async filters(cityId: string): Promise<CityFilters | Refusal> {
+    const refusal = await this.refusal(cityId, false);
+    if (refusal) return refusal;
+    const { rows } = await this.pool.query<CityFilters>(FILTERS, [cityId]);
     return rows[0] ?? 'NOT_READY';
   }
 

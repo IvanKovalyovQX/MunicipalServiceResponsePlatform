@@ -4,7 +4,7 @@ import { Actions, Alert, Button, Dialog, StateMessage, TextField } from '@msrp/u
 import { collect, fieldText, Form, Loaded, useForm, type Loadable } from '@msrp/ui/app';
 import { useId } from 'react';
 import { grantableRoles, helpFor } from '../access.ts';
-import { AssignmentFields, type CityOption } from '../assignment-fields.tsx';
+import { AssignmentFields } from '../assignment-fields.tsx';
 import {
   ASSIGNMENT_FIELDS,
   assignmentOf,
@@ -12,6 +12,7 @@ import {
   hasCity,
   type Assignment,
 } from '../assignment.ts';
+import { citiesFor, isCityDisabled } from '../city-options.ts';
 import { PortalPage } from '../portal-page.tsx';
 import styles from '../portal.module.css';
 import { reviewUnits, type UnitsByCity } from '../unit-options.ts';
@@ -100,15 +101,17 @@ function RequestCard(props: RequestCardProps) {
   const { t, i18n } = useTranslation();
   const headingId = useId();
   const form = useForm(ASSIGNMENT_FIELDS);
-  const { value: assignment, own, canSave } = reviewUnits(draft.assignment, units, request);
+  const { value: assignment, own, ...reviewed } = reviewUnits(draft.assignment, units, request);
   const showCity = hasCity(assignment.role);
   const problemId = useId();
-  // A portal admin decides only for their own city.
-  const cityChoice: readonly CityOption[] = me.city ? [me.city] : cities;
+  const cityChoice = citiesFor(me, cities, request);
+  const canSave = reviewed.canSave && !isCityDisabled(assignment, cityChoice);
+  // The browser's own zone only while nobody can say where the city is.
+  const zoneOf = () => cities.find(({ id }) => id === request.city?.id)?.timezone;
   const requestedAt = new Intl.DateTimeFormat(toLocale(i18n.language), {
     dateStyle: 'medium',
     timeStyle: 'short',
-    timeZone: cities.find(({ id }) => id === request.city?.id)?.timezone,
+    timeZone: request.city?.timezone ?? zoneOf(),
   }).format(new Date(request.createdAt));
 
   return (

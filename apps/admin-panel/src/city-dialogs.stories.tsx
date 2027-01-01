@@ -238,7 +238,15 @@ const disabled = (isLast: boolean): Story => ({
     for (const leave of [() => press('common.cancel'), escape]) {
       await userEvent.click(await button('disable'));
       const question = await disabling();
-      await expect(question.getByText(t('admin.cityEdit.disableText', { city }))).toBeVisible();
+      const text = question.getByText(t('admin.cityEdit.disableText', { city }));
+      await expect(text).toBeVisible();
+      // stage3-disabled-city AC-08 (the confirmation only) E-06
+      await expect(text).toHaveTextContent(
+        {
+          uk: 'Запити на доступ у це місто можна лише відхилити або схвалити для іншого міста.',
+          en: 'Access requests for this city can only be rejected or approved for another city.',
+        }[locale],
+      );
       const warning = question.queryByText(t('admin.cityEdit.lastEnabled'));
       if (isLast) await expect(warning).toBeVisible();
       else await expect(warning).toBeNull();

@@ -1,45 +1,69 @@
 import type { City, CityRef } from '@msrp/contracts';
-import { readUpstream } from './read-upstream.ts';
+import { isCities } from '@msrp/contracts/internal';
+import { SERVICE_TOKEN_HEADER } from '@msrp/service-kit';
+import { readUpstream, upstreamUnavailable } from './read-upstream.ts';
 
-/** The published cities of geo-service. */
+/** The cities of geo-service. */
 export interface GeoDirectory {
   /** Current data for decisions. Null when the city is not published. */
   city(cityId: string): Promise<CityRef | null>;
-  /** For names on a screen: may be a few minutes old, and works while geo-service is down. */
+  /**
+   * For names on a screen, also of a disabled city: may be a few minutes old, and works while
+   * geo-service is down. Null only when it answered without this city.
+   */
   cityForDisplay(cityId: string): Promise<CityRef | null>;
 }
 
 const DISPLAY_CACHE_MS = 5 * 60_000;
 
 export class HttpGeoDirectory implements GeoDirectory {
-  private readonly cache = new Map<string, { value: CityRef; at: number }>();
+  /** For names only. No decision reads it. */
+  private readonly names = new Map<string, { value: CityRef; at: number }>();
+  private asking: Promise<ReadonlySet<string>> | undefined;
 
-  constructor(private readonly baseUrl: string) {}
+  constructor(
+    private readonly baseUrl: string,
+    private readonly token: string,
+  ) {}
 
   async city(cityId: string): Promise<CityRef | null> {
-    const found = await this.find(cityId);
-    if (!found) {
-      // Not remembered: anyone can ask for any number of unknown IDs.
-      this.cache.delete(cityId);
-      return null;
-    }
-    const value = { id: found.id, name: found.name };
-    this.cache.set(cityId, { value, at: performance.now() });
-    return value;
+    const found = await this.findPublished(cityId);
+    if (found) return { id: found.id, name: found.name };
+    // It may just have been disabled. The name stays, for when geo-service cannot be asked.
+    const known = this.names.get(cityId);
+    if (known) known.at = -Infinity;
+    return null;
   }
 
   async cityForDisplay(cityId: string): Promise<CityRef | null> {
-    const cached = this.cache.get(cityId);
-    if (cached && performance.now() - cached.at < DISPLAY_CACHE_MS) return cached.value;
+    const known = this.names.get(cityId);
+    if (known && performance.now() - known.at < DISPLAY_CACHE_MS) return known.value;
     try {
-      return await this.city(cityId);
+      // Requests that wait at the same time share one question.
+      this.asking ??= this.readNames().finally(() => (this.asking = undefined));
+      const listed = await this.asking;
+      return listed.has(cityId) ? (this.names.get(cityId)?.value ?? null) : null;
     } catch (error) {
-      if (cached) return cached.value;
+      if (known) return known.value;
       throw error;
     }
   }
 
-  private async find(cityId: string): Promise<City | undefined> {
+  /** Remembers every city of the answer. A city that is not in it is not remembered. */
+  private async readNames(): Promise<ReadonlySet<string>> {
+    const at = performance.now();
+    const headers = { [SERVICE_TOKEN_HEADER]: this.token };
+    const body = await readUpstream<unknown>(`${this.baseUrl}/internal/cities`, headers);
+    // No route is no answer either: it never means that there is no such city.
+    if (!isCities(body)) throw upstreamUnavailable();
+    this.names.clear();
+    for (const { id, name, enabled, timezone } of body.items) {
+      this.names.set(id, { value: { id, name, enabled, timezone }, at });
+    }
+    return new Set(body.items.map(({ id }) => id));
+  }
+
+  private async findPublished(cityId: string): Promise<City | undefined> {
     let cursor: string | null = null;
     do {
       const query: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';

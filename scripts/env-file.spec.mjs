@@ -206,3 +206,23 @@ test('stage2-threshold-email AC-10 (env file only): an older installation gets t
   assert.equal(new Set(tokens).size, 6);
   assert.ok(tokens.at(-1).length >= 32);
 });
+
+test('stage3-disabled-city AC-NFR-01 (env file only) E-09: an older installation gets three credentials for the cities and keeps the rest', () => {
+  const names = ['ANALYTICS', 'IDENTITY', 'COMPLAINT'].map((caller) => `GEO_${caller}_TOKEN`);
+  const complete = completeEnv(example, '').text;
+  const older = complete.replace(/^GEO_(ANALYTICS|IDENTITY|COMPLAINT)_TOKEN=.*\n/gm, '');
+  assert.notEqual(older, complete);
+  const { text, added } = completeEnv(example, older);
+  assert.equal(added, 3);
+  assert.ok(text.startsWith(older));
+  const [before, after] = [older, text].map(parseEnv);
+  assert.deepEqual(
+    [...after].filter(([name]) => !names.includes(name)),
+    [...before],
+  );
+  for (const name of names) assert.ok(SECRETS.includes(name), name);
+  // Equal ones would stop the services at their start.
+  const tokens = [...after].filter(([name]) => name.endsWith('_TOKEN')).map(([, value]) => value);
+  assert.equal(new Set(tokens).size, tokens.length);
+  for (const name of names) assert.ok(after.get(name).length >= 32, name);
+});

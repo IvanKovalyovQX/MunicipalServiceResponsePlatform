@@ -8,6 +8,10 @@ export const ukPortal = {
     PORTAL_ADMIN: 'Адміністратор порталу',
     PLATFORM_ADMIN: 'Адміністратор платформи',
   },
+  city: {
+    disabled: '{{name}} (вимкнене)',
+    noRole: 'Поки місто вимкнене, зберегти роль у ньому не можна.',
+  },
   unit: {
     inactive: '{{name}} (неактивний)',
     unknown: 'Невідомий підрозділ',

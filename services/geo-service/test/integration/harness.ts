@@ -49,6 +49,7 @@ export async function startGeo(databaseUrl: string, through = databaseUrl) {
     cities: new CityAdmin(new PostgresCityStore(adminPool), systemClock),
     access: {
       ...{ gatewayToken: 'test', clock: systemClock },
+      callerTokens: { analytics: 'test-a', identity: 'test-i', complaint: 'test-c' },
       assertionKey: generateKeyPairSync('ed25519').publicKey,
     },
   });

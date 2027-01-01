@@ -1,5 +1,6 @@
 import type { Category, CityLimits, LocalizedText, RejectionReason, Unit } from '@msrp/contracts';
 import type {
+  CityFilters,
   CityStructure,
   CityUnit,
   FileLimits,
@@ -28,6 +29,8 @@ export interface CatalogReader {
   allUnits(cityId: string): Promise<CityUnit[] | Refusal>;
   /** Hidden districts and deleted departments too, of one moment. Also of a disabled city. */
   structure(cityId: string): Promise<CityStructure | Refusal>;
+  /** By what staff filter complaints, also in a disabled city, where they go on working. */
+  filters(cityId: string): Promise<CityFilters | Refusal>;
   /** Also of a disabled city. `NOT_READY` when a setting is missing: there is no built-in value. */
   fileLimits(cityId: string): Promise<FileLimits | Refusal>;
   /** What residents are told about a published city, with the sizes that really apply. */

@@ -14,13 +14,14 @@ import {
 import { PUBLIC_ARTICLE } from '@msrp/ui/help';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
-import { AssignmentFields, type CityOption } from '../assignment-fields.tsx';
+import { AssignmentFields } from '../assignment-fields.tsx';
 import {
   ASSIGNMENT_FIELDS,
   checkAssignment,
   EMPTY_ASSIGNMENT,
   type Assignment,
 } from '../assignment.ts';
+import type { CityOption } from '../city-options.ts';
 import { PortalPage } from '../portal-page.tsx';
 import { reviewUnits, type UnitsByCity } from '../unit-options.ts';
 

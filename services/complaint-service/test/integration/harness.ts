@@ -147,7 +147,12 @@ export class Harness {
       port: await freePort(30_000, 39_000),
       databaseUrl: url.href,
       rabbitUrl: media.vhost.url(),
-      ...{ geoUrl: '', catalogUrl: '', catalogToken: 'catalog-complaint-token' },
+      ...{
+        geoUrl: '',
+        geoToken: 'geo-complaint-token',
+        catalogUrl: '',
+        catalogToken: 'catalog-complaint-token',
+      },
       ...{ identityUrl: '', identityToken: 'identity-complaint-token' },
       mediaUrl: mediaService.url,
       mediaToken: TOKENS.complaint,

@@ -43,7 +43,7 @@ Each city has these buttons:
 
 Names in Ukrainian and English are required, 2 to 80 characters, and not used by another city. A changed time zone counts the statistics of all periods again; deadlines of complaints do not move.
 
-A disabled city disappears from the map and takes no new complaints, and its open complaints still have to be finished. Deadlines and emails to authors go on, and access requests can only be rejected. The pages of a disabled city are closed in the panel.
+A disabled city disappears from the map and takes no new complaints, and its open complaints still have to be finished. Deadlines and emails to authors go on, and access requests can only be rejected or approved for another city. The pages of a disabled city are closed in the panel.
 
 Every change is recorded in an audit log that cannot be edited.
 

@@ -10,7 +10,7 @@ import {
   visitedBy,
   type Globals,
 } from '../portal-story-kit.tsx';
-import { controller, expectHelp, texts } from '../story-kit.tsx';
+import { asAdmin, controller, expectHelp, texts } from '../story-kit.tsx';
 import { CITIES, inNorth, january, NORTH, ROADS, roadsInNorth } from './story-data.ts';
 
 /** Helpers of the stories of the page "Statistics". */
@@ -37,8 +37,9 @@ export const visit =
   () => {
     const restore = visitedBy(me)();
     answers.set(PATH, answer);
-    answers.set('/cities', () =>
-      Promise.resolve(Response.json({ items: CITIES, nextCursor: null })),
+    // Another answer than that of the public list, which this page does not ask for.
+    answers.set('/admin/cities', () =>
+      Promise.resolve(Response.json({ items: CITIES.map(asAdmin), nextCursor: null })),
     );
     return restore;
   };

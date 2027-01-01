@@ -82,3 +82,35 @@ test('PRT-03 DF-05: reads every unit of a city, with its name', async () => {
     expect(units).toMatchObject([{ active: true, name: { en: 'Name' } }]);
   });
 });
+
+test('stage3-disabled-city AC-05 (contract only) STF-03: reads by what staff filter the complaints of a city', async () => {
+  const name = { uk: string('Назва'), en: string('Name') };
+  pact
+    .given('the city has a catalog')
+    .uponReceiving('a request for the filters of a city')
+    .withRequest({ ...request(CITY), path: `/internal/cities/${CITY}/filters`, query: {} })
+    .willRespondWith({
+      ...{ status: 200, headers: { 'Content-Type': 'application/json' } },
+      body: {
+        categories: eachLike({ id: uuid(CATEGORY), name, enabled: boolean(true) }),
+        districts: eachLike({ id: uuid(DISTRICT), name }),
+      },
+    });
+  await pact.executeTest(async ({ url }) => {
+    expect(await new HttpCatalog(url, TOKEN).filters(CITY, 5_000)).toEqual({
+      categories: [{ id: CATEGORY, name: { uk: 'Назва', en: 'Name' }, enabled: true }],
+      districts: [{ id: DISTRICT, name: { uk: 'Назва', en: 'Name' } }],
+    });
+  });
+});
+
+test('stage3-disabled-city AC-05 (contract only): a city that the catalog does not know has no filters', async () => {
+  pact
+    .given('the city does not exist')
+    .uponReceiving('a request for the filters of an unknown city')
+    .withRequest({ ...request(UNKNOWN), path: `/internal/cities/${UNKNOWN}/filters`, query: {} })
+    .willRespondWith({ status: 404 });
+  await pact.executeTest(async ({ url }) => {
+    expect(await new HttpCatalog(url, TOKEN).filters(UNKNOWN, 5_000)).toBeNull();
+  });
+});

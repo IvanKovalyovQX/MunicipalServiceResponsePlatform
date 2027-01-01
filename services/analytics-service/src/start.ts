@@ -39,7 +39,7 @@ export async function startAnalyticsService(settings: Settings, clock: Clock) {
       checking ??= completeness.keepChecking(() => consumer.isDrained(), stopping.signal);
     },
   });
-  const zones = new CityZones(new HttpCities(settings.geoUrl), clock);
+  const zones = new CityZones(new HttpCities(settings.geoUrl, settings.geoToken), clock);
   const catalog = new HttpCatalog(settings.catalogUrl, settings.catalogToken);
   const structures = new CityStructures(catalog, clock);
   const figures = new PostgresSummaryStore(pool);

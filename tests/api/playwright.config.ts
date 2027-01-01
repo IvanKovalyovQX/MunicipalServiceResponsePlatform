@@ -14,6 +14,7 @@ const CHANGE_CATALOG = [
   'admin-thresholds.spec.ts',
   'analytics-facts.spec.ts',
   'catalog-sync.spec.ts',
+  'disabled-city.spec.ts',
   'staff-unrouted.spec.ts',
 ];
 const isCi = Boolean(process.env.CI);

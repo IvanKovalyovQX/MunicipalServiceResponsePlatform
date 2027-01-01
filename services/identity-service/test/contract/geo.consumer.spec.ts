@@ -1,10 +1,12 @@
 import { fileURLToPath } from 'node:url';
+import { SERVICE_TOKEN_HEADER } from '@msrp/service-kit';
 import { MatchersV3, PactV3 } from '@pact-foundation/pact';
 import { expect, test } from 'vitest';
 import { HttpGeoDirectory } from '../../src/infrastructure/geo-directory.ts';
 
-const { eachLike, string, uuid } = MatchersV3;
+const { boolean, eachLike, string, uuid } = MatchersV3;
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
+const TOKEN = 'contract-example';
 const pact = new PactV3({
   consumer: 'identity-service',
   provider: 'geo-service',
@@ -28,7 +30,7 @@ test('STF-01: finds a published city and its name', async () => {
     .withRequest({ method: 'GET', path: '/api/v1/cities', query })
     .willRespondWith(page(CITY));
   await pact.executeTest(async ({ url }) => {
-    const geo = new HttpGeoDirectory(url);
+    const geo = new HttpGeoDirectory(url, TOKEN);
     expect(await geo.city(CITY)).toEqual({ id: CITY, name: { uk: 'Назва', en: 'Name' } });
   });
 });
@@ -41,6 +43,35 @@ test('STF-01: a city that is not listed is unknown', async () => {
     .willRespondWith(page(CITY));
   await pact.executeTest(async ({ url }) => {
     const unknown = '00000000-0000-4000-8000-000000000000';
-    expect(await new HttpGeoDirectory(url).city(unknown)).toBeNull();
+    expect(await new HttpGeoDirectory(url, TOKEN).city(unknown)).toBeNull();
+  });
+});
+
+test('stage3-disabled-city AC-03 (contract only) ADM-01: the name, the state and the zone of a disabled city', async () => {
+  pact
+    .given('a disabled city exists')
+    .uponReceiving('a request for every city from identity-service')
+    .withRequest({
+      ...{ method: 'GET', path: '/internal/cities' },
+      // The provider test replaces the example credential with a real one.
+      headers: { [SERVICE_TOKEN_HEADER]: string(TOKEN) },
+    })
+    .willRespondWith({
+      ...{ status: 200, headers: { 'Content-Type': 'application/json' } },
+      body: {
+        items: eachLike({
+          id: uuid(CITY),
+          name: { uk: string('Бета'), en: string('Beta') },
+          timezone: string('Europe/Kyiv'),
+          enabled: boolean(false),
+          published: boolean(false),
+        }),
+      },
+    });
+  await pact.executeTest(async ({ url }) => {
+    expect(await new HttpGeoDirectory(url, TOKEN).cityForDisplay(CITY)).toEqual({
+      ...{ id: CITY, name: { uk: 'Бета', en: 'Beta' } },
+      ...{ enabled: false, timezone: 'Europe/Kyiv' },
+    });
   });
 });

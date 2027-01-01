@@ -192,6 +192,33 @@ test('stage3-cities AC-01 (direct calls only) ADM-01 ROLE-02: geo-service change
   expect(await send(PORTS.geo, 'GET', `/api/v1/objects/${objectId}/segments`)).toBe(404);
 });
 
+test('stage3-disabled-city AC-NFR-01 (direct calls only) ROLE-02 E-09: the list of every city is open to three services only', async () => {
+  const env = stackEnv();
+  const path = '/internal/cities';
+  const ask = (port: number, target: string, token?: string, method = 'GET') =>
+    send(port, method, target, {
+      ...{ 'content-type': 'application/json', ...(token && { [TOKEN]: token }) },
+    });
+  const services = [env.GEO_ANALYTICS_TOKEN, env.GEO_IDENTITY_TOKEN, env.GEO_COMPLAINT_TOKEN];
+  expect(new Set([...services, env.GEO_GATEWAY_TOKEN]).size).toBe(4);
+  for (const token of [undefined, 'guess', env.GEO_GATEWAY_TOKEN, env.CATALOG_COMPLAINT_TOKEN]) {
+    expect(await ask(PORTS.geo, path, token)).toBe(401);
+  }
+  expect(await send(PORTS.geo, 'GET', path, INVENTED)).toBe(401);
+  const admin = MATRIX.filter((operation) => GEO_ADMIN_PATHS.includes(operation.path));
+  expect(admin).toHaveLength(2);
+  for (const token of services) {
+    expect(await ask(PORTS.geo, path, token)).toBe(200);
+    for (const { method, path: closed } of admin) {
+      const target = `/api/v1${closed.replace('{cityId}', CITY_A)}`;
+      expect(await ask(PORTS.geo, target, token, method), `${method} ${closed}`).toBe(401);
+    }
+    for (const outside of [path, `/api/v1${path}`]) {
+      expect(await ask(PORTS.gateway, outside, token), outside).toBe(404);
+    }
+  }
+});
+
 test('stage1-admin-categories AC-02 D-20: only the catalog asks whether a category has complaints', async () => {
   const env = stackEnv();
   const path = `/internal/categories/${CITY_A}/complaints`;

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.17.0
+  version: 0.18.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -1736,7 +1736,7 @@ paths:
   /staff/complaints/units:
     get:
       operationId: listStaffComplaintUnits
-      summary: Units by which the caller can filter, also inactive ones
+      summary: Units by which the caller can filter, also inactive ones, and the categories and districts of the city
       security: [{ staffSession: [] }]
       parameters:
         - name: cityId
@@ -2235,6 +2235,10 @@ components:
       properties:
         id: { type: string, format: uuid }
         name: { $ref: '#/components/schemas/LocalizedText' }
+        enabled:
+          description: False for a city that an admin has disabled. Absent when it is not known
+          type: boolean
+        timezone: { description: Absent when it is not known, type: string }
     Unit:
       description: A department in one district
       type: object
@@ -3161,6 +3165,29 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/StaffFilterUnit' } }
+        categories:
+          description: Of the whole city, disabled ones too. Always sent
+          type: array
+          items: { $ref: '#/components/schemas/StaffFilterCategory' }
+        districts:
+          description: Active ones of the whole city. Always sent
+          type: array
+          items: { $ref: '#/components/schemas/StaffFilterDistrict' }
+    StaffFilterCategory:
+      type: object
+      additionalProperties: false
+      required: [id, name, enabled]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        enabled: { type: boolean }
+    StaffFilterDistrict:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
     StaffComplaintItem:
       type: object
       additionalProperties: false

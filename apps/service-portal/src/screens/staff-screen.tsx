@@ -5,8 +5,9 @@ import { Form, Loaded, useForm, type Loadable } from '@msrp/ui/app';
 import { useId } from 'react';
 import { grantableRoles, helpFor } from '../access.ts';
 import type { AccountAction } from '../api.ts';
-import { AssignmentFields, type CityOption } from '../assignment-fields.tsx';
+import { AssignmentFields } from '../assignment-fields.tsx';
 import { ASSIGNMENT_FIELDS, assignmentOf, checkAssignment, hasCity } from '../assignment.ts';
+import { citiesFor, isCityDisabled, type CityOption } from '../city-options.ts';
 import { PortalPage } from '../portal-page.tsx';
 import styles from '../portal.module.css';
 import { reviewUnits, type UnitsByCity } from '../unit-options.ts';
@@ -67,7 +68,7 @@ export function StaffScreen(props: StaffScreenProps) {
                   account={chosen}
                   dialog={dialog}
                   onDialog={onDialog}
-                  cities={me.city ? [me.city] : cities}
+                  cities={citiesFor(me, cities, chosen)}
                   units={units}
                   onConfirm={(confirmed) => onConfirm(chosen, confirmed)}
                 />
@@ -195,7 +196,8 @@ function RoleDialog(props: RoleDialogProps) {
   const { me, account, dialog, onDialog, cities, units, onConfirm } = props;
   const { t } = useTranslation();
   const form = useForm(ASSIGNMENT_FIELDS);
-  const { value: assignment, own, canSave } = reviewUnits(dialog.assignment, units, account);
+  const { value: assignment, own, ...reviewed } = reviewUnits(dialog.assignment, units, account);
+  const canSave = reviewed.canSave && !isCityDisabled(assignment, cities);
   const showCity = hasCity(assignment.role);
   const problemId = useId();
   const close = () => onDialog(undefined);

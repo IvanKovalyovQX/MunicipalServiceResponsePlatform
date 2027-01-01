@@ -38,7 +38,7 @@ const person = {
   name: string('Petro Koval'),
   email: string(EMAIL),
   role,
-  city: { id: uuid(CITY), name },
+  city: { id: uuid(CITY), name, enabled: boolean(true), timezone: string('Europe/Kyiv') },
   units: eachLike({
     id: uuid(UNIT),
     state: regex('^(ACTIVE|INACTIVE|UNCHECKED)$', 'ACTIVE'),
@@ -252,6 +252,28 @@ test('AC-46: reads the signed-in staff member', async () => {
     .willRespondWith({ status: 200, headers: json, body: me });
   await pact.executeTest(async ({ url }) => {
     expect(await new PortalApi(url).getMe()).toMatchObject({ role: 'EXECUTOR' });
+  });
+});
+
+test('stage3-disabled-city AC-02 (contract only) ANL-01 E-02: a platform admin reads every city', async () => {
+  browser.cookie = SESSION;
+  const city = { id: uuid(CITY), name, timezone: string('Europe/Kyiv') };
+  pact
+    .given('an admin is signed in')
+    .uponReceiving('a request for every city from the staff portal')
+    .withRequest({
+      ...{ method: 'GET', path: '/api/v1/admin/cities' },
+      headers: { Cookie: SESSION },
+    })
+    .willRespondWith({
+      ...{ status: 200, headers: json },
+      body: {
+        items: eachLike({ ...city, enabled: boolean(true), version: integer(1) }),
+        nextCursor: null,
+      },
+    });
+  await pact.executeTest(async ({ url }) => {
+    expect(await new PortalApi(url).listAllCities()).toMatchObject([{ id: CITY, enabled: true }]);
   });
 });
 

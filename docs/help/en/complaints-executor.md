@@ -6,6 +6,8 @@ roles: [EXECUTOR]
 
 # Working on complaints
 
+A disabled city is marked "(disabled)". It takes no new complaints, and its open ones still have to be finished, without transfer. The filters work as before.
+
 ## Find a complaint
 
 Open **Complaints**. You see the complaints of your units that are waiting or in progress. Priority ones come first, then the oldest.

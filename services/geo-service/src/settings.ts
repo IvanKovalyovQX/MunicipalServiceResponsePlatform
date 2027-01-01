@@ -1,3 +1,4 @@
+import { requireEnv } from '@msrp/service-kit';
 import type { ObjectCatalogOptions } from './infrastructure/postgres-object-catalog.ts';
 import { SEARCH_LIMITS, type SearchLimits } from './domain/search-text.ts';
 
@@ -27,3 +28,19 @@ export const readSettings = (): GeoSettings => ({
   nearbyRadiusMetres: readNumber('NEARBY_RADIUS_METRES', 100, 1_000),
   nearbyLimit: readNumber('NEARBY_LIMIT', 20, 20),
 });
+
+/** Each caller has its own routes, which equal credentials would open to both. */
+export function readTokens() {
+  const gatewayToken = requireEnv('GEO_GATEWAY_TOKEN');
+  const callerTokens = {
+    analytics: requireEnv('GEO_ANALYTICS_TOKEN'),
+    identity: requireEnv('GEO_IDENTITY_TOKEN'),
+    complaint: requireEnv('GEO_COMPLAINT_TOKEN'),
+  };
+  if (new Set([gatewayToken, ...Object.values(callerTokens)]).size < 4) {
+    throw new Error(
+      'GEO_GATEWAY_TOKEN, GEO_ANALYTICS_TOKEN, GEO_IDENTITY_TOKEN and GEO_COMPLAINT_TOKEN must differ',
+    );
+  }
+  return { gatewayToken, callerTokens };
+}

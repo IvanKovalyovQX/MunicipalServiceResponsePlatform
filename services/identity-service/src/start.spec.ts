@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { readSessionWarning, readTokens } from './start.ts';
+import { readOutgoingTokens, readSessionWarning, readTokens } from './start.ts';
 
 afterEach(() => void vi.unstubAllEnvs());
 
@@ -28,4 +28,17 @@ test('stage1-queue spec 5.4: credentials that are missing or equal stop the star
   }
   set('a', 'b');
   expect(readTokens).toThrow('IDENTITY_COMPLAINT_TOKEN');
+});
+
+test('stage3-disabled-city AC-NFR-01 (settings only) E-09: the credential for the cities is required and its own', () => {
+  const own = { gatewayToken: 'a', notificationToken: 'b', complaintToken: 'c' };
+  vi.stubEnv('CATALOG_IDENTITY_TOKEN', 'd');
+  vi.stubEnv('GEO_IDENTITY_TOKEN', 'e');
+  expect(readOutgoingTokens(own)).toEqual({ geoToken: 'e', catalogToken: 'd' });
+  for (const taken of ['a', 'b', 'c', 'd']) {
+    vi.stubEnv('GEO_IDENTITY_TOKEN', taken);
+    expect(() => readOutgoingTokens(own), taken).toThrow('GEO_IDENTITY_TOKEN must differ');
+  }
+  vi.stubEnv('GEO_IDENTITY_TOKEN', '');
+  expect(() => readOutgoingTokens(own)).toThrow('GEO_IDENTITY_TOKEN');
 });

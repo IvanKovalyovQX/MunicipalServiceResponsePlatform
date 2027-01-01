@@ -58,6 +58,13 @@ const catalog: MapCatalog = {
           }
         : null,
     ),
+  allCities: () =>
+    Promise.resolve([
+      {
+        ...{ id: CITY, name: { uk: 'Київ', en: 'Kyiv' }, timezone: 'Europe/Kyiv' },
+        ...{ enabled: false, hasMap: true },
+      },
+    ]),
   ping: () => Promise.resolve(),
 };
 
@@ -91,6 +98,7 @@ const setSearchFails = (value: boolean) => () => {
 };
 
 const TOKEN = 'contract';
+const callerTokens = { analytics: 'for-a', identity: 'for-i', complaint: 'for-c' };
 const keys = generateKeyPairSync('ed25519');
 const admin: StaffActor = {
   ...{ accountId: RELEASE, sessionId: 's', sessionStartedAt: new Date(0).toISOString() },
@@ -124,7 +132,10 @@ let app: Awaited<ReturnType<typeof createGeoApp>>;
 beforeAll(async () => {
   app = await createGeoApp({
     ...{ catalog, objects, cities, tilesPublicUrl: 'http://localhost:9000/map-tiles' },
-    access: { gatewayToken: TOKEN, assertionKey: keys.publicKey, clock: systemClock },
+    access: {
+      ...{ gatewayToken: TOKEN, callerTokens },
+      ...{ assertionKey: keys.publicKey, clock: systemClock },
+    },
   });
   await app.listen(0, '127.0.0.1');
 });
@@ -138,8 +149,11 @@ test('geo-service honours the contracts of its consumers', { timeout: 30_000 }, 
     pactUrls: CONSUMERS.map((consumer) =>
       fileURLToPath(new URL(`../../../../pacts/${consumer}-geo-service.json`, import.meta.url)),
     ),
-    // Only the admin routes get a real credential: the others must answer without any.
+    // Only the admin and internal routes get a real credential: the others must answer without any.
     requestFilter: (req, _res, next) => {
+      if (req.path.startsWith('/internal/')) {
+        req.headers[SERVICE_TOKEN_HEADER] = callerTokens.identity;
+      }
       if (req.headers[ASSERTION_HEADER]) {
         req.headers[SERVICE_TOKEN_HEADER] = TOKEN;
         req.headers[ASSERTION_HEADER] = signAssertion(
@@ -150,6 +164,7 @@ test('geo-service honours the contracts of its consumers', { timeout: 30_000 }, 
     },
     stateHandlers: {
       'a published city exists': setVersion(1),
+      'a disabled city exists': () => Promise.resolve(),
       'the city was changed': setVersion(2),
       'the city does not exist': () => Promise.resolve(),
       'the city has objects': setSearchFails(false),

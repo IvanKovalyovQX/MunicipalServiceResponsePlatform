@@ -1,16 +1,13 @@
-import type { LocalizedText, StaffRole, StaffUnit } from '@msrp/contracts';
+import type { StaffRole, StaffUnit } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import { CheckboxGroup, SelectField } from '@msrp/ui';
 import { fieldText, Loaded, type Reasons } from '@msrp/ui/app';
 import type { ReactNode } from 'react';
 import type { Assignment, AssignmentField } from './assignment.ts';
+import { isCityDisabled, type CityOption } from './city-options.ts';
+import { byCityName, useCityText } from './city-text.ts';
 import { useUnitText } from './unit-lines.tsx';
 import { canSaveUnits, unitOptions, type UnitLine, type UnitsByCity } from './unit-options.ts';
-
-export interface CityOption {
-  readonly id: string;
-  readonly name: LocalizedText;
-}
 
 export interface AssignmentFieldsProps {
   readonly value: Assignment;
@@ -24,7 +21,7 @@ export interface AssignmentFieldsProps {
   readonly inactiveHint?: boolean;
   readonly reasons: Reasons<AssignmentField>;
   readonly showCity: boolean;
-  /** ID for the text that says why an executor cannot be saved now. */
+  /** ID for the text that says why the role cannot be saved now. */
   readonly problemId: string;
 }
 
@@ -33,10 +30,10 @@ export function AssignmentFields(props: AssignmentFieldsProps) {
   const { own = [], inactiveHint = false, problemId } = props;
   const { t, i18n } = useTranslation();
   const unitText = useUnitText();
+  const isDisabled = isCityDisabled(value, cities);
   const locale = toLocale(i18n.language);
-  const byName = (a: { name: LocalizedText }, b: { name: LocalizedText }) =>
-    a.name[locale].localeCompare(b.name[locale], locale);
-  const toOption = ({ id, name }: CityOption) => ({ value: id, label: name[locale] });
+  const cityText = useCityText();
+  const toOption = (city: CityOption) => ({ value: city.id, label: cityText(city) });
 
   const unitGroup = (options: readonly UnitLine[], message?: ReactNode) => (
     <CheckboxGroup
@@ -98,14 +95,19 @@ export function AssignmentFields(props: AssignmentFieldsProps) {
           label={t('portal.field.city')}
           name="cityId"
           placeholder={t('portal.field.cityPlaceholder')}
-          options={cities.toSorted(byName).map(toOption)}
+          options={cities.toSorted(byCityName(locale)).map(toOption)}
           value={value.cityId}
           // Units belong to one city, so the earlier choice no longer applies.
           onChange={(cityId) => onChange({ ...value, cityId, unitIds: [] })}
           error={fieldText(t, 'cityId', reasons.cityId)}
         />
       )}
-      {value.role === 'EXECUTOR' && chooseUnits()}
+      {isDisabled && (
+        <p id={problemId} role="status">
+          {t('portal.city.noRole')}
+        </p>
+      )}
+      {value.role === 'EXECUTOR' && !isDisabled && chooseUnits()}
     </>
   );
 }

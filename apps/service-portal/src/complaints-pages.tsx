@@ -10,6 +10,7 @@ import { Protected } from './staff-pages.tsx';
 
 const server: ComplaintsPort = {
   listCities: (signal) => api.listCities(signal),
+  listAllCities: (signal) => api.listAllCities(signal),
   listDistricts: (cityId, signal) => api.listDistricts(cityId, signal),
   listCategories: (cityId, signal) => api.listCategories(cityId, signal),
   listRejectionReasons: (cityId, signal) => api.listRejectionReasons(cityId, signal),

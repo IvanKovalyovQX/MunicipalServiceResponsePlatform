@@ -21,6 +21,9 @@ function serviceSecrets() {
   ];
   return [
     { kind: 'service token', value: env.GEO_GATEWAY_TOKEN },
+    { kind: 'service token', value: env.GEO_ANALYTICS_TOKEN },
+    { kind: 'service token', value: env.GEO_IDENTITY_TOKEN },
+    { kind: 'service token', value: env.GEO_COMPLAINT_TOKEN },
     { kind: 'service token', value: env.CATALOG_GATEWAY_TOKEN },
     { kind: 'service token', value: env.CATALOG_IDENTITY_TOKEN },
     { kind: 'service token', value: env.CATALOG_MEDIA_TOKEN },

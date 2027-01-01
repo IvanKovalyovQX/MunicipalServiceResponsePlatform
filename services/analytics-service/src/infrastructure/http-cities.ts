@@ -1,6 +1,8 @@
+import { isCities } from '@msrp/contracts/internal';
+import { SERVICE_TOKEN_HEADER } from '@msrp/service-kit';
 import type { CityDirectory } from '../application/city-zones.ts';
 
-/** For all pages together: the gateway gives up after 5 seconds. */
+/** The gateway gives up after 5 seconds. */
 const TIMEOUT_MS = 2_000;
 
 /** `code` is what the log shows. */
@@ -13,38 +15,21 @@ class CitiesError extends Error {
   }
 }
 
-interface CityZone {
-  readonly id: string;
-  readonly timezone: string;
-}
-const isCityZone = (value: unknown): value is CityZone => {
-  const { id, timezone } = (value ?? {}) as { id?: unknown; timezone?: unknown };
-  return typeof id === 'string' && typeof timezone === 'string';
-};
-
-/** The public list of cities of geo-service. */
+/** The internal list of geo-service: every city, also a disabled one. */
 export class HttpCities implements CityDirectory {
-  constructor(private readonly baseUrl: string) {}
+  constructor(
+    private readonly baseUrl: string,
+    private readonly token: string,
+  ) {}
 
   async timeZones(): Promise<ReadonlyMap<string, string>> {
-    const signal = AbortSignal.timeout(TIMEOUT_MS);
-    const zones = new Map<string, string>();
-    let cursor: string | null = null;
-    do {
-      const page = await this.page(cursor, signal);
-      for (const { id, timezone } of page.items) zones.set(id, timezone);
-      cursor = page.nextCursor;
-    } while (cursor !== null);
-    return zones;
-  }
-
-  private async page(cursor: string | null, signal: AbortSignal) {
-    const url = new URL('/api/v1/cities', this.baseUrl);
-    url.searchParams.set('limit', '100');
-    if (cursor) url.searchParams.set('cursor', cursor);
     let body: unknown;
     try {
-      const response = await fetch(url, { headers: { accept: 'application/json' }, signal });
+      const response = await fetch(new URL('/internal/cities', this.baseUrl), {
+        headers: { accept: 'application/json', [SERVICE_TOKEN_HEADER]: this.token },
+        // Holds for the body too.
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
       if (response.status !== 200) {
         await response.body?.cancel();
         throw new CitiesError(`CITIES_${response.status}`);
@@ -54,13 +39,7 @@ export class HttpCities implements CityDirectory {
       if (cause instanceof CitiesError) throw cause;
       throw new CitiesError('CITIES_UNAVAILABLE', { cause });
     }
-    const { items, nextCursor } = (body ?? {}) as { items?: unknown; nextCursor?: unknown };
-    const isEnd = nextCursor === null;
-    // The same page again would go on until the time limit.
-    const isNext = typeof nextCursor === 'string' && nextCursor !== '' && nextCursor !== cursor;
-    if (!Array.isArray(items) || !items.every(isCityZone) || !(isEnd || isNext)) {
-      throw new CitiesError('CITIES_NOT_VALID');
-    }
-    return { items, nextCursor };
+    if (!isCities(body)) throw new CitiesError('CITIES_NOT_VALID');
+    return new Map(body.items.map(({ id, timezone }) => [id, timezone]));
   }
 }

@@ -235,7 +235,7 @@ test('stage1-emails D-08 DOC-02: staff read who gets an email, and what is not i
     ],
     [
       ...['en', 'complaints-portal-admin.md', 'Other actions'],
-      'When you reject a complaint, its author and the residents who follow it get an email with the reason from the list. Your comment is not in the email. While your city is switched off, followers get no emails.',
+      'When you reject a complaint, its author and the residents who follow it get an email with the reason from the list. Your comment is not in the email. While your city is disabled, followers get no emails.',
     ],
     [
       ...['uk', 'complaints-portal-admin.md', 'Інші дії'],
@@ -380,6 +380,18 @@ const CITY_TEXTS = [
   },
 ];
 
+const disabledSpec = readFileSync(
+  new URL('../docs/specs/stage3-disabled-city/spec.md', import.meta.url),
+  'utf8',
+);
+/** stage3-disabled-city 4.7: use or article, Ukrainian, English. */
+const disabledTexts = disabledSpec
+  .slice(disabledSpec.indexOf('### 4.7'), disabledSpec.indexOf('\n## 5.'))
+  .split('\n')
+  .filter((line) => /^\| (?!Use|Article|---)/.test(line))
+  .map((line) => line.slice(2, -2).split(' | '));
+const disabledText = (use) => disabledTexts.find(([name]) => name.startsWith(use)).slice(1);
+
 test('stage3-cities AC-11 DOC-03 DOC-05: the first steps article explains the cities', () => {
   const rows = citySpec
     .slice(citySpec.indexOf('### 4.6'), citySpec.indexOf('\n## 5.'))
@@ -387,6 +399,10 @@ test('stage3-cities AC-11 DOC-03 DOC-05: the first steps article explains the ci
     .filter((line) => line.startsWith('| ') && !line.startsWith('| `'))
     .map((line) => line.slice(2, -2).split(' | '));
   assert.equal(rows.length, 6);
+  // stage3-disabled-city 5.6: what can be done with an access request.
+  const deadlines = rows.findIndex(([, en]) => en.startsWith('Deadlines and emails'));
+  assert.ok(deadlines >= 0);
+  rows[deadlines] = disabledText('Help "First steps"');
   for (const [place, locale] of ['uk', 'en'].entries()) {
     const text = read(locale, 'panel-first-steps.md');
     const { section, published } = CITY_TEXTS[place];
@@ -431,7 +447,11 @@ test('stage2-help-statistics AC-01 DOC-01: the article about statistics is the a
       new URL(`../docs/specs/stage2-help-statistics/article-${locale}.md`, import.meta.url),
       'utf8',
     );
-    assert.equal(read(locale, 'statistics.md'), approved, locale);
+    // stage3-disabled-city AC-08 adds one paragraph before the first section.
+    const added = disabledText('`statistics`')[locale === 'uk' ? 0 : 1];
+    const wanted = approved.replace('\n## ', `\n${added}\n\n## `);
+    assert.notEqual(wanted, approved);
+    assert.equal(read(locale, 'statistics.md'), wanted, locale);
   }
 });
 
@@ -535,4 +555,26 @@ test('stage1-help-admin AC-07 DOC-05: the panel in the access article, and the p
     assert.ok(text.includes(wanted), wanted);
     assert.ok(!text.includes(old), old);
   }
+});
+
+test('stage3-disabled-city AC-08 DOC-03 DOC-05 E-01 E-06: staff read what stays possible for a disabled city', () => {
+  const articles = disabledTexts.filter(
+    ([use]) => use.startsWith('`') && !use.startsWith('`admin.'),
+  );
+  const named = articles.flatMap(([use, uk, en]) =>
+    [...use.matchAll(/`([a-z-]+)`/g)].map(([, name]) => ({ name, uk, en })),
+  );
+  assert.deepEqual(
+    named.map(({ name }) => name),
+    [
+      ...['statistics', 'complaints-view', 'complaints-executor', 'complaints-portal-admin'],
+      'staff-management',
+    ],
+  );
+  for (const { name, uk, en } of named) {
+    assert.ok(read('uk', `${name}.md`).includes(uk), `uk: ${name}`);
+    assert.ok(read('en', `${name}.md`).includes(en), `en: ${name}`);
+    assert.doesNotMatch(read('en', `${name}.md`), /switched off/, name);
+  }
+  assert.doesNotMatch(read('en', 'panel-first-steps.md'), /switched off/);
 });

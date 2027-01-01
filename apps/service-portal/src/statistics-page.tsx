@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { helpFor } from './access.ts';
 import { PortalPage } from './portal-page.tsx';
-import { statisticsQuery, useCities } from './queries.ts';
+import { statisticsQuery, useAllCities } from './queries.ts';
 import { saveLocale } from './session.ts';
 import { Protected } from './staff-pages.tsx';
 import { Alerts } from './statistics/alerts.tsx';
@@ -64,7 +64,7 @@ function Statistics({ me }: { me: StaffMe }) {
   }, [isWrong, address, setQuery]);
 
   // The file names the city. A list that failed once is not awaited: the file says so instead.
-  const cities = useCities(needsCity);
+  const cities = useAllCities(me.id, needsCity);
   const isCityAwaited = needsCity && cities.isPending && cities.errorUpdateCount === 0;
   // By the answer: a member of staff can have been moved to another city since the sign-in.
   const city = [me.city, ...(cities.data ?? [])].find((it) => it?.id === summary.data?.cityId);
@@ -109,7 +109,15 @@ function Statistics({ me }: { me: StaffMe }) {
     >
       <div ref={fields} className={styles.choice}>
         {needsCity && (
-          <Cities cityId={choice.cityId} onChange={(cityId) => change(inCity(choice, cityId))} />
+          <Loaded value={toLoadable(cities)}>
+            {(items) => (
+              <CityField
+                cities={items}
+                cityId={choice.cityId}
+                onChange={(cityId) => change(inCity(choice, cityId))}
+              />
+            )}
+          </Loaded>
         )}
         {calendar && (
           <PeriodFields
@@ -195,13 +203,6 @@ function Statistics({ me }: { me: StaffMe }) {
         </div>
       )}
     </PortalPage>
-  );
-}
-
-function Cities(props: { cityId: string | undefined; onChange: (cityId: string) => void }) {
-  const cities = useCities();
-  return (
-    <Loaded value={toLoadable(cities)}>{(items) => <CityField cities={items} {...props} />}</Loaded>
   );
 }
 

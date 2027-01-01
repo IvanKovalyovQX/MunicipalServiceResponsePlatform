@@ -54,11 +54,27 @@ export function readTokens() {
   return { gatewayToken, notificationToken, categoryToken, analyticsToken };
 }
 
+/** For the list of every city. It must open nothing else that this service can open. */
+export function readGeoToken(): string {
+  const geoToken = requireEnv('GEO_COMPLAINT_TOKEN');
+  const others = [
+    ...Object.values(readTokens()),
+    ...['CATALOG_COMPLAINT_TOKEN', 'MEDIA_COMPLAINT_TOKEN', 'IDENTITY_COMPLAINT_TOKEN'].map(
+      requireEnv,
+    ),
+  ];
+  if (others.includes(geoToken)) {
+    throw new Error('GEO_COMPLAINT_TOKEN must differ from every other token of complaint-service');
+  }
+  return geoToken;
+}
+
 export const readSettings = () => ({
   port: requirePort('COMPLAINT_SERVICE_PORT'),
   databaseUrl: requireEnv('COMPLAINT_DATABASE_URL'),
   rabbitUrl: requireEnv('RABBITMQ_URL'),
   geoUrl: requireEnv('GEO_SERVICE_URL'),
+  geoToken: readGeoToken(),
   catalogUrl: requireEnv('CATALOG_SERVICE_URL'),
   catalogToken: requireEnv('CATALOG_COMPLAINT_TOKEN'),
   mediaUrl: requireEnv('MEDIA_SERVICE_URL'),

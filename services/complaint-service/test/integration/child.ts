@@ -9,6 +9,7 @@ const toEnvironment = (settings: Settings) => ({
   COMPLAINT_DATABASE_URL: settings.databaseUrl,
   RABBITMQ_URL: settings.rabbitUrl,
   GEO_SERVICE_URL: settings.geoUrl,
+  GEO_COMPLAINT_TOKEN: settings.geoToken,
   CATALOG_SERVICE_URL: settings.catalogUrl,
   CATALOG_COMPLAINT_TOKEN: settings.catalogToken,
   MEDIA_SERVICE_URL: settings.mediaUrl,

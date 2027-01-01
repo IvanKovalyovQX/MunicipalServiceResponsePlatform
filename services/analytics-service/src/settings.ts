@@ -22,11 +22,12 @@ function readTokens() {
   const tokens = {
     gatewayToken: requireEnv('ANALYTICS_GATEWAY_TOKEN'),
     catalogToken: requireEnv('CATALOG_ANALYTICS_TOKEN'),
+    geoToken: requireEnv('GEO_ANALYTICS_TOKEN'),
   };
   const all = [readSources().complaintToken, ...Object.values(tokens)];
   if (new Set(all).size < all.length) {
     throw new Error(
-      'ANALYTICS_GATEWAY_TOKEN, COMPLAINT_ANALYTICS_TOKEN and CATALOG_ANALYTICS_TOKEN must differ',
+      'ANALYTICS_GATEWAY_TOKEN, COMPLAINT_ANALYTICS_TOKEN, CATALOG_ANALYTICS_TOKEN and GEO_ANALYTICS_TOKEN must differ',
     );
   }
   return tokens;

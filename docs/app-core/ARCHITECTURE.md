@@ -175,6 +175,8 @@ It stores no address, link or text of an email. Account emails (`delivery`) and 
 
 `geo-service` checks the service token and the session assertion of its admin routes; its reads for residents and services stay open. A change locks the row of its city and writes one row of `geo_audit_log` in the same transaction.
 
+`GET /internal/cities` answers `analytics-service`, `identity-service` and `complaint-service`, each with its own token: every city with `id`, `name`, `timezone`, `enabled` and `published` (on the public list). The three keep what they know when it fails. Decisions about roles and new complaints use the public list.
+
 ### catalog-service
 - `catalog_state`: first_synced_at?
 - `city`: id, published, synced_at?, initial_data_at?; a copy of what `geo-service` publishes
@@ -202,7 +204,7 @@ A new department gets a unit in every district of its city in the same transacti
 - `submission`: id, author_id?, idempotency_key?, request_hash?, complaint_id, city_id, state, lease_token?, lease_until?, updated_at. An attempt to submit; author and key are unique together
 - `closing_attempt`: id, complaint_id, resolution_no, staff_id, media_ids, created_at, released_at?. An attempt to close; written before the evidence is attached
 - `staff_access`: staff_id, revision, active, role, city_id?, unit_ids. The newest known access of a staff member
-- `city`: id, published, timezone, synced_at. A copy of the public city list
+- `city`: id, published, timezone, synced_at. A copy of the cities of `geo-service`, disabled ones too; `published` says that the city is on the public list
 - `erased_citizen`: id_hash, erased_at. Hashes of accounts deleted in the last 10 minutes
 - `outbox`, `processed_event`
 
@@ -226,7 +228,7 @@ Facts hold no resident, member of staff, text, number, category or object (ANL-0
 
 **Earlier complaints.** At every start, once its queue is bound, the service reads the whole history from `GET /internal/events/complaints` of `complaint-service`, 500 events at a time, and repeats a failed page after at most 30 seconds. `completed_at` is set when every event was applied. `pnpm --filter analytics-service facts:rebuild` removes all facts and builds them again. It changes nothing when `complaint-service` does not answer.
 
-**Statistics of a city.** `GET /staff/analytics/summary` counts the figures of a period and of the one before from the facts, in one statement. The borders of a period are days of the city. Its time zone comes from the public city list of `geo-service`, read again after five minutes; the last known one is kept, and none is guessed. The answer says how complete the figures are: `upToDateAt` is the last moment, checked every 15 seconds, at which every message of the queue was applied, and `history` is `PREPARING` before the first reading of the history, `INCOMPLETE` after an event was refused, and `COMPLETE` otherwise.
+**Statistics of a city.** `GET /staff/analytics/summary` counts the figures of a period and of the one before from the facts, in one statement. The borders of a period are days of the city. Its time zone comes from `GET /internal/cities` of `geo-service`, which lists disabled cities too, read again after five minutes; the last known one is kept, and none is guessed. The answer says how complete the figures are: `upToDateAt` is the last moment, checked every 15 seconds, at which every message of the queue was applied, and `history` is `PREPARING` before the first reading of the history, `INCOMPLETE` after an event was refused, and `COMPLETE` otherwise.
 
 **Districts and departments.** The same statement groups the facts by district and unit; the service adds the units of a department together. `breakdown` lists every active district and department, inactive and deleted ones that have data, `none` for complaints without a department and `unknown` for a unit or district that the catalog does not know. `districtId` and `departmentId` (a UUID or `none`) can be combined. Names and units come from `GET /internal/cities/{id}/structure` of `catalog-service`, read again after five minutes, and at most once a minute for an ID that is not in it. The last known ones are kept. When none are known, `breakdown` is `null`, and a filtered request gets 503. After a failed call to `catalog-service` or `geo-service` the next one waits 30 seconds. `breakdown` also lists as `alerts` the units of the whole city whose share of overdue complaints among the active ones is above their threshold now; `period` and the filters do not change them. The threshold comes with the structure, and none is assumed. An alert brings its inactive district or department into the lists.
 
@@ -340,7 +342,7 @@ The prefix is `/api/v1`. The format is described in OpenAPI, and client types ar
 | GET | `/staff/media` | Own unattached files |
 | GET | `/staff/complaints` | Queue; unrouted with `unrouted=true` |
 | GET | `/staff/complaints/{id}` | Card with the history of actions |
-| GET | `/staff/complaints/units` | Units by which the caller can filter |
+| GET | `/staff/complaints/units` | Units, categories and districts by which the caller can filter, also in a disabled city |
 | POST | `/staff/complaints/{id}/take` | Take |
 | POST | `/staff/complaints/{id}/release` | Return to the queue: by the assignee, or by the portal admin with a comment |
 | POST | `/staff/complaints/{id}/transfer` | Transfer; send an unrouted complaint on |
@@ -382,7 +384,7 @@ Cities are for platform admins only and served by `geo-service`:
 
 `GET /internal/categories/{id}/complaints` of `complaint-service` answers `catalog-service` only: whether the category has complaints.
 
-`GET /internal/cities/{id}/structure` of `catalog-service` answers `analytics-service` only: every district and department of a city, hidden and deleted ones too, and its units with their overdue thresholds. `GET /internal/cities/{id}/units` of `catalog-service` also answers `notification-service`.
+`GET /internal/cities/{id}/structure` of `catalog-service` answers `analytics-service` only: every district and department of a city, hidden and deleted ones too, and its units with their overdue thresholds. `GET /internal/cities/{id}/units` of `catalog-service` also answers `notification-service`. `GET /internal/cities/{id}/filters` of `catalog-service` answers `complaint-service` only: the categories of a city and its districts on the map.
 
 `GET /internal/cities/{id}/controllers` and `.../controllers/{staffId}/contact` of `identity-service` answer `notification-service` only: the active controllers of a city who have set a password, and the address and language of one; 410 when the person is not one.
 

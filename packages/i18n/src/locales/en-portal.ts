@@ -10,6 +10,10 @@ export const enPortal: typeof ukPortal = {
     PORTAL_ADMIN: 'Portal administrator',
     PLATFORM_ADMIN: 'Platform administrator',
   },
+  city: {
+    disabled: '{{name}} (disabled)',
+    noRole: 'No role can be saved while the city is disabled.',
+  },
   unit: {
     inactive: '{{name}} (inactive)',
     unknown: 'Unknown unit',

@@ -47,7 +47,7 @@ export const CityListLoading: Story = {
   beforeEach: () => {
     const restore = visit(byPart, platformAdmin)();
     answers.set(
-      '/cities',
+      '/admin/cities',
       () =>
         new Promise((resolve) => {
           release = () => resolve(Response.json({ items: CITIES, nextCursor: null }));

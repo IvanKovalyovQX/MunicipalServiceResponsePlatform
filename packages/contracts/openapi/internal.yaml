@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP internal API
-  version: 0.10.0
+  version: 0.11.0
   description: Calls between services. api-gateway never routes these paths.
 security: [{ serviceToken: [] }]
 paths:
@@ -53,6 +53,17 @@ paths:
         '401': { description: No valid service credential }
         '410': { description: 'Unknown or deleted: do not send' }
         '503': { description: The database is not available }
+  /internal/cities:
+    get:
+      operationId: listAllCities
+      summary: Every city, also disabled ones. Called by analytics-service, identity-service and complaint-service
+      responses:
+        '200':
+          description: All cities, not paged. Only an answer that does not list a city means that there is none
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cities' }
+        '401': { description: No valid service credential }
   /internal/cities/{cityId}/controllers:
     get:
       operationId: listCityControllers
@@ -193,6 +204,21 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CityStructure' }
+        '401': { description: No valid service credential }
+        '404': { description: Unknown city }
+        '503': { description: The districts of the city are not known yet }
+  /internal/cities/{cityId}/filters:
+    get:
+      operationId: getCityFilters
+      summary: Categories and districts by which staff filter complaints. Called by complaint-service
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: All of them, not paged. The same for a disabled city
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CityFilters' }
         '401': { description: No valid service credential }
         '404': { description: Unknown city }
         '503': { description: The districts of the city are not known yet }
@@ -614,6 +640,48 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/MediaLinks' } }
+    Cities:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CityState' } }
+    CityState:
+      type: object
+      additionalProperties: false
+      required: [id, name, timezone, enabled, published]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        timezone: { type: string }
+        enabled: { description: An admin has not disabled it, type: boolean }
+        published: { description: Residents see it. It is enabled and has a map, type: boolean }
+    CityFilters:
+      type: object
+      additionalProperties: false
+      required: [categories, districts]
+      properties:
+        categories:
+          description: Disabled ones too
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, enabled]
+            properties:
+              id: { type: string, format: uuid }
+              name: { $ref: '#/components/schemas/LocalizedText' }
+              enabled: { type: boolean }
+        districts:
+          description: Active ones only
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { $ref: '#/components/schemas/LocalizedText' }
     CityUnits:
       type: object
       additionalProperties: false

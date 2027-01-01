@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import type {
+  AdminCity,
   Category,
   City,
   CityLimits,
@@ -12,7 +13,8 @@ import type {
   StaffActionResult,
   StaffComplaint,
   StaffComplaintPage,
-  StaffFilterUnit,
+  StaffComplaintUnits,
+  StaffMe,
   UnattachedMedia,
 } from '@msrp/contracts';
 import type { FilesPort } from '@msrp/ui/complaints';
@@ -22,6 +24,8 @@ import type { ActionBodies } from '../api.ts';
 /** What the pages about complaints need from the server. */
 export interface ComplaintsPort extends FilesPort {
   listCities: (signal?: AbortSignal) => Promise<City[]>;
+  /** Also disabled ones. Only for a platform admin. */
+  listAllCities: (signal?: AbortSignal) => Promise<AdminCity[]>;
   listDistricts: (cityId: string, signal?: AbortSignal) => Promise<District[]>;
   listCategories: (cityId: string, signal?: AbortSignal) => Promise<Category[]>;
   listRejectionReasons: (cityId: string, signal?: AbortSignal) => Promise<RejectionReason[]>;
@@ -32,7 +36,7 @@ export interface ComplaintsPort extends FilesPort {
     cursor: string | null,
     signal?: AbortSignal,
   ) => Promise<StaffComplaintPage>;
-  listComplaintUnits: (cityId: string | null, signal?: AbortSignal) => Promise<StaffFilterUnit[]>;
+  listComplaintUnits: (cityId: string | null, signal?: AbortSignal) => Promise<StaffComplaintUnits>;
   getComplaint: (id: string, signal?: AbortSignal) => Promise<StaffComplaint>;
   act: <A extends keyof ActionBodies>(
     id: string,
@@ -58,6 +62,7 @@ export const keys = {
   moderation: (staffId: string) => ['staff', 'complaints', staffId, 'moderation'],
   media: (staffId: string) => ['staff', 'complaints', staffId, 'media'],
   cities: ['cities'],
+  allCities: (staffId: string) => ['staff', 'cities', staffId],
   districts: (cityId: string) => ['districts', cityId],
   categories: (cityId: string) => ['categories', cityId],
   reasons: (cityId: string) => ['rejection-reasons', cityId],
@@ -80,3 +85,19 @@ export const limitsOf = (port: Pick<ComplaintsPort, 'getLimits'>, cityId: string
     staleTime: 0,
     queryFn: ({ signal }) => port.getLimits(cityId, signal),
   });
+
+/**
+ * Units, categories and districts of a city, also of a disabled one. Only a platform admin names
+ * the city: everybody else has one.
+ */
+export const filtersOf = (
+  port: Pick<ComplaintsPort, 'listComplaintUnits'>,
+  me: Pick<StaffMe, 'id' | 'city'>,
+  cityId: string,
+) => {
+  const named = me.city ? null : cityId;
+  return queryOptions({
+    queryKey: keys.units(me.id, named),
+    queryFn: ({ signal }) => port.listComplaintUnits(named, signal),
+  });
+};

@@ -1,5 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import type { AdminCity, City } from '@msrp/contracts';
 import {
   analyticsRows,
   closingsOf,
@@ -15,12 +16,13 @@ import { complaintRows, eventsOf, MARKER } from './fixtures/complaints.ts';
 import { newestEmail } from './fixtures/mail.ts';
 import { accountId } from './fixtures/media.ts';
 import { reopened } from './fixtures/moderation.ts';
-import { CITY_A, signedInResident } from './fixtures/people.ts';
+import { CITY_A, listAll, rootVisitor, signedInResident, unitsOf } from './fixtures/people.ts';
 import { remember, remembered } from './fixtures/secrets.ts';
-import { authors, done, member, note, unitNamed } from './fixtures/staff-work.ts';
+import { authors, done, member, note, UNKNOWN, unitNamed } from './fixtures/staff-work.ts';
 import { DEAD, publish, submitAndClose, waiting } from './fixtures/statistics.ts';
 import { expect, test } from './fixtures/test.ts';
 import { expectSent, reportIn, stateOf, untilWritten, writtenFor } from './fixtures/thresholds.ts';
+import { expectSchema } from './openapi.ts';
 
 test.describe.configure({ mode: 'serial' });
 let again: ChildProcess | undefined;
@@ -162,6 +164,60 @@ test('stage2-city-statistics AC-04 (stopped service only) NFR-06: stopped statis
   expect(await refused.json()).toMatchObject({ code: 'UPSTREAM_UNAVAILABLE' });
   again = await startAnalytics();
   expect((await ask()).status()).toBe(200);
+});
+
+test('stage3-disabled-city AC-01 (the server only) ANL-01 ADM-01 E-07 E-08: the statistics of a disabled city answer, also after a start', async ({
+  root,
+}) => {
+  test.setTimeout(240_000);
+  const city = await ownCity();
+  try {
+    await expect.poll(() => unitCount(city.id), { timeout: 20_000 }).toBe(10);
+    const [units, [resident]] = await Promise.all([unitsOf(city.id), authors(1)]);
+    if (!resident) throw new Error('No resident');
+    const [executor, controller, portalAdmin] = await Promise.all([
+      member(root, 'EXECUTOR', { cityId: city.id, units: units.slice(0, 1) }),
+      member(root, 'CONTROLLER', { cityId: city.id }),
+      member(root, 'PORTAL_ADMIN', { cityId: city.id }),
+    ]);
+    await untilFact(await reportIn(city, resident, 'Road surfacing', 0), 'OPEN', 1);
+    const admin = await rootVisitor('adminPanel');
+    const found = (await listAll<AdminCity>(admin, '/admin/cities')).find(
+      ({ id }) => id === city.id,
+    );
+    if (!found) throw new Error('No such city');
+    const { version, name, timezone } = found;
+    const body = { version, name, timezone, enabled: false };
+    await admin.call('PUT', `/admin/cities/${city.id}`, body, 200);
+    const listed = (await listAll<City>(admin, '/cities')).map(({ id }) => id);
+    expect(listed).toContain(CITY_A);
+    expect(listed).not.toContain(city.id);
+
+    // So that nothing is remembered from the time when the city was on the public list.
+    await stopAnalytics();
+    again = await startAnalytics();
+    const path = '/staff/analytics/summary';
+    const ofCity = `${path}?cityId=${city.id}`;
+    for (const [visitor, target] of [
+      [controller.visitor, path],
+      [portalAdmin.visitor, path],
+      [root, ofCity],
+    ] as const) {
+      const answer = await visitor.get(target, 200);
+      const summary = expectSchema('AnalyticsSummary', await answer.json());
+      expect(summary).toMatchObject({ cityId: city.id, timezone: 'Europe/Kyiv' });
+      expect(summary.current?.submitted).toBe(1);
+      const { districts = [], departments = [] } = summary.breakdown ?? {};
+      expect(districts.map((it) => it.name?.en)).toContain('District 1');
+      expect(departments.map((it) => it.name?.en)).toContain('Road service');
+    }
+    const refused = await executor.visitor.get(path, 403);
+    expect(await refused.json()).toMatchObject({ code: 'FORBIDDEN' });
+    const unknown = await root.get(`${path}?cityId=${UNKNOWN}`, 404);
+    expect(await unknown.json()).toMatchObject({ code: 'NOT_FOUND' });
+  } finally {
+    await city.close();
+  }
 });
 
 test('stage2-threshold-state AC-06 D-02 D-11: neither a restart nor a rebuild reports a unit again', async () => {

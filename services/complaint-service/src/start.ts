@@ -52,7 +52,7 @@ export async function buildComplaintService(settings: Settings, clock: Clock) {
   const pool = openPool(settings.databaseUrl);
   const store = new PostgresComplaintStore(pool, clock);
   const submissionStore = new PostgresSubmissionStore(pool, clock);
-  const geo = new HttpGeo(settings.geoUrl);
+  const geo = new HttpGeo(settings.geoUrl, settings.geoToken);
   const catalog = new HttpCatalog(settings.catalogUrl, settings.catalogToken);
   const media = new HttpMedia(settings.mediaUrl, settings.mediaToken);
   const identity = new HttpIdentity(settings.identityUrl, settings.identityToken);

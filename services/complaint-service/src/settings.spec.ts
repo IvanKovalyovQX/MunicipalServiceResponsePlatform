@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { readTimes, readTokens } from './settings.ts';
+import { readTimes, readTokens, readGeoToken } from './settings.ts';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -90,4 +90,20 @@ test('stage2-facts AC-07 (settings only): analytics-service has a credential of 
   }
   vi.stubEnv('COMPLAINT_ANALYTICS_TOKEN', '');
   expect(() => readTokens()).toThrow('COMPLAINT_ANALYTICS_TOKEN');
+});
+
+test('stage3-disabled-city AC-NFR-01 (settings only) E-09: the credential for the cities is required and its own', () => {
+  const others = [
+    ...['GATEWAY', 'NOTIFICATION', 'CATALOG', 'ANALYTICS'].map((name) => `COMPLAINT_${name}_TOKEN`),
+    ...['CATALOG', 'MEDIA', 'IDENTITY'].map((name) => `${name}_COMPLAINT_TOKEN`),
+  ];
+  for (const name of others) vi.stubEnv(name, name);
+  vi.stubEnv('GEO_COMPLAINT_TOKEN', 'own');
+  expect(readGeoToken()).toBe('own');
+  for (const name of others) {
+    vi.stubEnv('GEO_COMPLAINT_TOKEN', name);
+    expect(() => readGeoToken(), name).toThrow('GEO_COMPLAINT_TOKEN must differ');
+  }
+  vi.stubEnv('GEO_COMPLAINT_TOKEN', '');
+  expect(() => readGeoToken()).toThrow('GEO_COMPLAINT_TOKEN');
 });

@@ -13,6 +13,8 @@ In the staff portal you can see complaints and their history, but you cannot cha
 | Controller | Every complaint of your city |
 | Platform administrator | Every complaint in every city |
 
+A disabled city is marked "(disabled)". It takes no new complaints, and its open ones still have to be finished, without transfer. The filters work as before.
+
 ## The list
 
 In the staff portal, open **Complaints**. At first it shows what is waiting and in progress. Priority complaints come first, then the oldest.

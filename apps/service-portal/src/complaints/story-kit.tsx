@@ -25,7 +25,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useLayoutEffect, useState } from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { expect, fn, screen, userEvent, within } from 'storybook/test';
-import { cityA, cityB, executor, texts, unitsA } from '../story-kit.tsx';
+import { asAdmin, cityA, cityB, executor, texts, unitsA } from '../story-kit.tsx';
 import { WaitingList } from '../moderation/waiting-list.tsx';
 import { WorkProvider } from '../work.tsx';
 import type { FormAction } from './action-form.ts';
@@ -139,7 +139,7 @@ const answer = <T,>(value: T) => Promise.resolve(value);
 /** A server with one complaint, which each story changes as it needs. */
 export function fakeServer(card: StaffComplaint | null = mine) {
   const state = { card };
-  const units: StaffFilterUnit[] = unitsA.map((unit) => ({
+  const items: StaffFilterUnit[] = unitsA.map((unit) => ({
     ...{ ...unit, active: unit.districtId === 'west' },
   }));
   let count = 0;
@@ -150,6 +150,7 @@ export function fakeServer(card: StaffComplaint | null = mine) {
   };
   const port = {
     listCities: fn<ComplaintsPort['listCities']>(() => answer([cityA, cityB])),
+    listAllCities: fn<ComplaintsPort['listAllCities']>(() => answer([cityA, cityB].map(asAdmin))),
     listDistricts: fn<ComplaintsPort['listDistricts']>(() => answer([west, east])),
     listCategories: fn<ComplaintsPort['listCategories']>(() =>
       answer([roads, lights, closedCategory]),
@@ -171,7 +172,15 @@ export function fakeServer(card: StaffComplaint | null = mine) {
     listComplaints: fn<ComplaintsPort['listComplaints']>(() =>
       answer({ items: [entry()], nextCursor: null, unitsUnavailable: false }),
     ),
-    listComplaintUnits: fn<ComplaintsPort['listComplaintUnits']>(() => answer(units)),
+    listComplaintUnits: fn<ComplaintsPort['listComplaintUnits']>(() =>
+      answer({
+        items,
+        categories: [roads, lights, closedCategory].map(({ id, name, enabled }) => ({
+          ...{ id, name, enabled },
+        })),
+        districts: [west, east].map(({ id, name }) => ({ id, name })),
+      }),
+    ),
     getComplaint: fn<ComplaintsPort['getComplaint']>(() =>
       state.card ? answer(state.card) : refuse(404, 'NOT_FOUND'),
     ),

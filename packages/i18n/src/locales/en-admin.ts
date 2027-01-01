@@ -201,7 +201,7 @@ export const enAdmin: typeof ukAdmin = {
     zoneConfirm: 'Change time zone',
     disableTitle: 'Disable the city?',
     disableText:
-      '{{city}}: its map and public pages disappear and no new complaints are accepted. Authors still see their complaints, and staff have to finish the open ones (no transfer). Deadlines, overdue alerts and emails to authors go on; followers get no emails and will not get the missed ones later. Access requests for this city can only be rejected. You can enable the city at any time.',
+      '{{city}}: its map and public pages disappear and no new complaints are accepted. Authors still see their complaints, and staff have to finish the open ones (no transfer). Deadlines, overdue alerts and emails to authors go on; followers get no emails and will not get the missed ones later. Access requests for this city can only be rejected or approved for another city. You can enable the city at any time.',
     lastEnabled: 'This is the last enabled city. Residents will have no city at all.',
     wasDisabled: 'City disabled: {{city}}.',
     wasEnabled: 'City enabled: {{city}}. Its pages open within about a minute.',

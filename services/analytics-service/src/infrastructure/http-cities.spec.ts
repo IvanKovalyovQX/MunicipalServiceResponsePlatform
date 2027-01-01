@@ -3,36 +3,38 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, expect, test, vi } from 'vitest';
 import { HttpCities } from './http-cities.ts';
 
-const city = (id: string, timezone = 'Europe/Kyiv') => ({ id, timezone, name: { uk: 'Місто' } });
-const stubFetch = (answer: (url: URL) => Response) =>
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: URL) => Promise.resolve(answer(url))),
-  );
-const zones = async () => Object.fromEntries(await new HttpCities('http://geo.test').timeZones());
+const city = (id: string, enabled = true) => ({
+  ...{ id, name: { uk: 'Місто', en: 'City' }, timezone: 'Europe/Kyiv', enabled },
+  published: enabled,
+});
+type Call = [url: URL, init?: { headers?: Record<string, string> }];
+const stubFetch = (answer: () => Response | Promise<Response>) => {
+  const fetch = vi.fn((...call: Call) => Promise.resolve(call).then(answer));
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+};
+const read = () => new HttpCities('http://geo.test', 'geo-token').timeZones();
 afterEach(() => vi.unstubAllGlobals());
 
-test('stage2-city-statistics spec 4.7: cities of every page are read', async () => {
-  stubFetch((url) =>
-    url.searchParams.get('cursor') === 'next'
-      ? Response.json({ items: [city('b', 'Europe/London')], nextCursor: null })
-      : Response.json({ items: [city('a')], nextCursor: 'next' }),
+test('stage3-disabled-city AC-01 (reading only) ANL-01 E-07: the zones of every city, also of a disabled one', async () => {
+  const fetch = stubFetch(() =>
+    Response.json({ items: [city('a'), { ...city('b', false), timezone: 'Europe/London' }] }),
   );
-  expect(await zones()).toEqual({ a: 'Europe/Kyiv', b: 'Europe/London' });
+  expect(Object.fromEntries(await read())).toEqual({ a: 'Europe/Kyiv', b: 'Europe/London' });
+  const [url, init] = fetch.mock.calls[0] ?? [];
+  expect(url?.href).toBe('http://geo.test/internal/cities');
+  expect(init?.headers).toMatchObject({ 'x-msrp-service-token': 'geo-token' });
 });
 
-test('stage2-city-statistics AC-05 (reading only): an answer that is not a list is no answer', async () => {
-  const wrong = [
-    ...[{}, null, { items: [], nextCursor: undefined }, { items: [{ id: 'a' }], nextCursor: null }],
-    // The same page for ever.
-    { items: [city('a')], nextCursor: 'again' },
-  ];
-  for (const body of wrong) {
+test('stage2-city-statistics AC-05 stage3-disabled-city AC-NFR-02 (reading only): an answer that is not a list is no answer', async () => {
+  for (const body of [{}, null, { items: [{ id: 'a' }] }, { items: [city('a'), null] }]) {
     stubFetch(() => Response.json(body));
-    await expect(zones(), JSON.stringify(body)).rejects.toThrow('CITIES_NOT_VALID');
+    await expect(read(), JSON.stringify(body)).rejects.toThrow('CITIES_NOT_VALID');
   }
-  stubFetch(() => new Response('', { status: 503 }));
-  await expect(zones()).rejects.toThrow('CITIES_503');
+  for (const status of [401, 404, 500, 503]) {
+    stubFetch(() => new Response('', { status }));
+    await expect(read()).rejects.toThrow(`CITIES_${status}`);
+  }
 });
 
 test('stage2-statistics-breakdown AC-06 (c) (geo-service only): a list that never comes is given up after 2 s', async () => {
@@ -43,7 +45,7 @@ test('stage2-statistics-breakdown AC-06 (c) (geo-service only): a list that neve
   const { port } = server.address() as AddressInfo;
   try {
     const started = performance.now();
-    const cities = new HttpCities(`http://127.0.0.1:${port}`);
+    const cities = new HttpCities(`http://127.0.0.1:${port}`, 'geo-token');
     await expect(cities.timeZones()).rejects.toThrow('CITIES_UNAVAILABLE');
     expect(asked).toBe(1);
     expect(performance.now() - started).toBeGreaterThan(1_900);

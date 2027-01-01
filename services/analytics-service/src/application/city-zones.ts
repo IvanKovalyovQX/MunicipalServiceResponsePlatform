@@ -1,7 +1,7 @@
 import type { Clock } from '@msrp/service-kit';
 import { logError } from './log.ts';
 
-/** The published cities with their time zones. */
+/** Every city with its time zone, also a disabled one. */
 export interface CityDirectory {
   timeZones(): Promise<ReadonlyMap<string, string>>;
 }

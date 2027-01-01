@@ -150,7 +150,7 @@ export const CityListFailed: Story = {
   args: { path: `${PATH}&cityId=${CITY}` },
   beforeEach: saving(() => {
     const restore = visit(byPart, platformAdmin)();
-    answers.set('/cities', down);
+    answers.set('/admin/cities', down);
     return restore;
   }),
   play: async ({ globals }) => {
@@ -164,7 +164,7 @@ export const CityListFailed: Story = {
 
     // The list is read again, which takes no button away.
     const before = requested.length;
-    answers.set('/cities', never);
+    answers.set('/admin/cities', never);
     const alert = main().getByRole('alert');
     await userEvent.click(within(alert).getByRole('button', { name: t('state.retry') }));
     await waitFor(() => expect(requested.length).toBeGreaterThan(before));
@@ -190,6 +190,30 @@ export const ChosenCity = ofOtherCity(
   'Other City',
   'Інше місто',
 );
+/** stage3-disabled-city AC-01 (the file only): the page marks a disabled city, and the file does not. */
+const inBeta = { uk: 'Бета', en: 'Beta' };
+export const DisabledCity: Story = {
+  args: { path: `${PATH}&cityId=${OTHER_CITY}` },
+  beforeEach: saving(() => {
+    const restore = visit(() => ok({ ...january, cityId: OTHER_CITY }), platformAdmin)();
+    const beta = { id: OTHER_CITY, name: inBeta, timezone: 'Europe/Kyiv', enabled: false };
+    answers.set('/admin/cities', () =>
+      Promise.resolve(Response.json({ items: [{ ...beta, version: 1 }], nextCursor: null })),
+    );
+    return restore;
+  }),
+  play: async ({ globals }) => {
+    const t = texts(globals);
+    const name = inBeta[isEnglish(globals) ? 'en' : 'uk'];
+    await allButtons(globals);
+    await expect(screen.getByLabelText(t('statistics.city'))).toHaveTextContent(
+      t('portal.city.disabled', { name }),
+    );
+    await userEvent.click(button(globals, 'Csv'));
+    const lines = await csvLines(saved[0]);
+    await expect(lines[1]).toBe(`${t('statistics.city')};${name}`);
+  },
+};
 /** Moved to another city since the sign-in: the name that is known is not the one of the figures. */
 export const MovedToAnotherCity = ofOtherCity(PATH, olena, 'Name unavailable', 'Назва недоступна');
 

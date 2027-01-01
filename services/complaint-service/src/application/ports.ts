@@ -1,5 +1,12 @@
 import type { GeoObject } from '@msrp/contracts';
-import type { CityUnit, MediaFacts, MediaLinks, SubmissionRules } from '@msrp/contracts/internal';
+import type {
+  CityFilters,
+  CityState,
+  CityUnit,
+  MediaFacts,
+  MediaLinks,
+  SubmissionRules,
+} from '@msrp/contracts/internal';
 
 export type Dependency = 'geo' | 'catalog' | 'media' | 'identity';
 
@@ -24,7 +31,10 @@ export interface PublishedCity {
 export interface Geo {
   /** Null for an unknown object and for one whose city is not published. */
   object(id: string, limitMs: number): Promise<GeoObject | null>;
+  /** For new complaints: only these take any. */
   publishedCities(limitMs: number): Promise<PublishedCity[]>;
+  /** Every city, also those that the public may not see. */
+  allCities(limitMs: number): Promise<CityState[]>;
 }
 
 export interface Catalog {
@@ -34,6 +44,8 @@ export interface Catalog {
   ): Promise<SubmissionRules>;
   /** Every unit, also inactive ones. Null for a city that the catalog does not know. */
   units(cityId: string, limitMs: number): Promise<CityUnit[] | null>;
+  /** Every category and the active districts. Null for a city that the catalog does not know. */
+  filters(cityId: string, limitMs: number): Promise<CityFilters | null>;
 }
 
 export interface Identity {

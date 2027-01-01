@@ -1,7 +1,8 @@
 import type { Locale, StaffMe } from '@msrp/contracts';
-import { toLocale, useTranslation } from '@msrp/i18n';
+import { useTranslation } from '@msrp/i18n';
 import { Actions, Block, Button, Details } from '@msrp/ui';
 import { Form, useForm } from '@msrp/ui/app';
+import { useCityText } from '../city-text.ts';
 import { PortalPage } from '../portal-page.tsx';
 import { UnitLines } from '../unit-lines.tsx';
 
@@ -12,8 +13,8 @@ export interface HomeScreenProps {
 }
 
 export function HomeScreen({ me, onLanguage, onSignOut }: HomeScreenProps) {
-  const { t, i18n } = useTranslation();
-  const locale = toLocale(i18n.language);
+  const { t } = useTranslation();
+  const cityText = useCityText();
   const form = useForm<never>([]);
   return (
     <PortalPage me={me} onLanguage={onLanguage} title={t('portal.home.title')}>
@@ -22,7 +23,7 @@ export function HomeScreen({ me, onLanguage, onSignOut }: HomeScreenProps) {
           items={[
             { term: t('portal.field.name'), value: me.name },
             { term: t('portal.field.role'), value: t(`portal.roles.${me.role}`) },
-            ...(me.city ? [{ term: t('portal.field.city'), value: me.city.name[locale] }] : []),
+            ...(me.city ? [{ term: t('portal.field.city'), value: cityText(me.city) }] : []),
             ...(me.units.length > 0
               ? [{ term: t('portal.field.units'), value: <UnitLines units={me.units} /> }]
               : []),

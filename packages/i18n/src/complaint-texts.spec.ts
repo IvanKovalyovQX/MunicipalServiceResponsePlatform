@@ -39,6 +39,14 @@ const withReplaced = (rows: string[][]) =>
     REPLACED.includes(row[0] ?? '') ? (ROUTE_TEXTS.find(([use]) => use === row[0]) ?? row) : row,
   );
 
+/** stage3-disabled-city 5.6 replaces one sentence: what can be done with an access request. */
+const [REQUESTS = []] = adminTexts('stage3-disabled-city', '| `admin.cityEdit`', '| Help "First');
+const withDisabledCity = ([use = '', english = '', ukrainian = '']: string[]) => [
+  use,
+  english.replace('Access requests for this city can only be rejected.', REQUESTS[1] ?? ''),
+  ukrainian.replace('Запити на доступ у це місто можна лише відхилити.', REQUESTS[2] ?? ''),
+];
+
 type Translation = (typeof resources)[Locale]['translation'];
 
 test.each([
@@ -127,10 +135,18 @@ test.each([
     name: 'stage3-cities AC-06 AC-07 AC-08 (texts only) ADM-01 NFR-01',
     // One row has two texts with " / " between them.
     rows: adminTexts('stage3-cities', '### 4.5', '### 4.6').map((row) =>
-      row.map((cell) => cell.replace(' / ', '; ')),
+      withDisabledCity(row).map((cell) => cell.replace(' / ', '; ')),
     ),
     atLeast: 21,
     used: ({ admin }: Translation) => texts(admin.cityEdit),
+  },
+  {
+    name: 'stage3-disabled-city AC-04 AC-07 (texts only) ADM-01 NFR-01',
+    rows: adminTexts('stage3-disabled-city', '### 4.7', 'Changed (texts of 12a-1').filter(
+      ([use]) => use !== '---',
+    ),
+    atLeast: 2,
+    used: ({ portal }: Translation) => texts(portal.city),
   },
   {
     name: 'stage2-overdue-alert AC-07 AC-09 (texts only) NFR-01',

@@ -3,6 +3,9 @@ import { ProblemError } from '@msrp/service-kit';
 /** The gateway gives up after 5 seconds, and lookups run in parallel. */
 const TIMEOUT_MS = 3_000;
 
+export const upstreamUnavailable = () =>
+  new ProblemError(502, 'UPSTREAM_UNAVAILABLE', 'City data is temporarily unavailable');
+
 /** A page or list of another service. Null on 404; 502 when there is no usable answer. */
 export async function readUpstream<T>(
   url: string,
@@ -16,6 +19,6 @@ export async function readUpstream<T>(
     if (!Array.isArray(body?.items)) throw new Error('Unexpected body');
     return body as { items: T[]; nextCursor?: string | null };
   } catch {
-    throw new ProblemError(502, 'UPSTREAM_UNAVAILABLE', 'City data is temporarily unavailable');
+    throw upstreamUnavailable();
   }
 }

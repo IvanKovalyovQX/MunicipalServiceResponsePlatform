@@ -70,6 +70,16 @@ export function readTokens() {
   return { gatewayToken, notificationToken, complaintToken };
 }
 
+/** What this service shows to others. None of them opens anything else. */
+export function readOutgoingTokens(own: ReturnType<typeof readTokens>) {
+  const geoToken = requireEnv('GEO_IDENTITY_TOKEN');
+  const catalogToken = requireEnv('CATALOG_IDENTITY_TOKEN');
+  if ([...Object.values(own), catalogToken].includes(geoToken)) {
+    throw new Error('GEO_IDENTITY_TOKEN must differ from every other token of identity-service');
+  }
+  return { geoToken, catalogToken };
+}
+
 /** Null when Google is not configured (DF-30). A half-configured one is an error. */
 export function readGoogleConfig(allowLocalIssuer: boolean): GoogleConfig | null {
   if (!process.env.GOOGLE_CLIENT_ID) return null;
@@ -97,6 +107,7 @@ export async function startIdentityService(options: StartOptions): Promise<NestE
   const { clock } = options;
   const google = readGoogleConfig(options.allowLocalIssuer);
   const tokens = readTokens();
+  const { geoToken, catalogToken } = readOutgoingTokens(tokens);
   const { db } = openDatabase(requireEnv('IDENTITY_DATABASE_URL'));
   const redis = openRedis(requireEnv('REDIS_URL'));
   const context: Context = {
@@ -105,11 +116,8 @@ export async function startIdentityService(options: StartOptions): Promise<NestE
     limiter: new RateLimiter(redis, readRateLimits(), requireEnv('RATE_KEY_HMAC_KEY')),
     links: new LinkTokens(requireEnv('LINK_HMAC_KEY')),
     cipher: new TotpCipher(requireEnv('TOTP_ENCRYPTION_KEY'), requireEnv('TOTP_KEY_ID')),
-    geo: new HttpGeoDirectory(requireEnv('GEO_SERVICE_URL')),
-    catalog: new HttpCatalogDirectory(
-      requireEnv('CATALOG_SERVICE_URL'),
-      requireEnv('CATALOG_IDENTITY_TOKEN'),
-    ),
+    geo: new HttpGeoDirectory(requireEnv('GEO_SERVICE_URL'), geoToken),
+    catalog: new HttpCatalogDirectory(requireEnv('CATALOG_SERVICE_URL'), catalogToken),
     commonPasswords: readCommonPasswords(),
     google: google && new GoogleProvider(google),
     citizenWebUrl: requireEnv('CITIZEN_WEB_URL'),

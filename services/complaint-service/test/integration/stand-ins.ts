@@ -1,7 +1,12 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { City, GeoObject } from '@msrp/contracts';
-import type { CityUnit, StaffNamesRequest, SubmissionRules } from '@msrp/contracts/internal';
+import type {
+  CityFilters,
+  CityUnit,
+  StaffNamesRequest,
+  SubmissionRules,
+} from '@msrp/contracts/internal';
 import { CITY_A, CITY_B } from 'media-service/test-harness';
 import { SNAPSHOT, SETTINGS, ROAD } from '../../src/domain/fixtures.ts';
 
@@ -71,7 +76,7 @@ const city = (cityId: string): City => ({
   tilesUrl: 'http://127.0.0.1/tiles',
 });
 
-/** The public API of geo-service, with data that a test may change. */
+/** The public API of geo-service and its list of every city, with data that a test may change. */
 export class GeoStandIn extends StandIn {
   cities: City[] = [city(CITY_A), city(CITY_B)];
   readonly objects = new Map<string, GeoObject>([
@@ -97,6 +102,13 @@ export class GeoStandIn extends StandIn {
   protected answer(url: URL) {
     if (url.pathname === '/api/v1/cities') {
       return { status: 200, body: { items: this.cities, nextCursor: null } };
+    }
+    if (url.pathname === '/internal/cities') {
+      const items = this.allCities.map(({ id: cityId, name, timezone }) => {
+        const published = this.cities.some((it) => it.id === cityId);
+        return { id: cityId, name, timezone, enabled: published, published };
+      });
+      return { status: 200, body: { items } };
     }
     const found = this.objects.get(url.pathname.replace('/api/v1/objects/', ''));
     return found && this.cities.some((it) => it.id === found.cityId)
@@ -169,6 +181,17 @@ export class CatalogStandIn extends StandIn {
           active,
         }));
       return items.length > 0 ? { status: 200, body: { items } } : { status: 404 };
+    }
+    if (url.pathname.endsWith('/filters')) {
+      const inCity = <T extends { cityId: string }>(all: Map<string, T>) =>
+        [...all].filter(([, it]) => it.cityId === cityId);
+      const body: CityFilters = {
+        categories: inCity(this.categories).map(([itemId, { name, enabled }]) => ({
+          ...{ id: itemId, name, enabled },
+        })),
+        districts: inCity(this.districts).map(([itemId, { name }]) => ({ id: itemId, name })),
+      };
+      return { status: 200, body };
     }
     const categoryId = url.searchParams.get('categoryId') ?? '';
     const districtId = url.searchParams.get('districtId') ?? '';

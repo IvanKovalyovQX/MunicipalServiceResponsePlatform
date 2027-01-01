@@ -1,6 +1,7 @@
-import type { City } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import { RadioGroup, SelectField } from '@msrp/ui';
+import type { CityOption } from '../city-options.ts';
+import { byCityName, useCityText } from '../city-text.ts';
 import { KINDS, kindOf, periodAt, periodName, periodsOf, toKind } from './periods.ts';
 
 /** From which period to which there is something to choose. */
@@ -45,7 +46,7 @@ export function PeriodFields({ calendar, period, onChange }: PeriodFieldsProps) 
 }
 
 export interface CityFieldProps {
-  readonly cities: readonly City[];
+  readonly cities: readonly CityOption[];
   readonly cityId: string | undefined;
   readonly onChange: (cityId: string) => void;
 }
@@ -53,14 +54,15 @@ export interface CityFieldProps {
 /** Only for a platform admin, who has no city of their own. */
 export function CityField({ cities, cityId = '', onChange }: CityFieldProps) {
   const { t, i18n } = useTranslation();
-  const locale = toLocale(i18n.language);
+  const cityText = useCityText();
+  const byName = byCityName(toLocale(i18n.language));
   return (
     <SelectField
       label={t('statistics.city')}
       name="cityId"
       value={cityId}
       placeholder={t('statistics.cityPlaceholder')}
-      options={cities.map(({ id, name }) => ({ value: id, label: name[locale] }))}
+      options={cities.toSorted(byName).map((city) => ({ value: city.id, label: cityText(city) }))}
       onChange={onChange}
     />
   );

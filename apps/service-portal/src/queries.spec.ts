@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { readUnitsAgain, statisticsQuery } from './queries.ts';
+import { allCitiesKey, readUnitsAgain, statisticsQuery } from './queries.ts';
+import { keys } from './complaints/port.ts';
 import { listKey, queryClient } from './session.ts';
 
 test.each([
@@ -36,4 +37,17 @@ test('stage2-city-statistics AC-10 D-4 (options only): read on opening and on re
     statisticsQuery('me', { period: '2026-01', departmentId: 'a' }).queryKey,
   ];
   expect(new Set(keys.map((key) => JSON.stringify(key))).size).toBe(6);
+});
+
+test('stage3-disabled-city AC-02 (keys only) G-8: the list with disabled cities never stands in for the public one', () => {
+  expect(allCitiesKey('me')).toEqual(keys.allCities('me'));
+  expect(allCitiesKey('me')).not.toEqual(keys.cities);
+  expect(allCitiesKey('me')).not.toEqual(allCitiesKey('other'));
+  // It goes with the person, as everything else that only they may see.
+  queryClient.setQueryData(['cities'], ['public']);
+  queryClient.setQueryData(allCitiesKey('me'), ['all']);
+  expect(queryClient.getQueryData(['cities'])).toEqual(['public']);
+  queryClient.removeQueries({ queryKey: ['staff'] });
+  expect(queryClient.getQueryData(allCitiesKey('me'))).toBeUndefined();
+  queryClient.clear();
 });

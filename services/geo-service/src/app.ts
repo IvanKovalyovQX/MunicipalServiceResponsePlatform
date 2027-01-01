@@ -5,6 +5,7 @@ import { CallerGuard, type AccessOptions } from './api/access.ts';
 import { CitiesController, TILES_PUBLIC_URL } from './api/cities.controller.ts';
 import { CITY_ADMIN, CityAdminController } from './api/city-admin.controller.ts';
 import { HealthController } from './api/health.controller.ts';
+import { InternalCitiesController } from './api/internal-cities.controller.ts';
 import { ObjectsController, SEARCH_LIMITS_OPTION } from './api/objects.controller.ts';
 import type { CityAdmin } from './application/city-admin.ts';
 import { MAP_CATALOG, type MapCatalog } from './application/map-catalog.ts';
@@ -27,7 +28,10 @@ export async function createGeoApp(options: GeoAppOptions): Promise<INestApplica
   const app = await NestFactory.create(
     {
       module: GeoModule,
-      controllers: [CitiesController, ObjectsController, CityAdminController, HealthController],
+      controllers: [
+        ...[CitiesController, ObjectsController, CityAdminController, InternalCitiesController],
+        HealthController,
+      ],
       providers: [
         { provide: MAP_CATALOG, useValue: options.catalog },
         { provide: OBJECT_CATALOG, useValue: options.objects },

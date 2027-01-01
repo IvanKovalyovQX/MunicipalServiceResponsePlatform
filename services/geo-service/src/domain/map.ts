@@ -56,3 +56,15 @@ export interface SearchResult extends Omit<MapObject, 'cityId' | 'status'> {
   readonly kind: 'OBJECT' | 'STREET';
   readonly segmentCount: number | null;
 }
+
+/** A city as other services see it. `enabled` says nothing about its map. */
+export interface KnownCity {
+  readonly id: string;
+  readonly name: LocalizedText;
+  readonly timezone: string;
+  readonly enabled: boolean;
+  readonly hasMap: boolean;
+}
+
+/** Whether residents see it: the rule of the public list. */
+export const isPublished = ({ enabled, hasMap }: KnownCity): boolean => enabled && hasMap;

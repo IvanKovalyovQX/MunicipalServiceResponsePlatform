@@ -5,8 +5,8 @@ import type {
   ComplaintStore,
   FollowedRejection,
   ListPage,
+  SavedCity,
 } from '../application/complaint-store.ts';
-import type { PublishedCity } from '../application/ports.ts';
 import type { Complaint } from '../domain/complaint.ts';
 import type { LogEntry } from '../domain/transitions.ts';
 import type { ComplaintFile } from '../domain/visibility.ts';
@@ -191,16 +191,17 @@ export class PostgresComplaintStore implements ComplaintStore {
     });
   }
 
-  savePublishedCities(cities: readonly PublishedCity[]): Promise<void> {
+  saveCities(cities: readonly SavedCity[]): Promise<void> {
     return inTransaction(this.pool, async (client) => {
       const ids = cities.map(({ id }) => id);
       await client.query(
         `INSERT INTO city (id, published, timezone, synced_at)
-         SELECT id, true, timezone, now() FROM unnest($1::uuid[], $2::text[]) AS c (id, timezone)
+         SELECT id, published, timezone, now()
+         FROM unnest($1::uuid[], $2::boolean[], $3::text[]) AS c (id, published, timezone)
          ORDER BY id
          ON CONFLICT (id) DO UPDATE
-           SET published = true, timezone = excluded.timezone, synced_at = excluded.synced_at`,
-        [ids, cities.map(({ timezone }) => timezone)],
+           SET published = excluded.published, timezone = excluded.timezone, synced_at = excluded.synced_at`,
+        [ids, cities.map(({ published }) => published), cities.map(({ timezone }) => timezone)],
       );
       await client.query(
         'UPDATE city SET published = false, synced_at = now() WHERE id <> ALL ($1::uuid[])',

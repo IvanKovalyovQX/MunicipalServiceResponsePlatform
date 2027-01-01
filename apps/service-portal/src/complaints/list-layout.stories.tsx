@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
-import { controller, executor, platformAdmin, portalAdmin } from '../story-kit.tsx';
+import { cityB, controller, executor, platformAdmin, portalAdmin } from '../story-kit.tsx';
 import {
   answersWith,
   DAY,
@@ -279,12 +279,14 @@ export const SeenFilterPhone: Story = {
 export const OptionsFail: Story = {
   parameters: PHONE,
   beforeEach: () =>
-    void server.port.listCategories.mockImplementationOnce(() =>
+    void server.port.listComplaintUnits.mockImplementation(() =>
       refuse(503, 'SERVICE_UNAVAILABLE'),
     ),
   play: async () => {
+    await shownEntries(t('queue.title'));
     await expect(await page().findByRole('alert')).toBeVisible();
     await expect(await button(t('queue.filter.title'))).toHaveAttribute('aria-expanded', 'false');
+    server.port.listComplaintUnits.mockResolvedValue({ items: [] });
     await press(t('state.retry'));
     await waitFor(() => expect(page().queryByRole('alert')).toBeNull());
   },
@@ -380,5 +382,77 @@ export const AcrossWidthsClosed: Story = {
   play: async () => {
     await shownEntries(t('queue.title'));
     await expect(seen()).toEqual(IN_SIGHT);
+  },
+};
+
+/** stage3-disabled-city AC-05 O-4: one answer fills three fields, for a disabled city as for others. */
+const DISABLED_CITY = { ...cityB, enabled: false };
+const valuesOf = (label: string) =>
+  within(page().getByLabelText(label))
+    .getAllByRole('option')
+    .map(({ textContent }) => textContent)
+    .slice(1);
+const offersFilters =
+  (isUnrouted = false): Story['play'] =>
+  async () => {
+    const title = isUnrouted ? t('queue.unrouted') : t('queue.title');
+    const [first] = await shownEntries(title);
+    await press(t('queue.filter.title'));
+    await waitFor(() => expect(valuesOf(t('queue.filter.category'))).toHaveLength(3));
+    await expect(valuesOf(t('queue.filter.district'))).toHaveLength(2);
+    const units = page().queryByLabelText(t('queue.filter.unit'));
+    if (isUnrouted) await expect(units).toBeNull();
+    else await expect(valuesOf(t('queue.filter.unit')).length).toBeGreaterThan(0);
+    await expect(first).toHaveTextContent(/Західний район|West District/);
+    await expect(server.port.listCategories).not.toHaveBeenCalled();
+    await expect(server.port.listDistricts).not.toHaveBeenCalled();
+  };
+const offPublicList = () => {
+  server.port.listCategories.mockImplementation(() => refuse(404, 'NOT_FOUND'));
+  server.port.listDistricts.mockImplementation(() => refuse(404, 'NOT_FOUND'));
+};
+const ofDisabledCity = { ...portalAdmin, city: DISABLED_CITY };
+export const FiltersOfDisabledCity: Story = {
+  args: { me: ofDisabledCity },
+  beforeEach: offPublicList,
+  play: offersFilters(),
+};
+export const FiltersOfDisabledCityUnrouted: Story = {
+  args: { me: ofDisabledCity, path: '/complaints/unrouted' },
+  beforeEach: offPublicList,
+  play: offersFilters(true),
+};
+export const FiltersOfOpenCity: Story = { play: offersFilters() };
+export const FiltersOfOpenCityUnrouted: Story = {
+  args: { path: '/complaints/unrouted' },
+  play: offersFilters(true),
+};
+export const FiltersByPlatformAdmin: Story = {
+  args: { me: platformAdmin, path: `/complaints?cityId=${ID}` },
+  beforeEach: offPublicList,
+  play: async (context) => {
+    await offersFilters()!(context);
+    await expect(server.port.listComplaintUnits).toHaveBeenCalledWith(ID, expect.anything());
+  },
+};
+
+const CHOSEN = `/complaints?categoryId=${ID}&districtId=${ID}`;
+/** What is chosen stays, and the list does too. */
+export const FiltersUnavailable: Story = {
+  args: { me: ofDisabledCity, path: CHOSEN },
+  beforeEach: () =>
+    void server.port.listComplaintUnits.mockImplementation(() =>
+      refuse(502, 'UPSTREAM_UNAVAILABLE'),
+    ),
+  play: async () => {
+    await expect(await page().findByRole('alert')).toBeVisible();
+    await expect(await button(t('state.retry'))).toBeVisible();
+    await expect(await shownEntries(t('queue.title'))).toHaveLength(1);
+    await expect(address.current).toBe(CHOSEN);
+    await press(t('list.filtersSet', { number: 1 }));
+    for (const label of ['queue.filter.category', 'queue.filter.district'] as const) {
+      const field = page().getByLabelText<HTMLSelectElement>(t(label));
+      await expect(field.selectedOptions[0]).toHaveTextContent(t('queue.assigned.unknown'));
+    }
   },
 };

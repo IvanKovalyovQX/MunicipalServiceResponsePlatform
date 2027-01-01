@@ -13,6 +13,7 @@ import { helpArticle, type HelpSlug } from '@msrp/ui/help';
 import type { ComponentProps } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { menuFor, type PortalPath } from './access.ts';
+import { useCityText } from './city-text.ts';
 
 const TITLES = {
   '/': 'portal.home.title',
@@ -46,6 +47,7 @@ export function PortalHeader({ me, onLanguage }: PortalHeaderProps) {
   const { t, i18n } = useTranslation();
   const { key } = useLocation();
   const locale = toLocale(i18n.language);
+  const cityText = useCityText();
   const name = (
     <Link to="/">
       <AppName>{t('portal.name')}</AppName>
@@ -74,7 +76,7 @@ export function PortalHeader({ me, onLanguage }: PortalHeaderProps) {
         <>
           <p>{me.name}</p>
           <p>{t(`portal.roles.${me.role}`)}</p>
-          {me.city && <p>{me.city.name[locale]}</p>}
+          {me.city && <p>{cityText(me.city)}</p>}
         </>
       }
     >

@@ -9,6 +9,15 @@ import type { UnitsByCity } from './unit-options.ts';
 export const useCities = (enabled = true) =>
   useQuery({ queryKey: ['cities'], queryFn: ({ signal }) => api.listCities(signal), enabled });
 
+/** For a platform admin, who can also look into a disabled city. Never for a form of a role. */
+export const allCitiesKey = (staffId: string) => ['staff', 'cities', staffId];
+export const useAllCities = (staffId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: allCitiesKey(staffId),
+    queryFn: ({ signal }) => api.listAllCities(signal),
+    enabled,
+  });
+
 /**
  * "Try again" at the units of a form. The people and requests on the page were read during the
  * same outage, so the state of their own units is read again too.

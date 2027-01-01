@@ -85,7 +85,7 @@ test('AC-49 AC-50: lists complaints with filters', async () => {
   });
 });
 
-test('AC-50 DF-05: lists the units to filter by', async () => {
+test('AC-50 DF-05 stage3-disabled-city AC-05 (contract only): lists what to filter by', async () => {
   pact
     .given('staff can work on a complaint')
     .uponReceiving('a request for the units of complaints')
@@ -100,10 +100,16 @@ test('AC-50 DF-05: lists the units to filter by', async () => {
         items: eachLike({
           ...{ id: uuid(UNIT), districtId: uuid(DISTRICT), name, active: boolean(true) },
         }),
+        categories: eachLike({ id: uuid(), name, enabled: boolean(true) }),
+        districts: eachLike({ id: uuid(DISTRICT), name }),
       }),
     );
   await pact.executeTest(async ({ url }) => {
-    expect(await new PortalApi(url).listComplaintUnits(CITY)).toMatchObject([{ id: UNIT }]);
+    expect(await new PortalApi(url).listComplaintUnits(CITY)).toMatchObject({
+      items: [{ id: UNIT }],
+      categories: [{ enabled: true }],
+      districts: [{ id: DISTRICT }],
+    });
   });
 });
 

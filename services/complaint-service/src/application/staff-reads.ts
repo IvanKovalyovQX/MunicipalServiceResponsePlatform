@@ -26,7 +26,7 @@ import {
 export interface StaffReadsOptions {
   readonly store: StaffReadStore;
   readonly media: Pick<Media, 'links'>;
-  readonly catalog: Pick<Catalog, 'units'>;
+  readonly catalog: Pick<Catalog, 'units' | 'filters'>;
   readonly identity: Identity;
 }
 
@@ -56,11 +56,15 @@ export class StaffReads {
     };
   }
 
-  /** By which units the list can be filtered. */
+  /** By what the list can be filtered: all of it or nothing. */
   async units(staff: StaffMember, cityId: string): Promise<StaffComplaintUnits> {
-    const all = await this.options.catalog.units(cityId, CALL_MS).catch((error: unknown) => {
+    const { catalog } = this.options;
+    const [all, filters] = await Promise.all([
+      catalog.units(cityId, CALL_MS),
+      catalog.filters(cityId, CALL_MS),
+    ]).catch((error: unknown) => {
       if (!(error instanceof OutageError)) throw error;
-      logError('no units', error.cause, { dependency: error.dependency });
+      logError('no filters', error.cause, { dependency: error.dependency });
       throw upstreamDown();
     });
     const units = all ?? [];
@@ -68,6 +72,8 @@ export class StaffReads {
     const shown = staff.role === 'EXECUTOR' ? units.filter(isOwn) : units;
     return {
       items: shown.map(({ id, districtId, name, active }) => ({ id, districtId, name, active })),
+      categories: filters?.categories ?? [],
+      districts: filters?.districts ?? [],
     };
   }
 

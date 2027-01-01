@@ -110,7 +110,12 @@ const staffItem: StaffComplaintItem = {
 const staffPage: StaffComplaintPage = {
   ...{ items: [staffItem], nextCursor: null, unitsUnavailable: false },
 };
-const staffUnits: StaffComplaintUnits = { items: [{ ...unit, districtId: place.districtId }] };
+const named = { uk: 'Назва', en: 'Name' };
+const staffUnits: StaffComplaintUnits = {
+  items: [{ ...unit, districtId: place.districtId }],
+  categories: [{ id: unit.id, name: named, enabled: true }],
+  districts: [{ id: place.districtId, name: named }],
+};
 const staffFile = { ...photo, id: FILE, status: 'READY' as const, isHidden: false };
 const staffCard: StaffComplaint = {
   ...{ ...staffItem, objectId: HOUSE, description: 'A pothole', subscriberCount: 2 },

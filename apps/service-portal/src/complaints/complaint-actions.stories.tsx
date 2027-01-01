@@ -266,6 +266,7 @@ export const TransferAway: Story = {
     await expect(page().getByRole('link', { name: t('queue.card.back') })).toBeVisible();
   },
 };
+/** Also stage3-disabled-city AC-07 (the transfer only). */
 export const TransferInASwitchedOffCity: Story = {
   beforeEach: prepare(mine, ({ port }) => {
     port.listCities.mockImplementation(() => Promise.resolve([]));

@@ -13,7 +13,9 @@ const tokens = {
 const { publicKey } = generateKeyPairSync('ed25519');
 const guard = new CallerGuard({ tokens, assertionKey: publicKey, clock: systemClock });
 
-type Route = 'structure' | 'allUnits' | 'fileLimits' | 'submissionRules' | 'units' | 'categories';
+type Route =
+  | ('structure' | 'allUnits' | 'fileLimits' | 'submissionRules' | 'units' | 'categories')
+  | 'filters';
 function isAdmitted(route: Route, token: string | undefined): boolean {
   const context = {
     getHandler: (): unknown => Reflect.get(CatalogController.prototype, route),
@@ -57,4 +59,12 @@ test('stage2-threshold-email AC-07 (guard only) D-02: the credential of the emai
   }
   const elsewhere = ['structure', 'fileLimits', 'submissionRules', 'units', 'categories'] as const;
   for (const route of elsewhere) expect(isAdmitted(route, notification), route).toBe(false);
+});
+
+test('stage3-disabled-city AC-NFR-01 (guard only): only complaint-service reads the filters of a city', () => {
+  const { complaint, ...others } = tokens;
+  expect(isAdmitted('filters', complaint)).toBe(true);
+  for (const token of [undefined, '', 'guess', ...Object.values(others)]) {
+    expect(isAdmitted('filters', token), String(token)).toBe(false);
+  }
 });

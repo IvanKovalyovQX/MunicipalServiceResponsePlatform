@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { canOpen, toPortalPath, type PortalPath } from './access.ts';
 import { toRoleRequest } from './assignment.ts';
+import { citiesFor, isCityDisabled } from './city-options.ts';
 import { PortalPage } from './portal-page.tsx';
 import { useCities, useUnits, withFreshUnits } from './queries.ts';
 import { HomeScreen, NoAccessScreen } from './screens/home-screen.tsx';
@@ -130,7 +131,12 @@ function Requests({ me }: { me: StaffMe }) {
   });
   const cities = useCities();
   const units = useUnits(
-    Object.values(drafts).flatMap(({ open, assignment }) => (open ? [assignment.cityId] : [])),
+    Object.entries(drafts).flatMap(([id, { open, assignment }]) => {
+      const request = requests.data?.find((it) => it.id === id);
+      // Nobody chooses units of a disabled city, and they are not public.
+      const isOff = isCityDisabled(assignment, citiesFor(me, cities.data ?? [], request));
+      return open && !isOff ? [assignment.cityId] : [];
+    }),
   );
 
   const decide = async (request: AccessRequest, body: AccessDecisionRequest) => {
@@ -180,7 +186,10 @@ function Staff({ me }: { me: StaffMe }) {
     queryFn: ({ signal }) => api.listStaff(signal),
   });
   const cities = useCities();
-  const units = useUnits(dialog?.action === 'role' ? [dialog.assignment.cityId] : []);
+  const edited = dialog?.action === 'role' ? dialog.assignment : undefined;
+  const account = staff.data?.find(({ id }) => id === dialog?.id);
+  const isOff = edited && isCityDisabled(edited, citiesFor(me, cities.data ?? [], account));
+  const units = useUnits(edited && !isOff ? [edited.cityId] : []);
 
   return (
     <StaffScreen

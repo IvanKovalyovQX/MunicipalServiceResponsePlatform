@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/cities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every city, also disabled ones. Called by analytics-service, identity-service and complaint-service */
+        get: operations["listAllCities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/cities/{cityId}/controllers": {
         parameters: {
             query?: never;
@@ -217,6 +234,23 @@ export interface paths {
         };
         /** Districts, departments and units of a city, also hidden and deleted ones. Called by analytics-service */
         get: operations["getCityStructure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/cities/{cityId}/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Categories and districts by which staff filter complaints. Called by complaint-service */
+        get: operations["getCityFilters"];
         put?: never;
         post?: never;
         delete?: never;
@@ -535,6 +569,34 @@ export interface components {
         MediaLinksList: {
             items: components["schemas"]["MediaLinks"][];
         };
+        Cities: {
+            items: components["schemas"]["CityState"][];
+        };
+        CityState: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
+            timezone: string;
+            /** @description An admin has not disabled it */
+            enabled: boolean;
+            /** @description Residents see it. It is enabled and has a map */
+            published: boolean;
+        };
+        CityFilters: {
+            /** @description Disabled ones too */
+            categories: {
+                /** Format: uuid */
+                id: string;
+                name: components["schemas"]["LocalizedText"];
+                enabled: boolean;
+            }[];
+            /** @description Active ones only */
+            districts: {
+                /** Format: uuid */
+                id: string;
+                name: components["schemas"]["LocalizedText"];
+            }[];
+        };
         CityUnits: {
             items: components["schemas"]["CityUnit"][];
         };
@@ -753,6 +815,33 @@ export interface operations {
             };
             /** @description The database is not available */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listAllCities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All cities, not paged. Only an answer that does not list a city means that there is none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cities"];
+                };
+            };
+            /** @description No valid service credential */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1150,6 +1239,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CityStructure"];
+                };
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown city */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The districts of the city are not known yet */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getCityFilters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All of them, not paged. The same for a disabled city */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityFilters"];
                 };
             };
             /** @description No valid service credential */

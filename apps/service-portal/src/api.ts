@@ -1,6 +1,7 @@
 import type {
   AccessDecisionRequest,
   AccessRequest,
+  AdminCity,
   AnalyticsSummary,
   Category,
   City,
@@ -26,7 +27,6 @@ import type {
   StaffComplaint,
   StaffComplaintPage,
   StaffComplaintUnits,
-  StaffFilterUnit,
   StaffLoginResult,
   StaffMe,
   StaffRoleRequest,
@@ -55,13 +55,19 @@ const segment = encodeURIComponent;
 
 /** Requests that need the session. The server measures the idle time from the last one. */
 export const usesSession = (method: Method, path: string) =>
-  path.startsWith('/staff/') &&
-  !path.startsWith('/staff/auth/') &&
-  !(method === 'POST' && path === '/staff/access-requests');
+  path.startsWith('/admin/') ||
+  (path.startsWith('/staff/') &&
+    !path.startsWith('/staff/auth/') &&
+    !(method === 'POST' && path === '/staff/access-requests'));
 
 export class PortalApi extends HttpClient {
   listCities(signal?: AbortSignal): Promise<City[]> {
     return this.all('/cities', signal);
+  }
+
+  /** Every city, also a disabled one. Only a platform admin may ask. */
+  listAllCities(signal?: AbortSignal): Promise<AdminCity[]> {
+    return this.all('/admin/cities', signal);
   }
 
   listUnits(cityId: string, signal?: AbortSignal): Promise<Unit[]> {
@@ -166,14 +172,10 @@ export class PortalApi extends HttpClient {
     return this.json('GET', path, { signal });
   }
 
-  /** Units to filter by. The city is only for a platform admin, who has none. */
-  async listComplaintUnits(
-    cityId: string | null,
-    signal?: AbortSignal,
-  ): Promise<StaffFilterUnit[]> {
+  /** What the list can be filtered by. The city is only for a platform admin, who has none. */
+  listComplaintUnits(cityId: string | null, signal?: AbortSignal): Promise<StaffComplaintUnits> {
     const query = cityId ? `?cityId=${segment(cityId)}` : '';
-    const path = `/staff/complaints/units${query}`;
-    return (await this.json<StaffComplaintUnits>('GET', path, { signal })).items;
+    return this.json('GET', `/staff/complaints/units${query}`, { signal });
   }
 
   getComplaint(id: string, signal?: AbortSignal): Promise<StaffComplaint> {

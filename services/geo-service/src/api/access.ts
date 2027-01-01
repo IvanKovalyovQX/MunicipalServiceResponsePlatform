@@ -21,14 +21,25 @@ interface GeoRequest {
 }
 
 const OPEN = Symbol('OPEN');
+const CALLERS = Symbol('CALLERS');
 const ROLES = Symbol('ROLES');
-/** For residents, other services and health checks: without any credential. */
+/** For residents, public reads of other services and health checks: without any credential. */
 export const AllowEveryone = () => SetMetadata(OPEN, true);
+/** For these services only, each with its own credential. */
+export const AllowCaller = (...callers: [Caller, ...Caller[]]) => SetMetadata(CALLERS, callers);
 /** Through the gateway only, and for staff with one of these roles. */
 export const AllowStaff = (...roles: [StaffRole, ...StaffRole[]]) => SetMetadata(ROLES, roles);
 
+export interface CallerTokens {
+  readonly analytics: string;
+  readonly identity: string;
+  readonly complaint: string;
+}
+export type Caller = keyof CallerTokens;
+
 export interface AccessOptions {
   readonly gatewayToken: string;
+  readonly callerTokens: CallerTokens;
   readonly assertionKey: KeyObject;
   /** For the age of an assertion. */
   readonly clock: Clock;
@@ -47,6 +58,10 @@ export class CallerGuard implements CanActivate {
       return true;
     }
     if (Reflect.getMetadata(OPEN, handler) === true) return true;
+    const callers = (Reflect.getMetadata(CALLERS, handler) ?? []) as Caller[];
+    const token = context.switchToHttp().getRequest<GeoRequest>().header(SERVICE_TOKEN_HEADER);
+    const { callerTokens } = this.options;
+    if (callers.some((caller) => isServiceToken(token, callerTokens[caller]))) return true;
     throw unauthenticated();
   }
 

@@ -5,6 +5,11 @@ import type { LogEntry } from '../domain/transitions.ts';
 import type { ComplaintFile } from '../domain/visibility.ts';
 import type { PublishedCity } from './ports.ts';
 
+export interface SavedCity extends PublishedCity {
+  /** Whether the public may see it. */
+  readonly published: boolean;
+}
+
 export interface ListPage {
   readonly after: Position | null;
   /** One more is returned when others follow. */
@@ -48,6 +53,7 @@ export interface ComplaintStore {
   ): Promise<void>;
   eraseCitizen(eventId: string, citizenId: string): Promise<void>;
 
-  savePublishedCities(cities: readonly PublishedCity[]): Promise<void>;
+  /** Every city there is. One that is not listed is hidden from the public. */
+  saveCities(cities: readonly SavedCity[]): Promise<void>;
   isReachable(): Promise<boolean>;
 }

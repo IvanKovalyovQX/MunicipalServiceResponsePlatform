@@ -4,6 +4,7 @@ import { Alert, Button, Checkbox, SelectField, useWide, type Option } from '@msr
 import { problemText } from '@msrp/ui/app';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
+import { byCityName, useCityText } from '../city-text.ts';
 import styles from './complaints.module.css';
 import { DayField } from './day-field.tsx';
 import {
@@ -16,7 +17,7 @@ import {
   type FilterName,
   type Filters,
 } from './filters.ts';
-import { keys, noneIfOff, type ComplaintsPort } from './port.ts';
+import { filtersOf, keys, type ComplaintsPort } from './port.ts';
 
 export interface FilterPanelProps {
   readonly me: StaffMe;
@@ -33,6 +34,7 @@ export interface FilterPanelProps {
 export function FilterPanel({ me, port, isUnrouted, filters, onChange }: FilterPanelProps) {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
+  const cityText = useCityText();
   const daysWrong = areDaysWrong(filters);
   const [isOpen, setOpen] = useState(daysWrong);
   const [wereDaysWrong, setWereDaysWrong] = useState(daysWrong);
@@ -50,30 +52,14 @@ export function FilterPanel({ me, port, isUnrouted, filters, onChange }: FilterP
   const hintId = useId();
   const isLocked = needsCity(filters, me.role);
   const cityId = me.city?.id ?? filters.cityId ?? '';
-  const enabled = cityId !== '';
 
   const cities = useQuery({
-    queryKey: keys.cities,
-    enabled: !me.city,
-    queryFn: ({ signal }) => port.listCities(signal),
+    queryKey: keys.allCities(me.id),
+    enabled: isOffered('cityId', me.role, isUnrouted),
+    queryFn: ({ signal }) => port.listAllCities(signal),
   });
-  const categories = useQuery({
-    queryKey: keys.categories(cityId),
-    enabled,
-    queryFn: ({ signal }) => noneIfOff(port.listCategories(cityId, signal)),
-  });
-  const districts = useQuery({
-    queryKey: keys.districts(cityId),
-    enabled,
-    queryFn: ({ signal }) => noneIfOff(port.listDistricts(cityId, signal)),
-  });
-  const unitCity = me.city ? null : cityId;
-  const units = useQuery({
-    queryKey: keys.units(me.id, unitCity),
-    enabled: enabled && !isUnrouted,
-    queryFn: ({ signal }) => port.listComplaintUnits(unitCity, signal),
-  });
-  const failed = [cities, categories, districts, units].filter(({ isError }) => isError);
+  const offered = useQuery({ ...filtersOf(port, me, cityId), enabled: cityId !== '' });
+  const failed = [cities, offered].filter(({ isError }) => isError);
 
   const isClosed = (name: FilterName) => !isOpen && (!isWide || isBehind(name));
   const set = (name: FilterName) => (value: string) => onChange(withFilter(filters, name, value));
@@ -123,7 +109,14 @@ export function FilterPanel({ me, port, isUnrouted, filters, onChange }: FilterP
       </div>
       <div ref={panel} className={styles.filters} hidden={!isWide && !isOpen}>
         {isOffered('cityId', me.role, isUnrouted) &&
-          select('cityId', t('queue.filter.city'), named(cities.data), cities.isPending)}
+          select(
+            'cityId',
+            t('queue.filter.city'),
+            (cities.data ?? [])
+              .toSorted(byCityName(locale))
+              .map((city) => ({ value: city.id, label: cityText(city) })),
+            cities.isPending,
+          )}
         {select('status', t('queue.filter.status'), [
           { value: '', label: t('queue.filter.active') },
           ...status,
@@ -145,24 +138,24 @@ export function FilterPanel({ me, port, isUnrouted, filters, onChange }: FilterP
           {select(
             'categoryId',
             t('queue.filter.category'),
-            named(categories.data),
-            categories.isPending,
+            named(offered.data?.categories),
+            offered.isPending,
           )}
           {select(
             'districtId',
             t('queue.filter.district'),
-            named(districts.data),
-            districts.isPending,
+            named(offered.data?.districts),
+            offered.isPending,
           )}
           {isOffered('unitId', me.role, isUnrouted) &&
             select(
               'unitId',
               t('queue.filter.unit'),
-              (units.data ?? []).map(({ id, name, active }) => ({
+              (offered.data?.items ?? []).map(({ id, name, active }) => ({
                 value: id,
                 label: active ? name[locale] : t('portal.unit.inactive', { name: name[locale] }),
               })),
-              units.isPending,
+              offered.isPending,
             )}
           <DayField
             name="from"

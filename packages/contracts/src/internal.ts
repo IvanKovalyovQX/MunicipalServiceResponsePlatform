@@ -2,6 +2,9 @@ import type { components } from './generated/internal.ts';
 
 type Schemas = components['schemas'];
 
+export type Cities = Schemas['Cities'];
+export type CityState = Schemas['CityState'];
+export type CityFilters = Schemas['CityFilters'];
 export type CityUnit = Schemas['CityUnit'];
 export type CityUnits = Schemas['CityUnits'];
 export type CityStructure = Schemas['CityStructure'];
@@ -42,3 +45,19 @@ export type ComplaintTemplate =
 
 /** The scanner of media-service reads no more than this, so no city can allow larger files. */
 export const FILE_CEILING_BYTES = 256 * 1024 * 1024;
+
+type Fields = Readonly<Record<string, unknown>>;
+const isRecord = (value: unknown): value is Fields => typeof value === 'object' && value !== null;
+const isCityState = (value: unknown): value is CityState =>
+  isRecord(value) &&
+  typeof value.id === 'string' &&
+  isRecord(value.name) &&
+  typeof value.name.uk === 'string' &&
+  typeof value.name.en === 'string' &&
+  typeof value.timezone === 'string' &&
+  typeof value.enabled === 'boolean' &&
+  typeof value.published === 'boolean';
+
+/** Anything else is no answer: only a valid list without a city means that there is none. */
+export const isCities = (value: unknown): value is Cities =>
+  isRecord(value) && Array.isArray(value.items) && value.items.every(isCityState);

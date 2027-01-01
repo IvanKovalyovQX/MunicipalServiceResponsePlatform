@@ -1,5 +1,6 @@
 import type { CategoryPage, CityLimits, RejectionReasons, UnitPage } from '@msrp/contracts';
 import type {
+  CityFilters,
   CityStructure,
   CityUnits,
   FileLimits,
@@ -62,6 +63,12 @@ export class CatalogController {
   @AllowCaller('analytics')
   structure(@Param('cityId') cityId: string): Promise<CityStructure> {
     return answer(this.catalog.structure(parseUuid('cityId', cityId)));
+  }
+
+  @Get('internal/cities/:cityId/filters')
+  @AllowCaller('complaint')
+  filters(@Param('cityId') cityId: string): Promise<CityFilters> {
+    return answer(this.catalog.filters(parseUuid('cityId', cityId)));
   }
 
   @Get('internal/cities/:cityId/file-limits')

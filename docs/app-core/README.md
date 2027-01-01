@@ -68,7 +68,7 @@ If the documents disagree about product behaviour, `REQUIREMENTS.md` wins.
 
 **Done when:** a second city has been launched using only the admin panel.
 
-**Update from stage 2:** run `pnpm infra:up`, which adds `GEO_GATEWAY_TOKEN` to `.env`, then `pnpm db:migrate`, and only then start the new version. Going back to the older version has not been tried yet ([ROLLBACK.md](ROLLBACK.md), section 2).
+**Update from stage 2:** run `pnpm infra:up`, which adds `GEO_GATEWAY_TOKEN`, `GEO_ANALYTICS_TOKEN`, `GEO_IDENTITY_TOKEN` and `GEO_COMPLAINT_TOKEN` to `.env`, then `pnpm db:migrate`, and only then start the new version: `geo-service` first, then `catalog-service`, then `complaint-service`, `identity-service` and `analytics-service`, then the staff portal. Going back to the older version has not been tried yet ([ROLLBACK.md](ROLLBACK.md), section 2).
 
 ## Assumptions
 

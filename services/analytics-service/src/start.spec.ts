@@ -41,7 +41,7 @@ test('stage2-threshold-email AC-08 D-10: the relay declares the queue of the ema
   const service = await startAnalyticsService(
     {
       ...{ databaseUrl: 'postgres://127.0.0.1:1/none', rabbitUrl: 'amqp://127.0.0.1:1' },
-      ...{ complaintUrl: nowhere, geoUrl: nowhere, catalogUrl: nowhere, port: 1 },
+      ...{ complaintUrl: nowhere, geoUrl: nowhere, geoToken: 'x', catalogUrl: nowhere, port: 1 },
       ...{ complaintToken: 'a', catalogToken: 'b', gatewayToken: 'c', thresholdSeconds: 60 },
       assertionKey: generateKeyPairSync('ed25519').publicKey,
     },

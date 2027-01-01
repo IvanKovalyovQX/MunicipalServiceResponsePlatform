@@ -10,6 +10,8 @@ The statistics show how complaints are handled in one city: how many were submit
 
 A controller and a portal administrator see their own city. A platform administrator chooses a city first.
 
+A disabled city keeps its statistics. A platform administrator finds it in the list of cities, marked "(disabled)". Exported files do not carry the mark.
+
 ## Choose what to see
 
 - **Period.** A month, a quarter or a year. The page opens with the present month.

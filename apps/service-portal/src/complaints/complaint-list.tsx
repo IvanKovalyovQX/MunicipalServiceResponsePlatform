@@ -13,7 +13,7 @@ import styles from './complaints.module.css';
 import { Lateness, StateDates, StateLine, StateMarks, useComplaintUnit } from './facts.tsx';
 import { FilterPanel } from './filter-panel.tsx';
 import { areDaysWrong, isDefault, readFilters, toQuery, type Filters } from './filters.ts';
-import { keys, noneIfOff, type ComplaintsPort } from './port.ts';
+import { filtersOf, keys, type ComplaintsPort } from './port.ts';
 import { useRefreshOnReturn } from './refresh.ts';
 
 export interface ComplaintListProps {
@@ -225,12 +225,8 @@ function Entries({ me, port, items, isUnrouted, list, now }: EntriesProps) {
   // After a transfer a complaint can be in another district than its object.
   const cityIds = [...new Set(items.map(({ cityId }) => cityId))];
   const districts = useQueries({
-    queries: cityIds.map((cityId) => ({
-      queryKey: keys.districts(cityId),
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        noneIfOff(port.listDistricts(cityId, signal)),
-    })),
-  }).flatMap(({ data }) => data ?? []);
+    queries: cityIds.map((cityId) => filtersOf(port, me, cityId)),
+  }).flatMap(({ data }) => data?.districts ?? []);
   const showsUnit = !isUnrouted && (me.role !== 'EXECUTOR' || me.units.length > 1);
   const origin: CardOrigin = { from: pathname + search };
   const link = ({ id, number }: StaffComplaintItem) => (

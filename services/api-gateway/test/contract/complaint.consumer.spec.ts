@@ -118,7 +118,11 @@ const staffCases: Case[] = [
   {
     ...{ name: 'the units of a person', state: WAITS, status: 200 },
     call: 'GET /staff/complaints/units',
-    answer: { items: eachLike({ ...unit, districtId: uuid(DISTRICT), active: boolean(true) }) },
+    answer: {
+      items: eachLike({ ...unit, districtId: uuid(DISTRICT), active: boolean(true) }),
+      categories: eachLike({ id: uuid(), name: unit.name, enabled: boolean(true) }),
+      districts: eachLike({ id: uuid(DISTRICT), name: unit.name }),
+    },
   },
   {
     ...{ name: 'the card of a complaint', state: WAITS, status: 200 },

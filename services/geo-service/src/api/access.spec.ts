@@ -13,6 +13,7 @@ import { CallerGuard } from './access.ts';
 import { CitiesController } from './cities.controller.ts';
 import { CityAdminController } from './city-admin.controller.ts';
 import { HealthController } from './health.controller.ts';
+import { InternalCitiesController } from './internal-cities.controller.ts';
 import { ObjectsController } from './objects.controller.ts';
 
 const TOKEN = 'g-token';
@@ -20,7 +21,10 @@ const NOW = new Date('2027-01-01T10:00:00Z');
 const clock = { now: () => NOW };
 const keys = generateKeyPairSync('ed25519');
 const stranger = generateKeyPairSync('ed25519');
-const guard = new CallerGuard({ gatewayToken: TOKEN, assertionKey: keys.publicKey, clock });
+const callerTokens = { analytics: 'a-token', identity: 'i-token', complaint: 'c-token' };
+const guard = new CallerGuard({
+  ...{ gatewayToken: TOKEN, callerTokens, assertionKey: keys.publicKey, clock },
+});
 
 const session = { accountId: 'staff-1', sessionId: 's', sessionStartedAt: NOW.toISOString() };
 const staff = (role: StaffRole): Actor => ({
@@ -60,7 +64,10 @@ test('stage3-cities AC-01 (guard only) ADM-01 O-2: every present read and health
     expect(ask(handler), name).toEqual(['passed', undefined]);
     expect(ask(handler, { [SERVICE_TOKEN_HEADER]: 'guess' }), name).toEqual(['passed', undefined]);
   }
-  expect(ask(() => undefined, { [SERVICE_TOKEN_HEADER]: TOKEN })).toEqual([401]);
+  // A route that does not say who may call it.
+  for (const token of [TOKEN, ...Object.values(callerTokens)]) {
+    expect(ask(() => undefined, { [SERVICE_TOKEN_HEADER]: token })).toEqual([401]);
+  }
 });
 
 test('stage3-cities AC-01 (guard only) ROLE-01 ROLE-02: only a platform admin through the gateway passes', () => {
@@ -86,6 +93,28 @@ test('stage3-cities AC-01 (guard only) ROLE-01 ROLE-02: only a platform admin th
     for (const assertion of useless) expect(withToken(assertion), name).toEqual([401]);
     for (const role of ['EXECUTOR', 'CONTROLLER', 'PORTAL_ADMIN'] as const) {
       expect(withToken(signed(staff(role))), `${name} ${role}`).toEqual([403]);
+    }
+  }
+});
+
+test('stage3-disabled-city AC-NFR-01 (guard only) E-09: three services read every city, and nothing else opens it', () => {
+  const routes = handlersOf(InternalCitiesController);
+  expect(routes.map(([name]) => name)).toEqual(['allCities']);
+  const admin = signed(staff('PLATFORM_ADMIN'));
+  for (const [, handler] of routes) {
+    for (const token of Object.values(callerTokens)) {
+      expect(ask(handler, { [SERVICE_TOKEN_HEADER]: token }), token).toEqual(['passed', undefined]);
+    }
+    expect(ask(handler)).toEqual([401]);
+    for (const token of ['', 'guess', TOKEN]) {
+      const headers = { [SERVICE_TOKEN_HEADER]: token, [ASSERTION_HEADER]: admin };
+      expect(ask(handler, headers), token).toEqual([401]);
+    }
+  }
+  for (const [name, handler] of handlersOf(CityAdminController)) {
+    for (const token of Object.values(callerTokens)) {
+      const headers = { [SERVICE_TOKEN_HEADER]: token, [ASSERTION_HEADER]: admin };
+      expect(ask(handler, headers), name).toEqual([401]);
     }
   }
 });
