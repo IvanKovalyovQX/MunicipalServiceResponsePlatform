@@ -68,7 +68,7 @@ If the documents disagree about product behaviour, `REQUIREMENTS.md` wins.
 
 **Done when:** a second city has been launched using only the admin panel.
 
-**Update from stage 2:** run `pnpm infra:up`, which adds `GEO_GATEWAY_TOKEN`, `GEO_ANALYTICS_TOKEN`, `GEO_IDENTITY_TOKEN` and `GEO_COMPLAINT_TOKEN` to `.env`, then `pnpm db:migrate`, and only then start the new version: `geo-service` first, with its new import process (`pnpm --filter geo-service start:import`), then `catalog-service`, then `complaint-service`, `identity-service` and `analytics-service`, then `api-gateway`, the staff portal, the admin panel and `citizen-web`. Present cities get the default language `uk`. Going back stops the import process before `geo-service`; the new columns and tables stay, and a leftover folder of a download (`MAP_UPDATE_DIR`) can be removed by hand. Going back to the older version has not been tried yet ([ROLLBACK.md](ROLLBACK.md), section 2).
+**Update from stage 2:** run `pnpm infra:up`, which adds `GEO_GATEWAY_TOKEN`, `GEO_ANALYTICS_TOKEN`, `GEO_IDENTITY_TOKEN`, `GEO_COMPLAINT_TOKEN`, `COMPLAINT_GEO_TOKEN`, `MAP_S3_ACCESS_KEY` and `MAP_S3_SECRET_KEY` to `.env`, then `pnpm db:migrate`, and only then start the new version: `geo-service` first, with its new import process (`pnpm --filter geo-service start:import`), then `catalog-service`, then `complaint-service` (until it runs, the panel cannot count open complaints and publishes no map), `identity-service` and `analytics-service`, then `api-gateway`, the staff portal, the admin panel and `citizen-web`. Present cities get the default language `uk`. In production the two `MAP_S3_*` are a storage key that may only put objects into `TILES_BUCKET`; only the import process gets it, that process gets no `S3_ACCESS_KEY`, and it needs Docker. No map update may run during an update or a way back. Going back stops the import process before `geo-service`, after a running publication has ended; a published map stays; the new columns and tables stay, and a leftover folder of a download (`MAP_UPDATE_DIR`) can be removed by hand. Going back to the older version has not been tried yet ([ROLLBACK.md](ROLLBACK.md), section 2).
 
 ## Assumptions
 
@@ -93,4 +93,5 @@ These decisions were made by default. The product owner confirmed all of them on
 - **Personal data.** Agree on retention periods and the consent text.
 - **Organisation.** Decide who on the city's side assigns executors and is responsible for moderation.
 - **Source of map data.** Decide which Overpass server production uses (`OVERPASS_URL`): the public one has no guarantee and limits its users.
+- **Publishing maps.** Give the import process of `geo-service` a storage key that may only put objects into the map bucket (`MAP_S3_ACCESS_KEY`, `MAP_S3_SECRET_KEY`), and decide whether this process may use Docker, which is root on its host.
 - **Diia.** Find out the terms and process for connecting real authentication.

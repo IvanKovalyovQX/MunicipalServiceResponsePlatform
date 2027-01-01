@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '@msrp/service-kit';
-import type { MapReport } from '../domain/map-report.ts';
+import { warningsOf, type MapReport } from '../domain/map-report.ts';
 import type { LocalizedText } from '../domain/map.ts';
 import {
+  canCancel,
   isAnswering,
   isRunning,
   stateOf,
@@ -11,14 +12,18 @@ import {
   type UpdateState,
   type UpdateTimes,
 } from '../domain/map-update.ts';
+import type { EffectBasis } from './map-effects.ts';
 import { cityNotFound, notPossible, updateNotFound } from './problems.ts';
 
 export interface StoredMapUpdate extends UpdateTimes {
   readonly id: string;
   readonly startedBy: string;
+  readonly confirmedBy: string | null;
   readonly waitingForImport: boolean;
   readonly failureDistricts: readonly LocalizedText[] | null;
   readonly report: MapReport | null;
+  /** Objects that are too small to be drawn. Known after the publication. */
+  readonly notDrawn: number | null;
 }
 
 export interface MapUpdateSnapshot {
@@ -43,11 +48,14 @@ export interface MapUpdateChange {
   /** Takes the place of the last update of the city. */
   start(update: { id: string; startedBy: string; at: Date }): Promise<void>;
   cancel(updateId: string, at: Date): Promise<void>;
+  confirm(updateId: string, by: { actorId: string; at: Date }): Promise<void>;
 }
 
 export interface MapUpdateStore {
   /** Null for an unknown city. */
   read(cityId: string): Promise<MapUpdateSnapshot | null>;
+  /** Null for an unknown update, or one without a report. */
+  effects(updateId: string): Promise<EffectBasis | null>;
   /** All or nothing, one after another on the whole platform. Null for an unknown city. */
   inCity<T>(cityId: string, work: (change: MapUpdateChange) => Promise<T>): Promise<T | null>;
 }
@@ -60,7 +68,22 @@ export interface MapUpdateView {
   readonly failureCode: FailureCode | null;
 }
 
-/** ADM-01: what a platform admin does with the map of a city. Nothing live is changed here. */
+/** One at a time. What already counts as failed is saved so, or it would hold the only place. */
+async function refuseRunning(
+  { running, facts }: MapUpdateSnapshot,
+  change: Pick<MapUpdateChange, 'fail'>,
+  now: Date,
+): Promise<void> {
+  if (!running) return;
+  const { state, failureCode } = stateOf(running, facts, now);
+  if (isRunning(state)) throw notPossible('Another update of a map is running');
+  await change.fail(running.id, failureCode ?? 'INTERNAL', now);
+}
+
+/**
+ * ADM-01: what a platform admin does with the map of a city. Nothing live is changed here: a
+ * confirmed update is published by the import process.
+ */
 export class MapUpdates {
   constructor(
     private readonly store: MapUpdateStore,
@@ -77,12 +100,8 @@ export class MapUpdates {
     const isKnown = await this.store.inCity(cityId, async ({ found, ...change }) => {
       const now = this.clock.now();
       if (!found.city.hasSource) throw notPossible('The city has no source of map data');
-      const { running, update } = found;
-      if (running) {
-        const { state, failureCode } = stateOf(running, found.facts, now);
-        if (isRunning(state)) throw notPossible('Another update of a map is running');
-        await change.fail(running.id, failureCode ?? 'INTERNAL', now);
-      }
+      const { update } = found;
+      await refuseRunning(found, change, now);
       const isWaiting =
         update !== null &&
         stateOf(update, found.facts, now).state === 'READY' &&
@@ -101,8 +120,35 @@ export class MapUpdates {
       const { update } = found;
       if (update?.id !== updateId) throw updateNotFound();
       const { state } = stateOf(update, found.facts, now);
-      if (!isRunning(state) && state !== 'READY') throw notPossible('The update has ended');
+      if (!canCancel(state)) throw notPossible('The update can no longer be cancelled');
       await change.cancel(updateId, now);
+      return true;
+    });
+    if (!isKnown) throw cityNotFound();
+    return this.read(cityId);
+  }
+
+  /** From here on nobody can stop it: the import process publishes exactly what was reported. */
+  async confirm(
+    cityId: string,
+    updateId: string,
+    { actorId, isReviewed }: { actorId: string; isReviewed: boolean },
+  ): Promise<MapUpdateView> {
+    const isKnown = await this.store.inCity(cityId, async ({ found, ...change }) => {
+      const now = this.clock.now();
+      const { update, facts, seenAt } = found;
+      if (update?.id !== updateId) throw updateNotFound();
+      if (stateOf(update, facts, now).state !== 'READY' || !update.report) {
+        throw notPossible('The update has no report that waits');
+      }
+      if (update.report.upToDate) throw notPossible('The report has no changes');
+      await refuseRunning(found, change, now);
+      // It could not be cancelled, and nobody would publish it.
+      if (!isAnswering(seenAt, now)) throw notPossible('The import process does not answer');
+      if (!isReviewed && warningsOf(update.report).length > 0) {
+        throw notPossible('The warnings of the report were not reviewed');
+      }
+      await change.confirm(updateId, { actorId, at: now });
       return true;
     });
     if (!isKnown) throw cityNotFound();

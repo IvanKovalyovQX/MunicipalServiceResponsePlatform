@@ -58,9 +58,10 @@ test('AC-NFR-02 D-01: the gateway and notification-service cannot share a creden
   vi.stubEnv('COMPLAINT_NOTIFICATION_TOKEN', 'second');
   vi.stubEnv('COMPLAINT_CATALOG_TOKEN', 'third');
   vi.stubEnv('COMPLAINT_ANALYTICS_TOKEN', 'fourth');
+  vi.stubEnv('COMPLAINT_GEO_TOKEN', 'fifth');
   expect(readTokens()).toEqual({
     ...{ gatewayToken: 'first', notificationToken: 'second', categoryToken: 'third' },
-    analyticsToken: 'fourth',
+    ...{ analyticsToken: 'fourth', mapToken: 'fifth' },
   });
   vi.stubEnv('COMPLAINT_NOTIFICATION_TOKEN', 'first');
   expect(() => readTokens()).toThrow('must differ');
@@ -72,6 +73,7 @@ test('stage1-admin-categories AC-02: catalog-service has a credential of its own
   vi.stubEnv('COMPLAINT_ANALYTICS_TOKEN', 'fourth');
   vi.stubEnv('COMPLAINT_GATEWAY_TOKEN', 'first');
   vi.stubEnv('COMPLAINT_NOTIFICATION_TOKEN', 'second');
+  vi.stubEnv('COMPLAINT_GEO_TOKEN', 'fifth');
   for (const shared of ['first', 'second']) {
     vi.stubEnv('COMPLAINT_CATALOG_TOKEN', shared);
     expect(() => readTokens(), shared).toThrow('must differ');
@@ -84,6 +86,7 @@ test('stage2-facts AC-07 (settings only): analytics-service has a credential of 
   vi.stubEnv('COMPLAINT_GATEWAY_TOKEN', 'first');
   vi.stubEnv('COMPLAINT_NOTIFICATION_TOKEN', 'second');
   vi.stubEnv('COMPLAINT_CATALOG_TOKEN', 'third');
+  vi.stubEnv('COMPLAINT_GEO_TOKEN', 'fifth');
   for (const shared of ['first', 'second', 'third']) {
     vi.stubEnv('COMPLAINT_ANALYTICS_TOKEN', shared);
     expect(() => readTokens(), shared).toThrow('must differ');
@@ -94,7 +97,9 @@ test('stage2-facts AC-07 (settings only): analytics-service has a credential of 
 
 test('stage3-disabled-city AC-NFR-01 (settings only) E-09: the credential for the cities is required and its own', () => {
   const others = [
-    ...['GATEWAY', 'NOTIFICATION', 'CATALOG', 'ANALYTICS'].map((name) => `COMPLAINT_${name}_TOKEN`),
+    ...['GATEWAY', 'NOTIFICATION', 'CATALOG', 'ANALYTICS', 'GEO'].map(
+      (name) => `COMPLAINT_${name}_TOKEN`,
+    ),
     ...['CATALOG', 'MEDIA', 'IDENTITY'].map((name) => `${name}_COMPLAINT_TOKEN`),
   ];
   for (const name of others) vi.stubEnv(name, name);
@@ -106,4 +111,17 @@ test('stage3-disabled-city AC-NFR-01 (settings only) E-09: the credential for th
   }
   vi.stubEnv('GEO_COMPLAINT_TOKEN', '');
   expect(() => readGeoToken()).toThrow('GEO_COMPLAINT_TOKEN');
+});
+
+test('stage3-map-publish AC-01 (settings only) ROLE-02: geo-service has a credential of its own', () => {
+  const others = ['GATEWAY', 'NOTIFICATION', 'CATALOG', 'ANALYTICS'];
+  for (const name of others) vi.stubEnv(`COMPLAINT_${name}_TOKEN`, name);
+  for (const shared of others) {
+    vi.stubEnv('COMPLAINT_GEO_TOKEN', shared);
+    expect(() => readTokens(), shared).toThrow('must differ');
+  }
+  vi.stubEnv('COMPLAINT_GEO_TOKEN', 'own');
+  expect(readTokens().mapToken).toBe('own');
+  vi.stubEnv('COMPLAINT_GEO_TOKEN', '');
+  expect(() => readTokens()).toThrow('COMPLAINT_GEO_TOKEN');
 });

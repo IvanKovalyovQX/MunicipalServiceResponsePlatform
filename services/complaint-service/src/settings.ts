@@ -46,12 +46,14 @@ export function readTokens() {
   const notificationToken = requireEnv('COMPLAINT_NOTIFICATION_TOKEN');
   const categoryToken = requireEnv('COMPLAINT_CATALOG_TOKEN');
   const analyticsToken = requireEnv('COMPLAINT_ANALYTICS_TOKEN');
-  if (new Set([gatewayToken, notificationToken, categoryToken, analyticsToken]).size < 4) {
+  const mapToken = requireEnv('COMPLAINT_GEO_TOKEN');
+  const tokens = { gatewayToken, notificationToken, categoryToken, analyticsToken, mapToken };
+  if (new Set(Object.values(tokens)).size < Object.keys(tokens).length) {
     throw new Error(
-      'COMPLAINT_GATEWAY_TOKEN, COMPLAINT_NOTIFICATION_TOKEN, COMPLAINT_CATALOG_TOKEN and COMPLAINT_ANALYTICS_TOKEN must differ',
+      'COMPLAINT_GATEWAY_TOKEN, COMPLAINT_NOTIFICATION_TOKEN, COMPLAINT_CATALOG_TOKEN, COMPLAINT_ANALYTICS_TOKEN and COMPLAINT_GEO_TOKEN must differ',
     );
   }
-  return { gatewayToken, notificationToken, categoryToken, analyticsToken };
+  return tokens;
 }
 
 /** For the list of every city. It must open nothing else that this service can open. */

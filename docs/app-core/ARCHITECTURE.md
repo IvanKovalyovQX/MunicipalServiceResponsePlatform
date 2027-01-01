@@ -166,20 +166,26 @@ Unit IDs in `staff_role` and `access_request` refer to units of `catalog-service
 It stores no address, link or text of an email. Account emails (`delivery`) and complaint emails have their own queues, workers and database connections, so neither holds up the other. Emails to controllers about a unit use the connections of the complaint emails, with a queue and one worker of their own.
 
 ### geo-service
-- `city`: id, name (uk, en), timezone, default_language (`uk`, `en`), boundary, status, version, osm_relation_id?, osm_district_level?; the last two say where its map comes from, and the first import writes them
+- `city`: id, name (uk, en), timezone, default_language (`uk`, `en`), boundary, status, version, osm_relation_id?, osm_district_level?, osm_download_name?; the last three say where its map comes from and which folder holds its saved download, and the first import writes them
 - `district`: id, city_id, osm_id?, name (uk, en), boundary, version, status
 - `geo_object`: id, city_id, district_id, type (`BUILDING`, `STREET_SEGMENT`, `AREA`), address?, geometry, status, title? (uk, en), title_kind? (`OWN`, `GENERATED`), detail? (uk, en), street_key?, search_vector?, sort keys, manually_edited_at?
-- `map_release`: id, city_id, published_at, data_version; the newest one is live
+- `map_release`: id, city_id, published_at, data_version, update_id?, data_date?; the newest one is live. `update_id` is set when its data came from an update in the panel
 - `geo_object_source`: object_id, osm_type, osm_id, imported_at
 - `geo_object_lineage`: old_object_id, new_object_id, reason
 - `geo_audit_log`: id, actor_id, city_id, entity_type (`CITY`), entity_id, action, old_value, new_value, created_at; append-only
-- `osm_import` (a schema that backups leave out): the staged rows of the last import, with the update they belong to; `map_update`, the newest update of each city with its state and report; `map_update_process`, the last sign of life of the import process
+- `osm_import` (a schema that backups leave out): the staged rows of the last import, with the update they belong to; `map_update`, the newest update of each city with its state, its report, what it would take away and who confirmed it; `map_update_process`, the last sign of life of the import process
 
 `geo-service` checks the service token and the session assertion of its admin routes; its reads for residents and services stay open. A change locks the row of its city and writes one row of `geo_audit_log` in the same transaction. The public list of cities gives each city's `defaultLanguage`. `citizen-web` shows the public pages of a city in it when the browser holds no chosen language, and saves nothing. The internal list does not carry it.
 
 `GET /internal/cities` answers `analytics-service`, `identity-service` and `complaint-service`, each with its own token: every city with `id`, `name`, `timezone`, `enabled` and `published` (on the public list). The three keep what they know when it fails. Decisions about roles and new complaints use the public list.
 
-**Map updates from the panel.** `geo-service` has a second process, the import process (`start:import`). It has no port, and only it and the import command download map data. It takes a queued update, runs it in a child process of its own and renews a lease on it. The child downloads the data of the city, stages and compares it in one transaction and saves the report; the published map is only read. Cancelling, 60 minutes or a stop of the import process end the child and its database session. One update runs at a time, which a unique index ensures. Expiry, an overdue update and a lost process are derived on every read, so they are true while the import process is stopped. The routes of the panel only read and write the state. The import process needs the database and `OVERPASS_URL`, and no Docker and no storage.
+**Map updates from the panel.** `geo-service` has a second process, the import process (`start:import`). It has no port, and only it and the import command download map data. It takes a queued update, runs it in a child process of its own and renews a lease on it. The child downloads the data of the city, stages and compares it in one transaction and saves the report; the published map is only read. Cancelling, 60 minutes or a stop of the import process end the child and its database session. One update runs at a time, preparation or publication, which a unique index ensures. Expiry, an overdue update and a lost process are derived on every read, so they are true while the import process is stopped. The routes of the panel only read and write the state.
+
+**Publishing a report.** An admin confirms a report; with warnings (a district disappears, or more than 10% of a type would be hidden in the city or a district) the request must say that they were reviewed. The import process then runs a second kind of child. In one transaction it locks the staging area and the city, checks that the staged rows, the newest release and the data version are those of the report, merges, compares the counts with the report, draws and uploads the tiles, and writes the release, one `MAP_PUBLISHED` entry of `geo_audit_log` and the state `PUBLISHED`. The commit is the only moment at which anything changes for residents; every failure before it changes nothing. Uploaded files of a failed publication stay in the bucket and nobody refers to them. While it runs, a change of that city answers 503. After the commit the import process replaces the saved download of the city with that of the update (see "Repeated import").
+
+The import process needs the database and `OVERPASS_URL`, and for publishing Docker with the `msrp-tippecanoe` image and a storage key (`MAP_S3_ACCESS_KEY`, `MAP_S3_SECRET_KEY`) that may only put objects into `TILES_BUCKET`. The containers have no network, mount the work folder only and are removed by their label after a kill. Without Docker or the key, preparation works and a publication ends as `PUBLISH_UNAVAILABLE`.
+
+The page also shows how many open complaints a report affects. The HTTP process asks `complaint-service` for them (`GET /internal/cities/{id}/open-complaints`, 2 seconds). Without an answer the page offers no confirmation; the confirmation itself does not ask.
 
 ### catalog-service
 - `catalog_state`: first_synced_at?
@@ -265,11 +271,12 @@ Facts hold no resident, member of staff, text, number, category or object (ANL-0
 - An object that has disappeared is hidden, not deleted. Its history is preserved.
 - Districts are matched once, before anything else: by OSM ID, then by name, then by boundary overlap of at least 50%. A renamed district keeps its ID, and so do the units that belong to it.
 - The import does not overwrite manual edits by an admin.
+- The saved download of a city has a mark (`release.json`) that names the release made from it. A map published from the panel is only ever replaced by its own saved data or by a download that was asked for: without the mark, `--publish` refuses, and the automatic update of `env:start` prints a warning and keeps the map.
 - `MAP_DATA_VERSION` grows when an application version needs data that older imports lack. `env:start` then repeats the import from the cached download. Until it succeeds, the old map works and search answers `503`.
 
 ### Tiles
 
-- City: a separate lightweight layer with districts and their names.
+- City: a separate lightweight layer with districts and their names. Every release has files of its own; those of earlier releases are kept.
 - District: building, street and area layers, loaded when the district is opened. Zoom 15 holds every object, and objects are selected from that zoom on.
 - Features of a district archive carry an ID and an area, but no texts.
 - Tiles are served from our own storage. Public OSM servers are not used in production.
@@ -388,8 +395,12 @@ Cities are for platform admins only and served by `geo-service`:
 | GET | `/admin/cities/{cityId}/map-update` | The newest map update of a city with its state and report |
 | POST | `/admin/cities/{cityId}/map-update` | Start an update |
 | POST | `/admin/cities/{cityId}/map-update/{updateId}/cancel` | Cancel it |
+| POST | `/admin/cities/{cityId}/map-update/{updateId}/publish` | Confirm the report. Nobody can stop it afterwards |
+| GET | `/admin/cities/{cityId}/map-update/{updateId}/effects` | Open complaints that the report affects |
 
 `GET /internal/categories/{id}/complaints` of `complaint-service` answers `catalog-service` only: whether the category has complaints.
+
+`GET /internal/cities/{id}/open-complaints` of `complaint-service` answers `geo-service` only: the numbers of open complaints of a city by object and by district, and nothing else about them.
 
 `GET /internal/cities/{id}/structure` of `catalog-service` answers `analytics-service` only: every district and department of a city, hidden and deleted ones too, and its units with their overdue thresholds. `GET /internal/cities/{id}/units` of `catalog-service` also answers `notification-service`. `GET /internal/cities/{id}/filters` of `catalog-service` answers `complaint-service` only: the categories of a city and its districts on the map.
 

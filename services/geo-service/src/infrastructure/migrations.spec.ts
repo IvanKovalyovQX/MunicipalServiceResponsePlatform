@@ -73,3 +73,45 @@ test('stage3-map-prepare AC-08 AC-02 (text only) ADM-01 NFR-07: 0004 only adds, 
   expect(running).toMatch(/\(\(true\)\) WHERE state IN \('QUEUED', 'PREPARING'\)$/);
   expect(entries.find(({ tag }) => tag === '0004_map_update')?.when).toBe(1_798_416_000_000);
 });
+
+test('stage3-map-publish AC-04 AC-09 (text only) ADM-01 NFR-07: 0005 only adds, and widens the running index', () => {
+  const text = read('0005_map_publish.sql').replaceAll(/^\s*--.*$/gm, '');
+  const found = text
+    .split('--> statement-breakpoint')
+    .map((it) => it.replaceAll(/^\s*--.*$/gm, ' ').replaceAll(/\s+/g, ' '))
+    .join(' ')
+    .split(';')
+    .map((it) => it.trim())
+    .filter((it) => it !== '');
+  expect(found).toHaveLength(6);
+  const [update, drop, index, name, kyiv, release] = found;
+  // A check and an index are replaced by wider ones. No row, column or table goes.
+  expect(text.match(/\bDROP\b[^,;]*/g)?.map((it) => it.trim())).toEqual([
+    'DROP CONSTRAINT map_update_state_check',
+    'DROP INDEX osm_import.map_update_running',
+  ]);
+  expect(text).not.toMatch(/\b(DELETE|TRUNCATE|RENAME)\b/i);
+  const states = /CHECK \(state IN \((.*?)\)\)/.exec(update ?? '')?.[1];
+  expect(states?.split(',').map((it) => it.trim())).toEqual([
+    ...["'QUEUED'", "'PREPARING'", "'READY'", "'CONFIRMED'", "'PUBLISHING'", "'PUBLISHED'"],
+    ...["'CANCELLED'", "'FAILED'"],
+  ]);
+  for (const column of [
+    ...['confirmed_by uuid', 'confirmed_at timestamptz', 'effects jsonb', 'not_drawn integer'],
+  ]) {
+    expect(update).toContain(`ADD COLUMN ${column}`);
+  }
+  expect(update + name! + release!).not.toContain('NOT NULL');
+  expect(drop).toBe('DROP INDEX osm_import.map_update_running');
+  expect(index).toMatch(
+    /^CREATE UNIQUE INDEX map_update_running .* \(\(true\)\) WHERE state IN \('QUEUED', 'PREPARING', 'CONFIRMED', 'PUBLISHING'\)$/,
+  );
+  expect(name).toContain('ADD COLUMN osm_download_name text');
+  expect(kyiv).toBe(
+    "UPDATE city SET osm_download_name = 'kyiv' WHERE id = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01'",
+  );
+  expect(release).toBe(
+    'ALTER TABLE map_release ADD COLUMN update_id uuid, ADD COLUMN data_date timestamptz',
+  );
+  expect(entries.find(({ tag }) => tag === '0005_map_publish')?.when).toBe(1_798_502_400_000);
+});

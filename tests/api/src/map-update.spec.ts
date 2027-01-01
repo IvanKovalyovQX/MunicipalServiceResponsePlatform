@@ -5,8 +5,10 @@ import type { OsmElement } from 'geo-service/map-import/domain/osm';
 import { LOGS, MAP_UPDATES } from '../stack/env.ts';
 import {
   box,
+  building,
   cancel,
   ended,
+  houseOf,
   inGeo,
   liveRows,
   mapCity,
@@ -14,8 +16,11 @@ import {
   readUpdate,
   report,
   requests,
+  secondEdition,
   stagedRows,
   start,
+  withoutEast,
+  withTags,
   type Edition,
   type MapCity,
 } from './fixtures/map-update.ts';
@@ -34,13 +39,6 @@ let admin: Visitor;
 let city: MapCity;
 let second: OwnCity;
 
-const withTags = (elements: readonly OsmElement[], id: number, tags: Record<string, string>) =>
-  elements.map((it) => (it.id === id ? { ...it, tags: { ...it.tags, ...tags } } : it));
-const building = (id: number, number: string, x: number, y: number): OsmElement => ({
-  ...{ type: 'way', id, nodes: [0, 1, 2, 3, 0].map((corner) => id * 1000 + corner) },
-  tags: { building: 'yes', 'addr:street': 'вулиця Центральна', 'addr:housenumber': number },
-  geometry: box(x, y, 30, 18),
-});
 const districtOf = (id: number, uk: string, en: string, x: number, width: number): OsmElement => ({
   ...{ type: 'relation', id },
   tags: { boundary: 'administrative', name: uk, 'name:en': en },
@@ -199,11 +197,7 @@ test('stage3-map-prepare AC-04 (a moved border) ADM-04: both districts are marke
 });
 
 test('stage3-map-prepare AC-04 AC-07 (another import) ADM-04: a district that is gone, and a report out of date', async () => {
-  await city.serve({
-    ...city.first,
-    buildings: { [city.west]: city.first.buildings[city.west]! },
-    districts: city.first.districts.filter((it) => it.id !== city.east),
-  });
+  await city.serve(withoutEast(city));
   const [, found] = await report(admin, city.id);
   expect(marks(found)).toEqual({ 'Західний район': [], 'Східний район': ['DISAPPEARING'] });
   const east = found.districts.find(({ marks: [mark] }) => mark === 'DISAPPEARING');
@@ -263,30 +257,8 @@ test('stage3-map-prepare AC-05 AC-NFR-01 D-05: a source that fails leaves nothin
 });
 
 test('stage3-map-prepare AC-03 AC-02 AC-07 AC-08 AC-09 ADM-01: the report says what publishing then does', async () => {
-  const { first, west } = city;
-  const westBuildings = first.buildings[west]!;
-  const numbered = (number: string) =>
-    westBuildings.find((it) => it.tags?.['addr:housenumber'] === number)!.id;
-  const edition: Edition = {
-    ...first,
-    buildings: {
-      ...first.buildings,
-      [west]: [
-        ...withTags(westBuildings, numbered('1'), { 'addr:housenumber': '1А' }).filter(
-          (it) => it.id !== numbered('8'),
-        ),
-        building(city.freeId + 50, '10', 300, 340),
-      ],
-    },
-  };
-  const objectOf = async (number: string) => {
-    const [row] = await inGeo<{ id: string }>(
-      `SELECT o.id FROM geo_object o JOIN district d ON d.id = o.district_id
-       WHERE o.city_id = $1 AND o.type = 'BUILDING' AND o.address = $2`,
-      [city.id, `вулиця Центральна, ${number}`],
-    );
-    return row!.id;
-  };
+  const edition = secondEdition(city);
+  const objectOf = (number: string) => houseOf(city.id, number);
   const [houseOne, hiddenOne, editedOne] = [
     await objectOf('1'),
     await objectOf('44'),

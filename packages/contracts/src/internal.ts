@@ -25,6 +25,7 @@ export type MediaLinks = Schemas['MediaLinks'];
 export type MediaLinksList = Schemas['MediaLinksList'];
 export type ComplaintEventPage = Schemas['ComplaintEventPage'];
 export type CategoryUse = Schemas['CategoryUse'];
+export type OpenComplaints = Schemas['OpenComplaints'];
 export type SubmissionRules = Schemas['SubmissionRules'];
 export type StaffNamesRequest = Schemas['StaffNamesRequest'];
 export type StaffNames = Schemas['StaffNames'];

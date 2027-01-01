@@ -86,7 +86,7 @@ test('AC-43: the next start does not import again, and a repeated import changes
 
   const versions = 'SELECT xmin::text AS id FROM geo_object ORDER BY geo_object.id';
   const before = await ids(versions);
-  await importCity(db!, TEST_CITY, testCityElements(), { publish: true });
+  await importCity(db!, TEST_CITY, testCityElements(), { publish: true, decidedOn: undefined });
   expect(await ids(versions)).toEqual(before);
 });
 
@@ -108,7 +108,9 @@ test('AC-45: a requested import that fails is an error and keeps the published m
   const [before, published] = [await objects('ACTIVE'), await releases()];
   process.env.S3_ENDPOINT = CLOSED_PORT;
   const elements = testCityElements().filter(({ tags }) => tags?.leisure !== 'park');
-  await expect(importCity(db!, TEST_CITY, elements, { publish: true })).rejects.toThrow();
+  await expect(
+    importCity(db!, TEST_CITY, elements, { publish: true, decidedOn: undefined }),
+  ).rejects.toThrow();
   expect(await objects('ACTIVE')).toEqual(before);
   expect(await releases()).toEqual(published);
 });

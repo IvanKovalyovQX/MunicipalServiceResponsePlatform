@@ -18,13 +18,20 @@ import type { StaffMember } from '../domain/staff-access.ts';
 
 /**
  * `open` is for health checks, `public` for what the gateway shows to everybody, `notification` for
- * the internal reads of notification-service, `catalog` for the one of catalog-service and
- * `analytics` for the one of analytics-service. Their credentials open nothing else.
+ * the internal reads of notification-service, `catalog` for the one of catalog-service, `analytics`
+ * for the one of analytics-service and `geo` for the one of geo-service. Their credentials open
+ * nothing else.
  */
 export type AccessKind =
-  'open' | 'public' | 'resident' | 'staff' | 'notification' | 'catalog' | 'analytics';
+  'open' | 'public' | 'resident' | 'staff' | 'notification' | 'catalog' | 'analytics' | 'geo';
 /** The credential alone is enough: no person stands behind the call. */
-const WITHOUT_PERSON: readonly AccessKind[] = ['public', 'notification', 'catalog', 'analytics'];
+const WITHOUT_PERSON: readonly AccessKind[] = [
+  'public',
+  'notification',
+  'catalog',
+  'analytics',
+  'geo',
+];
 
 interface Rule {
   readonly kind: AccessKind;
@@ -46,6 +53,7 @@ export interface AccessOptions {
   readonly notificationToken: string;
   readonly categoryToken: string;
   readonly analyticsToken: string;
+  readonly mapToken: string;
   readonly assertionKey: KeyObject;
   readonly clock: Clock;
 }
@@ -83,7 +91,8 @@ export class AccessGuard implements CanActivate {
 
   /** Names every kind, so that a new one cannot be opened by the gateway unnoticed. */
   private credentialFor(kind: Exclude<AccessKind, 'open'>): string {
-    const { gatewayToken, notificationToken, categoryToken, analyticsToken } = this.options;
+    const { gatewayToken, notificationToken, categoryToken, analyticsToken, mapToken } =
+      this.options;
     switch (kind) {
       case 'notification':
         return notificationToken;
@@ -91,6 +100,8 @@ export class AccessGuard implements CanActivate {
         return categoryToken;
       case 'analytics':
         return analyticsToken;
+      case 'geo':
+        return mapToken;
       case 'public':
       case 'resident':
       case 'staff':

@@ -3,7 +3,9 @@ import { readPublicKey, requireEnv, requirePort, systemClock } from '@msrp/servi
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { createGeoApp } from './app.ts';
 import { CityAdmin } from './application/city-admin.ts';
+import { MapEffects } from './application/map-effects.ts';
 import { MapUpdates } from './application/map-update.ts';
+import { HttpComplaints } from './infrastructure/http-complaints.ts';
 import { openAdminPool, openLimitedPool, openPool } from './infrastructure/pools.ts';
 import { PostgresCityStore } from './infrastructure/postgres-city-store.ts';
 import { PostgresMapCatalog } from './infrastructure/postgres-map-catalog.ts';
@@ -16,6 +18,11 @@ const database = requireEnv('GEO_DATABASE_URL');
 const limited = () => openLimitedPool(database, settings.searchTimeoutMs);
 
 const adminPool = openAdminPool(database);
+const mapUpdates = new PostgresMapUpdateStore(adminPool);
+const complaints = new HttpComplaints(
+  requireEnv('COMPLAINT_SERVICE_URL'),
+  requireEnv('COMPLAINT_GEO_TOKEN'),
+);
 
 const app = await createGeoApp({
   catalog: new PostgresMapCatalog(drizzle(openPool(database))),
@@ -23,7 +30,8 @@ const app = await createGeoApp({
   searchLimits: settings.searchLimits,
   tilesPublicUrl: requireEnv('TILES_PUBLIC_URL'),
   cities: new CityAdmin(new PostgresCityStore(adminPool), systemClock),
-  mapUpdates: new MapUpdates(new PostgresMapUpdateStore(adminPool), systemClock),
+  mapUpdates: new MapUpdates(mapUpdates, systemClock),
+  mapEffects: new MapEffects(mapUpdates, complaints, systemClock),
   access: {
     ...readTokens(),
     assertionKey: readPublicKey(requireEnv('ASSERTION_PUBLIC_KEY')),

@@ -155,9 +155,19 @@ test('stage2-facts AC-09 (settings only): an older installation gets everything 
   assert.equal(values.get('ANALYTICS_SERVICE_PORT'), '3008');
   assert.ok(SECRETS.includes('COMPLAINT_ANALYTICS_TOKEN'));
   // Equal ones would stop complaint-service at its start.
-  const callers = ['GATEWAY', 'NOTIFICATION', 'CATALOG', 'ANALYTICS'];
+  const callers = ['GATEWAY', 'NOTIFICATION', 'CATALOG', 'ANALYTICS', 'GEO'];
   const tokens = callers.map((name) => values.get(`COMPLAINT_${name}_TOKEN`));
-  assert.equal(new Set(tokens).size, 4);
+  assert.equal(new Set(tokens).size, 5);
+});
+
+test('stage3-map-publish AC-01 AC-NFR-01 (env file only) ADM-01: an older installation can publish a map from the panel', () => {
+  const values = parseEnv(
+    completeEnv(example, `${old}\nS3_ACCESS_KEY=key\nS3_SECRET_KEY=secret`).text,
+  );
+  assert.ok(SECRETS.includes('COMPLAINT_GEO_TOKEN'));
+  // In development it is the key that is there.
+  assert.equal(values.get('MAP_S3_ACCESS_KEY'), 'key');
+  assert.equal(values.get('MAP_S3_SECRET_KEY'), 'secret');
 });
 
 test('stage2-city-statistics spec 5.3: an older installation gets what the gateway needs for statistics', () => {

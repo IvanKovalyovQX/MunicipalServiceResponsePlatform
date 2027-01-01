@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type {
   AdminCity,
   CityMapUpdate,
+  MapEffects,
   CityPage,
   DistrictPage,
   GeoObject,
@@ -116,8 +117,24 @@ const emptied: Update['failure'] = {
 };
 const CONFLICT: [number, unknown] = [409, { code: 'CONFLICT' }];
 /** What the map routes answer in each state. Nobody reads and writes in the same one. */
+const warnings: Update['warnings'] = [
+  { kind: 'MANY_HIDDEN', type: 'BUILDING', district: { uk: 'Поділ', en: 'Podil' } },
+];
+const confirmed = { confirmedByMe: true, report };
+const effects: MapEffects = {
+  openOnHidden: 2,
+  districts: [{ name: { uk: 'Поділ', en: 'Podil' }, openComplaints: 3 }],
+};
 const MAP_STATES: Record<string, [status: number, body: unknown]> = {
-  'the city has a report': [200, mapUpdate('READY', { report })],
+  'the city has a report': [200, mapUpdate('READY', { report, warnings })],
+  'the map is being published': [200, mapUpdate('PUBLISHING', confirmed)],
+  'the map was published': [
+    200,
+    mapUpdate('PUBLISHED', { ...confirmed, publishedAt: date, notDrawn: 1 }),
+  ],
+  'the report was confirmed': [202, mapUpdate('CONFIRMED', confirmed)],
+  'the report has effects': [200, effects],
+  'complaints cannot be counted': [503, { code: 'SERVICE_UNAVAILABLE' }],
   'the map update failed': [200, mapUpdate('FAILED', { failure: emptied })],
   'the city has no map update': [202, mapUpdate('QUEUED')],
   'the map update is cancelled': CONFLICT,

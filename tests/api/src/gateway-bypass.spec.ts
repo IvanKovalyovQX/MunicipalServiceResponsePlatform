@@ -53,7 +53,9 @@ const ADMIN_PATHS = [
 /** The admin routes of geo-service, whose other routes are public. */
 const GEO_ADMIN_PATHS = [
   ...['/admin/cities', '/admin/cities/{cityId}', '/admin/cities/{cityId}/map-update'],
-  '/admin/cities/{cityId}/map-update/{updateId}/cancel',
+  ...['cancel', 'publish', 'effects'].map(
+    (it) => `/admin/cities/{cityId}/map-update/{updateId}/${it}`,
+  ),
 ];
 
 const ANALYTICS_PATH = '/staff/analytics/summary';
@@ -165,10 +167,10 @@ test('stage1-admin-categories AC-02 stage1-admin-departments stage1-admin-routes
   }
 });
 
-test('stage3-cities AC-01 (direct calls only) ADM-01 ROLE-02: geo-service changes nothing without a signed admin, and its public reads stay open', async () => {
+test('stage3-cities AC-01 stage3-map-publish AC-01 (direct calls only) ADM-01 ROLE-02: geo-service changes nothing without a signed admin, and its public reads stay open', async () => {
   const env = stackEnv();
   const operations = MATRIX.filter(({ path }) => GEO_ADMIN_PATHS.includes(path));
-  expect(operations).toHaveLength(5);
+  expect(operations).toHaveLength(7);
   const own = { [TOKEN]: env.GEO_GATEWAY_TOKEN };
   for (const { method, path } of operations) {
     const target = `/api/v1${path.replace(/\{\w+\}/g, CITY_A)}`;
@@ -209,7 +211,7 @@ test('stage3-disabled-city AC-NFR-01 (direct calls only) ROLE-02 E-09: the list 
   }
   expect(await send(PORTS.geo, 'GET', path, INVENTED)).toBe(401);
   const admin = MATRIX.filter((operation) => GEO_ADMIN_PATHS.includes(operation.path));
-  expect(admin).toHaveLength(5);
+  expect(admin).toHaveLength(7);
   for (const token of services) {
     expect(await ask(PORTS.geo, path, token)).toBe(200);
     for (const { method, path: closed } of admin) {
@@ -239,6 +241,33 @@ test('stage1-admin-categories AC-02 D-20: only the catalog asks whether a catego
   const as = { [TOKEN]: own };
   const recipients = `/internal/complaints/${CITY_A}/recipients?event=closed&resolutionNo=1`;
   for (const other of [recipients, `/api/v1/complaints/${CITY_A}`]) {
+    expect(await send(PORTS.complaint, 'GET', other, as), other).toBe(401);
+  }
+  expect(await send(PORTS.gateway, 'GET', path, as)).toBe(404);
+  expect(await send(PORTS.gateway, 'GET', `/api/v1${path}`, as)).toBe(404);
+});
+
+test('stage3-map-publish AC-01 (the internal read only) ADM-04 ROLE-02: only geo-service counts the open complaints of a city', async () => {
+  const env = stackEnv();
+  const path = `/internal/cities/${CITY_A}/open-complaints`;
+  const ask = (token?: string) =>
+    send(PORTS.complaint, 'GET', path, token ? { [TOKEN]: token } : {});
+  for (const token of [
+    ...[undefined, 'guess', env.COMPLAINT_GATEWAY_TOKEN, env.COMPLAINT_NOTIFICATION_TOKEN],
+    ...[env.COMPLAINT_CATALOG_TOKEN, env.COMPLAINT_ANALYTICS_TOKEN, env.GEO_COMPLAINT_TOKEN],
+  ]) {
+    expect(await ask(token)).toBe(401);
+  }
+  expect(await send(PORTS.complaint, 'GET', path, INVENTED)).toBe(401);
+  const own = env.COMPLAINT_GEO_TOKEN;
+  expect(await ask(own)).toBe(200);
+  // It opens nothing else there.
+  const as = { [TOKEN]: own };
+  const recipients = `/internal/complaints/${CITY_A}/recipients?event=closed&resolutionNo=1`;
+  for (const other of [
+    ...[recipients, `/internal/categories/${CITY_A}/complaints`],
+    `/api/v1/complaints/${CITY_A}`,
+  ]) {
     expect(await send(PORTS.complaint, 'GET', other, as), other).toBe(401);
   }
   expect(await send(PORTS.gateway, 'GET', path, as)).toBe(404);

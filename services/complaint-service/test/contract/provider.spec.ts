@@ -19,6 +19,7 @@ import {
   GATEWAY_TOKEN,
   Harness,
   KE,
+  MAP_TOKEN,
   NOTIFICATION_TOKEN,
   O1,
   portalAdmin,
@@ -265,6 +266,34 @@ test('stage1-admin-categories ADM-07: complaint-service honours the catalog cont
           [category],
         );
       },
+    },
+    logLevel: 'warn',
+  }).verifyProvider();
+}, 60_000);
+
+test('stage3-map-publish AC-01 AC-07 (answers only) ADM-04: complaint-service honours the contract of geo-service', async () => {
+  const file = '../../../../pacts/geo-service-complaint-service.json';
+  await new Verifier({
+    provider: 'complaint-service',
+    providerBaseUrl: service.url,
+    pactUrls: [fileURLToPath(new URL(file, import.meta.url))],
+    requestFilter: (req, _res, next) => {
+      if (req.headers[SERVICE_TOKEN_HEADER] !== 'wrong') {
+        req.headers[SERVICE_TOKEN_HEADER] = MAP_TOKEN;
+      }
+      next();
+    },
+    stateHandlers: {
+      'a city has open complaints': async (parameters) => {
+        const { city } = parameters as { city: string };
+        const id = await h.complaint(service, resident());
+        await h.rows('UPDATE complaint SET city_id = $2 WHERE id = $1', [id, city]);
+      },
+      'nobody knows the city': async (parameters) => {
+        const { city } = parameters as { city: string };
+        await h.rows('UPDATE complaint SET city_id = gen_random_uuid() WHERE city_id = $1', [city]);
+      },
+      'the credential is wrong': () => Promise.resolve(),
     },
     logLevel: 'warn',
   }).verifyProvider();

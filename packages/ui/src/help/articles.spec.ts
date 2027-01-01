@@ -142,12 +142,12 @@ test('stage1-help-admin AC-06: the names in bold of the first steps are interfac
   }
 });
 
-test('stage3-map-prepare AC-10 (the article only) ADM-01 DOC-05: its names in bold are interface texts', () => {
+test('stage3-map-prepare AC-10 stage3-map-publish AC-10 (the article only) ADM-01 DOC-05: its names in bold are interface texts', () => {
   for (const locale of LOCALES) {
     const { admin, cities } = resources[locale].translation;
-    const { link, start, cancel } = admin.mapUpdate;
+    const { link, start, publish, cancel } = admin.mapUpdate;
     const { blocks } = helpArticle(locale, 'map-update');
-    expect(new Set(boldIn(blocks))).toEqual(new Set([cities, link, start, cancel]));
+    expect(new Set(boldIn(blocks))).toEqual(new Set([cities, link, start, publish, cancel]));
   }
 });
 

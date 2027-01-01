@@ -3,6 +3,7 @@ import { Module, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AccessGuard, type AccessOptions } from './api/access.ts';
 import { CATEGORY_USE, CategoryUseController } from './api/category-use.controller.ts';
+import { OPEN_COMPLAINTS, OpenComplaintsController } from './api/open-complaints.controller.ts';
 import {
   ComplaintsController,
   READS,
@@ -19,6 +20,7 @@ import {
   StaffComplaintsController,
 } from './api/staff-complaints.controller.ts';
 import type { CategoryUseStore } from './application/category-use.ts';
+import type { OpenComplaintStore } from './application/open-complaints.ts';
 import type { ComplaintReads } from './application/complaint-reads.ts';
 import type { ComplaintStore } from './application/complaint-store.ts';
 import type { EmailReads } from './application/email-reads.ts';
@@ -41,6 +43,7 @@ export interface ComplaintAppOptions {
   readonly staffActions: StaffActions;
   readonly emailReads: EmailReads;
   readonly categoryUse: CategoryUseStore;
+  readonly openComplaints: OpenComplaintStore;
   readonly eventHistory: EventHistory;
   readonly store: ComplaintStore;
   readonly access: AccessOptions;
@@ -56,6 +59,7 @@ export async function createComplaintApp(options: ComplaintAppOptions): Promise<
         ModerationController,
         InternalController,
         CategoryUseController,
+        OpenComplaintsController,
         EventHistoryController,
         HealthController,
       ],
@@ -68,6 +72,7 @@ export async function createComplaintApp(options: ComplaintAppOptions): Promise<
         { provide: STAFF_ACTIONS, useValue: options.staffActions },
         { provide: EMAIL_READS, useValue: options.emailReads },
         { provide: CATEGORY_USE, useValue: options.categoryUse },
+        { provide: OPEN_COMPLAINTS, useValue: options.openComplaints },
         { provide: EVENT_HISTORY, useValue: options.eventHistory },
         { provide: COMPLAINT_STORE, useValue: options.store },
       ],

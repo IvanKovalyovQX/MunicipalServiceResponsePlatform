@@ -11,7 +11,10 @@ const contract = Object.fromEntries(
 
 test('stage1-speed AC-04 the list has every public GET of the contract', async () => {
   expect(await checkContract()).toEqual([]);
-  expect(NOT_READS).toEqual(['/auth/google', '/auth/google/callback']);
+  expect(NOT_READS).toEqual([
+    ...['/auth/google', '/auth/google/callback'],
+    '/admin/cities/{cityId}/map-update/{updateId}/effects',
+  ]);
 });
 
 test('stage1-speed AC-04 an added or removed public GET is named', () => {

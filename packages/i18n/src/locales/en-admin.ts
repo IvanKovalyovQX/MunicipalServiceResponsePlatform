@@ -241,13 +241,49 @@ export const enAdmin: typeof ukAdmin = {
       'The update is waiting: the import process does not answer. Ask whoever runs the server.',
     otherImport: 'Another map import is running. The update goes on after it.',
     upToDate: 'The map is up to date: nothing has changed.',
-    noPublish:
-      'The map cannot be published from the panel yet. This report changes nothing: residents see the same map.',
+    publish: 'Publish map',
+    publishTitle: 'Publish the map?',
+    publishText:
+      '{{city}}: residents will see the new map at once. This cannot be undone in the panel.',
+    publishDisabled: 'The city stays disabled.',
+    publishRefused: 'The map cannot be published now. Check the current state.',
+    reviewed: 'I have checked these changes',
+    reviewedRequired: 'Tick that you have checked these changes.',
+    warnings: {
+      title: 'Warning',
+      disappears: 'District {{district}} disappears.',
+      manyInCity: 'More than 10% would be hidden in the city: {{type}}.',
+      manyInDistrict: 'More than 10% would be hidden in district {{district}}: {{type}}.',
+      types: {
+        BUILDING: 'buildings',
+        STREET_SEGMENT: 'street sections',
+        AREA: 'other areas',
+      },
+    },
+    effects: {
+      title: 'Effect on work',
+      loading: 'Counting open complaints…',
+      onHidden: 'Open complaints on objects that will be hidden: {{count}}',
+      disappearing:
+        '{{district}}: open complaints: {{count}}. The units of the district become inactive; the complaints stay with them and keep their deadlines.',
+      unavailable:
+        'Open complaints could not be counted. The map can be published after they are counted.',
+    },
+    newDistricts:
+      'New districts: {{districts}}. Their units have no executors yet. Give them people in the staff portal.',
+    notDrawn: 'Objects not drawn on the map (search finds them): {{count}}',
+    confirmedByMe: 'Confirmed: by you',
+    confirmedByOther: 'Confirmed: by another platform administrator',
     state: {
       QUEUED: 'The update is waiting to start.',
       PREPARING:
         'The data is being downloaded and compared. This can take up to an hour. You may close the page.',
       READY: 'The report is ready.',
+      CONFIRMED: 'Publication is waiting to start. It can no longer be cancelled.',
+      PUBLISHING:
+        'The map is being published. Residents see the old map until it has finished. You may close the page.',
+      PUBLISHED:
+        'The map was published: {{time}}. Pages that residents have open can show the old map for up to 5 minutes.',
       CANCELLED: 'The update was cancelled.',
       EXPIRED: 'The report has expired: 7 days have passed. Start the update again.',
       OUT_OF_DATE:
@@ -261,6 +297,8 @@ export const enAdmin: typeof ukAdmin = {
       SOURCE_TOO_LARGE: 'The data is larger than the limit allows.',
       NO_DISTRICTS: 'The data has no districts.',
       DISTRICT_EMPTIED: 'The data has no buildings in districts that have them now: {{districts}}.',
+      MAP_CHANGED: 'The map, or the way it is built, has changed since the report.',
+      PUBLISH_UNAVAILABLE: 'The server cannot publish maps now. Ask whoever runs the server.',
       TIMED_OUT: 'The update took more than 60 minutes.',
       INTERRUPTED: 'The import process stopped.',
       INTERNAL: 'The data could not be processed.',

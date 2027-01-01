@@ -126,7 +126,8 @@
         "api-gateway#test:contract",
         "notification-service#test:contract",
         "analytics-service#test:contract",
-        "catalog-service#test:contract:consumer"
+        "catalog-service#test:contract:consumer",
+        "geo-service#test:contract:consumer"
       ]
     },
     "test:contract:consumer": {

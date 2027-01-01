@@ -27,6 +27,7 @@ import {
   Client,
   content,
   GATEWAY_TOKEN,
+  MAP_TOKEN,
   NOTIFICATION_TOKEN,
   REASON,
   type StaffActorInTest,
@@ -160,6 +161,7 @@ export class Harness {
       notificationToken: NOTIFICATION_TOKEN,
       categoryToken: CATEGORY_TOKEN,
       analyticsToken: ANALYTICS_TOKEN,
+      mapToken: MAP_TOKEN,
       assertionPublicKey: media.settings.assertionPublicKey,
       ...{ recoverySeconds: 1, recoveryAfterSeconds: 10, citySyncSeconds: 1 },
       // So long that only the run at the start happens, unless a test asks for more.

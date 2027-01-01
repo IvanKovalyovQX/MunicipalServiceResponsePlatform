@@ -5,7 +5,7 @@ import { elsewhere, fakeMap, mapOf, open, report, upToDate } from './map-update-
 import { MapUpdatePage } from './map-update.tsx';
 import { adminCityA, expectHelp, failsWith, inPanel, never, person, SIZES } from './story-kit.tsx';
 
-/** stage3-map-prepare AC-10 AC-NFR-02 ADM-01 */
+/** stage3-map-prepare AC-10 AC-NFR-02 ADM-01. Publishing is in `map-publish.stories.tsx`. */
 const meta: Meta<typeof MapUpdatePage> = {
   title: 'Admin/Map update',
   component: MapUpdatePage,
@@ -28,7 +28,7 @@ const DATES = {
 const shows = (
   state: CityMapUpdate,
   text: (page: Page) => string | undefined,
-  buttons: readonly ('start' | 'cancel')[],
+  buttons: readonly ('start' | 'cancel' | 'publish')[],
   more?: (page: Page) => Promise<void>,
 ): Story => ({
   args: { api: fakeMap(state) },
@@ -39,6 +39,8 @@ const shows = (
     await expect(await canvas.findByText(t('admin.mapUpdate.intro'))).toBeVisible();
     const wanted = text(page);
     if (wanted) await page.announced(wanted);
+    const { update } = state;
+    if (update?.state === 'READY' && !update.report?.upToDate) await page.counted();
     await page.buttons(...buttons);
     const date = DATES[locale].published;
     await expect(canvas.getByText(t('admin.mapUpdate.published', { date }))).toBeVisible();
@@ -50,9 +52,12 @@ const shows = (
     await expect(Boolean(others)).toBe(state.update?.startedByMe === false);
     const isReport = state.update?.report !== undefined;
     await expect(canvas.queryAllByRole('table')).toHaveLength(isReport ? 2 : 0);
-    await expect(canvas.queryAllByText(t('admin.mapUpdate.noPublish'))).toHaveLength(
-      isReport ? 1 : 0,
+    await expect(canvas.queryByText(/from the panel yet|з панелі поки не можна/)).toBeNull();
+    const confirmed = (['confirmedByMe', 'confirmedByOther'] as const).map(
+      (key) => canvas.queryByText(t(`admin.mapUpdate.${key}`)) !== null,
     );
+    const isMine = update?.confirmedByMe;
+    await expect(confirmed).toEqual([isMine === true, isMine === false]);
     await more?.(page);
   },
 });
@@ -102,7 +107,27 @@ export const OtherImport = shows(
   ({ t }) => t('admin.mapUpdate.otherImport'),
   ['cancel'],
 );
-export const Ready = shows(mapOf({ state: 'READY', report }), ofState('READY'), ['cancel']);
+/** AC-10: what publishing means for the work, and only then the button. */
+export const Ready = shows(
+  mapOf({ state: 'READY', report }),
+  ofState('READY'),
+  ['publish', 'cancel'],
+  async ({ t, canvas, locale }) => {
+    const words = {
+      uk: { old: 'Старий район', added: 'Північний район' },
+      en: { old: 'Old District', added: 'North District' },
+    }[locale];
+    const disappearing = { district: words.old, count: 3 };
+    for (const text of [
+      ...[t('admin.mapUpdate.effects.title')],
+      t('admin.mapUpdate.effects.disappearing', disappearing),
+      t('admin.mapUpdate.newDistricts', { districts: words.added }),
+    ]) {
+      await expect(canvas.getByText(text)).toBeVisible();
+    }
+    await expect(canvas.queryByText(t('admin.mapUpdate.warnings.title'))).toBeNull();
+  },
+);
 export const UpToDate = shows(
   mapOf({ state: 'READY', report: upToDate }),
   ({ t }) => t('admin.mapUpdate.upToDate'),
@@ -129,6 +154,8 @@ export const FailedNoDistricts = failed('NO_DISTRICTS');
 export const FailedTimedOut = failed('TIMED_OUT');
 export const FailedInterrupted = failed('INTERRUPTED');
 export const FailedInternal = failed('INTERNAL');
+export const FailedMapChanged = failed('MAP_CHANGED');
+export const FailedPublishUnavailable = failed('PUBLISH_UNAVAILABLE');
 export const FailedEmptied = shows(
   mapOf({
     state: 'FAILED',
@@ -442,7 +469,7 @@ export const Polls: Story = {
     await expect(link).toHaveFocus();
     runs.store(mapOf({ state: 'READY', report }));
     await announced(t('admin.mapUpdate.state.READY'));
-    await buttons('cancel');
+    await buttons('publish', 'cancel');
     await expect(link).toHaveFocus();
     const readings = runs.getMapUpdate.mock.calls.length;
     await expect(readings).toBeGreaterThanOrEqual(3);
@@ -468,7 +495,7 @@ export const DoesNotPoll: Story = {
   args: { api: idle, everyMs: EVERY_MS },
   beforeEach: () => void idle.getMapUpdate.mockClear(),
   play: async (context) => {
-    await open(context).buttons('cancel');
+    await open(context).buttons('publish', 'cancel');
     const readings = idle.getMapUpdate.mock.calls.length;
     await new Promise((resolve) => setTimeout(resolve, EVERY_MS * 8));
     await expect(idle.getMapUpdate).toHaveBeenCalledTimes(readings);

@@ -41,6 +41,7 @@ export default defineConfig({
         'analytics-statistics.spec.ts',
         'analytics-thresholds.spec.ts',
         'log-scan.spec.ts',
+        'map-publish.spec.ts',
         'root.setup.ts',
         'threshold-emails.spec.ts',
       ],
@@ -85,7 +86,14 @@ export default defineConfig({
       testMatch: 'analytics-outage.spec.ts',
       fullyParallel: false,
     },
-    { name: 'log-scan', dependencies: ['analytics-outage'], testMatch: 'log-scan.spec.ts' },
+    // One map update runs at a time on the platform, and while one is held here nobody can publish.
+    {
+      name: 'map-publish',
+      dependencies: ['catalog-sync', 'analytics-outage'],
+      testMatch: 'map-publish.spec.ts',
+      fullyParallel: false,
+    },
+    { name: 'log-scan', dependencies: ['map-publish'], testMatch: 'log-scan.spec.ts' },
   ],
   webServer: services(),
 });

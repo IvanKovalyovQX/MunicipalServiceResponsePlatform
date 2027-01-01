@@ -1,5 +1,14 @@
 import { expect, test } from 'vitest';
-import { districtMarks, isUpToDate, type DistrictRow, type ObjectFigures } from './map-report.ts';
+import {
+  districtMarks,
+  isUpToDate,
+  warningsOf,
+  type DistrictFigures,
+  type DistrictRow,
+  type MapReport,
+  type ObjectFigures,
+  type ReportType,
+} from './map-report.ts';
 
 const name = { uk: 'Східний', en: 'East' };
 const live = { name, isActive: true, isEdited: false };
@@ -32,4 +41,39 @@ test('stage3-map-prepare AC-04 (up to date only) ADM-01: any change of an object
     expect(isUpToDate([none, { ...none, [figure]: 1 }], [])).toBe(false);
   }
   expect(isUpToDate([none], [{ marks: [] }, { marks: ['BOUNDARY'] }])).toBe(false);
+});
+
+test('stage3-map-publish AC-06 (the rule only) ADM-01 D-05: more than 10 percent, and a district that disappears', () => {
+  const figures = (type: ReportType, now: number, hidden: number): ObjectFigures => ({
+    ...{ type, now, hidden, added: 0, changed: 0, returned: 0, after: now - hidden },
+    keptAsEdited: 0,
+  });
+  const warnings = (objects: ObjectFigures[], districts: DistrictFigures[] = []) =>
+    warningsOf({ objects, districts, movedObjects: 50 } as unknown as MapReport);
+  const district = (
+    objects: ObjectFigures[],
+    marks: DistrictFigures['marks'] = [],
+  ): DistrictFigures => ({ name, marks, objects });
+
+  for (const type of ['BUILDING', 'STREET_SEGMENT', 'AREA'] as const) {
+    const warning = { kind: 'MANY_HIDDEN', type };
+    expect(warnings([figures(type, 100, 10)])).toEqual([]);
+    expect(warnings([figures(type, 100, 11)])).toEqual([warning]);
+    expect(warnings([], [district([figures(type, 100, 10)])])).toEqual([]);
+    expect(warnings([], [district([figures(type, 100, 11)])])).toEqual([
+      { ...warning, district: name },
+    ]);
+  }
+  expect(warnings([figures('AREA', 0, 0)], [district([figures('AREA', 0, 0)])])).toEqual([]);
+  // The city and each district are judged separately.
+  expect(warnings([figures('AREA', 50, 1)], [district([figures('AREA', 5, 1)])])).toEqual([
+    { kind: 'MANY_HIDDEN', type: 'AREA', district: name },
+  ]);
+  // All of its objects go, which its own warning says. They still count for the city.
+  const gone = district([figures('BUILDING', 20, 20)], ['DISAPPEARING']);
+  expect(warnings([figures('BUILDING', 100, 20)], [gone])).toEqual([
+    { kind: 'MANY_HIDDEN', type: 'BUILDING' },
+    { kind: 'DISTRICT_DISAPPEARS', district: name },
+  ]);
+  expect(warnings([], [district([], ['NEW', 'RENAMED'])])).toEqual([]);
 });

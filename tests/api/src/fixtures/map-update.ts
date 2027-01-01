@@ -3,8 +3,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
-import type { CityMapUpdate, MapReport } from '@msrp/contracts';
+import type { CityMapUpdate, MapEffects, MapReport } from '@msrp/contracts';
 import type { OsmElement, OsmRelation } from 'geo-service/map-import/domain/osm';
 import { testCityElements } from 'geo-service/map-import/domain/test-city';
 import type { CityData, SeenRequest } from 'overpass-double';
@@ -59,6 +58,10 @@ function firstEdition(firstId: number): Edition {
   };
 }
 
+export interface CommandResult {
+  readonly code: number;
+  readonly output: string;
+}
 export interface MapCity {
   readonly id: string;
   readonly name: string;
@@ -72,7 +75,55 @@ export interface MapCity {
   readonly serve: (edition: Edition, other?: Partial<CityData>, relation?: number) => Promise<void>;
   /** The import command, as an operator runs it. */
   readonly command: (publish: boolean, relation?: number) => Promise<void>;
+  /** The same with any flags, for a command that is expected to refuse. */
+  readonly run: (flags: readonly string[], relation?: number) => Promise<CommandResult>;
+  /** The download that the command reads. */
+  readonly saved: string;
   readonly close: () => Promise<void>;
+}
+
+export const withTags = (
+  elements: readonly OsmElement[],
+  id: number,
+  tags: Record<string, string>,
+) => elements.map((it) => (it.id === id ? { ...it, tags: { ...it.tags, ...tags } } : it));
+/** In Tsentralna Street. */
+export const building = (id: number, number: string, x: number, y: number): OsmElement => ({
+  ...{ type: 'way', id, nodes: [0, 1, 2, 3, 0].map((corner) => id * 1000 + corner) },
+  tags: { building: 'yes', 'addr:street': 'вулиця Центральна', 'addr:housenumber': number },
+  geometry: box(x, y, 30, 18),
+});
+/** Without house 8 of West, with a house 10 and with another number of house 1. */
+export function secondEdition({ first, west, freeId }: MapCity): Edition {
+  const houses = first.buildings[west]!;
+  const numbered = (number: string) =>
+    houses.find((it) => it.tags?.['addr:housenumber'] === number)!.id;
+  const changed = withTags(houses, numbered('1'), { 'addr:housenumber': '1А' });
+  return {
+    ...first,
+    buildings: {
+      ...first.buildings,
+      [west]: [
+        ...changed.filter((it) => it.id !== numbered('8')),
+        building(freeId + 50, '10', 300, 340),
+      ],
+    },
+  };
+}
+export const withoutEast = ({ first, west, east }: MapCity): Edition => ({
+  ...first,
+  buildings: { [west]: first.buildings[west]! },
+  districts: first.districts.filter((it) => it.id !== east),
+});
+/** The object of a house. Number 1 is in both districts: then the one of West. */
+export async function houseOf(cityId: string, number: string): Promise<string> {
+  const [row] = await inGeo<{ id: string }>(
+    `SELECT o.id FROM geo_object o JOIN district d ON d.id = o.district_id
+     WHERE o.city_id = $1 AND o.type = 'BUILDING' AND o.address = $2
+     ORDER BY d.name->>'uk' = 'Західний район' DESC LIMIT 1`,
+    [cityId, `вулиця Центральна, ${number}`],
+  );
+  return row!.id;
 }
 
 /** A city that only these tests use. It is made by the import command. */
@@ -82,6 +133,7 @@ export async function mapCity(): Promise<MapCity> {
   const relation = randomInt(10_000_000, 2_000_000_000);
   // Letters only, as the command wants.
   const name = `test-${[...id.replaceAll('-', '')].map((it) => String.fromCharCode(97 + parseInt(it, 16))).join('')}`;
+  const saved = `${ROOT}.cache/osm/${name}`;
   const folder = await mkdtemp(`${tmpdir()}/msrp-map-`);
   const first = firstEdition(firstId);
   const [west, east] = first.districts.map((it) => it.id);
@@ -92,7 +144,7 @@ export async function mapCity(): Promise<MapCity> {
     const answer = await fetch(url, { method: 'PUT', body: JSON.stringify(data) });
     expect(answer.status).toBe(200);
   };
-  const command: MapCity['command'] = async (publish, area = relation) => {
+  const run: MapCity['run'] = async (flags, area = relation) => {
     const env = { ...process.env, ...stackEnv(), OSM_CITIES_DIR: folder };
     // The settings of development, which the tests have read too, name the real server.
     if (new URL(env.OVERPASS_URL).hostname !== '127.0.0.1') throw new Error('Not the stand-in');
@@ -101,20 +153,29 @@ export async function mapCity(): Promise<MapCity> {
       ...{ osmRelationId: area, districtAdminLevel: 7 },
     };
     await writeFile(`${folder}/${name}.json`, JSON.stringify(city));
-    const args = ['--filter', 'osm-import', 'start', name, '--refresh'];
-    await promisify(execFile)('pnpm', [...args, ...(publish ? ['--publish'] : [])], {
-      ...{ cwd: ROOT, env },
+    const args = ['--filter', 'osm-import', 'start', name, ...flags];
+    return new Promise((resolve) => {
+      execFile('pnpm', args, { cwd: ROOT, env }, (error, stdout, stderr) =>
+        resolve({ code: error ? 1 : 0, output: `${stdout}\n${stderr}` }),
+      );
     });
+  };
+  const command: MapCity['command'] = async (publish, area) => {
+    const { code, output } = await run(['--refresh', ...(publish ? ['--publish'] : [])], area);
+    expect(code, output).toBe(0);
   };
   const close = async () => {
     await inGeo(`UPDATE city SET status = 'DISABLED' WHERE id = $1`, [id]);
-    for (const path of [folder, `${ROOT}.cache/osm/${name}`, `${ROOT}.cache/osm/tiles-${id}`]) {
+    for (const path of [
+      ...[folder, saved, `${saved}.next`, `${saved}.old`],
+      `${ROOT}.cache/osm/tiles-${id}`,
+    ]) {
       await rm(path, { recursive: true, force: true });
     }
   };
   return {
     ...{ id, name, relation, first, west: west!, east: east!, freeId: firstId + 900 },
-    ...{ serve, command, close },
+    ...{ serve, command, run, saved, close },
   };
 }
 
@@ -134,6 +195,22 @@ export async function start(visitor: Visitor, cityId: string): Promise<CityMapUp
 export const cancel = (visitor: Visitor, cityId: string, updateId: string, expected?: number) =>
   visitor.post(`${pathOf(cityId)}/${updateId}/cancel`, {}, expected);
 
+export const publish = (
+  visitor: Visitor,
+  cityId: string,
+  updateId: string,
+  body: object = {},
+  expected?: number,
+) => visitor.post(`${pathOf(cityId)}/${updateId}/publish`, body, expected);
+export async function effectsOf(
+  visitor: Visitor,
+  cityId: string,
+  updateId: string,
+): Promise<MapEffects> {
+  const answer = await visitor.get(`${pathOf(cityId)}/${updateId}/effects`, 200);
+  return expectSchema('MapEffects', await answer.json());
+}
+
 /** Waits for the end of the update that runs, whatever it is. */
 export async function ended(visitor: Visitor, cityId: string) {
   let found: CityMapUpdate['update'];
@@ -143,9 +220,10 @@ export async function ended(visitor: Visitor, cityId: string) {
         found = (await readUpdate(visitor, cityId)).update;
         return found?.state;
       },
-      { timeout: 40_000, intervals: [300] },
+      // A publication draws the map of the whole city.
+      { timeout: 90_000, intervals: [300] },
     )
-    .not.toMatch(/QUEUED|PREPARING/);
+    .not.toMatch(/QUEUED|PREPARING|CONFIRMED|PUBLISHING/);
   return found!;
 }
 export async function report(visitor: Visitor, cityId: string): Promise<[string, MapReport]> {

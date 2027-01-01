@@ -174,6 +174,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/cities/{id}/open-complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many complaints of a city are open now, by object and by district. Called by geo-service */
+        get: operations["countOpenComplaints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/events/complaints": {
         parameters: {
             query?: never;
@@ -446,6 +463,18 @@ export interface components {
             /** Format: uuid */
             correlationId: string;
             data: Record<string, never>;
+        };
+        OpenComplaints: {
+            objects: {
+                /** Format: uuid */
+                objectId: string;
+                count: number;
+            }[];
+            districts: {
+                /** Format: uuid */
+                districtId: string;
+                count: number;
+            }[];
         };
         CategoryUse: {
             hasComplaints: boolean;
@@ -1070,6 +1099,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryUse"];
+                };
+            };
+            /** @description The request is not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid service credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The database is not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    countOpenComplaints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Only those with a count above 0. Both lists are empty for a city that nobody knows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenComplaints"];
                 };
             };
             /** @description The request is not valid */

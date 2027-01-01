@@ -141,6 +141,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/cities/{cityId}/map-update/{updateId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm the report. Exactly the reported map is then published, which cannot be undone. Platform admin only */
+        post: operations["publishMapUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/cities/{cityId}/map-update/{updateId}/effects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open complaints that the publication would affect, as they are now. Platform admin only */
+        get: operations["getMapEffects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/cities/{cityId}/categories": {
         parameters: {
             query?: never;
@@ -1769,7 +1803,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            state: "QUEUED" | "PREPARING" | "READY" | "CANCELLED" | "FAILED" | "EXPIRED" | "OUT_OF_DATE";
+            state: "QUEUED" | "PREPARING" | "READY" | "CONFIRMED" | "PUBLISHING" | "PUBLISHED" | "CANCELLED" | "FAILED" | "EXPIRED" | "OUT_OF_DATE";
             /** Format: date-time */
             startedAt: string;
             startedByMe: boolean;
@@ -1778,11 +1812,42 @@ export interface components {
             /** @description Only when FAILED */
             failure?: {
                 /** @enum {string} */
-                code: "SOURCE_UNAVAILABLE" | "SOURCE_INVALID" | "SOURCE_TOO_LARGE" | "NO_DISTRICTS" | "DISTRICT_EMPTIED" | "TIMED_OUT" | "INTERRUPTED" | "INTERNAL";
+                code: "SOURCE_UNAVAILABLE" | "SOURCE_INVALID" | "SOURCE_TOO_LARGE" | "NO_DISTRICTS" | "DISTRICT_EMPTIED" | "MAP_CHANGED" | "PUBLISH_UNAVAILABLE" | "TIMED_OUT" | "INTERRUPTED" | "INTERNAL";
                 /** @description Those that would lose all their buildings */
                 districts?: components["schemas"]["LocalizedText"][];
             };
             report?: components["schemas"]["MapReport"];
+            /** @description With any, a confirmation must say that the changes were reviewed */
+            warnings?: components["schemas"]["MapWarning"][];
+            /** @description From the confirmation on */
+            confirmedByMe?: boolean;
+            /**
+             * Format: date-time
+             * @description Only when PUBLISHED
+             */
+            publishedAt?: string;
+            /** @description Only when PUBLISHED. Objects that are too small to be drawn */
+            notDrawn?: number;
+        };
+        MapWarning: {
+            /** @enum {string} */
+            kind: "DISTRICT_DISAPPEARS" | "MANY_HIDDEN";
+            type?: components["schemas"]["MapObjectType"];
+            district?: components["schemas"]["LocalizedText"];
+        };
+        MapPublication: {
+            /** @description The admin has reviewed the changes that the warnings name */
+            reviewed?: boolean;
+        };
+        /** @description The two kinds of figures overlap and are not added */
+        MapEffects: {
+            /** @description Open complaints about objects that would be hidden */
+            openOnHidden: number;
+            /** @description Those that would disappear */
+            districts: {
+                name: components["schemas"]["LocalizedText"];
+                openComplaints: number;
+            }[];
         };
         /** @enum {string} */
         MapObjectType: "BUILDING" | "STREET_SEGMENT" | "AREA";
@@ -3092,6 +3157,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CityMapUpdate"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    publishMapUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                cityId: string;
+                updateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapPublication"];
+            };
+        };
+        responses: {
+            /** @description Confirmed. The publication follows */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityMapUpdate"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getMapEffects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cityId: string;
+                updateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapEffects"];
                 };
             };
             400: components["responses"]["Problem"];

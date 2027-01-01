@@ -436,13 +436,21 @@ const mapSpec = readFileSync(
   new URL('../docs/specs/stage3-map-prepare/spec.md', import.meta.url),
   'utf8',
 );
-test('stage3-map-prepare AC-10 (the help only) ADM-01 DOC-03 DOC-05: an article about the map, and its button in the first steps', () => {
-  const approved = mapSpec.slice(mapSpec.indexOf('### 4.9'), mapSpec.indexOf('\n## 5.'));
+const publishSpec = readFileSync(
+  new URL('../docs/specs/stage3-map-publish/spec.md', import.meta.url),
+  'utf8',
+);
+test('stage3-map-prepare AC-10 stage3-map-publish AC-10 (the help only) ADM-01 DOC-03 DOC-05: an article about the map, and its button in the first steps', () => {
+  const approved = publishSpec.slice(
+    publishSpec.indexOf('### 4.10'),
+    publishSpec.indexOf('\n## 5.'),
+  );
   const [enBullet, ukBullet] = [...approved.matchAll(/"(\*\*(?:Map|Оновлення)[^"]+;)"/g)].map(
     ([, text]) => text,
   );
+  // About a disabled city, which the first slice approved.
   const [enOpen, ukOpen] = ['The map update stays', 'Оновлення мапи для нього'].map((start) =>
-    approved.slice(approved.indexOf(start), approved.indexOf('"', approved.indexOf(start))),
+    mapSpec.slice(mapSpec.indexOf(start), mapSpec.indexOf('"', mapSpec.indexOf(start))),
   );
   for (const [place, locale, bullet, open] of [
     [0, 'uk', ukBullet, ukOpen],
@@ -454,22 +462,30 @@ test('stage3-map-prepare AC-10 (the help only) ADM-01 DOC-03 DOC-05: an article 
     assert.ok(open.length > 20 && found.includes(open), `${locale}: ${open}`);
     assert.match(text, /^see: \[staff-management, map-update, /m);
   }
-  // The approved English text, whose bold beginnings are headings of the article.
-  const article = read('en', 'map-update.md').replaceAll('\n\n', ' ');
-  const sentences = approved
+  // The approved text of both languages, whose bold beginnings are headings of the article.
+  const paragraphs = approved
     .split('\n')
     .filter((line) => line.startsWith('> '))
-    .flatMap((line) =>
-      line
-        .slice(2)
-        .replace('**Updating the map of a city.** ', '')
-        .replace('**The report** counts', 'The report counts')
-        .split(/(?<=\.) /),
+    .map((line) => line.slice(2));
+  assert.equal(paragraphs.length, 12);
+  for (const [locale, wanted] of [
+    ['en', paragraphs.slice(0, 6)],
+    ['uk', paragraphs.slice(6)],
+  ]) {
+    const [, ...blocks] = read(locale, 'map-update.md').split('\n\n# ')[1].trim().split('\n\n');
+    const [intro, report, publishing, after, cancel, last] = wanted.map((text) =>
+      // The developer writes the name of the queue as the interface has it.
+      text.replace('до черги нерозподілених', 'до черги «Нерозподілені»'),
     );
-  assert.ok(sentences.length >= 12);
-  for (const sentence of sentences) assert.ok(article.includes(sentence), sentence);
-  for (const part of ['одне оновлення', '7 днів', 'не видаляється', 'поки не можна', 'до години']) {
-    assert.ok(read('uk', 'map-update.md').includes(part), part);
+    const [, name, rest] = report.match(/^\*\*(.+?)\*\*( .+)$/);
+    const sections = [publishing, after, cancel].flatMap((text) => {
+      const [, heading, body] = text.match(/^\*\*(.+?)\.\*\* (.+)$/);
+      return [`## ${heading}`, body];
+    });
+    assert.deepEqual(blocks, [
+      ...[intro.replace(/^\*\*.+?\*\* /, ''), `## ${name}`, `${name}${rest}`],
+      ...[...sections, last],
+    ]);
   }
 });
 

@@ -20,7 +20,11 @@ await withDatabase(requireEnv('GEO_DATABASE_URL'), async (db) => {
   for (const { city, firstId } of cities) {
     await ensureImported(city, await publishedState(db, city.id), {
       repeat: 'pnpm db:seed',
-      work: () => importCity(db, city, testCityElements(firstId), { publish: true }),
+      work: async () => {
+        await importCity(db, city, testCityElements(firstId), {
+          ...{ publish: true, decidedOn: undefined },
+        });
+      },
     });
   }
 });

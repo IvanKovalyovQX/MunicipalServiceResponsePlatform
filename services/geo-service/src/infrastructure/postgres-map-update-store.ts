@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import type { EffectBasis } from '../application/map-effects.ts';
 import type {
   MapUpdateChange,
   MapUpdateSnapshot,
@@ -6,6 +7,7 @@ import type {
   StoredMapUpdate,
 } from '../application/map-update.ts';
 import { MAP_DATA_VERSION, type LocalizedText } from '../domain/map.ts';
+import { isRunning, RUNNING_STATES } from '../domain/map-update.ts';
 import { answered, inTransaction } from './admin-database.ts';
 
 interface CityRow {
@@ -15,7 +17,8 @@ interface CityRow {
   readonly hasSource: boolean;
   readonly mapPublishedAt: Date | null;
   readonly newestReleaseId: string | null;
-  readonly isStaged: boolean;
+  /** Null without an update. */
+  readonly isStaged: boolean | null;
   readonly seenAt: Date | null;
 }
 /** With an update of this city, or the one that runs in any city. All empty without both. */
@@ -25,6 +28,9 @@ type FoundRow = CityRow &
     | (StoredMapUpdate & { readonly ofCity: string; readonly ofCityName: LocalizedText })
   );
 
+/** As in the index that allows one of them. */
+const RUNNING = `(${RUNNING_STATES.map((state) => `'${state}'`).join(', ')})`;
+
 /**
  * One statement, so everything is of one moment. Between two of them a job could end, and its new
  * report would be judged by old facts.
@@ -33,14 +39,23 @@ const FIND = `SELECT c.id AS "cityId", c.name AS "cityName", c.status = 'ACTIVE'
     c.osm_relation_id IS NOT NULL AS "hasSource",
     r.published_at AS "mapPublishedAt", r.id AS "newestReleaseId",
     -- Every import replaces all staged rows of a city, and only an update marks them.
-    COALESCE((SELECT bool_and(d.update_id IS NOT DISTINCT FROM own.id)
-      FROM osm_import.district d WHERE d.city_id = c.id), false) AS "isStaged",
+    -- They are replaced together, so one object tells it. A city has too many to read them all
+    -- here, and the publication does before it changes anything. The order is that of an index,
+    -- because without it the whole table could be read up to the first row of the city.
+    COALESCE(own.state = 'READY'
+      AND EXISTS (SELECT 1 FROM osm_import.district d WHERE d.city_id = c.id)
+      AND NOT EXISTS (SELECT 1 FROM osm_import.district d
+        WHERE d.city_id = c.id AND d.update_id IS DISTINCT FROM own.id)
+      AND (SELECT o.update_id FROM osm_import.object o WHERE o.city_id = c.id
+        ORDER BY o.osm_type, o.osm_id LIMIT 1) = own.id,
+      false) AS "isStaged",
     (SELECT seen_at FROM osm_import.map_update_process) AS "seenAt",
     u.id, u.city_id AS "ofCity", its.name AS "ofCityName", u.state, u.started_by AS "startedBy",
     u.started_at AS "startedAt", u.finished_at AS "finishedAt", u.lease_until AS "leaseUntil",
     u.waiting_for_import AS "waitingForImport", u.failure_code AS "failureCode",
     u.failure_districts AS "failureDistricts", u.report, u.release_id AS "releaseId",
-    u.data_version AS "dataVersion"
+    u.data_version AS "dataVersion", u.confirmed_by AS "confirmedBy",
+    u.confirmed_at AS "confirmedAt", u.not_drawn AS "notDrawn"
   FROM city c
   LEFT JOIN osm_import.map_update own ON own.city_id = c.id
   LEFT JOIN LATERAL (
@@ -48,7 +63,7 @@ const FIND = `SELECT c.id AS "cityId", c.name AS "cityName", c.status = 'ACTIVE'
     ORDER BY published_at DESC LIMIT 1
   ) r ON true
   LEFT JOIN osm_import.map_update u
-    ON u.city_id = c.id OR u.state IN ('QUEUED', 'PREPARING')
+    ON u.city_id = c.id OR u.state IN ${RUNNING}
   LEFT JOIN city its ON its.id = u.city_id
   WHERE c.id = $1`;
 
@@ -60,11 +75,11 @@ async function find(
   const [row] = rows;
   if (!row) return null;
   const updates = rows.flatMap((it) => (it.id === null ? [] : [it]));
-  const running = updates.find(({ state }) => state === 'QUEUED' || state === 'PREPARING');
-  const { enabled, hasSource, mapPublishedAt, newestReleaseId, isStaged, seenAt } = row;
+  const running = updates.find(({ state }) => isRunning(state));
+  const { enabled, hasSource, mapPublishedAt, newestReleaseId, seenAt } = row;
   return {
     city: { id: row.cityId, name: row.cityName, enabled, hasSource, mapPublishedAt },
-    facts: { isStaged, newestReleaseId, dataVersion: MAP_DATA_VERSION },
+    facts: { isStaged: row.isStaged ?? false, newestReleaseId, dataVersion: MAP_DATA_VERSION },
     update: updates.find(({ ofCity }) => ofCity === row.cityId) ?? null,
     running: running ? { ...running, cityId: running.ofCity, cityName: running.ofCityName } : null,
     seenAt,
@@ -75,6 +90,16 @@ export class PostgresMapUpdateStore implements MapUpdateStore {
   constructor(private readonly pool: pg.Pool) {}
 
   read = (cityId: string) => answered(find(this.pool, cityId));
+
+  async effects(updateId: string): Promise<EffectBasis | null> {
+    const { rows } = await answered(
+      this.pool.query<{ effects: EffectBasis | null }>(
+        'SELECT effects FROM osm_import.map_update WHERE id = $1',
+        [updateId],
+      ),
+    );
+    return rows[0]?.effects ?? null;
+  }
 
   inCity<T>(cityId: string, work: (change: MapUpdateChange) => Promise<T>): Promise<T | null> {
     return inTransaction(this.pool, async (client) => {
@@ -89,7 +114,7 @@ export class PostgresMapUpdateStore implements MapUpdateStore {
           await client.query(
             `UPDATE osm_import.map_update
              SET state = 'FAILED', failure_code = $2, finished_at = $3, holder = NULL
-             WHERE id = $1 AND state IN ('QUEUED', 'PREPARING')`,
+             WHERE id = $1 AND state IN ${RUNNING}`,
             [updateId, code, at],
           );
         },
@@ -104,9 +129,18 @@ export class PostgresMapUpdateStore implements MapUpdateStore {
         cancel: async (updateId, at) => {
           await client.query(
             `UPDATE osm_import.map_update
-             SET state = 'CANCELLED', finished_at = $2, holder = NULL, report = NULL
+             SET state = 'CANCELLED', finished_at = $2, holder = NULL, report = NULL,
+               effects = NULL
              WHERE id = $1 AND state IN ('QUEUED', 'PREPARING', 'READY')`,
             [updateId, at],
+          );
+        },
+        confirm: async (updateId, { actorId, at }) => {
+          await client.query(
+            `UPDATE osm_import.map_update
+             SET state = 'CONFIRMED', confirmed_by = $2, confirmed_at = $3
+             WHERE id = $1 AND state = 'READY'`,
+            [updateId, actorId, at],
           );
         },
       });

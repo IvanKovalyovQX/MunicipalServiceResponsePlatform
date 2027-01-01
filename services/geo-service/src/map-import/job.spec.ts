@@ -72,6 +72,8 @@ test('stage3-map-prepare AC-05 AC-06 (statements only) ADM-01: staging, comparin
   expect(statements.find((it) => it.includes("SET state = 'READY'"))).toMatch(
     /WHERE id = \$1 AND holder = \$2 AND state = 'PREPARING' AND lease_until > \$3 AND started_at > \$7$/,
   );
+  // stage3-map-publish AC-07: what the open complaints are counted by.
+  expect(statements.find((it) => it.includes("SET state = 'READY'"))).toContain('effects = $8');
   // Nothing live is written.
   const written = statements.flatMap(
     (it) => /^(?:INSERT INTO|UPDATE|DELETE FROM) ([\w.]+)/.exec(it)?.[1] ?? [],

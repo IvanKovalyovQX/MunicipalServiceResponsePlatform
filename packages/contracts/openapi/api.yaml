@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.20.0
+  version: 0.21.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -180,6 +180,54 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CityMapUpdate' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities/{cityId}/map-update/{updateId}/publish:
+    post:
+      operationId: publishMapUpdate
+      summary: Confirm the report. Exactly the reported map is then published, which cannot be undone. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: updateId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MapPublication' }
+      responses:
+        '202':
+          description: Confirmed. The publication follows
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CityMapUpdate' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities/{cityId}/map-update/{updateId}/effects:
+    get:
+      operationId: getMapEffects
+      summary: Open complaints that the publication would affect, as they are now. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: updateId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The figures
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MapEffects' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -2591,7 +2639,17 @@ components:
         id: { type: string, format: uuid }
         state:
           type: string
-          enum: [QUEUED, PREPARING, READY, CANCELLED, FAILED, EXPIRED, OUT_OF_DATE]
+          enum:
+            - QUEUED
+            - PREPARING
+            - READY
+            - CONFIRMED
+            - PUBLISHING
+            - PUBLISHED
+            - CANCELLED
+            - FAILED
+            - EXPIRED
+            - OUT_OF_DATE
         startedAt: { type: string, format: date-time }
         startedByMe: { type: boolean }
         waitingForImport: { description: Another import uses the staging area, type: boolean }
@@ -2609,6 +2667,8 @@ components:
                 - SOURCE_TOO_LARGE
                 - NO_DISTRICTS
                 - DISTRICT_EMPTIED
+                - MAP_CHANGED
+                - PUBLISH_UNAVAILABLE
                 - TIMED_OUT
                 - INTERRUPTED
                 - INTERNAL
@@ -2617,6 +2677,52 @@ components:
               type: array
               items: { $ref: '#/components/schemas/LocalizedText' }
         report: { $ref: '#/components/schemas/MapReport' }
+        warnings:
+          description: With any, a confirmation must say that the changes were reviewed
+          type: array
+          items: { $ref: '#/components/schemas/MapWarning' }
+        confirmedByMe: { description: From the confirmation on, type: boolean }
+        publishedAt: { description: Only when PUBLISHED, type: string, format: date-time }
+        notDrawn:
+          description: Only when PUBLISHED. Objects that are too small to be drawn
+          type: integer
+          minimum: 0
+    MapWarning:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [DISTRICT_DISAPPEARS, MANY_HIDDEN] }
+        type: { $ref: '#/components/schemas/MapObjectType' }
+        district: { $ref: '#/components/schemas/LocalizedText' }
+    MapPublication:
+      type: object
+      additionalProperties: false
+      properties:
+        reviewed:
+          { description: The admin has reviewed the changes that the warnings name, type: boolean }
+    MapEffects:
+      description: The two kinds of figures overlap and are not added
+      type: object
+      additionalProperties: false
+      required: [openOnHidden, districts]
+      properties:
+        openOnHidden:
+          {
+            description: Open complaints about objects that would be hidden,
+            type: integer,
+            minimum: 0,
+          }
+        districts:
+          description: Those that would disappear
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, openComplaints]
+            properties:
+              name: { $ref: '#/components/schemas/LocalizedText' }
+              openComplaints: { type: integer, minimum: 0 }
     MapObjectType: { type: string, enum: [BUILDING, STREET_SEGMENT, AREA] }
     MapReport:
       description: What publishing would change. Only when READY

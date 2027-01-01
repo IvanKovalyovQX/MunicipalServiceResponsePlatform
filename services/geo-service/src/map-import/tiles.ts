@@ -1,6 +1,4 @@
-import { execFile } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { promisify } from 'node:util';
 import {
   CreateBucketCommand,
   PutBucketPolicyCommand,
@@ -10,9 +8,9 @@ import {
 import { requireEnv } from '@msrp/service-kit';
 import { cityTilesKey, districtTilesKey } from '../domain/map.ts';
 import type pg from 'pg';
+import { commandTool, type RunTool } from './containers.ts';
 import { checkTiles, type TileObject } from './domain/tile-check.ts';
 
-const run = promisify(execFile);
 const LAYERS = [
   { name: 'buildings', type: 'BUILDING' },
   { name: 'streets', type: 'STREET_SEGMENT' },
@@ -34,14 +32,8 @@ async function writeFeatures(
   return rows.map((row) => row.feature);
 }
 
-async function inDocker(dir: string, args: string[]): Promise<string> {
-  const mount = ['run', '--rm', '--network', 'none', '-v', `${dir}:/data`, 'msrp-tippecanoe'];
-  const { stdout } = await run('docker', [...mount, ...args], { maxBuffer: 256 * 1024 * 1024 });
-  return stdout;
-}
-
-const tippecanoe = (dir: string, output: string, args: string[]) =>
-  inDocker(dir, ['tippecanoe', '-q', '--force', '-o', output, ...args]);
+const tippecanoe = (tool: RunTool, dir: string, output: string, args: string[]) =>
+  tool(dir, ['tippecanoe', '-q', '--force', '-o', output, ...args]);
 
 interface DecodedFeature {
   readonly tippecanoe: { readonly layer: string };
@@ -49,9 +41,13 @@ interface DecodedFeature {
 }
 
 /** The objects of the zoom at which residents select them. */
-export async function readTiles(dir: string, file: string): Promise<TileObject[]> {
+export async function readTiles(
+  dir: string,
+  file: string,
+  tool: RunTool = commandTool(),
+): Promise<TileObject[]> {
   const zoom = ['-Z15', '-z15'];
-  const lines = (await inDocker(dir, ['tippecanoe-decode', '-c', ...zoom, file])).split('\n');
+  const lines = (await tool(dir, ['tippecanoe-decode', '-c', ...zoom, file])).split('\n');
   return lines
     .filter((line) => line.includes('"area"'))
     .map((line) => {
@@ -60,13 +56,18 @@ export async function readTiles(dir: string, file: string): Promise<TileObject[]
     });
 }
 
-/** Creates one archive for the city and one per district, and returns storage key → file. */
+/**
+ * Creates one archive for the city and one per district, and returns storage key → file, with the number of objects
+ * that are too small to be drawn.
+ */
 export async function buildTiles(
   db: pg.ClientBase,
   cityId: string,
   releaseId: string,
   dir: string,
-): Promise<Map<string, string>> {
+  tool: RunTool = commandTool(),
+): Promise<{ files: Map<string, string>; notDrawn: number }> {
+  let notDrawn = 0;
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
 
@@ -85,7 +86,7 @@ export async function buildTiles(
       [cityId],
     );
   }
-  await tippecanoe(dir, 'city.pmtiles', [
+  await tippecanoe(tool, dir, 'city.pmtiles', [
     '-Z7',
     '-z13',
     '-r1',
@@ -122,38 +123,72 @@ export async function buildTiles(
     // The first zoom must be below the one a phone opens the largest district at.
     // Overview zooms may drop or merge small objects. The highest zoom must keep every one,
     // because residents select objects there.
-    await tippecanoe(dir, `${id}.pmtiles`, [
+    await tippecanoe(tool, dir, `${id}.pmtiles`, [
       '-Z8',
       '-z15',
       '--drop-densest-as-needed',
       '--no-tiny-polygon-reduction-at-maximum-zoom',
       ...layers,
     ]);
-    const { missing, mistaken } = checkTiles(given, await readTiles(dir, `${id}.pmtiles`));
+    const { missing, mistaken } = checkTiles(given, await readTiles(dir, `${id}.pmtiles`, tool));
     if (mistaken.length > 0) {
       throw new Error(`The tiles of district ${id} mix up objects: ${mistaken.join(', ')}`);
     }
+    notDrawn += missing.length;
     if (missing.length > 0) {
       console.warn(`Not on the map of district ${id}: ${missing.join(', ')}`);
     }
     files.set(districtTilesKey(cityId, releaseId, id), `${dir}/${id}.pmtiles`);
   }
-  return files;
+  return { files, notDrawn };
 }
 
-export async function uploadTiles(files: ReadonlyMap<string, string>): Promise<void> {
+export interface StorageSettings {
+  readonly endpoint: string;
+  readonly region: string;
+  readonly accessKeyId: string;
+  readonly secretAccessKey: string;
+}
+export const openStorage = ({ endpoint, region, ...credentials }: StorageSettings) =>
+  new S3Client({ endpoint, region, forcePathStyle: true, credentials });
+
+/** Only puts objects, so a key that may do nothing else is enough. */
+export async function putTiles(
+  files: ReadonlyMap<string, string>,
+  Bucket: string,
+  send: (command: PutObjectCommand) => Promise<unknown>,
+): Promise<void> {
+  for (const [Key, file] of files) {
+    await send(
+      new PutObjectCommand({
+        Bucket,
+        Key,
+        Body: await readFile(file),
+        ContentType: 'application/vnd.pmtiles',
+        CacheControl: 'public, max-age=31536000, immutable',
+      }),
+    );
+  }
+}
+
+type BucketCommand = CreateBucketCommand | PutBucketPolicyCommand | PutObjectCommand;
+
+/** For the command: also makes the bucket, which everybody may read. */
+export async function uploadTiles(
+  files: ReadonlyMap<string, string>,
+  given?: (command: BucketCommand) => Promise<unknown>,
+): Promise<void> {
   const Bucket = requireEnv('TILES_BUCKET');
-  const s3 = new S3Client({
+  const s3 = openStorage({
     endpoint: requireEnv('S3_ENDPOINT'),
     region: requireEnv('S3_REGION'),
-    forcePathStyle: true,
-    credentials: {
-      accessKeyId: requireEnv('S3_ACCESS_KEY'),
-      secretAccessKey: requireEnv('S3_SECRET_KEY'),
-    },
+    accessKeyId: requireEnv('S3_ACCESS_KEY'),
+    secretAccessKey: requireEnv('S3_SECRET_KEY'),
   });
+  // The client has one signature for each command.
+  const send = given ?? ((command: BucketCommand) => s3.send(command as PutObjectCommand));
   try {
-    await s3.send(new CreateBucketCommand({ Bucket })).catch((error: unknown) => {
+    await send(new CreateBucketCommand({ Bucket })).catch((error: unknown) => {
       if (!(error instanceof Error) || error.name !== 'BucketAlreadyOwnedByYou') throw error;
     });
     // Map tiles are public data. Complaint files will use a separate private bucket.
@@ -168,18 +203,8 @@ export async function uploadTiles(files: ReadonlyMap<string, string>): Promise<v
         },
       ],
     });
-    await s3.send(new PutBucketPolicyCommand({ Bucket, Policy }));
-    for (const [Key, file] of files) {
-      await s3.send(
-        new PutObjectCommand({
-          Bucket,
-          Key,
-          Body: await readFile(file),
-          ContentType: 'application/vnd.pmtiles',
-          CacheControl: 'public, max-age=31536000, immutable',
-        }),
-      );
-    }
+    await send(new PutBucketPolicyCommand({ Bucket, Policy }));
+    await putTiles(files, Bucket, send);
   } finally {
     s3.destroy();
   }

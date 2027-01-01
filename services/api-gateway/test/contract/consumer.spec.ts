@@ -192,8 +192,9 @@ const report = {
 };
 const emptied = { code: 'DISTRICT_EMPTIED', districts: eachLike(text) };
 const cancelPath = `/${UPDATE}/cancel`;
+const warnings = eachLike({ kind: 'MANY_HIDDEN', type: 'BUILDING', district: text });
 test.each([
-  ['a report', 'the city has a report', 'GET', '', 200, mapUpdate('READY', { report })],
+  ['a report', 'the city has a report', 'GET', '', 200, mapUpdate('READY', { report, warnings })],
   [
     ...(['a failed update', 'the map update failed', 'GET', '', 200] as const),
     mapUpdate('FAILED', { failure: emptied }),
@@ -234,6 +235,68 @@ test.each([
       const headers = { [SERVICE_TOKEN_HEADER]: 'contract-example', [ASSERTION_HEADER]: 'signed' };
       const request = { method, path, query: '', correlationId, headers };
       expect((await new HttpUpstream(url).send(request)).status).toBe(status);
+    });
+  },
+);
+
+const publishPath = `/${UPDATE}/publish`;
+const effectsPath = `/${UPDATE}/effects`;
+const confirmed = { confirmedByMe: boolean(true), report };
+const effects = {
+  openOnHidden: integer(2),
+  districts: eachLike({ name: text, openComplaints: integer(3) }),
+};
+const published = { ...confirmed, publishedAt: date, notDrawn: integer(1) };
+test.each([
+  [
+    'a running one',
+    'the map is being published',
+    'GET',
+    '',
+    200,
+    mapUpdate('PUBLISHING', confirmed),
+  ],
+  ['a published one', 'the map was published', 'GET', '', 200, mapUpdate('PUBLISHED', published)],
+  [
+    ...(['a confirmation', 'the city has a report', 'POST', publishPath, 202] as const),
+    mapUpdate('CONFIRMED', confirmed),
+  ],
+  [
+    ...(['a second confirmation', 'the map is being published', 'POST', publishPath, 409] as const),
+    { code: 'CONFLICT' },
+  ],
+  ['its effects', 'the city has a report', 'GET', effectsPath, 200, effects],
+  [
+    ...(['effects that are not known', 'complaints cannot be counted', 'GET'] as const),
+    ...([effectsPath, 503, { code: 'SERVICE_UNAVAILABLE' }] as const),
+  ],
+] as const)(
+  'stage3-map-publish AC-02 AC-04 AC-07 (answers only) ADM-01 ADM-04: %s',
+  async (what, state, method, rest, status, answer) => {
+    const path = `/api/v1/admin/cities/${CITY}/map-update${rest}`;
+    const body = { reviewed: true };
+    const isSent = method === 'POST';
+    pact
+      .given(state)
+      .uponReceiving(`a request about a publication: ${what}`)
+      .withRequest({
+        ...{ method, path, ...(isSent && { body }) },
+        headers: {
+          ...{ [SERVICE_TOKEN_HEADER]: string('contract-example') },
+          ...{ [ASSERTION_HEADER]: string('signed'), ...(isSent && json) },
+        },
+      })
+      .willRespondWith({ status, headers: status < 400 ? json : problem, body: answer });
+    await pact.executeTest(async ({ url }) => {
+      const res = await new HttpUpstream(url).send({
+        ...{ method, path, query: '', correlationId },
+        headers: {
+          ...{ [SERVICE_TOKEN_HEADER]: 'contract-example', [ASSERTION_HEADER]: 'signed' },
+          ...(isSent && { 'content-type': 'application/json' }),
+        },
+        ...(isSent && { body: JSON.stringify(body) }),
+      });
+      expect(res.status).toBe(status);
     });
   },
 );

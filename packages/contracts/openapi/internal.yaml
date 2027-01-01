@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP internal API
-  version: 0.11.0
+  version: 0.12.0
   description: Calls between services. api-gateway never routes these paths.
 security: [{ serviceToken: [] }]
 paths:
@@ -136,6 +136,18 @@ paths:
         '200':
           description: Also for a category that nobody knows
           content: { application/json: { schema: { $ref: '#/components/schemas/CategoryUse' } } }
+        '400': { description: The request is not valid }
+        '401': { description: No valid service credential }
+        '503': { description: The database is not available }
+  /internal/cities/{id}/open-complaints:
+    get:
+      operationId: countOpenComplaints
+      summary: How many complaints of a city are open now, by object and by district. Called by geo-service
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200':
+          description: Only those with a count above 0. Both lists are empty for a city that nobody knows
+          content: { application/json: { schema: { $ref: '#/components/schemas/OpenComplaints' } } }
         '400': { description: The request is not valid }
         '401': { description: No valid service credential }
         '503': { description: The database is not available }
@@ -438,6 +450,29 @@ components:
         occurredAt: { type: string, format: date-time }
         correlationId: { type: string, format: uuid }
         data: { type: object }
+    OpenComplaints:
+      type: object
+      additionalProperties: false
+      required: [objects, districts]
+      properties:
+        objects:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [objectId, count]
+            properties:
+              objectId: { type: string, format: uuid }
+              count: { type: integer, minimum: 1 }
+        districts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [districtId, count]
+            properties:
+              districtId: { type: string, format: uuid }
+              count: { type: integer, minimum: 1 }
     CategoryUse:
       type: object
       additionalProperties: false

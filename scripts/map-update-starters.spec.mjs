@@ -50,3 +50,27 @@ test('stage3-map-prepare AC-NFR-01 (the text of the starters only) D-10 G-2 G-10
   }
   assert.match(read('tests/api/stack/env.ts'), /MAP_UPDATE_DIR: fileURLToPath\(MAP_UPDATES\)/);
 });
+
+test('stage3-map-publish AC-NFR-01 (the text of the starters only) G-5 G-10: every starter knows the new credential, and only the stack of the API tests can publish', () => {
+  const example = read('.env.example');
+  for (const name of ['COMPLAINT_GEO_TOKEN', 'MAP_S3_ACCESS_KEY', 'MAP_S3_SECRET_KEY']) {
+    assert.match(example, new RegExp(`^${name}=`, 'm'), name);
+  }
+  const shared = read('tools/backup/test/support/system-env.ts');
+  // `TOKENS` makes a value of its own for each name.
+  const [, tokens = ''] = shared.match(/TOKENS = \[(.+?)\n\]/s) ?? [];
+  assert.match(tokens, /'COMPLAINT_GEO'/);
+  const [, unused = ''] = shared.match(/NOT_USED: [^=]+= \{(.+?)\n\};/s) ?? [];
+  assert.match(unused, /'ACCESS', 'SECRET'\][^]+`MAP_S3_\$\{name\}_KEY`/);
+  assert.match(read('tests/api/stack/env.ts'), /COMPLAINT_GEO_TOKEN: 'api-tests-/);
+  // The keys of the storage stay those of `.env`, and no test system names one.
+  for (const path of ['tests/api/stack/env.ts', 'tests/human/src/start.ts']) {
+    assert.doesNotMatch(read(path), /MAP_S3_/, path);
+  }
+  for (const path of [
+    'services/geo-service/src/main.ts',
+    'services/complaint-service/src/settings.ts',
+  ]) {
+    assert.match(read(path), /COMPLAINT_GEO_TOKEN/, path);
+  }
+});

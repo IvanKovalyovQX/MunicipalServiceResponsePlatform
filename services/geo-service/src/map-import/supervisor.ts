@@ -6,7 +6,10 @@ import { LEASE_MS, UPDATE_LIMIT_MS, type FailureCode } from '../domain/map-updat
 export interface TakenUpdate {
   readonly id: string;
   readonly holder: string;
+  readonly cityId: string;
   readonly startedAt: Date;
+  /** Set when an admin confirmed the report: then it is published, otherwise prepared. */
+  readonly confirmedAt: Date | null;
 }
 
 /** The updates as the import process sees them. Every change names the holder. */
@@ -28,13 +31,24 @@ export interface UpdateQueue {
   kept(now: Date): Promise<readonly string[]>;
 }
 
+/** The class and the code of an error, for the log only. */
+export interface ErrorReason {
+  readonly type: string;
+  readonly code?: string;
+}
+
 /** `null` when the job ended without saying how. */
 export type JobOutcome =
-  | { readonly kind: 'done' }
+  | {
+      readonly kind: 'done';
+      /** The map is published, but no data was kept for a new version. */
+      readonly isUnsaved?: true;
+    }
   | {
       readonly kind: 'failed';
       readonly code: FailureCode;
       readonly districts: readonly LocalizedText[];
+      readonly reason?: ErrorReason;
     }
   | null;
 
@@ -48,6 +62,8 @@ export interface SupervisorOptions {
   readonly start: (update: TakenUpdate) => RunningJob;
   /** Removes the downloads of all other updates. */
   readonly cleanUp: (kept: readonly string[]) => Promise<void>;
+  /** Ends containers that a publication left behind. */
+  readonly removeContainers: () => Promise<void>;
   readonly clock: Clock;
 }
 
@@ -66,6 +82,7 @@ const later = (now: Date, ms: number) => new Date(now.getTime() + ms);
  */
 export class Supervisor {
   private current: Current | null = null;
+  private isFirst = true;
 
   constructor(private readonly options: SupervisorOptions) {}
 
@@ -77,6 +94,8 @@ export class Supervisor {
       if (current) await this.watch(current);
       await queue.sign(clock.now());
       if (this.current) return;
+      if (this.isFirst) await this.removeContainers();
+      this.isFirst = false;
       await cleanUp(await queue.kept(clock.now()));
       const now = clock.now();
       const leaseUntil = later(now, LEASE_MS);
@@ -98,7 +117,8 @@ export class Supervisor {
   private async watch(current: Current): Promise<void> {
     const { queue, clock } = this.options;
     const now = clock.now();
-    if (now >= later(current.update.startedAt, UPDATE_LIMIT_MS)) {
+    const { startedAt, confirmedAt } = current.update;
+    if (now >= later(confirmedAt ?? startedAt, UPDATE_LIMIT_MS)) {
       await this.end(current, 'TIMED_OUT');
       return;
     }
@@ -113,11 +133,23 @@ export class Supervisor {
     this.current = current;
     void job.outcome.then(async (outcome) => {
       if (current.isEnded) return;
-      if (outcome?.kind === 'done') this.forget(current);
-      else {
-        await this.end(current, outcome?.code ?? 'INTERNAL', outcome?.districts ?? []);
+      if (outcome?.kind === 'done') {
+        if (outcome.isUnsaved) report(update, 'warn', { message: 'No map data was saved' });
+        this.forget(current);
+      } else {
+        const { code = 'INTERNAL', districts = [], reason } = outcome ?? {};
+        await this.end(current, code, districts, reason);
       }
     });
+  }
+
+  /** Without Docker nothing is published, but updates are still prepared. */
+  private async removeContainers(): Promise<void> {
+    try {
+      await this.options.removeContainers();
+    } catch (error) {
+      log(error);
+    }
   }
 
   private forget(current: Current): void {
@@ -130,14 +162,21 @@ export class Supervisor {
     current: Current,
     code?: FailureCode,
     districts: readonly LocalizedText[] = [],
+    reason?: ErrorReason,
   ): Promise<void> {
     if (current.isEnded) return;
     current.isEnded = true;
+    const { update } = current;
+    if (code && update.confirmedAt) {
+      report(update, 'error', { message: 'The map was not published', code, error: reason });
+    }
     const { queue, clock } = this.options;
     current.job.kill();
+    // A container does not end with the process that started it.
+    if (update.confirmedAt) await this.removeContainers();
     try {
-      if (code) await queue.fail(current.update, { code, districts }, clock.now());
-      await queue.endSessions(current.update.id);
+      if (code) await queue.fail(update, { code, districts }, clock.now());
+      await queue.endSessions(update.id);
     } catch (error) {
       // The lease ends by itself, and every reader then sees an interrupted update.
       log(error);
@@ -145,6 +184,12 @@ export class Supervisor {
       this.forget(current);
     }
   }
+}
+
+/** Codes and IDs only: an error of the database repeats what it was given. */
+function report({ id, cityId }: TakenUpdate, level: 'warn' | 'error', what: object): void {
+  const service = 'geo-service';
+  console[level](JSON.stringify({ service, level, updateId: id, cityId, ...what }));
 }
 
 function log(error: unknown): void {

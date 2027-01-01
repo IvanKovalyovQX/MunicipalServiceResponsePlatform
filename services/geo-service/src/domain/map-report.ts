@@ -74,3 +74,35 @@ export const isUpToDate = (
 ): boolean =>
   objects.every((it) => it.added + it.changed + it.hidden + it.returned === 0) &&
   districts.every(({ marks }) => marks.length === 0);
+
+export type WarningKind = 'DISTRICT_DISAPPEARS' | 'MANY_HIDDEN';
+/** Without a district it is about the whole city. */
+export interface MapWarning {
+  readonly kind: WarningKind;
+  readonly type?: ReportType;
+  readonly district?: LocalizedText;
+}
+
+/** More than 10 percent, counted in whole numbers. */
+const isMany = ({ hidden, now }: { readonly hidden: number; readonly now: number }) =>
+  hidden * 10 > now;
+
+/** What an admin has to look at before publishing (D-05). */
+export function warningsOf({ objects, districts }: MapReport): MapWarning[] {
+  const manyOf = (
+    figures: readonly {
+      readonly type: ReportType;
+      readonly now: number;
+      readonly hidden: number;
+    }[],
+    of: Pick<MapWarning, 'district'>,
+  ) => figures.filter(isMany).map(({ type }): MapWarning => ({ kind: 'MANY_HIDDEN', type, ...of }));
+  return [
+    ...manyOf(objects, {}),
+    ...districts.flatMap(({ name: district, marks, objects: own }): MapWarning[] =>
+      marks.includes('DISAPPEARING')
+        ? [{ kind: 'DISTRICT_DISAPPEARS', district }]
+        : manyOf(own, { district }),
+    ),
+  ];
+}

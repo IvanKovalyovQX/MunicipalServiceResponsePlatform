@@ -12,6 +12,7 @@ import {
 import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
 import { CityAdmin } from '../../src/application/city-admin.ts';
+import { MapEffects } from '../../src/application/map-effects.ts';
 import { MapUpdates, type MapUpdateSnapshot } from '../../src/application/map-update.ts';
 import type { MapCatalog } from '../../src/application/map-catalog.ts';
 import {
@@ -20,6 +21,7 @@ import {
 } from '../../src/application/object-catalog.ts';
 import { createGeoApp } from '../../src/app.ts';
 import type { ManagedCity } from '../../src/domain/city-change.ts';
+import { isRunning } from '../../src/domain/map-update.ts';
 import type { MapObject } from '../../src/domain/map.ts';
 
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
@@ -136,7 +138,8 @@ type Update = NonNullable<MapUpdateSnapshot['update']>;
 const mapUpdate = (over: Partial<Update>): Update => ({
   ...{ id: UPDATE, state: 'QUEUED', startedBy: RELEASE, startedAt: systemClock.now() },
   ...{ finishedAt: null, leaseUntil: null, waitingForImport: false },
-  ...{ failureCode: null, failureDistricts: null, report: null },
+  ...{ failureCode: null, failureDistricts: null, report: null, notDrawn: null },
+  ...{ confirmedAt: null, confirmedBy: null },
   ...{ releaseId: RELEASE, dataVersion: 1 },
   ...over,
 });
@@ -161,7 +164,8 @@ const withReport = () =>
           name: { uk: 'Подільський район', en: 'Podilskyi District' },
           oldName: { uk: 'Поділ', en: 'Podil' },
           marks: ['RENAMED'],
-          objects: [{ type: 'BUILDING', now: 20, hidden: 1 }],
+          // With a warning.
+          objects: [{ type: 'BUILDING', now: 20, hidden: 3 }],
         },
       ],
       quality: {
@@ -171,19 +175,45 @@ const withReport = () =>
     },
   });
 let update: Update | null = null;
+let areComplaintsDown = false;
 const setUpdate = (make: () => Update | null) => () => {
   update = make();
   return Promise.resolve();
 };
+const setMap =
+  (make: () => Update, areDown = false) =>
+  () => {
+    areComplaintsDown = areDown;
+    return setUpdate(make)();
+  };
 const mapCity = { id: CITY, name: { uk: 'Київ', en: 'Kyiv' }, enabled: true, hasSource: true };
 const snapshot = (): MapUpdateSnapshot => ({
   ...{ city: { ...mapCity, mapPublishedAt: systemClock.now() }, facts, update },
-  running: update?.state === 'QUEUED' ? { ...update, cityId: CITY, cityName: mapCity.name } : null,
+  running:
+    update && isRunning(update.state) ? { ...update, cityId: CITY, cityName: mapCity.name } : null,
   seenAt: systemClock.now(),
 });
+const gone = { id: UPDATE, name: { uk: 'Поділ', en: 'Podil' } };
+const mapStore = {
+  read: () => Promise.resolve(snapshot()),
+  effects: () => Promise.resolve({ hiddenObjects: [object.id], goneDistricts: [gone] }),
+};
+const mapEffects = new MapEffects(
+  mapStore,
+  {
+    count: () =>
+      areComplaintsDown
+        ? Promise.reject(new Error('down'))
+        : Promise.resolve({
+            objects: new Map([[object.id, 2]]),
+            districts: new Map([[gone.id, 3]]),
+          }),
+  },
+  systemClock,
+);
 const mapUpdates = new MapUpdates(
   {
-    read: () => Promise.resolve(snapshot()),
+    ...mapStore,
     inCity: (_cityId, work) =>
       work({
         found: snapshot(),
@@ -196,6 +226,10 @@ const mapUpdates = new MapUpdates(
           update = mapUpdate({ state: 'CANCELLED', finishedAt: systemClock.now() });
           return Promise.resolve();
         },
+        confirm: (_updateId, { actorId, at }) => {
+          update = { ...update!, state: 'CONFIRMED', confirmedBy: actorId, confirmedAt: at };
+          return Promise.resolve();
+        },
       }),
   },
   systemClock,
@@ -204,7 +238,14 @@ const mapUpdates = new MapUpdates(
 let app: Awaited<ReturnType<typeof createGeoApp>>;
 beforeAll(async () => {
   app = await createGeoApp({
-    ...{ catalog, objects, cities, mapUpdates, tilesPublicUrl: 'http://localhost:9000/map-tiles' },
+    ...{
+      catalog,
+      objects,
+      cities,
+      mapUpdates,
+      mapEffects,
+      tilesPublicUrl: 'http://localhost:9000/map-tiles',
+    },
     access: {
       ...{ gatewayToken: TOKEN, callerTokens },
       ...{ assertionKey: keys.publicKey, clock: systemClock },
@@ -242,7 +283,18 @@ test('geo-service honours the contracts of its consumers', { timeout: 30_000 }, 
       'the city does not exist': () => Promise.resolve(),
       'the city has no map update': setUpdate(() => null),
       'a map update of the city waits': setUpdate(() => mapUpdate({})),
-      'the city has a report': setUpdate(withReport),
+      'the city has a report': setMap(withReport),
+      'complaints cannot be counted': setMap(withReport, true),
+      'the map is being published': setMap(() => ({
+        ...withReport(),
+        ...{ state: 'PUBLISHING', confirmedBy: RELEASE, confirmedAt: systemClock.now() },
+        leaseUntil: new Date(systemClock.now().getTime() + 60_000),
+      })),
+      'the map was published': setMap(() => ({
+        ...withReport(),
+        ...{ state: 'PUBLISHED', confirmedBy: RELEASE, confirmedAt: systemClock.now() },
+        notDrawn: 1,
+      })),
       'the map update is cancelled': setUpdate(() =>
         mapUpdate({ state: 'CANCELLED', finishedAt: systemClock.now() }),
       ),

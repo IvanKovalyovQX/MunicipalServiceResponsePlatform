@@ -22,7 +22,7 @@ beforeAll(async () => {
   // Docker can mount only the project folder on every system.
   await mkdir(cache, { recursive: true });
   dir = await mkdtemp(join(cache, 'tiles-test-'));
-  const files = await buildTiles(db, TEST_CITY.id, 'release', dir);
+  const { files } = await buildTiles(db, TEST_CITY.id, 'release', dir);
   archives = [...files.values()].filter((file) => !file.endsWith('city.pmtiles'));
 }, 60_000);
 afterAll(async () => {

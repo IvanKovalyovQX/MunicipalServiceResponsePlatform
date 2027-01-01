@@ -6,6 +6,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { createGeoApp } from '../../src/app.ts';
 import { CityAdmin } from '../../src/application/city-admin.ts';
+import { MapEffects } from '../../src/application/map-effects.ts';
 import { MapUpdates } from '../../src/application/map-update.ts';
 import { searchTerms, houseNumberKeys, nameKey, sortKey } from '../../src/domain/search-text.ts';
 import { MAP_DATA_VERSION, type ObjectType } from '../../src/domain/map.ts';
@@ -44,12 +45,18 @@ export async function startGeo(databaseUrl: string, through = databaseUrl) {
   const limited = () => openLimitedPool(through, settings.searchTimeoutMs);
   const [pool, objectPool, searchPool] = [openPool(through), limited(), limited()];
   const adminPool = openAdminPool(through);
+  const mapUpdates = new PostgresMapUpdateStore(adminPool);
   const app = await createGeoApp({
     catalog: new PostgresMapCatalog(drizzle(pool)),
     objects: new PostgresObjectCatalog(objectPool, searchPool, settings),
     tilesPublicUrl: 'http://localhost/tiles',
     cities: new CityAdmin(new PostgresCityStore(adminPool), systemClock),
-    mapUpdates: new MapUpdates(new PostgresMapUpdateStore(adminPool), systemClock),
+    mapUpdates: new MapUpdates(mapUpdates, systemClock),
+    mapEffects: new MapEffects(
+      mapUpdates,
+      { count: () => Promise.reject(new Error('not here')) },
+      systemClock,
+    ),
     access: {
       ...{ gatewayToken: 'test', clock: systemClock },
       callerTokens: { analytics: 'test-a', identity: 'test-i', complaint: 'test-c' },

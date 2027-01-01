@@ -10,6 +10,8 @@ export const cityNotFound = () => new ProblemError(404, 'NOT_FOUND', 'City not f
 export const updateNotFound = () => new ProblemError(404, 'NOT_FOUND', 'Map update not found');
 export const unavailable = () =>
   new ProblemError(503, 'SERVICE_UNAVAILABLE', 'The cities are temporarily unavailable');
+export const complaintsUnavailable = () =>
+  new ProblemError(503, 'SERVICE_UNAVAILABLE', 'Open complaints cannot be counted now');
 export const badRequest = (detail: string) =>
   new ProblemError(400, 'VALIDATION_FAILED', 'Invalid request', detail);
 export const invalidFields = (errors: readonly FieldError[]) =>

@@ -1,7 +1,8 @@
 import { requireEnv, systemClock } from '@msrp/service-kit';
 import pg from 'pg';
 import { downloadForUpdate } from './map-import/download.ts';
-import { JOB_DATABASE_LIMITS, jobName, runJob } from './map-import/job.ts';
+import { jobConnection } from './map-import/job-session.ts';
+import { runJob } from './map-import/job.ts';
 import { UpdateFailure } from './map-import/source-check.ts';
 import type { JobOutcome } from './map-import/supervisor.ts';
 
@@ -10,13 +11,7 @@ const [id = '', holder = ''] = process.argv.slice(2);
 // Without the parent nobody would watch the limits.
 process.on('disconnect', () => process.exit(1));
 
-const db = new pg.Client({
-  connectionString: requireEnv('GEO_DATABASE_URL'),
-  application_name: jobName(id),
-  options: Object.entries(JOB_DATABASE_LIMITS)
-    .map(([name, ms]) => `-c ${name}=${ms}`)
-    .join(' '),
-});
+const db = new pg.Client(jobConnection(requireEnv('GEO_DATABASE_URL'), id));
 // Losing the connection fails the statement that runs.
 db.on('error', () => undefined);
 

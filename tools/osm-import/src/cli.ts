@@ -3,14 +3,13 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { requireEnv } from '@msrp/service-kit';
 import type { CityConfig } from 'geo-service/map-import/domain/city';
+import { runCommand } from 'geo-service/map-import/command';
 import {
   cacheDir,
-  ensureImported,
   importCity,
-  publishedState,
+  newestRelease,
   withDatabase,
 } from 'geo-service/map-import/import-city';
-import { downloadCity } from 'geo-service/map-import/overpass';
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -31,20 +30,18 @@ const configFile = `${cities}/${name}.json`;
 const city = JSON.parse(await readFile(configFile, 'utf8')) as CityConfig;
 
 await withDatabase(requireEnv('GEO_DATABASE_URL'), async (db) => {
-  const work = async () => {
-    const url = requireEnv('OVERPASS_URL');
-    const elements = await downloadCity(city, {
-      url,
-      cacheDir: cacheDir(name),
-      refresh: values.refresh,
-    });
-    await importCity(db, city, elements, { publish: values.publish });
-  };
-  if (values['if-missing']) {
-    const repeat = `pnpm map:import ${name} --publish`;
-    await ensureImported(city, await publishedState(db, city.id), { repeat, work });
-    return;
-  }
-  console.log(`Importing ${city.name.en}`);
-  await work();
+  const release = await newestRelease(db, city.id);
+  await runCommand({
+    ...{ city, name, folder: cacheDir(name), url: requireEnv('OVERPASS_URL') },
+    flags: {
+      ...{ publish: values.publish, refresh: values.refresh },
+      ifMissing: values['if-missing'],
+    },
+    release,
+    importCity: (elements, origin) =>
+      importCity(db, city, elements, {
+        ...{ publish: values.publish, downloadName: name, origin },
+        decidedOn: release?.id ?? null,
+      }),
+  });
 });

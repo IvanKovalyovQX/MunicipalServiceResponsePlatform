@@ -44,7 +44,13 @@ async function request(url: string, query: string): Promise<string> {
 /** Downloads a city layer by layer. Finished layers are cached, so a failed run can resume. */
 export async function downloadCity(
   city: CityConfig,
-  options: { url: string; cacheDir: string; refresh: boolean },
+  options: {
+    url: string;
+    cacheDir: string;
+    refresh: boolean;
+    /** Called before the folder gets anything new. */
+    beforeDownload?: () => Promise<void>;
+  },
 ): Promise<OsmElement[]> {
   await mkdir(options.cacheDir, { recursive: true });
 
@@ -54,6 +60,7 @@ export async function downloadCity(
       const cached = await readFile(file, 'utf8').catch(() => null);
       if (cached) return parseOverpassResponse(cached);
     }
+    await options.beforeDownload?.();
     console.log(`  downloading ${name}`);
     const text = await request(options.url, query);
     // Renaming is atomic, so an interrupted write is never taken for a finished layer.

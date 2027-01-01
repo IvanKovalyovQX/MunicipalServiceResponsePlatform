@@ -33,6 +33,7 @@ import { HttpIdentity } from './infrastructure/http-identity.ts';
 import { HttpMedia } from './infrastructure/http-media.ts';
 import { outboxStore } from './infrastructure/outbox.ts';
 import { PostgresCategoryUse } from './infrastructure/postgres-category-use.ts';
+import { PostgresOpenComplaints } from './infrastructure/postgres-open-complaints.ts';
 import { PostgresComplaintStore } from './infrastructure/postgres-complaint-store.ts';
 import { PostgresEmailStore } from './infrastructure/postgres-email-store.ts';
 import { PostgresEventHistory } from './infrastructure/postgres-event-history.ts';
@@ -67,6 +68,7 @@ export async function buildComplaintService(settings: Settings, clock: Clock) {
     staffActions: new StaffActions({ store: staffActionStore, catalog, media, clock }),
     emailReads: new EmailReads(new PostgresEmailStore(pool)),
     categoryUse: new PostgresCategoryUse(pool),
+    openComplaints: new PostgresOpenComplaints(pool),
     eventHistory: new PostgresEventHistory(pool),
     store,
     access: {
@@ -74,6 +76,7 @@ export async function buildComplaintService(settings: Settings, clock: Clock) {
       notificationToken: settings.notificationToken,
       categoryToken: settings.categoryToken,
       analyticsToken: settings.analyticsToken,
+      mapToken: settings.mapToken,
       assertionKey: readPublicKey(settings.assertionPublicKey),
       // Always real time: identity-service signs with it, whatever a test does to the other clock.
       clock: systemClock,

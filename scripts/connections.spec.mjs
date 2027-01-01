@@ -98,12 +98,14 @@ test('stage2-facts AC-NFR-03 (its table): the sizes are those of the code', () =
   }
 });
 
-test('stage3-map-prepare AC-NFR-01 (its connections only) ADM-01: a service holds no connection without a pool but that of the job', () => {
+test('stage3-map-prepare AC-NFR-01 stage3-map-publish AC-NFR-01 (its connections only) ADM-01: a service holds no connection without a pool but that of the job', () => {
   const clients = [...texts].flatMap(([path, text]) =>
     Array(text.split('new pg.Client(').length - 1).fill(path),
   );
   assert.deepEqual(clients, [
     'services/geo-service/src/import-job.ts',
+    // Instead of the first one: the supervisor starts one job at a time.
+    'services/geo-service/src/publish-job.ts',
     // The import command, which a person runs.
     'services/geo-service/src/map-import/import-city.ts',
   ]);

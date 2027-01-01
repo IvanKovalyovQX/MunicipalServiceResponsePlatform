@@ -18,6 +18,8 @@ export const CITY_ADMIN_ROUTES: readonly string[] = [
   'GET /admin/cities/:cityId/map-update',
   'POST /admin/cities/:cityId/map-update',
   'POST /admin/cities/:cityId/map-update/:updateId/cancel',
+  'POST /admin/cities/:cityId/map-update/:updateId/publish',
+  'GET /admin/cities/:cityId/map-update/:updateId/effects',
 ];
 
 export interface CityAdminOptions {
@@ -64,6 +66,20 @@ export class CityAdminController {
 
   @Post(':cityId/map-update/:updateId/cancel')
   cancelMapUpdate(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.forwardUpdate(req, res);
+  }
+
+  @Post(':cityId/map-update/:updateId/publish')
+  publishMapUpdate(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.forwardUpdate(req, res);
+  }
+
+  @Get(':cityId/map-update/:updateId/effects')
+  mapEffects(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.forwardUpdate(req, res);
+  }
+
+  private forwardUpdate(req: Request, res: Response): Promise<void> {
     parseUuid('cityId', String(req.params.cityId));
     parseUuid('updateId', String(req.params.updateId));
     return this.forward(req, res);

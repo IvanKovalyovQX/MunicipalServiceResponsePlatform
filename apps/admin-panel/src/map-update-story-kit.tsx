@@ -1,4 +1,12 @@
-import type { AdminCity, CityMapUpdate, Locale, MapReport, MapUpdate } from '@msrp/contracts';
+import type {
+  AdminCity,
+  CityMapUpdate,
+  Locale,
+  MapEffects,
+  MapReport,
+  MapUpdate,
+  MapWarning,
+} from '@msrp/contracts';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import type { MapUpdateApi } from './map-update.tsx';
 import { adminCityA, adminCityB, fairTown, texts } from './story-kit.tsx';
@@ -57,6 +65,17 @@ export const upToDate: MapReport = {
   objects: report.objects.map(({ type, now }) => ({ type, now, after: now, ...none })),
   districts: [{ name: west, marks: [], objects: counts([12_345, 0], [10, 0], [3, 0]) }],
 };
+const old = { uk: 'Старий район', en: 'Old District' };
+/** What publishing `report` means for the open complaints. */
+export const effects: MapEffects = {
+  ...{ openOnHidden: 4, districts: [{ name: old, openComplaints: 3 }] },
+};
+export const warnings: MapWarning[] = [
+  { kind: 'DISTRICT_DISAPPEARS', district: old },
+  { kind: 'MANY_HIDDEN', type: 'BUILDING' },
+  { kind: 'MANY_HIDDEN', type: 'STREET_SEGMENT', district: east },
+  { kind: 'MANY_HIDDEN', type: 'AREA', district: west },
+];
 export const elsewhere = { cityId: adminCityB.id, name: adminCityB.name };
 
 /** What the server says about `adminCityA`. */
@@ -87,9 +106,20 @@ export function fakeMap(start: CityMapUpdate = mapOf(), over: Partial<MapUpdateA
       over.cancelMapUpdate ??
         (() => Promise.resolve(store({ ...now, update: { ...now.update!, state: 'CANCELLED' } }))),
     ),
+    publishMapUpdate: fn<MapUpdateApi['publishMapUpdate']>(
+      over.publishMapUpdate ??
+        (() => {
+          const update: MapUpdate = { ...now.update!, state: 'CONFIRMED', confirmedByMe: true };
+          return Promise.resolve(store({ ...now, update }));
+        }),
+    ),
+    getMapEffects: fn<MapUpdateApi['getMapEffects']>(
+      over.getMapEffects ?? (() => Promise.resolve(effects)),
+    ),
     store,
   };
 }
+type ButtonKey = 'start' | 'cancel' | 'publish' | 'retry';
 
 interface Shown {
   readonly canvasElement: HTMLElement;
@@ -111,29 +141,46 @@ export function open({ canvasElement, globals }: Shown) {
     await expect(found.closest('[role=status]')).not.toBeNull();
     return found;
   };
-  /** Exactly these, so never one that publishes. */
-  const buttons = async (...keys: ('start' | 'cancel')[]) => {
+  const nameOf = (key: ButtonKey) =>
+    key === 'retry' ? t('state.retry') : t(`admin.mapUpdate.${key}`);
+  /** Exactly these, so none that publishes where it is not listed. */
+  const buttons = async (...keys: ButtonKey[]) => {
     await title();
-    await expect(
-      main()
-        .queryAllByRole('button')
-        .map(({ textContent }) => textContent),
-    ).toEqual(keys.map((key) => t(`admin.mapUpdate.${key}`)));
+    await waitFor(() =>
+      expect(
+        main()
+          .queryAllByRole('button')
+          .map(({ textContent }) => textContent),
+      ).toEqual(keys.map(nameOf)),
+    );
   };
-  const button = (key: 'start' | 'cancel') =>
-    main().findByRole('button', { name: t(`admin.mapUpdate.${key}`) });
-  const dialog = async () => within(await canvas.findByRole('dialog'));
-  const inDialog = async (key: 'common.cancel' | 'admin.mapUpdate.cancel') =>
-    (await dialog()).getByRole('button', { name: t(key) });
+  const button = (key: ButtonKey) => main().findByRole('button', { name: nameOf(key) });
+  /** The figures have arrived. Without them nothing can be published. */
+  const counted = async () =>
+    expect(
+      await canvas.findByText(
+        t('admin.mapUpdate.effects.onHidden', { count: effects.openOnHidden }),
+      ),
+    ).toBeVisible();
+  const dialogElement = async () =>
+    await waitFor(() => {
+      const found = canvasElement.querySelector<HTMLElement>('dialog[open]');
+      if (!found) throw new Error('No dialog is open');
+      return found;
+    });
+  const dialog = async () => within(await dialogElement());
+  const inDialog = async (
+    key: 'common.cancel' | 'admin.mapUpdate.cancel' | 'admin.mapUpdate.publish',
+  ) => (await dialog()).getByRole('button', { name: t(key) });
   const closed = () => waitFor(() => expect(canvasElement.querySelector('dialog')).toBeNull());
   const table = (key: 'objects' | 'districts') =>
     screen.findByRole('table', { name: t(`admin.mapUpdate.${key}.title`) });
-  const openDialog = async () => {
-    await userEvent.click(await button('cancel'));
+  const openDialog = async (key: 'cancel' | 'publish' = 'cancel') => {
+    await userEvent.click(await button(key));
     await dialog();
   };
   return {
     ...{ t, canvas, locale, city, main, title, announced, buttons, button, dialog, inDialog },
-    ...{ closed, table, openDialog },
+    ...{ closed, table, openDialog, counted, dialogElement },
   };
 }

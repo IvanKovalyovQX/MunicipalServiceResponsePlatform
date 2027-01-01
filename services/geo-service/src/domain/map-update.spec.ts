@@ -14,7 +14,7 @@ const HOUR = 3_600;
 const facts: MapFacts = { isStaged: true, newestReleaseId: 'release-1', dataVersion: 2 };
 const update = (state: StoredState, other: Partial<UpdateTimes> = {}): UpdateTimes => ({
   ...{ state, startedAt: at(0), finishedAt: null, leaseUntil: null },
-  ...{ failureCode: null, releaseId: 'release-1', dataVersion: 2 },
+  ...{ confirmedAt: null, failureCode: null, releaseId: 'release-1', dataVersion: 2 },
   ...other,
 });
 const found = (it: UpdateTimes, seconds: number, now: Partial<MapFacts> = {}) => {
@@ -58,4 +58,37 @@ test('stage3-map-prepare AC-07 (rules only) ADM-01: a report expires at 168 hour
     expect(found(cancelled, seconds, nothingLeft)).toBe('CANCELLED');
     expect(found(failed, seconds, nothingLeft)).toBe('FAILED NO_DISTRICTS');
   }
+});
+
+test('stage3-map-publish AC-04 (times only) ADM-01: limits of a confirmed update', () => {
+  // The report was prepared three days ago. The hour counts from the confirmation.
+  const confirmedAt = at(72 * HOUR);
+  const since = (seconds: number) => 72 * HOUR + seconds;
+  const times = { confirmedAt, finishedAt: at(HOUR) };
+  const confirmed = update('CONFIRMED', times);
+  expect(found(confirmed, since(0))).toBe('CONFIRMED');
+  expect(found(confirmed, since(299))).toBe('CONFIRMED');
+  expect(found(confirmed, since(300))).toBe('FAILED INTERRUPTED');
+  expect(found(confirmed, since(HOUR - 1))).toBe('FAILED INTERRUPTED');
+  expect(found(confirmed, since(HOUR))).toBe('FAILED TIMED_OUT');
+
+  const publishing = update('PUBLISHING', { ...times, leaseUntil: at(since(HOUR + 50)) });
+  expect(found(publishing, since(300))).toBe('PUBLISHING');
+  expect(found(publishing, since(HOUR - 1))).toBe('PUBLISHING');
+  expect(found(publishing, since(HOUR))).toBe('FAILED TIMED_OUT');
+  const lost = update('PUBLISHING', { ...times, leaseUntil: at(since(100)) });
+  expect(found(lost, since(99))).toBe('PUBLISHING');
+  expect(found(lost, since(100))).toBe('FAILED INTERRUPTED');
+  expect(found(lost, since(HOUR))).toBe('FAILED TIMED_OUT');
+  expect(found(update('PUBLISHING', times), since(1))).toBe('FAILED INTERRUPTED');
+
+  // The rules of a report that waits no longer matter.
+  const nothingLeft = { isStaged: false, newestReleaseId: 'release-2', dataVersion: 3 };
+  const late = { finishedAt: at(0), confirmedAt: at(168 * HOUR - 1) };
+  const leaseUntil = at(169 * HOUR);
+  expect(found(update('CONFIRMED', late), 168 * HOUR + 10, nothingLeft)).toBe('CONFIRMED');
+  expect(found(update('PUBLISHING', { ...late, leaseUntil }), 168 * HOUR, nothingLeft)).toBe(
+    'PUBLISHING',
+  );
+  expect(found(update('PUBLISHED', late), 999 * HOUR, nothingLeft)).toBe('PUBLISHED');
 });

@@ -597,12 +597,14 @@ test('stage3-cities AC-01 (gateway only) ADM-01 ROLE-02: the cities of the admin
   expect(calls[1]?.headers).toEqual({ ...sent, 'content-type': 'application/json' });
 });
 
-test('stage3-map-prepare AC-01 AC-NFR-02 (gateway only) ADM-01 ROLE-02: the map of a city needs a staff session', async () => {
+test('stage3-map-prepare AC-01 AC-NFR-02 stage3-map-publish AC-01 (gateway only) ADM-01 ROLE-02: the map of a city needs a staff session', async () => {
   const map = `/admin/cities/${MEDIA_ID}/map-update`;
   const routes = [
     ['GET', map],
     ['POST', map],
     ['POST', `${map}/${MEDIA_ID}/cancel`],
+    ['POST', `${map}/${MEDIA_ID}/publish`],
+    ['GET', `${map}/${MEDIA_ID}/effects`],
   ] as const;
   const headers = { ...SAFE, ...FORGED };
   const cookie = `${RESIDENT}; ${STAFF}`;
@@ -612,6 +614,10 @@ test('stage3-map-prepare AC-01 AC-NFR-02 (gateway only) ADM-01 ROLE-02: the map 
   for (const [method, path] of [
     ['POST', `${map}/not-an-id/cancel`],
     ['POST', `${map}/..%2f..%2finternal/cancel`],
+    ['POST', `${map}/not-an-id/publish`],
+    ['GET', `${map}/not-an-id/effects`],
+    ['POST', `/admin/cities/not-an-id/map-update/${MEDIA_ID}/publish`],
+    ['GET', `/admin/cities/not-an-id/map-update/${MEDIA_ID}/effects`],
     ['GET', '/admin/cities/not-an-id/map-update'],
     ['POST', '/admin/cities/not-an-id/map-update'],
   ] as const) {
@@ -628,6 +634,16 @@ test('stage3-map-prepare AC-01 AC-NFR-02 (gateway only) ADM-01 ROLE-02: the map 
       ...{ 'x-msrp-service-token': 'geo-credential', 'x-msrp-assertion': 'signed' },
     });
   }
+});
+
+test('stage3-map-publish AC-01 AC-06 (gateway only) ADM-01: a confirmation is passed on as it was sent', async () => {
+  const path = `/admin/cities/${MEDIA_ID}/map-update/${MEDIA_ID}/publish`;
+  calls = [];
+  const headers = { ...SAFE, cookie: STAFF, 'content-type': 'application/json' };
+  const res = await call('POST', path, headers, '{"reviewed":true}');
+  expect(res.status).toBe(200);
+  // geo-service refuses a body with anything else.
+  expect(calls[1]).toMatchObject({ to: 'geo', path: `/api/v1${path}`, body: '{"reviewed":true}' });
 });
 
 test('stage3-cities AC-01 (gateway only) ROLE-02: no other way to change a city exists', async () => {

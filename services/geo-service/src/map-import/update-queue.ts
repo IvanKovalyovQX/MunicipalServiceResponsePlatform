@@ -1,6 +1,7 @@
 import type pg from 'pg';
-import { REPORT_LIFE_MS, UPDATE_LIMIT_MS } from '../domain/map-update.ts';
-import { jobName } from './job.ts';
+import { REPORT_LIFE_MS, TAKE_LIMIT_MS, UPDATE_LIMIT_MS } from '../domain/map-update.ts';
+import { jobName } from './job-session.ts';
+import type { NewestRelease } from './saved-data.ts';
 import type { TakenUpdate, UpdateQueue } from './supervisor.ts';
 
 const before = (now: Date, ms: number) => new Date(now.getTime() - ms);
@@ -19,10 +20,13 @@ export class PostgresUpdateQueue implements UpdateQueue {
 
   async take(holder: string, now: Date, leaseUntil: Date): Promise<TakenUpdate | null> {
     const { rows } = await this.pool.query<TakenUpdate>(
-      `UPDATE osm_import.map_update SET state = 'PREPARING', holder = $1, lease_until = $2
-       WHERE state = 'QUEUED' AND started_at > $3
-       RETURNING id, holder, started_at AS "startedAt"`,
-      [holder, leaseUntil, before(now, UPDATE_LIMIT_MS)],
+      `UPDATE osm_import.map_update
+       SET state = CASE state WHEN 'QUEUED' THEN 'PREPARING' ELSE 'PUBLISHING' END,
+         holder = $1, lease_until = $2
+       WHERE (state = 'QUEUED' AND started_at > $3) OR (state = 'CONFIRMED' AND confirmed_at > $4)
+       RETURNING id, holder, city_id AS "cityId", started_at AS "startedAt",
+         confirmed_at AS "confirmedAt"`,
+      [holder, leaseUntil, before(now, UPDATE_LIMIT_MS), before(now, TAKE_LIMIT_MS)],
     );
     return rows[0] ?? null;
   }
@@ -30,7 +34,7 @@ export class PostgresUpdateQueue implements UpdateQueue {
   async renew({ id, holder }: TakenUpdate, leaseUntil: Date): Promise<boolean> {
     const { rowCount } = await this.pool.query(
       `UPDATE osm_import.map_update SET lease_until = $3
-       WHERE id = $1 AND holder = $2 AND state = 'PREPARING'`,
+       WHERE id = $1 AND holder = $2 AND state IN ('PREPARING', 'PUBLISHING')`,
       [id, holder, leaseUntil],
     );
     return rowCount === 1;
@@ -45,7 +49,7 @@ export class PostgresUpdateQueue implements UpdateQueue {
       `UPDATE osm_import.map_update
        SET state = 'FAILED', failure_code = $3, failure_districts = $4, finished_at = $5,
          holder = NULL, lease_until = NULL, waiting_for_import = false
-       WHERE id = $1 AND holder = $2 AND state = 'PREPARING'`,
+       WHERE id = $1 AND holder = $2 AND state IN ('PREPARING', 'PUBLISHING')`,
       [id, holder, code, districts.length > 0 ? JSON.stringify(districts) : null, now],
     );
   }
@@ -61,9 +65,22 @@ export class PostgresUpdateQueue implements UpdateQueue {
   async kept(now: Date): Promise<readonly string[]> {
     const { rows } = await this.pool.query<{ id: string }>(
       `SELECT id FROM osm_import.map_update
-       WHERE state IN ('QUEUED', 'PREPARING') OR (state = 'READY' AND finished_at > $1)`,
+       WHERE state IN ('QUEUED', 'PREPARING', 'CONFIRMED', 'PUBLISHING')
+         OR (state = 'READY' AND finished_at > $1)`,
       [before(now, REPORT_LIFE_MS)],
     );
     return rows.map(({ id }) => id);
+  }
+
+  /** For the saved download. */
+  async newestRelease(cityId: string): Promise<NewestRelease | null> {
+    const { rows } = await this.pool.query<NewestRelease>(
+      `SELECT c.osm_download_name AS "downloadName", (
+         SELECT id FROM map_release WHERE city_id = c.id ORDER BY published_at DESC LIMIT 1
+       ) AS "releaseId"
+       FROM city c WHERE c.id = $1`,
+      [cityId],
+    );
+    return rows[0] ?? null;
   }
 }

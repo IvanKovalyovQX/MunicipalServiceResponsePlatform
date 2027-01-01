@@ -36,6 +36,13 @@
       "when": 1798416000000,
       "tag": "0004_map_update",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798502400000,
+      "tag": "0005_map_publish",
+      "breakpoints": true
     }
   ]
 }

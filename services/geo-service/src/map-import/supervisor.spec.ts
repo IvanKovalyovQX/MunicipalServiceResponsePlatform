@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import type pg from 'pg';
-import { JOB_HEAP_MB, jobArguments, jobEnv, readOutcome } from './job-process.ts';
+import { JOB_HEAP_MB, jobArguments, jobEnv, publishEnv, readOutcome } from './job-process.ts';
 import { JOB_DATABASE_LIMITS, jobName } from './job.ts';
 import {
   Supervisor,
@@ -17,7 +17,11 @@ function setUp() {
   let seconds = 0;
   const calls: string[] = [];
   const now = () => new Date(START + seconds * 1_000);
-  const waiting = { update: 'update-1' as string | null, isHeld: true, isDown: false };
+  const waiting = {
+    ...{ update: 'update-1' as string | null, isHeld: true, isDown: false },
+    /** Set for a publication of a report that was started long ago. */
+    started: null as Date | null,
+  };
   let end: (outcome: JobOutcome) => void = () => undefined;
   const failing = () =>
     waiting.isDown ? Promise.reject(new Error('no database')) : Promise.resolve();
@@ -30,7 +34,11 @@ function setUp() {
       const id = waiting.update;
       waiting.update = null;
       await failing();
-      return id ? { id, holder, startedAt: now() } : null;
+      const { started } = waiting;
+      const times = started
+        ? { startedAt: started, confirmedAt: now() }
+        : { startedAt: now(), confirmedAt: null };
+      return id ? { id, holder, cityId: 'city-a', ...times } : null;
     },
     renew: async (_update, leaseUntil) => {
       await failing();
@@ -53,13 +61,14 @@ function setUp() {
     }),
     kill: () => void calls.push('kill'),
   }));
+  const removeContainers = vi.fn(() => Promise.resolve());
   const supervisor = new Supervisor({
-    ...{ queue, start, clock: { now } },
+    ...{ queue, start, clock: { now }, removeContainers },
     cleanUp: (kept) => Promise.resolve(void calls.push(`keep ${kept.join()}`)),
   });
   const taken = () => calls.splice(0);
   return {
-    ...{ supervisor, start, waiting, taken },
+    ...{ supervisor, start, waiting, taken, removeContainers, now },
     wait: (more: number) => {
       seconds += more;
     },
@@ -164,7 +173,7 @@ test('stage3-map-prepare AC-06 (with a made-up job) ADM-01: without the database
   errors.mockRestore();
 });
 
-test('stage3-map-prepare AC-06 (statements only) ADM-01: only the holder of an update that is prepared changes it', async () => {
+test('stage3-map-prepare AC-06 stage3-map-publish AC-04 AC-05 (statements only) ADM-01: only the holder of an update that is prepared or published changes it', async () => {
   const texts: [string, unknown[]][] = [];
   const pool = {
     query: (text: string, values: unknown[]) => {
@@ -174,7 +183,10 @@ test('stage3-map-prepare AC-06 (statements only) ADM-01: only the holder of an u
   } as unknown as pg.Pool;
   const queue = new PostgresUpdateQueue(pool);
   const now = new Date(START);
-  const update = { id: 'update-1', holder: 'holder-1', startedAt: now };
+  const update = {
+    ...{ id: 'update-1', holder: 'holder-1', cityId: 'city-a' },
+    ...{ startedAt: now, confirmedAt: null },
+  };
   expect(await queue.take('holder-1', now, now)).toBeNull();
   expect(await queue.renew(update, now)).toBe(false);
   await queue.fail(update, { code: 'INTERNAL', districts: [] }, now);
@@ -183,16 +195,21 @@ test('stage3-map-prepare AC-06 (statements only) ADM-01: only the holder of an u
 
   const [take, renew, fail, sessions, kept] = texts;
   expect(take?.[0]).toMatch(
-    /SET state = 'PREPARING', .* WHERE state = 'QUEUED' AND started_at > \$3/,
+    /SET state = CASE state WHEN 'QUEUED' THEN 'PREPARING' ELSE 'PUBLISHING' END, .* WHERE \(state = 'QUEUED' AND started_at > \$3\) OR \(state = 'CONFIRMED' AND confirmed_at > \$4\) RETURNING/,
   );
   expect(take?.[1][2]).toEqual(new Date(START - 60 * 60_000));
+  expect(take?.[1][3]).toEqual(new Date(START - 5 * 60_000));
   for (const text of [renew?.[0], fail?.[0]]) {
-    expect(text).toMatch(/WHERE id = \$1 AND holder = \$2 AND state = 'PREPARING'$/);
+    expect(text).toMatch(
+      /WHERE id = \$1 AND holder = \$2 AND state IN \('PREPARING', 'PUBLISHING'\)$/,
+    );
   }
   expect(sessions?.[0]).toMatch(/pg_terminate_backend\(pid\) .* WHERE application_name = \$1/);
   expect(sessions?.[1]).toEqual([jobName('update-1')]);
   // A report that has expired needs its download no longer.
-  expect(kept?.[0]).toMatch(/state = 'READY' AND finished_at > \$1/);
+  expect(kept?.[0]).toMatch(
+    /state IN \('QUEUED', 'PREPARING', 'CONFIRMED', 'PUBLISHING'\) OR \(state = 'READY' AND finished_at > \$1\)$/,
+  );
   expect(kept?.[1]).toEqual([new Date(START - 168 * 3_600_000)]);
 });
 
@@ -219,4 +236,108 @@ test('stage3-map-prepare AC-NFR-01 (settings of a job only) ADM-01: a job knows 
   for (const wrong of [null, 'done', {}, { kind: 'failed', code: 'what the source wrote' }]) {
     expect(readOutcome(wrong)).toBeNull();
   }
+});
+
+test('stage3-map-publish AC-04 AC-NFR-01 (with a made-up job) ADM-01: a confirmed update is taken once and counted from its confirmation', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const begin = async () => {
+    const it = setUp();
+    it.waiting.started = new Date(START - 72 * 3_600_000);
+    await it.supervisor.poll();
+    it.taken();
+    // Once at the start of the process.
+    expect(it.removeContainers).toHaveBeenCalledOnce();
+    return it;
+  };
+  const long = await begin();
+  long.wait(3_599);
+  await long.supervisor.poll();
+  expect(long.taken()).toEqual(['lease 60', 'sign']);
+  expect(long.removeContainers).toHaveBeenCalledOnce();
+  long.wait(1);
+  await long.supervisor.poll();
+  const ended = ['kill', 'fail update-1 TIMED_OUT', 'sessions update-1'];
+  expect(long.taken().slice(0, 3)).toEqual(ended);
+  expect(long.removeContainers).toHaveBeenCalledTimes(2);
+  await long.supervisor.poll();
+  expect(long.start).toHaveBeenCalledOnce();
+
+  const lost = await begin();
+  lost.waiting.isHeld = false;
+  await lost.supervisor.poll();
+  expect(lost.taken().slice(0, 3)).toEqual(['lease 60', 'kill', 'sessions update-1']);
+  expect(lost.removeContainers).toHaveBeenCalledTimes(2);
+
+  const stopped = await begin();
+  // Docker does not answer, and the rest is still done.
+  stopped.removeContainers.mockRejectedValueOnce(new Error('no docker'));
+  await stopped.supervisor.stop();
+  expect(stopped.taken()).toEqual(['kill', 'fail update-1 INTERRUPTED', 'sessions update-1']);
+  errors.mockRestore();
+});
+
+test('stage3-map-publish AC-NFR-01 (with a made-up job) ADM-01: without Docker an update is still prepared', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const { supervisor, start, removeContainers } = setUp();
+  removeContainers.mockRejectedValue(new Error('no docker'));
+  await supervisor.poll();
+  expect(start).toHaveBeenCalledOnce();
+  errors.mockRestore();
+});
+
+test('stage3-map-publish AC-NFR-01 (codes only) ADM-01: a failed publication writes one line of codes and IDs', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const told = {
+    ...{ kind: 'failed', code: 'INTERNAL', districts: [], message: 'canary-path' },
+    reason: { type: 'DatabaseError', code: '23505', detail: 'canary-address' },
+  };
+  const outcome = readOutcome(told);
+  const failed = setUp();
+  failed.waiting.started = new Date(START);
+  await failed.supervisor.poll();
+  await failed.end(outcome);
+  expect(errors).toHaveBeenCalledOnce();
+  expect(JSON.parse(String(errors.mock.calls[0]?.[0]))).toEqual({
+    ...{ service: 'geo-service', level: 'error', message: 'The map was not published' },
+    ...{ updateId: 'update-1', cityId: 'city-a', code: 'INTERNAL' },
+    error: { type: 'DatabaseError', code: '23505' },
+  });
+  expect(readOutcome({ ...told, reason: { type: 'canary /Users/x', code: 'a b' } })).toEqual({
+    ...{ kind: 'failed', code: 'INTERNAL', districts: [] },
+  });
+
+  const unsaved = setUp();
+  unsaved.waiting.started = new Date(START);
+  await unsaved.supervisor.poll();
+  await unsaved.end(readOutcome({ kind: 'done', isUnsaved: true }));
+  expect(unsaved.taken()).not.toContain('kill');
+  expect(warnings).toHaveBeenCalledOnce();
+  expect(String(warnings.mock.calls[0]?.[0])).toContain('No map data was saved');
+  errors.mockRestore();
+  warnings.mockRestore();
+});
+
+test('stage3-map-publish AC-NFR-01 (settings only) ADM-01: what a publication job knows', () => {
+  const known = {
+    ...{ GEO_DATABASE_URL: 'postgres://geo', PATH: '/bin', HOME: '/home' },
+    ...{ S3_ENDPOINT: 'http://storage.invalid', S3_REGION: 'here', TILES_BUCKET: 'tiles' },
+    ...{ MAP_S3_ACCESS_KEY: 'map-key', MAP_S3_SECRET_KEY: 'map-secret' },
+  };
+  const others = {
+    ...{ S3_ACCESS_KEY: 'all', S3_SECRET_KEY: 'all', OVERPASS_URL: 'http://source.invalid' },
+    ...{ COMPLAINT_GEO_TOKEN: 'token', GEO_GATEWAY_TOKEN: 'token', ASSERTION_PRIVATE_KEY: 'key' },
+  };
+  const own = { ...known, ...others };
+  const given = { ...known, MAP_UPDATE_FOLDER: '/updates/1' };
+  expect(publishEnv(own, '/updates/1')).toEqual(given);
+  expect(publishEnv({ ...own, DOCKER_HOST: 'unix://x' }, '/updates/1')).toEqual({
+    ...{ ...given, DOCKER_HOST: 'unix://x' },
+  });
+  expect(Object.keys(jobEnv(own, '/updates/1')).toSorted()).toEqual([
+    'GEO_DATABASE_URL',
+    'MAP_UPDATE_FOLDER',
+    'OVERPASS_URL',
+    'PATH',
+  ]);
 });

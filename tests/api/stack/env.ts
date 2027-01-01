@@ -126,6 +126,7 @@ export function stackEnv() {
     COMPLAINT_NOTIFICATION_TOKEN: 'api-tests-complaint-notification',
     COMPLAINT_CATALOG_TOKEN: 'api-tests-complaint-catalog',
     COMPLAINT_ANALYTICS_TOKEN: 'api-tests-complaint-analytics',
+    COMPLAINT_GEO_TOKEN: 'api-tests-complaint-geo',
     COMPLAINT_TEST_CLOCK_PORT: String(PORTS.complaintClock),
     COMPLAINT_RECOVERY_SECONDS: '1',
     COMPLAINT_RECOVERY_AFTER_SECONDS: '10',

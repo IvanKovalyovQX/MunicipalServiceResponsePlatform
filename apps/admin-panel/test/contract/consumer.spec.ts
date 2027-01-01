@@ -479,10 +479,11 @@ const cancelling = { method: 'POST', path: `${mapOfCity}/${UPDATE}/cancel`, run:
 const starting = { method: 'POST', path: mapOfCity, run: startMap };
 const reading = { method: 'GET', path: mapOfCity, run: readMap };
 const emptied = { code: 'DISTRICT_EMPTIED', districts: eachLike(name) };
+const warnings = eachLike({ kind: 'MANY_HIDDEN', type: 'BUILDING', district: name });
 test.each([
   {
     ...{ ...reading, what: 'the report of a map', why: 'the city has a report', status: 200 },
-    ...{ answer: mapUpdate('READY', { report }), result: { update: { state: 'READY' } } },
+    ...{ answer: mapUpdate('READY', { report, warnings }), result: { update: { state: 'READY' } } },
   },
   {
     ...{ ...reading, what: 'a failed map update', why: 'the map update failed', status: 200 },
@@ -515,6 +516,65 @@ test.each([
       const answer = call.run(new AdminApi(url));
       if (result) expect(await answer).toMatchObject(result);
       else await expect(answer).rejects.toMatchObject({ status: 409, code: 'CONFLICT' });
+    });
+  },
+);
+
+const confirmation = { reviewed: true };
+const publishing = {
+  ...{ method: 'POST', path: `${mapOfCity}/${UPDATE}/publish`, sent: confirmation },
+  run: (api: AdminApi) => api.publishMapUpdate(CITY, UPDATE, confirmation),
+};
+const counting = {
+  ...{ method: 'GET', path: `${mapOfCity}/${UPDATE}/effects` },
+  run: (api: AdminApi) => api.getMapEffects(CITY, UPDATE),
+};
+const confirmed = { confirmedByMe: boolean(true), report };
+test.each([
+  {
+    ...{ ...reading, what: 'a map that is being published', why: 'the map is being published' },
+    ...{ status: 200, answer: mapUpdate('PUBLISHING', confirmed) },
+    result: { update: { state: 'PUBLISHING', confirmedByMe: true } },
+  },
+  {
+    ...{ ...reading, what: 'a published map', why: 'the map was published', status: 200 },
+    answer: mapUpdate('PUBLISHED', { ...confirmed, publishedAt: date, notDrawn: integer(1) }),
+    result: { update: { state: 'PUBLISHED', notDrawn: 1 } },
+  },
+  {
+    ...{ ...publishing, what: 'confirming a report', why: 'the report was confirmed', status: 202 },
+    ...{ answer: mapUpdate('CONFIRMED', confirmed), result: { update: { state: 'CONFIRMED' } } },
+  },
+  {
+    ...{ ...publishing, what: 'a second confirmation', why: 'the map update is cancelled' },
+    ...{ status: 409, answer: { code: 'CONFLICT' } },
+  },
+  {
+    ...{ ...counting, what: 'the effects of a report', why: 'the report has effects', status: 200 },
+    answer: {
+      openOnHidden: integer(2),
+      districts: eachLike({ name, openComplaints: integer(3) }),
+    },
+    result: { openOnHidden: 2, districts: [{ openComplaints: 3 }] },
+  },
+  {
+    ...{ ...counting, what: 'the effects of an ended update', why: 'the map update is cancelled' },
+    ...{ status: 409, answer: { code: 'CONFLICT' } },
+  },
+  {
+    ...{ ...counting, what: 'effects that are not known', why: 'complaints cannot be counted' },
+    ...{ status: 503, answer: { code: 'SERVICE_UNAVAILABLE' } },
+  },
+])(
+  'stage3-map-publish AC-02 AC-04 AC-07 (the request and the answer) ADM-01 ADM-04: $what',
+  async ({ why, ...call }) => {
+    const result = 'result' in call ? call.result : undefined;
+    browser.cookie = SESSION;
+    expectRequest({ ...call, state: `${admin} and ${why}`, cookie: SESSION });
+    await pact.executeTest(async ({ url }) => {
+      const answer = call.run(new AdminApi(url));
+      if (result) expect(await answer).toMatchObject(result);
+      else await expect(answer).rejects.toMatchObject({ status: call.status, ...call.answer });
     });
   },
 );

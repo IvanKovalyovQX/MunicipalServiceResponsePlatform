@@ -158,14 +158,20 @@ test.each([
     used: ({ admin, state }: Translation) => [...texts(admin.cityLanguage), state.empty],
   },
   {
-    name: 'stage3-map-prepare AC-10 (texts only) ADM-01 NFR-01',
+    name: 'stage3-map-prepare AC-10 stage3-map-publish AC-10 (texts only) ADM-01 NFR-01',
     // One row can have two texts with " / " between them, and one names a text of all pages.
-    rows: adminTexts('stage3-map-prepare', '### 4.8', '### 4.9')
+    rows: [
+      // The second slice publishes, so the note that this is impossible is gone.
+      ...adminTexts('stage3-map-prepare', '### 4.8', '### 4.9').filter(
+        ([use]) => use !== 'No publish',
+      ),
+      ...adminTexts('stage3-map-publish', '### 4.9', '### 4.10'),
+    ]
       .filter(([use]) => use !== '---')
       .map((row) =>
         row.map((cell) => cell.replaceAll(' / ', '; ').replace('`common.cancel`; ', '')),
       ),
-    atLeast: 40,
+    atLeast: 65,
     used: ({ admin }: Translation) => texts(admin.mapUpdate),
   },
   {

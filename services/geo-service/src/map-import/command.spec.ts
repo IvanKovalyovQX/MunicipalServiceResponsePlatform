@@ -1,0 +1,185 @@
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { MAP_DATA_VERSION } from '../domain/map.ts';
+import { runCommand, type CommandOptions } from './command.ts';
+import type { OsmElement } from './domain/osm.ts';
+import type { MapOrigin } from './import-city.ts';
+import type { KnownRelease } from './import-state.ts';
+import { readMark, writeMark } from './saved-data.ts';
+
+const city = {
+  ...{ id: 'city-a', name: { uk: 'Альфа', en: 'Alpha' }, timezone: 'Europe/Kyiv' },
+  ...{ osmRelationId: 1, districtAdminLevel: 7 },
+};
+const LAYERS = ['districts', 'streets', 'areas', 'buildings-5'];
+const layer = (name: string, id: number) =>
+  JSON.stringify({
+    elements: name === 'districts' ? [{ type: 'relation', id: 5, members: [] }] : [node(id)],
+  });
+const node = (id: number) => ({ type: 'node', id, lat: 50, lon: 30 });
+const DATE = new Date('2027-01-07T06:00:00Z');
+const panel = (over: Partial<KnownRelease> = {}): KnownRelease => ({
+  ...{ id: 'release-1', dataVersion: MAP_DATA_VERSION - 1, updateId: 'update-1', dataDate: DATE },
+  ...over,
+});
+const fromCommand = { updateId: null, dataDate: null };
+
+let folder: string;
+const asked = vi.fn<(body: string) => void>();
+const printed: string[] = [];
+beforeEach(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'msrp-command-'));
+  asked.mockClear();
+  printed.length = 0;
+  vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation((text: string) => void printed.push(text));
+  // The source has other data than the folder.
+  vi.stubGlobal('fetch', (_url: string, init: { body: URLSearchParams }) => {
+    const query = init.body.get('data') ?? '';
+    asked(query);
+    return Promise.resolve(new Response(layer(query.includes('boundary') ? 'districts' : 'x', 99)));
+  });
+});
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  await rm(folder, { recursive: true, force: true });
+});
+async function save(names = LAYERS, releaseId: string | null = 'release-1', cityId = city.id) {
+  await rm(folder, { recursive: true, force: true });
+  await mkdir(folder);
+  for (const name of names) await writeFile(join(folder, `${name}.json`), layer(name, 7));
+  if (releaseId) await writeMark(folder, { cityId, releaseId });
+}
+
+async function run(
+  flags: Partial<CommandOptions['flags']>,
+  release: KnownRelease | null,
+  works = true,
+) {
+  const all = { publish: false, refresh: false, ifMissing: false, ...flags };
+  const imported: { ids: number[]; origin: MapOrigin | null; mark: unknown }[] = [];
+  const result = await runCommand({
+    ...{ city, name: 'alpha', folder, url: 'http://source.invalid', flags: all, release },
+    importCity: async (elements: readonly OsmElement[], origin) => {
+      const ids = elements.map(({ id }) => id).filter((id) => id !== 5);
+      imported.push({ ids, origin, mark: await readMark(folder) });
+      if (!works) throw new Error('no storage');
+      return all.publish ? 'release-2' : null;
+    },
+  }).then(
+    () => 'ended',
+    (error: unknown) => (error as Error).message,
+  );
+  return { result, imported };
+}
+const SAVED = [7, 7, 7];
+const FRESH = [99, 99, 99];
+const ADVICE =
+  'The published map comes from the admin panel and its data is not saved here. Update the map ' +
+  'in the admin panel, or run pnpm map:import alpha --publish --refresh.';
+
+test('stage3-map-publish AC-09 ADM-01 D-08 O-4: when the automatic update publishes', async () => {
+  const automatic = { publish: true, ifMissing: true };
+  await save();
+  const same = await run(automatic, panel());
+  // From the files only, and the map still counts as one of the panel.
+  expect(same).toEqual({
+    result: 'ended',
+    imported: [
+      {
+        ...{ ids: SAVED, origin: { updateId: 'update-1', dataDate: DATE } },
+        mark: { cityId: 'city-a', releaseId: 'release-1' },
+      },
+    ],
+  });
+  expect(await readMark(folder)).toEqual({ cityId: 'city-a', releaseId: 'release-2' });
+  expect(printed).toEqual([]);
+
+  const broken: [string, () => Promise<void>][] = [
+    ['the folder is gone', () => rm(folder, { recursive: true })],
+    ['no mark', () => save(LAYERS, null)],
+    ['the mark of another release', () => save(LAYERS, 'release-0')],
+    ['the mark of another city', () => save(LAYERS, 'release-1', 'city-b')],
+    ...LAYERS.map((name): [string, () => Promise<void>] => [
+      `${name} is missing`,
+      () => save(LAYERS.filter((it) => it !== name)),
+    ]),
+    [
+      'a layer cannot be read',
+      async () => {
+        await save();
+        await writeFile(join(folder, 'streets.json'), '{"elem');
+      },
+    ],
+  ];
+  for (const [name, prepare] of broken) {
+    await prepare();
+    const files = await readdir(folder).catch(() => []);
+    printed.length = 0;
+    expect(await run(automatic, panel()), name).toEqual({ result: 'ended', imported: [] });
+    expect(printed, name).toEqual([`WARNING: Alpha was not updated. ${ADVICE}`]);
+    expect(await readdir(folder).catch(() => []), name).toEqual(files);
+  }
+  expect(asked).not.toHaveBeenCalled();
+
+  // A current map needs nothing, whatever is saved.
+  printed.length = 0;
+  const current = panel({ dataVersion: MAP_DATA_VERSION });
+  expect(await run(automatic, current)).toEqual({ result: 'ended', imported: [] });
+  expect(printed).toEqual([]);
+
+  // A map of the command is updated as before: what is missing is downloaded.
+  await save(['districts', 'streets'], null);
+  const older = await run(automatic, panel(fromCommand));
+  expect(older.imported).toMatchObject([{ ids: [7, 99, 99], origin: null }]);
+  expect(asked).toHaveBeenCalledTimes(2);
+  await save([], null);
+  expect((await run(automatic, null)).imported).toMatchObject([{ ids: FRESH, origin: null }]);
+});
+
+test('stage3-map-publish AC-09 ADM-01 O-5: a person cannot bring back an older map by mistake', async () => {
+  const current = panel({ dataVersion: MAP_DATA_VERSION });
+  await save(LAYERS, null);
+  for (const release of [current, panel()]) {
+    expect(await run({ publish: true }, release)).toEqual({ result: ADVICE, imported: [] });
+  }
+  expect(asked).not.toHaveBeenCalled();
+  expect(await readdir(folder)).toHaveLength(4);
+
+  await save();
+  expect((await run({ publish: true }, current)).imported).toMatchObject([
+    { ids: SAVED, origin: { updateId: 'update-1' } },
+  ]);
+  const fresh = await run({ publish: true, refresh: true }, current);
+  // Asked for, so it is the map of the command from now on.
+  expect(fresh).toMatchObject({ result: 'ended', imported: [{ ids: FRESH, origin: null }] });
+  expect(await readMark(folder)).toEqual({ cityId: 'city-a', releaseId: 'release-2' });
+});
+
+test('stage3-map-publish AC-09 ADM-01: which run writes a mark', async () => {
+  const current = panel({ dataVersion: MAP_DATA_VERSION });
+  const own = { cityId: 'city-a', releaseId: 'release-1' };
+  await save();
+  // It only looks at what is there.
+  expect((await run({}, current)).imported).toMatchObject([{ ids: SAVED, mark: own }]);
+  expect(await readMark(folder)).toEqual(own);
+  // Data that was only looked at is not the data of the release.
+  expect((await run({ refresh: true }, current)).imported).toMatchObject([
+    { ids: FRESH, mark: null },
+  ]);
+  expect(await readMark(folder)).toBeNull();
+  expect((await run({ publish: true }, current)).result).toBe(ADVICE);
+
+  // One missing layer makes it mixed data.
+  await save(['districts', 'streets', 'areas']);
+  await run({}, current);
+  expect(await readMark(folder)).toBeNull();
+
+  await save();
+  const failed = await run({ publish: true, refresh: true }, current, false);
+  expect(failed.result).toBe('no storage');
+  expect(await readMark(folder)).toBeNull();
+});

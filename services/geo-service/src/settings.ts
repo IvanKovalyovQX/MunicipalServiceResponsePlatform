@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { requireEnv } from '@msrp/service-kit';
 import type { ObjectCatalogOptions } from './infrastructure/postgres-object-catalog.ts';
 import { SEARCH_LIMITS, type SearchLimits } from './domain/search-text.ts';
@@ -31,7 +32,8 @@ export const readSettings = (): GeoSettings => ({
 
 /** The import process. Each installation needs a folder of its own, because it is cleaned. */
 export const readImportSettings = (defaultFolder: string) => ({
-  folder: process.env.MAP_UPDATE_DIR || defaultFolder,
+  // Docker takes a relative path for the name of a volume.
+  folder: resolve(process.env.MAP_UPDATE_DIR || defaultFolder),
   pollMs: readNumber('MAP_UPDATE_POLL_SECONDS', 2, 30) * 1_000,
 });
 

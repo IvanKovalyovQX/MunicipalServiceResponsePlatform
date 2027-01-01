@@ -11,10 +11,18 @@ On **Cities** choose **Map update** beside a city. Choose **Start update**. Fres
 
 ## The report
 
-The report counts added, changed, hidden and returned objects, lists the districts and shows the quality of the data. A hidden object is not deleted: complaints about it keep their history. The map cannot be published from the panel yet.
+The report counts added, changed, hidden and returned objects, lists the districts and shows the quality of the data. A hidden object is not deleted: complaints about it keep their history. The page also counts the open complaints on objects that will be hidden and in districts that disappear.
+
+## Publishing
+
+Choose **Publish map**. If a district disappears, or more than 10% of the buildings, street sections or other areas of the city or of a district would be hidden, tick that you have checked the changes. Once confirmed, publishing cannot be cancelled, and it cannot be undone in the panel. Residents see the old map until it has finished, then the new one; a page that is already open can show the old map for up to 5 minutes. While it runs, changes of this city are not saved.
+
+## After publishing
+
+Give people to the units of new districts in the staff portal. A complaint sent from a new district in the first minute can arrive in "Unrouted". Units of a district that disappeared become inactive; their staff finish the open complaints. A disabled city stays disabled, and its new districts get units after it is enabled. Old map files are kept.
 
 ## Cancel, expiry and failure
 
-**Cancel update** discards the result. A report expires after 7 days and is out of date when the map data has changed. After a failure the map stays as it was; start again. A mistake in the data is corrected in OpenStreetMap.
+**Cancel update** discards the result; it is possible until you confirm. A report expires after 7 days and is out of date when the map data has changed. After a failure the map stays as it was; start again. A mistake in the data is corrected in OpenStreetMap and published by a new update.
 
 A city without a known source cannot be updated from the panel.

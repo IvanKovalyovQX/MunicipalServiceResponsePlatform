@@ -20,6 +20,8 @@ import type {
   CityMapUpdate,
   CitySettings,
   Locale,
+  MapEffects,
+  MapPublication,
   SecondFactorRequest,
   StaffLoginResult,
   StaffMe,
@@ -78,6 +80,21 @@ export class AdminApi extends HttpClient {
   cancelMapUpdate(cityId: string, updateId: string): Promise<CityMapUpdate> {
     const path = `/admin/cities/${segment(cityId)}/map-update/${segment(updateId)}/cancel`;
     return this.json('POST', path);
+  }
+
+  /** Nobody can stop it afterwards. `reviewed` only when the report has warnings. */
+  publishMapUpdate(
+    cityId: string,
+    updateId: string,
+    confirmation: MapPublication,
+  ): Promise<CityMapUpdate> {
+    const path = `/admin/cities/${segment(cityId)}/map-update/${segment(updateId)}/publish`;
+    return this.json('POST', path, { body: confirmation });
+  }
+
+  getMapEffects(cityId: string, updateId: string, signal?: AbortSignal): Promise<MapEffects> {
+    const path = `/admin/cities/${segment(cityId)}/map-update/${segment(updateId)}/effects`;
+    return this.json('GET', path, { signal });
   }
 
   listCategories(cityId: string, signal?: AbortSignal): Promise<AdminCategory[]> {

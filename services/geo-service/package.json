@@ -17,7 +17,8 @@
     "db:migrate": "tsx --env-file=../../.env src/infrastructure/migrate-cli.ts",
     "typecheck": "tsc -p .",
     "test:unit": "vitest run src",
-    "test:contract": "vitest run test/contract",
+    "test:contract:consumer": "vitest run test/contract/complaint.consumer.spec.ts",
+    "test:contract": "vitest run test/contract/provider.spec.ts",
     "test:integration": "tsx --env-file=../../.env ./node_modules/vitest/vitest.mjs run test/integration --no-file-parallelism"
   },
   "dependencies": {

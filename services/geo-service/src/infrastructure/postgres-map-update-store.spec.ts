@@ -66,3 +66,37 @@ test('stage3-map-prepare AC-02 AC-06 (order of statements only) ADM-01: a start 
   expect(read).toBeGreaterThan(held);
   expect(change).toBeGreaterThan(read);
 });
+
+test('stage3-map-publish AC-04 AC-03 (statements only) ADM-01: a confirmation holds the updates and is guarded', async () => {
+  const { asked, store } = database([{ ...city, ...update(CITY, 'READY') }]);
+  await store.inCity(CITY, (change) =>
+    change.confirm(`update of ${CITY}`, { actorId: 'admin', at: new Date(0) }),
+  );
+  const at = (pattern: RegExp) => asked.findIndex((it) => pattern.test(it));
+  const order = [
+    at(/pg_advisory_xact_lock/),
+    at(/FROM osm_import\.map_update .*FOR UPDATE$/),
+    at(/FROM city c/),
+    at(
+      /SET state = 'CONFIRMED', confirmed_by = \$2, confirmed_at = \$3 WHERE id = \$1 AND state = 'READY'$/,
+    ),
+  ];
+  expect(order).not.toContain(-1);
+  expect(order).toEqual(order.toSorted((a, b) => a - b));
+
+  const find = asked[order[2]!];
+  expect(find).toContain("u.state IN ('QUEUED', 'PREPARING', 'CONFIRMED', 'PUBLISHING')");
+  // Both staged tables must belong to the update, and have rows.
+  for (const part of [
+    'AND EXISTS (SELECT 1 FROM osm_import.district d WHERE d.city_id = c.id)',
+    'AND NOT EXISTS (SELECT 1 FROM osm_import.district d WHERE d.city_id = c.id AND d.update_id IS DISTINCT FROM own.id)',
+    // One row of very many, or every look at a report of a large city would be too slow.
+    'AND (SELECT o.update_id FROM osm_import.object o WHERE o.city_id = c.id ORDER BY o.osm_type, o.osm_id LIMIT 1) = own.id, false)',
+  ]) {
+    expect(find).toContain(part);
+  }
+  for (const state of ['CONFIRMED', 'PUBLISHING']) {
+    const found = await database([{ ...city, ...update(OTHER, state) }]).store.read(CITY);
+    expect(found?.running, state).toMatchObject({ cityId: OTHER });
+  }
+});

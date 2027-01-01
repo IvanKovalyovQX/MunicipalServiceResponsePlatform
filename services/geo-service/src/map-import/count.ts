@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import type { EffectBasis } from '../application/map-effects.ts';
 import {
   districtMarks,
   isUpToDate,
@@ -20,6 +21,9 @@ interface Counted {
 interface LiveCount extends Counted {
   readonly districtId: string;
   readonly kept: number;
+}
+interface HiddenCount extends Omit<LiveCount, 'kept'> {
+  readonly ids: readonly string[];
 }
 interface UpdateCount extends Counted {
   readonly returned: number;
@@ -52,8 +56,8 @@ async function readCounts(db: pg.ClientBase, cityId: string) {
          count(*) FILTER (WHERE o.district_id <> s.district_id)::int AS moved
        FROM geo_object o, osm_import.object s WHERE ${WILL_UPDATE} GROUP BY 1`,
     ),
-    hidden: await ask<Omit<LiveCount, 'kept'>>(
-      `SELECT o.type, o.district_id AS "districtId", count(*)::int AS count
+    hidden: await ask<HiddenCount>(
+      `SELECT o.type, o.district_id AS "districtId", count(*)::int AS count, array_agg(o.id) AS ids
        FROM geo_object o WHERE ${WILL_HIDE} GROUP BY 1, 2`,
     ),
     districts: await ask<DistrictCounts>(
@@ -76,6 +80,7 @@ async function readCounts(db: pg.ClientBase, cityId: string) {
 
 export interface CountedCity {
   readonly report: MapReport;
+  readonly effects: EffectBasis;
   /** Districts that stay, have buildings now and would have none. */
   readonly emptied: readonly LocalizedText[];
   readonly hasDistricts: boolean;
@@ -129,6 +134,14 @@ export async function countChanges(
   return {
     hasDistricts: districts.some(({ staged }) => staged !== null),
     emptied: emptied.map(({ live: known }) => known!.name),
+    effects: {
+      hiddenObjects: hidden.flatMap(({ ids }) => ids),
+      goneDistricts: districts.flatMap((row) =>
+        row.live && districtMarks(row).includes('DISAPPEARING')
+          ? [{ id: row.id, name: row.live.name }]
+          : [],
+      ),
+    },
     report: {
       upToDate: isUpToDate(objects, figures),
       ...(dates.dataDate && { dataDate: dates.dataDate.toISOString() }),

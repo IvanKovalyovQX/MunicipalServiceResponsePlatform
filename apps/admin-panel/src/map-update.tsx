@@ -1,4 +1,4 @@
-import type { CityMapUpdate, MapUpdate } from '@msrp/contracts';
+import type { CityMapUpdate, MapPublication, MapUpdate } from '@msrp/contracts';
 import { toLocale, useTranslation, type TFunction } from '@msrp/i18n';
 import { Actions, Button, LoneLink, NoticePlace, StatusPlace } from '@msrp/ui';
 import { Loaded, problemText, toLoadable } from '@msrp/ui/app';
@@ -12,14 +12,21 @@ import { hasStatus, UnknownCity } from './city-page.tsx';
 import { goToHeading } from './go-to-heading.ts';
 import { PanelPage, type PersonActions } from './panel-page.tsx';
 import { ConfirmDialog } from './screens/confirm-dialog.tsx';
+import { MapEffectsView, MapWarnings, NewDistricts } from './screens/map-effects.tsx';
 import { MapReportView } from './screens/map-report.tsx';
+import { PublishDialog } from './screens/publish-dialog.tsx';
 import { ADMIN } from './session.ts';
 import { useFocusBack } from './use-focus-back.ts';
 
 /** What the page needs from the server. Stories give their own. */
 export type MapUpdateApi = Pick<
   AdminApi,
-  'listAdminCities' | 'getMapUpdate' | 'startMapUpdate' | 'cancelMapUpdate'
+  | 'listAdminCities'
+  | 'getMapUpdate'
+  | 'startMapUpdate'
+  | 'cancelMapUpdate'
+  | 'publishMapUpdate'
+  | 'getMapEffects'
 >;
 export interface MapUpdatePageProps {
   readonly person: PersonActions;
@@ -30,33 +37,47 @@ export interface MapUpdatePageProps {
   readonly everyMs?: number;
 }
 
+const isIn = (update: MapUpdate | undefined, ...states: MapUpdate['state'][]) =>
+  update !== undefined && states.includes(update.state);
 const isRunning = (update: MapUpdate | undefined) =>
-  update?.state === 'QUEUED' || update?.state === 'PREPARING';
+  isIn(update, 'QUEUED', 'PREPARING', 'CONFIRMED', 'PUBLISHING');
+const hasChanges = (update: MapUpdate | undefined) =>
+  isIn(update, 'READY') && !update?.report?.upToDate;
 const canCancel = (update: MapUpdate | undefined) =>
-  isRunning(update) || (update?.state === 'READY' && !update.report?.upToDate);
+  isIn(update, 'QUEUED', 'PREPARING') || hasChanges(update);
+/** A message about a refusal is true only as long as this stays the same. */
+const stepOf = (map: CityMapUpdate | undefined) => `${map?.update?.id}/${map?.update?.state}`;
 
 /** What happens with the update, in the words of the page. */
-function stateText(t: TFunction, { update, processAnswers }: CityMapUpdate, names: Names) {
+function stateText(t: TFunction, { update, processAnswers }: CityMapUpdate, say: Words) {
   if (!update) return undefined;
   const { state, failure, report, waitingForImport } = update;
-  if (state === 'QUEUED' && !processAnswers) return t('admin.mapUpdate.silent');
-  if (state === 'PREPARING' && waitingForImport) return t('admin.mapUpdate.otherImport');
+  if (isIn(update, 'QUEUED', 'CONFIRMED') && !processAnswers) return t('admin.mapUpdate.silent');
+  if (isIn(update, 'PREPARING', 'PUBLISHING') && waitingForImport)
+    return t('admin.mapUpdate.otherImport');
   if (state === 'READY' && report?.upToDate) return t('admin.mapUpdate.upToDate');
+  if (state === 'PUBLISHED') {
+    const time = update.publishedAt && say.time(update.publishedAt);
+    return t('admin.mapUpdate.state.PUBLISHED', { time });
+  }
   if (state !== 'FAILED') return t(`admin.mapUpdate.state.${state}`);
-  const districts = (failure?.districts ?? []).map(names).join(', ');
+  const districts = (failure?.districts ?? []).map(say.name).join(', ');
   const reason = t(`admin.mapUpdate.failure.${failure?.code ?? 'INTERNAL'}`, { districts });
   return t('admin.mapUpdate.state.FAILED', { reason });
 }
-type Names = (name: CityMapUpdate['cityName']) => string;
+interface Words {
+  readonly name: (name: CityMapUpdate['cityName']) => string;
+  readonly time: (time: string) => string;
+}
 
 /** Kept without its text, so that it follows the language of the page. */
-type Refusal = 'startRefused' | 'cancelRefused' | { readonly failure: unknown };
+type Refusal = 'startRefused' | 'cancelRefused' | 'publishRefused' | { readonly failure: unknown };
 const refusalText = (t: TFunction, why: Refusal) =>
   typeof why === 'string' ? t(`admin.mapUpdate.${why}`) : problemText(t, why.failure);
 
-const KIND = { FAILED: 'error', READY: 'success' } as const;
+const KIND = { FAILED: 'error', READY: 'success', PUBLISHED: 'success' } as const;
 
-/** ADM-01: compares the map of a city with fresh data. Residents see no change. */
+/** ADM-01: compares the map of a city with fresh data, and publishes the result. */
 export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdatePageProps) {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
@@ -80,12 +101,27 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
     error,
     refetch: () => Promise.all([map.refetch(), ...(city ? [] : [cities.refetch()])]),
   });
+  const current = shown.status === 'ready' ? shown.data.update : undefined;
+  // Counted once for a report. They are the figures of that moment.
+  const counted = useQuery({
+    ...{ queryKey: [ADMIN, 'map-effects', cityId, current?.id], enabled: hasChanges(current) },
+    ...{ staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false },
+    queryFn: ({ signal }) => api.getMapEffects(cityId, current!.id, signal),
+  });
+  const effects = toLoadable({
+    ...{ data: counted.data, error: counted.error },
+    // The update may have ended meanwhile, and then there is nothing to count.
+    refetch: () => Promise.all([counted.refetch(), map.refetch()]),
+  });
   const [starting, setStarting] = useState(false);
   /** The update that the open dialog is about. */
-  const [cancelling, setCancelling] = useState<string>();
-  const [refusal, setRefusal] = useState<{ id: number; why?: Refusal }>({ id: 0 });
-  const say = (why?: Refusal) => setRefusal(({ id }) => ({ id: id + 1, ...(why && { why }) }));
-  useFocusBack(cancelling === undefined ? undefined : { label: t('admin.mapUpdate.cancel') });
+  const [asking, setAsking] = useState<{ what: 'cancel' | 'publish'; update: MapUpdate }>();
+  const [refusal, setRefusal] = useState<{ id: number; why?: Refusal; step?: string }>({ id: 0 });
+  const say = (why?: Refusal) => {
+    const step = stepOf(client.getQueryData<CityMapUpdate>(key));
+    setRefusal(({ id }) => ({ id: id + 1, ...(why && { why, step }) }));
+  };
+  useFocusBack(asking && { label: t(`admin.mapUpdate.${asking.what}`) });
 
   /** The answer of the server is newer than what is being read at this moment. */
   const keep = async (next: CityMapUpdate) => {
@@ -106,23 +142,28 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
     }
   };
   /** Rejects when the dialog can show what is wrong. Otherwise it closes. */
-  const cancel = async (updateId: string) => {
+  const settle = async (action: () => Promise<CityMapUpdate>, refused: Refusal) => {
     say();
     try {
-      await keep(await api.cancelMapUpdate(cityId, updateId));
+      await keep(await action());
     } catch (failure) {
       if (!hasStatus(failure, 409) && !hasStatus(failure, 404)) throw failure;
       await client.invalidateQueries({ queryKey: key });
-      say('cancelRefused');
+      say(refused);
     }
-    setCancelling(undefined);
+    setAsking(undefined);
   };
+  const cancel = ({ id }: MapUpdate) =>
+    settle(() => api.cancelMapUpdate(cityId, id), 'cancelRefused');
+  const publish = ({ id }: MapUpdate, confirmation: MapPublication) =>
+    settle(() => api.publishMapUpdate(cityId, id, confirmation), 'publishRefused');
 
   if (isUnknown || hasStatus(map.error, 404)) return <UnknownCity person={person} />;
-  const nameOf: Names = (name) => name[locale];
+  const nameOf: Words['name'] = (name) => name[locale];
   const data = shown.status === 'ready' ? shown.data : undefined;
   const update = data?.update;
-  const state = data && stateText(t, data, nameOf);
+  const timeOf = (time: string) => formatTime(time, city?.timezone ?? 'UTC', locale);
+  const state = data && stateText(t, data, { name: nameOf, time: timeOf });
   const notices = data && [
     ...(data.enabled ? [] : [t('admin.mapUpdate.cityDisabled')]),
     ...(data.hasSource ? [] : [t('admin.mapUpdate.noSource')]),
@@ -132,6 +173,7 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
   ];
   const canStart =
     data?.hasSource === true && !data.runningElsewhere && !isRunning(update) && !canCancel(update);
+  const canPublish = hasChanges(update) && !data?.runningElsewhere && effects.status === 'ready';
   const cityName = city && nameOf(city.name);
   return (
     <PanelPage
@@ -145,7 +187,7 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
       <p>{t('admin.mapUpdate.intro')}</p>
       <NoticePlace
         notice={
-          refusal.why
+          refusal.why && refusal.step === stepOf(data)
             ? { id: refusal.id, kind: 'error', children: refusalText(t, refusal.why) }
             : undefined
         }
@@ -165,8 +207,15 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
             {update && (
               <p>
                 {t(`admin.mapUpdate.${update.startedByMe ? 'startedByMe' : 'startedByOther'}`, {
-                  time: formatTime(update.startedAt, timezone, locale),
+                  time: timeOf(update.startedAt),
                 })}
+              </p>
+            )}
+            {update?.confirmedByMe !== undefined && (
+              <p>
+                {t(
+                  `admin.mapUpdate.${update.confirmedByMe ? 'confirmedByMe' : 'confirmedByOther'}`,
+                )}
               </p>
             )}
             <p>
@@ -176,7 +225,10 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
                   })
                 : t('admin.mapUpdate.notPublished')}
             </p>
-            {update?.report && <p>{t('admin.mapUpdate.noPublish')}</p>}
+            {update?.notDrawn !== undefined && update.notDrawn > 0 && (
+              <p>{t('admin.mapUpdate.notDrawn', { count: update.notDrawn })}</p>
+            )}
+            {update?.report && isIn(update, 'PUBLISHED') && <NewDistricts report={update.report} />}
             {/* `useFocusBack` finds the button here. */}
             <div data-actions="">
               <Actions>
@@ -187,26 +239,51 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
                     </Button>
                   </Leaving>
                 )}
+                {update && canPublish && (
+                  <Leaving key="publish">
+                    <Button onClick={() => setAsking({ what: 'publish', update })}>
+                      {t('admin.mapUpdate.publish')}
+                    </Button>
+                  </Leaving>
+                )}
                 {update && canCancel(update) && (
                   <Leaving key="cancel">
-                    <Button variant="secondary" onClick={() => setCancelling(update.id)}>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setAsking({ what: 'cancel', update })}
+                    >
                       {t('admin.mapUpdate.cancel')}
                     </Button>
                   </Leaving>
                 )}
               </Actions>
             </div>
+            {update?.report && hasChanges(update) && (
+              <>
+                <MapEffectsView key={update.id} effects={effects} report={update.report} />
+                <MapWarnings warnings={update.warnings ?? []} />
+              </>
+            )}
             {update?.report && <MapReportView report={update.report} timeZone={timezone} />}
           </>
         )}
       </Loaded>
-      {cancelling !== undefined && (
+      {asking?.what === 'cancel' && (
         <ConfirmDialog
           title={t('admin.mapUpdate.cancelTitle')}
           text={t('admin.mapUpdate.cancelText', { city: cityName })}
           confirm={t('admin.mapUpdate.cancel')}
-          onClose={() => setCancelling(undefined)}
-          onConfirm={() => cancel(cancelling)}
+          onClose={() => setAsking(undefined)}
+          onConfirm={() => cancel(asking.update)}
+        />
+      )}
+      {asking?.what === 'publish' && (
+        <PublishDialog
+          cityName={cityName ?? ''}
+          enabled={data?.enabled !== false}
+          warnings={asking.update.warnings ?? []}
+          onClose={() => setAsking(undefined)}
+          onConfirm={(confirmation) => publish(asking.update, confirmation)}
         />
       )}
     </PanelPage>

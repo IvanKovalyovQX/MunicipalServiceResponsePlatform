@@ -9,7 +9,11 @@ export type Group = 'A' | 'B' | 'C' | 'D' | 'E';
 export const WORKERS: Readonly<Record<Group, number>> = { A: 5, B: 11, C: 5, D: 7, E: 2 };
 
 /** Reads of the contract that only send the browser on. */
-export const NOT_READS = ['/auth/google', '/auth/google/callback'];
+export const NOT_READS = [
+  ...['/auth/google', '/auth/google/callback'],
+  // Only a map update with a report has an answer, and the speed system has none.
+  '/admin/cities/{cityId}/map-update/{updateId}/effects',
+];
 
 /** What the reads are about. All of it is in the disposable system. */
 export interface Facts {

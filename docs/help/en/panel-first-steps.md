@@ -39,7 +39,7 @@ Each city has these buttons:
 
 - **Edit**: its names, its time zone and its default language;
 - **Disable**: the city closes for residents after you confirm;
-- **Map update**: compare the map of a city with fresh OpenStreetMap data;
+- **Map update**: update the map of a city with fresh OpenStreetMap data;
 - **Enable**: the city is open again, and its pages open within about a minute.
 
 Names in Ukrainian and English are required, 2 to 80 characters, and not used by another city. A changed time zone counts the statistics of all periods again; deadlines of complaints do not move.

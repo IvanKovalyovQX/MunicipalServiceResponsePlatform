@@ -32,6 +32,12 @@ export const NOT_USED: Readonly<Record<string, string>> = {
       'without it, sign-in with Google is off',
     ]),
   ),
+  ...Object.fromEntries(
+    ['ACCESS', 'SECRET'].map((name) => [
+      `MAP_S3_${name}_KEY`,
+      'without it, no map is published from the admin panel',
+    ]),
+  ),
 };
 
 export interface Places {
@@ -58,6 +64,7 @@ export const TOKENS = [
   ...['MEDIA_COMPLAINT', 'COMPLAINT_GATEWAY', 'COMPLAINT_NOTIFICATION', 'COMPLAINT_CATALOG'],
   ...['COMPLAINT_ANALYTICS', 'ANALYTICS_GATEWAY', 'CATALOG_ANALYTICS'],
   ...['CATALOG_NOTIFICATION', 'GEO_GATEWAY', 'GEO_ANALYTICS', 'GEO_IDENTITY', 'GEO_COMPLAINT'],
+  'COMPLAINT_GEO',
 ];
 
 /** Every setting of one system. Nothing is taken from the environment or from `.env`. */

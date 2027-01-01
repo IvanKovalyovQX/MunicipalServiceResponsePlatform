@@ -7,9 +7,12 @@ import type { CityConfig, CityIdentity } from './domain/city.ts';
 import { extractFeatures } from './domain/features.ts';
 import type { OsmElement } from './domain/osm.ts';
 import { mergeCity } from './publish.ts';
+import { stateOfRelease, type KnownRelease, type PublishedState } from './import-state.ts';
 import { buildReport, districtChanges } from './report.ts';
 import { stageCity } from './stage.ts';
 import { buildTiles, uploadTiles } from './tiles.ts';
+
+export { ensureImported, type PublishedState } from './import-state.ts';
 
 export const cacheDir = (name: string) =>
   fileURLToPath(new URL(`../../../../.cache/osm/${name}`, import.meta.url));
@@ -39,47 +42,18 @@ export async function inTransaction<T>(db: pg.Client, work: () => Promise<T>): P
   }
 }
 
-export type PublishedState = 'CURRENT' | 'OUTDATED' | 'MISSING';
-
-/** Outdated means published by an importer that did not write everything the services now need. */
-export async function publishedState(db: pg.Client, cityId: string): Promise<PublishedState> {
-  const { rows } = await db.query<{ data_version: number }>(
-    'SELECT data_version FROM map_release WHERE city_id = $1 ORDER BY published_at DESC LIMIT 1',
+/** The newest one of a city. */
+export async function newestRelease(db: pg.Client, cityId: string): Promise<KnownRelease | null> {
+  const { rows } = await db.query<KnownRelease>(
+    `SELECT id, data_version AS "dataVersion", update_id AS "updateId", data_date AS "dataDate"
+     FROM map_release WHERE city_id = $1 ORDER BY published_at DESC LIMIT 1`,
     [cityId],
   );
-  if (!rows[0]) return 'MISSING';
-  return rows[0].data_version >= MAP_DATA_VERSION ? 'CURRENT' : 'OUTDATED';
+  return rows[0] ?? null;
 }
 
-/**
- * Imports a city unless its published data is current. If an update fails, the old map stays in
- * use, so the failure is reported and does not stop the caller. A first import must succeed.
- */
-export async function ensureImported(
-  { name }: CityIdentity,
-  state: PublishedState,
-  { repeat, work }: { repeat: string; work: () => Promise<void> },
-): Promise<void> {
-  if (state === 'CURRENT') {
-    console.log(`${name.en}: the published map is up to date`);
-    return;
-  }
-  if (state === 'MISSING') {
-    console.log(`${name.en}: importing the map for the first time`);
-    return work();
-  }
-  console.log(
-    `${name.en}: updating the published map, because this version needs new data (search and object names)`,
-  );
-  try {
-    await work();
-  } catch (error) {
-    console.warn(
-      `WARNING: ${name.en} was not updated (${error instanceof Error ? error.message : 'unknown error'}).\n` +
-        `The previous map stays in use, but search in this city does not work. Repeat with: ${repeat}`,
-    );
-  }
-}
+export const publishedState = async (db: pg.Client, cityId: string): Promise<PublishedState> =>
+  stateOfRelease(await newestRelease(db, cityId));
 
 /** A city without a source of its own is made by the seed. */
 export type ImportedCity = CityIdentity &
@@ -95,18 +69,39 @@ export async function saveSource(db: pg.ClientBase, city: ImportedCity): Promise
   );
 }
 
+/** The update from the panel that the data came from. A new version publishes that data again. */
+export interface MapOrigin {
+  readonly updateId: string;
+  readonly dataDate: Date | null;
+}
+export interface ImportOptions {
+  readonly publish: boolean;
+  /** The name of the city in the command, for the saved download. */
+  readonly downloadName?: string;
+  readonly origin?: MapOrigin | null;
+  /** The newest release that the caller knew when it chose the data. Undefined: it knew nothing. */
+  readonly decidedOn: string | null | undefined;
+}
+
 /**
  * Stages the data and prints the report. With `publish`, also merges it and releases new tiles.
- * If any publishing step fails, the live map stays as it was.
+ * If any publishing step fails, the live map stays as it was. Returns the new release, if any.
  */
 export async function importCity(
   db: pg.Client,
   city: ImportedCity,
   elements: readonly OsmElement[],
-  { publish }: { publish: boolean },
-): Promise<void> {
+  { publish, downloadName, origin = null, decidedOn }: ImportOptions,
+): Promise<string | null> {
   // One import at a time: the staging tables are shared.
   await db.query(`SELECT pg_advisory_lock(hashtext('osm-import'))`);
+  // The wait can be as long as a publication from the panel, whose map must not be replaced unseen.
+  if (publish && decidedOn !== undefined) {
+    const newest = await newestRelease(db, city.id);
+    if ((newest?.id ?? null) !== decidedOn) {
+      throw new Error('The map was published while this command waited. Check it and run again.');
+    }
+  }
   const features = extractFeatures(elements);
   if (features.districts.length === 0) throw new Error('The data has no districts');
   await inTransaction(db, () => stageCity(db, city.id, features));
@@ -118,19 +113,29 @@ export async function importCity(
   }
   if (!publish) {
     console.log('Nothing is published yet. Check the report and run again with --publish.');
-    return;
+    return null;
   }
-  await inTransaction(db, async () => {
+  return inTransaction(db, async () => {
     const now = systemClock.now();
     console.table(await mergeCity(db, city, now));
     await saveSource(db, city);
+    if (downloadName) {
+      await db.query('UPDATE city SET osm_download_name = $2 WHERE id = $1', [
+        ...[city.id, downloadName],
+      ]);
+    }
     const releaseId = randomUUID();
-    const files = await buildTiles(db, city.id, releaseId, cacheDir(`tiles-${city.id}`));
+    const { files } = await buildTiles(db, city.id, releaseId, cacheDir(`tiles-${city.id}`));
     await uploadTiles(files);
     await db.query(
-      'INSERT INTO map_release (id, city_id, published_at, data_version) VALUES ($1, $2, $3, $4)',
-      [releaseId, city.id, now, MAP_DATA_VERSION],
+      `INSERT INTO map_release (id, city_id, published_at, data_version, update_id, data_date)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        ...[releaseId, city.id, now, MAP_DATA_VERSION],
+        ...[origin?.updateId ?? null, origin?.dataDate ?? null],
+      ],
     );
     console.log(`Published ${city.name.en}: ${files.size} tile archives`);
+    return releaseId;
   });
 }
