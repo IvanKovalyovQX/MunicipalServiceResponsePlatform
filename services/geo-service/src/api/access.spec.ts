@@ -1,0 +1,91 @@
+import 'reflect-metadata';
+import { generateKeyPairSync } from 'node:crypto';
+import type { StaffRole } from '@msrp/contracts';
+import {
+  ASSERTION_HEADER,
+  SERVICE_TOKEN_HEADER,
+  signAssertion,
+  type Actor,
+} from '@msrp/service-kit';
+import type { ExecutionContext } from '@nestjs/common';
+import { expect, test } from 'vitest';
+import { CallerGuard } from './access.ts';
+import { CitiesController } from './cities.controller.ts';
+import { CityAdminController } from './city-admin.controller.ts';
+import { HealthController } from './health.controller.ts';
+import { ObjectsController } from './objects.controller.ts';
+
+const TOKEN = 'g-token';
+const NOW = new Date('2027-01-01T10:00:00Z');
+const clock = { now: () => NOW };
+const keys = generateKeyPairSync('ed25519');
+const stranger = generateKeyPairSync('ed25519');
+const guard = new CallerGuard({ gatewayToken: TOKEN, assertionKey: keys.publicKey, clock });
+
+const session = { accountId: 'staff-1', sessionId: 's', sessionStartedAt: NOW.toISOString() };
+const staff = (role: StaffRole): Actor => ({
+  ...{ ...session, type: 'STAFF', role, cityId: null, unitIds: [] },
+});
+const signed = (actor: Actor, { audience = 'geo-service', key = keys.privateKey, at = NOW } = {}) =>
+  signAssertion(actor, audience, key, { now: () => at });
+
+/** `passed`, or the status of the refusal. */
+function ask(handler: unknown, headers: Record<string, string | undefined> = {}) {
+  const request: { header: (name: string) => string | undefined; staffId?: string } = {
+    header: (name) => headers[name],
+  };
+  const context = {
+    getHandler: () => handler,
+    switchToHttp: () => ({ getRequest: () => request }),
+  } as unknown as ExecutionContext;
+  try {
+    return guard.canActivate(context) ? ['passed', request.staffId] : ['stopped'];
+  } catch (error) {
+    return [(error as { status: number }).status];
+  }
+}
+const handlersOf = ({ prototype }: { prototype: object }) =>
+  Object.getOwnPropertyNames(prototype)
+    .filter((name) => name !== 'constructor')
+    .map((name) => [name, Reflect.get(prototype, name) as unknown] as const);
+
+test('stage3-cities AC-01 (guard only) ADM-01 O-2: every present read and health check stays open', () => {
+  const open = [CitiesController, ObjectsController, HealthController].flatMap(handlersOf);
+  expect(open.map(([name]) => name)).toEqual([
+    ...['listCities', 'listDistricts'],
+    ...['searchObjects', 'getObject', 'listStreetSegments', 'listNearbyObjects'],
+    ...['live', 'ready'],
+  ]);
+  for (const [name, handler] of open) {
+    expect(ask(handler), name).toEqual(['passed', undefined]);
+    expect(ask(handler, { [SERVICE_TOKEN_HEADER]: 'guess' }), name).toEqual(['passed', undefined]);
+  }
+  expect(ask(() => undefined, { [SERVICE_TOKEN_HEADER]: TOKEN })).toEqual([401]);
+});
+
+test('stage3-cities AC-01 (guard only) ROLE-01 ROLE-02: only a platform admin through the gateway passes', () => {
+  const admin = signed(staff('PLATFORM_ADMIN'));
+  const routes = handlersOf(CityAdminController);
+  expect(routes.map(([name]) => name)).toEqual(['cities', 'change']);
+  for (const [name, handler] of routes) {
+    const withToken = (assertion?: string) =>
+      ask(handler, { [SERVICE_TOKEN_HEADER]: TOKEN, [ASSERTION_HEADER]: assertion });
+    expect(withToken(admin), name).toEqual(['passed', 'staff-1']);
+
+    expect(ask(handler), name).toEqual([401]);
+    expect(ask(handler, { [ASSERTION_HEADER]: admin }), name).toEqual([401]);
+    const guessed = { [SERVICE_TOKEN_HEADER]: 'guess', [ASSERTION_HEADER]: admin };
+    expect(ask(handler, guessed), name).toEqual([401]);
+    const resident: Actor = { ...session, type: 'RESIDENT', emailConfirmed: true };
+    const useless = [
+      ...[undefined, '', 'made.up', signed(resident)],
+      signed(staff('PLATFORM_ADMIN'), { audience: 'catalog-service' }),
+      signed(staff('PLATFORM_ADMIN'), { key: stranger.privateKey }),
+      signed(staff('PLATFORM_ADMIN'), { at: new Date(NOW.getTime() - 60_000) }),
+    ];
+    for (const assertion of useless) expect(withToken(assertion), name).toEqual([401]);
+    for (const role of ['EXECUTOR', 'CONTROLLER', 'PORTAL_ADMIN'] as const) {
+      expect(withToken(signed(staff(role))), `${name} ${role}`).toEqual([403]);
+    }
+  }
+});

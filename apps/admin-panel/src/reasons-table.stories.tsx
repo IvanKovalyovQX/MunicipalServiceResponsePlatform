@@ -9,6 +9,7 @@ import {
   failsWith,
   fakeReasons,
   inPanel,
+  openCity,
   longName,
   person,
   ready,
@@ -45,7 +46,7 @@ const meta: Meta<typeof ReasonsPage> = {
   decorators: [inPanel],
   parameters: { path: `/cities/${cityA.id}/rejection-reasons`, help: 'rejection-reasons' },
   afterEach: expectHelp,
-  args: { person, cityId: cityA.id, cities: ready([cityA]), api: fakeReasons() },
+  args: { person, cityId: cityA.id, cities: ready([openCity]), api: fakeReasons() },
 };
 export default meta;
 type Story = StoryObj<typeof ReasonsPage>;

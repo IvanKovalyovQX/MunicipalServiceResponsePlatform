@@ -11,7 +11,7 @@ import {
 } from './adapters/source-databases.ts';
 import type { Context } from './context.ts';
 import { CryptoError, ROLES, type BackupKey } from './domain/crypto.ts';
-import { APPEND_ONLY, type Database } from './domain/databases.ts';
+import { demandedTriggers, type Database } from './domain/databases.ts';
 import {
   databasesOf,
   objectName,
@@ -187,9 +187,13 @@ async function evidence({ container }: Restored, facts: FileFacts): Promise<Proo
   return { name: 'Evidence', checked: closed.length, unit: 'closed complaints', problems };
 }
 
-const appendOnly: Prove = async ({ container }) => {
+export async function appendOnly({
+  container,
+  manifest,
+}: Pick<Restored, 'container' | 'manifest'>): Promise<Proof> {
   const problems: string[] = [];
-  for (const { database, trigger } of APPEND_ONLY) {
+  const demanded = demandedTriggers(manifest.databases);
+  for (const { database, trigger } of demanded) {
     const found = await container.query<{ state: string }>(
       database,
       `SELECT tgenabled::text AS state FROM pg_trigger WHERE tgname = '${trigger}' AND NOT tgisinternal`,
@@ -198,8 +202,8 @@ const appendOnly: Prove = async ({ container }) => {
       problems.push(`${database}: ${trigger} is missing or switched off`);
     }
   }
-  return { name: 'Append-only', checked: APPEND_ONLY.length, unit: 'triggers', problems };
-};
+  return { name: 'Append-only', checked: demanded.length, unit: 'triggers', problems };
+}
 
 /**
  * The key ID proves nothing: a new key can carry an old ID, as scripts/ensure-env.mjs makes it.
@@ -243,7 +247,7 @@ export async function proveAll(parts: Restored, context: Context): Promise<Proof
   step('checking the evidence, the logs and the 2FA key');
   const rules = [
     await evidence(parts, facts),
-    await appendOnly(parts, context),
+    await appendOnly(parts),
     ...(parts.totp ? [await totpKey(parts, parts.totp)] : []),
   ];
   return [...counted, ...opened, ...rules];

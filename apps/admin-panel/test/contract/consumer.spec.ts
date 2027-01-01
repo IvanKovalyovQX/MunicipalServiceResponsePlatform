@@ -43,6 +43,14 @@ const department = {
 const reason = {
   ...{ id: uuid(REASON), name, enabled: boolean(true), version: integer(1) },
 };
+const adminCity = {
+  ...{ id: uuid(CITY), name, timezone: string('Europe/Kyiv') },
+  ...{ enabled: boolean(true), version: integer(1) },
+};
+const cityChange = {
+  ...{ version: 1, name: { uk: 'Нова назва', en: 'New name' } },
+  ...{ timezone: 'Europe/Kyiv', enabled: false },
+};
 const page = (item: object) => ({ items: eachLike(item), nextCursor: null });
 const content = {
   name: { uk: 'Нова категорія', en: 'New category' },
@@ -132,6 +140,17 @@ const calls: Call[] = [
     ...{ what: 'cities', state: 'a published city exists', method: 'GET', path: '/cities' },
     ...{ status: 200, answer: page({ id: uuid(CITY), name }), result: [{ id: CITY }] },
     run: (api) => api.listCities(),
+  },
+  {
+    ...{ what: 'every city', state: admin, method: 'GET', path: '/admin/cities' },
+    ...{ cookie: SESSION, status: 200, answer: page(adminCity) },
+    result: [{ id: CITY, timezone: 'Europe/Kyiv', enabled: true, version: 1 }],
+    run: (api) => api.listAdminCities(),
+  },
+  {
+    ...{ what: 'changing a city', state: admin, method: 'PUT', path: inCity },
+    ...{ cookie: SESSION, sent: cityChange, status: 200, answer: adminCity, result: { id: CITY } },
+    run: (api) => api.changeCity(CITY, cityChange),
   },
   {
     ...{ what: 'categories', state: admin, method: 'GET', path: `${inCity}/categories` },
@@ -394,6 +413,22 @@ test('stage2-overdue-threshold AC-05 (the answer only) ANL-04: refused because t
   expectRequest({
     ...{ what: `refused because ${why}`, state: `${admin} and ${why}`, cookie: SESSION },
     ...{ method: 'PUT', path: oneThreshold, sent: newThreshold, status: 409, run },
+    answer: { code: 'VERSION_CONFLICT' },
+  });
+  await pact.executeTest(async ({ url }) => {
+    await expect(run(new AdminApi(url))).rejects.toMatchObject({
+      ...{ status: 409, code: 'VERSION_CONFLICT' },
+    });
+  });
+});
+
+test('stage3-cities AC-08 (the answer only) ADM-01: refused because the city has changed', async () => {
+  browser.cookie = SESSION;
+  const run = (api: AdminApi) => api.changeCity(CITY, cityChange);
+  const why = 'the city has changed';
+  expectRequest({
+    ...{ what: `refused because ${why}`, state: `${admin} and ${why}`, cookie: SESSION },
+    ...{ method: 'PUT', path: inCity, sent: cityChange, status: 409, run },
     answer: { code: 'VERSION_CONFLICT' },
   });
   await pact.executeTest(async ({ url }) => {

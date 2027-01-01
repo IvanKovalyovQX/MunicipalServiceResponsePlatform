@@ -354,6 +354,48 @@ const thresholdSpec = wholeThresholdSpec.slice(
 const between = (start, end) =>
   panelSpec.slice(panelSpec.indexOf(start), panelSpec.indexOf(`\n${end}`));
 
+const citySpec = readFileSync(
+  new URL('../docs/specs/stage3-cities/spec.md', import.meta.url),
+  'utf8',
+);
+/** stage3-cities 4.6: the sentences that changed, and the section that came after the choice. */
+const CITY_TEXTS = [
+  {
+    intro: ['У панелі налаштовують опубліковані міста.', 'У панелі ви налаштовуєте міста.'],
+    choice: [
+      'Після входу ви побачите **Міста**. Оберіть місто. Його сторінки пов’язані між собою:',
+      'Після входу ви побачите **Міста**: увімкнені й вимкнені. Назва ввімкненого міста відкриває його сторінки. Вони пов’язані між собою:',
+    ],
+    section: /## Міста\n.+?\n(?=## Налаштуйте)/s,
+    published: 'опубліковані міста',
+  },
+  {
+    intro: ['In the panel you set up the published cities.', 'In the panel you set up the cities.'],
+    choice: [
+      'After sign-in you see **Cities**. Choose a city. Its pages are linked to each other:',
+      'After sign-in you see **Cities**, both enabled and disabled. The name of an enabled city opens its pages. They are linked to each other:',
+    ],
+    section: /## Cities\n.+?\n(?=## Set up)/s,
+    published: 'published cities',
+  },
+];
+
+test('stage3-cities AC-11 DOC-03 DOC-05: the first steps article explains the cities', () => {
+  const rows = citySpec
+    .slice(citySpec.indexOf('### 4.6'), citySpec.indexOf('\n## 5.'))
+    .split('\n')
+    .filter((line) => line.startsWith('| ') && !line.startsWith('| `'))
+    .map((line) => line.slice(2, -2).split(' | '));
+  assert.equal(rows.length, 6);
+  for (const [place, locale] of ['uk', 'en'].entries()) {
+    const text = read(locale, 'panel-first-steps.md');
+    const { section, published } = CITY_TEXTS[place];
+    const [found = ''] = text.match(section) ?? [];
+    for (const row of rows) assert.ok(found.includes(row[place]), `${locale}: ${row[place]}`);
+    assert.ok(!text.includes(published), locale);
+  }
+});
+
 test('stage1-help-admin AC-06 DOC-01: the first steps article is the approved text', () => {
   const articles = [
     ...between('### 5.6', '### 5.7').matchAll(
@@ -371,10 +413,15 @@ test('stage1-help-admin AC-06 DOC-01: the first steps article is the approved te
     const see = 'rejection-reasons, staff-access]';
     const lastPage = /^(- \*\*(?:Причини відхилення|Rejection reasons)\*\*: .+)\.$/m;
     assert.ok(text.includes(see) && lastPage.test(text), locale);
+    const { intro, choice, section } = CITY_TEXTS[place];
+    for (const [before] of [intro, choice]) assert.ok(text.includes(before), locale);
     const wanted = text
+      .replace(...intro)
+      .replace(...choice)
       .replace(see, 'rejection-reasons, overdue-thresholds, staff-access]')
       .replace(lastPage, `$1;\n${added[place][1]}`);
-    assert.equal(read(locale, 'panel-first-steps.md'), wanted, locale);
+    // The test above is about the section that stage3-cities adds.
+    assert.equal(read(locale, 'panel-first-steps.md').replace(section, ''), wanted, locale);
   }
 });
 

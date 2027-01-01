@@ -72,6 +72,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/cities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every city, disabled ones and those without a map too. Platform admin only */
+        get: operations["listAdminCities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/cities/{cityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the name and the time zone of a city, disable or enable it. Platform admin only */
+        put: operations["changeCity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/cities/{cityId}/categories": {
         parameters: {
             query?: never;
@@ -1643,6 +1677,29 @@ export interface components {
             version: number;
             name: components["schemas"]["LocalizedText"];
         };
+        AdminCity: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
+            /** @example Europe/Kyiv */
+            timezone: string;
+            /** @description Residents see it */
+            enabled: boolean;
+            version: number;
+        };
+        AdminCityPage: {
+            items: components["schemas"]["AdminCity"][];
+            nextCursor: string | null;
+        };
+        /** @description The name is cleaned and checked as that of a category, and is unique among all cities */
+        ChangeCity: {
+            /** @description The version that the admin saw */
+            version: number;
+            name: components["schemas"]["LocalizedText"];
+            /** @description A region name such as Europe/Kyiv, or the present value of the city */
+            timezone: string;
+            enabled: boolean;
+        };
         AdminRejectionReason: {
             /** Format: uuid */
             id: string;
@@ -2738,6 +2795,71 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listAdminCities: {
+        parameters: {
+            query?: {
+                /** @description Opaque value from `nextCursor` of the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of cities */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCityPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    changeCity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeCity"];
+            };
+        };
+        responses: {
+            /** @description The city as it is now, also when nothing was different */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCity"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

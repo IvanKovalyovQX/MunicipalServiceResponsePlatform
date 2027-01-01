@@ -20,6 +20,7 @@ function serviceSecrets() {
     env.ANALYTICS_DATABASE_URL,
   ];
   return [
+    { kind: 'service token', value: env.GEO_GATEWAY_TOKEN },
     { kind: 'service token', value: env.CATALOG_GATEWAY_TOKEN },
     { kind: 'service token', value: env.CATALOG_IDENTITY_TOKEN },
     { kind: 'service token', value: env.CATALOG_MEDIA_TOKEN },

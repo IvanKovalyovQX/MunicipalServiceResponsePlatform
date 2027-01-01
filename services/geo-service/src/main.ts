@@ -1,8 +1,10 @@
 import 'reflect-metadata';
-import { requireEnv, requirePort } from '@msrp/service-kit';
+import { readPublicKey, requireEnv, requirePort, systemClock } from '@msrp/service-kit';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { createGeoApp } from './app.ts';
-import { openPool, openLimitedPool } from './infrastructure/pools.ts';
+import { CityAdmin } from './application/city-admin.ts';
+import { openAdminPool, openLimitedPool, openPool } from './infrastructure/pools.ts';
+import { PostgresCityStore } from './infrastructure/postgres-city-store.ts';
 import { PostgresMapCatalog } from './infrastructure/postgres-map-catalog.ts';
 import { PostgresObjectCatalog } from './infrastructure/postgres-object-catalog.ts';
 import { readSettings } from './settings.ts';
@@ -16,6 +18,12 @@ const app = await createGeoApp({
   objects: new PostgresObjectCatalog(limited(), limited(), settings),
   searchLimits: settings.searchLimits,
   tilesPublicUrl: requireEnv('TILES_PUBLIC_URL'),
+  cities: new CityAdmin(new PostgresCityStore(openAdminPool(database)), systemClock),
+  access: {
+    gatewayToken: requireEnv('GEO_GATEWAY_TOKEN'),
+    assertionKey: readPublicKey(requireEnv('ASSERTION_PUBLIC_KEY')),
+    clock: systemClock,
+  },
 });
 app.enableShutdownHooks();
 await app.listen(requirePort('GEO_SERVICE_PORT'));

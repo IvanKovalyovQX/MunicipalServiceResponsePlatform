@@ -50,6 +50,9 @@ const ADMIN_PATHS = [
   '/admin/departments/{id}',
 ];
 
+/** The admin routes of geo-service, whose other routes are public. */
+const GEO_ADMIN_PATHS = ['/admin/cities', '/admin/cities/{cityId}'];
+
 const ANALYTICS_PATH = '/staff/analytics/summary';
 const MEDIA_LISTS = ['/media', '/staff/media'];
 const MEDIA_PATHS = MATRIX.filter(
@@ -109,6 +112,7 @@ test('AC-NFR-08 ROLE-02: identity-service answers nobody but the gateway', async
       !/districts|^\/cities$|^\/objects/.test(operation.path) &&
       !CATALOG_PATHS.includes(operation.path) &&
       !ADMIN_PATHS.includes(operation.path) &&
+      !GEO_ADMIN_PATHS.includes(operation.path) &&
       !COMPLAINT_PATHS.includes(operation.path) &&
       operation.path !== ANALYTICS_PATH &&
       !MEDIA_PATHS.includes(operation),
@@ -156,6 +160,36 @@ test('stage1-admin-categories AC-02 stage1-admin-departments stage1-admin-routes
       expect(await send(PORTS.catalog, method, target, headers), `${method} ${path}`).toBe(401);
     }
   }
+});
+
+test('stage3-cities AC-01 (direct calls only) ADM-01 ROLE-02: geo-service changes nothing without a signed admin, and its public reads stay open', async () => {
+  const env = stackEnv();
+  const operations = MATRIX.filter(({ path }) => GEO_ADMIN_PATHS.includes(path));
+  expect(operations).toHaveLength(2);
+  const own = { [TOKEN]: env.GEO_GATEWAY_TOKEN };
+  for (const { method, path } of operations) {
+    const target = `/api/v1${path.replace('{cityId}', CITY_A)}`;
+    for (const headers of [
+      ...[{}, INVENTED, { ...INVENTED, [TOKEN]: env.CATALOG_GATEWAY_TOKEN }],
+      // The right credential with an identity that nobody signed, and without any.
+      ...[
+        { ...INVENTED, ...own },
+        { 'content-type': 'application/json', ...own },
+      ],
+    ]) {
+      expect(await send(PORTS.geo, method, target, headers), `${method} ${path}`).toBe(401);
+    }
+  }
+  const { objectId } = await placeOf(await unitNamed('Road service'));
+  for (const path of [
+    ...['/health/live', '/health/ready', '/api/v1/cities', `/api/v1/cities/${CITY_A}/districts`],
+    `/api/v1/objects/search?cityId=${CITY_A}&q=${encodeURIComponent('Test')}`,
+    ...['', '/nearby'].map((rest) => `/api/v1/objects/${objectId}${rest}`),
+  ]) {
+    expect(await send(PORTS.geo, 'GET', path), path).toBe(200);
+  }
+  // Only a street has sections, so 404 is the answer about a building. The guard would say 401.
+  expect(await send(PORTS.geo, 'GET', `/api/v1/objects/${objectId}/segments`)).toBe(404);
 });
 
 test('stage1-admin-categories AC-02 D-20: only the catalog asks whether a category has complaints', async () => {

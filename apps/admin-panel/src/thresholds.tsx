@@ -8,9 +8,9 @@ import { useEffect, useState } from 'react';
 import type { AdminApi } from './api.ts';
 import {
   CityLinks,
+  CityNotReady,
   CityPage,
   hasStatus,
-  UnknownCity,
   type CityPageProps,
   type ShownCity,
 } from './city-page.tsx';
@@ -106,7 +106,9 @@ function CityThresholds(props: ShownCity & Pick<ThresholdsPageProps, 'person' | 
       ? t('admin.thresholds.saved', namesOf(outcome.place))
       : t(`admin.thresholds.${outcome.text}`);
 
-  if (hasStatus(error, 404)) return <UnknownCity person={person} />;
+  if (hasStatus(error, 404)) {
+    return <CityNotReady isRefused person={person} cityName={cityName} />;
+  }
   return (
     <PanelPage
       title={t('admin.thresholds.title', { city: cityName })}

@@ -14,6 +14,7 @@ import {
   repair,
   road,
   WholePanel,
+  openCity,
 } from './story-kit.tsx';
 import {
   cityUnits,
@@ -40,7 +41,7 @@ const meta: Meta<typeof ThresholdsPage> = {
   decorators: [inPanel],
   parameters: { path: PAGE, help: 'overdue-thresholds', ...LOOK },
   afterEach: expectHelp,
-  args: { person, cityId: cityA.id, cities: ready([cityA]), api: fakeThresholds() },
+  args: { person, cityId: cityA.id, cities: ready([openCity]), api: fakeThresholds() },
 };
 export default meta;
 type Story = StoryObj<typeof ThresholdsPage>;

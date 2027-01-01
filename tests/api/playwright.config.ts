@@ -6,6 +6,7 @@ process.loadEnvFile(new URL('../../.env', import.meta.url));
 /** They add a city, change its catalog or limits or take a route away, so they run when nothing else reads the catalog. */
 const CHANGE_CATALOG = [
   'admin-categories.spec.ts',
+  'admin-cities.spec.ts',
   'admin-departments.spec.ts',
   'admin-reasons.spec.ts',
   'admin-routes.spec.ts',

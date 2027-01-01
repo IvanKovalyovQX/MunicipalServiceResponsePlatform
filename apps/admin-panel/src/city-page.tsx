@@ -1,11 +1,12 @@
-import type { City } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { LinkList, LoneLink } from '@msrp/ui';
+import { Actions, Button, LinkList, LoneLink } from '@msrp/ui';
 import { Loaded, type Loadable } from '@msrp/ui/app';
 import type { HelpSlug } from '@msrp/ui/help';
 import { ApiError } from '@msrp/ui/http';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
+import { useReadAgain, type PanelCity } from './city-lists.ts';
+import { goToHeading } from './go-to-heading.ts';
 import { PanelPage, type PersonActions } from './panel-page.tsx';
 
 export const hasStatus = (error: unknown, status: number) =>
@@ -20,10 +21,10 @@ export interface CityPageProps {
   readonly person: PersonActions;
   /** From the address. */
   readonly cityId: string;
-  readonly cities: Loadable<readonly City[]>;
+  readonly cities: Loadable<readonly PanelCity[]>;
 }
 
-/** A page about one published city, once it is known that there is such a city. */
+/** A page about one open city, once it is known that there is such a city. */
 export function CityPage(
   props: CityPageProps & {
     /** The article about the page. */
@@ -42,16 +43,87 @@ export function CityPage(
   }
   const city = cities.data.find(({ id }) => id === cityId.toLowerCase());
   if (!city) return <UnknownCity person={person} />;
-  return children({ cityId: city.id, cityName: city.name[toLocale(i18n.language)] });
+  const cityName = city.name[toLocale(i18n.language)];
+  if (!city.enabled) return <ClosedCity person={person} cityName={cityName} />;
+  if (!city.isPublic) return <CityNotReady person={person} cityName={cityName} />;
+  return children({ cityId: city.id, cityName });
 }
 
 export function UnknownCity({ person }: { person: PersonActions }) {
   const { t } = useTranslation();
   return (
-    <PanelPage title={t('admin.unknownCity')} person={person}>
+    <MissingCity title={t('admin.unknownCity')} person={person}>
       <AllCities />
-    </PanelPage>
+    </MissingCity>
   );
+}
+
+interface MissingCityProps {
+  readonly person: PersonActions;
+  readonly cityName: string;
+}
+
+/** D-10: its pages open again when it is enabled in the list. */
+function ClosedCity({ person, cityName }: MissingCityProps) {
+  const { t } = useTranslation();
+  return (
+    <MissingCity title={t('admin.cityEdit.closedTitle', { city: cityName })} person={person}>
+      <p>{t('admin.cityEdit.closedText')}</p>
+      <AllCities />
+    </MissingCity>
+  );
+}
+
+/** D-10: an enabled city that residents do not see yet, or that the catalog does not know yet. */
+export function CityNotReady(
+  props: MissingCityProps & {
+    /** The catalog does not know it, so it may have been disabled after the lists were read. */
+    isRefused?: boolean;
+    /** Everything has been read again. */
+    onAgain?: () => void;
+  },
+) {
+  const { person, cityName, isRefused = false, onAgain } = props;
+  const { t } = useTranslation();
+  const readAgain = useReadAgain();
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    if (isRefused) void readAgain('lists');
+    // Once for each refusal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const tryAgain = async () => {
+    setPending(true);
+    await readAgain('page');
+    setPending(false);
+    onAgain?.();
+  };
+  return (
+    <MissingCity title={t('admin.cityEdit.notReadyTitle', { city: cityName })} person={person}>
+      <p>{t('admin.cityEdit.notReadyText')}</p>
+      <Actions>
+        <Button pending={pending} onClick={() => void tryAgain()}>
+          {t('state.retry')}
+        </Button>
+      </Actions>
+      <AllCities />
+    </MissingCity>
+  );
+}
+
+/** Instead of a page of a city. What had the focus there, or here, may be gone. */
+function MissingCity(props: { title: string; person: PersonActions; children: ReactNode }) {
+  useEffect(() => {
+    const keepFocus = () => {
+      // As after a navigation: the focus follows a person, not a page that opens by itself.
+      if (navigator.userActivation.hasBeenActive && document.activeElement === document.body) {
+        goToHeading();
+      }
+    };
+    keepFocus();
+    return keepFocus;
+  }, []);
+  return <PanelPage {...props} />;
 }
 
 function AllCities() {

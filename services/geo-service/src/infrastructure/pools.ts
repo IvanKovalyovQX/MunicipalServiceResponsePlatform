@@ -22,3 +22,17 @@ export const openLimitedPool = (connectionString: string, timeoutMs: number): pg
     // Compiling a query takes longer than running it here: 55 of 80 ms in the largest search.
     options: '-c jit=off',
   });
+
+/**
+ * For admins, whose changes wait for a map import. The second limit is for a connection that was
+ * lost silently: the server cannot answer then.
+ */
+export function openAdminPool(connectionString: string): pg.Pool {
+  const pool = open({
+    ...{ connectionString, max: 2, connectionTimeoutMillis: 1_000 },
+    ...{ statement_timeout: 2_000, query_timeout: 2_500 },
+  });
+  // Losing a connection in the middle of a change would stop the process too.
+  pool.on('connect', (client) => client.on('error', () => undefined));
+  return pool;
+}

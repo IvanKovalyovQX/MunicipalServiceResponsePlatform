@@ -215,6 +215,8 @@ export const MATRIX: readonly Operation[] = [
     {},
     200,
   ),
+  op('GET /admin/cities', { any: PLATFORM_ONLY }, undefined, 200),
+  op('PUT /admin/cities/{cityId}', { any: PLATFORM_ONLY }, {}, 400),
   op('GET /admin/cities/{cityId}/categories', { any: PLATFORM_ONLY }, undefined, 200),
   op('POST /admin/cities/{cityId}/categories', { any: PLATFORM_ONLY }, {}, 400),
   op('GET /admin/cities/{cityId}/departments', { any: PLATFORM_ONLY }, undefined, 200),

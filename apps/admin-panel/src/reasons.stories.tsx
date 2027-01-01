@@ -12,6 +12,7 @@ import {
   failsWith,
   fakeReasons,
   inPanel,
+  openCity,
   never,
   person,
   ready,
@@ -30,7 +31,7 @@ const meta: Meta<typeof ReasonsPage> = {
   decorators: [inPanel],
   parameters: { path: PAGE, help: 'rejection-reasons' },
   afterEach: expectHelp,
-  args: { person, cityId: cityA.id, cities: ready([cityA]), api: fakeReasons() },
+  args: { person, cityId: cityA.id, cities: ready([openCity]), api: fakeReasons() },
 };
 export default meta;
 type Story = StoryObj<typeof ReasonsPage>;
@@ -114,6 +115,17 @@ export const UnknownCity: Story = {
   args: { cityId: '00000000-0000-4000-8000-000000000000' },
   play: expectUnknown,
 };
+/** stage3-cities AC-07: it was there when the cities were read, and the catalog does not know it. */
+const expectNotReady = async (context: Context) => {
+  const { t, canvas, heading, locale } = open(context);
+  const city = cityA.name[locale];
+  await waitFor(() =>
+    expect(heading()).toHaveTextContent(t('admin.cityEdit.notReadyTitle', { city })),
+  );
+  await expect(canvas.getByText(t('admin.cityEdit.notReadyText'))).toBeVisible();
+  await expect(canvas.getByRole('button', { name: t('state.retry') })).toBeVisible();
+  await expect(canvas.getByRole('link', { name: t('admin.allCities') })).toBeVisible();
+};
 /** The city was switched off after the page was opened. */
 const switchedOff = { isOff: false };
 export const UnpublishedOnSave: Story = {
@@ -135,7 +147,7 @@ export const UnpublishedOnSave: Story = {
     const { button, press } = open(context);
     await userEvent.click(await button('edit'));
     await press('admin.save');
-    await expectUnknown(context);
+    await expectNotReady(context);
   },
 };
 

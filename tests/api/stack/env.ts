@@ -82,6 +82,7 @@ export function stackEnv() {
     API_GATEWAY_PORT: String(PORTS.gateway),
     GEO_SERVICE_PORT: String(PORTS.geo),
     GEO_SERVICE_URL: url('geo'),
+    GEO_GATEWAY_TOKEN: 'api-tests-geo-gateway',
     IDENTITY_SERVICE_PORT: String(PORTS.identity),
     IDENTITY_SERVICE_URL: url('identity'),
     IDENTITY_COMPLAINT_TOKEN: 'api-tests-identity-complaint',

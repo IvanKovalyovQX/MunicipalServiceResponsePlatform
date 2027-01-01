@@ -12,6 +12,7 @@ import {
   fakeSettings,
   initialSettings,
   inPanel,
+  openCity,
   never,
   person,
   ready,
@@ -31,7 +32,7 @@ const meta: Meta<typeof SettingsPage> = {
   decorators: [inPanel],
   parameters: { path: PAGE, help: 'settings', header: true, forced: true },
   afterEach: expectHelp,
-  args: { person, cityId: cityA.id, cities: ready([cityA]), api: fakeSettings() },
+  args: { person, cityId: cityA.id, cities: ready([openCity]), api: fakeSettings() },
 };
 export default meta;
 type Story = StoryObj<typeof SettingsPage>;
@@ -183,11 +184,21 @@ export const UnknownCity: Story = {
   args: { cityId: '00000000-0000-4000-8000-000000000000' },
   play: expectUnknown,
 };
-/** It was published when the cities were read. */
+/** stage3-cities AC-07: it was there when the cities were read, and the catalog does not know it. */
+const expectNotReady = async (context: Context) => {
+  const { t, canvas, heading, locale } = open(context);
+  const city = cityA.name[locale];
+  await waitFor(() =>
+    expect(heading()).toHaveTextContent(t('admin.cityEdit.notReadyTitle', { city })),
+  );
+  await expect(canvas.getByText(t('admin.cityEdit.notReadyText'))).toBeVisible();
+  await expect(canvas.getByRole('button', { name: t('state.retry') })).toBeVisible();
+  await expect(canvas.getByRole('link', { name: t('admin.allCities') })).toBeVisible();
+};
 export const UnpublishedCity: Story = {
   parameters: { help: 'header' },
   args: { api: fakeSettings(initialSettings, { getSettings: failsWith(404, 'NOT_FOUND') }) },
-  play: expectUnknown,
+  play: expectNotReady,
 };
 
 /** The server is down while `isDown`. */
@@ -476,7 +487,7 @@ export const CityGone: Story = {
   play: async (context) => {
     const { save, heading } = open(context);
     await save();
-    await expectUnknown(context);
+    await expectNotReady(context);
     await waitFor(() => expect(heading()).toHaveFocus());
   },
 };

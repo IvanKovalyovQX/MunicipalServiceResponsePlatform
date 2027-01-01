@@ -131,6 +131,8 @@ test('stage1-help-admin AC-06: the names in bold of the first steps are interfac
         help.title,
         admin.save,
         auth.signOut,
+        // stage3-cities AC-11: the buttons of a city.
+        ...[admin.edit, admin.disable, admin.enable],
       ],
     ];
     const { blocks } = helpArticle(locale, 'panel-first-steps');

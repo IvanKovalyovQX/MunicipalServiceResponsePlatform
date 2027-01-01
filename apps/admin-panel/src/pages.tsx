@@ -1,16 +1,18 @@
 import { useTranslation } from '@msrp/i18n';
 import { Loaded, toLoadable } from '@msrp/ui/app';
 import { ApiError } from '@msrp/ui/http';
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type ComponentType, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import type { AdminApi } from './api.ts';
 import { CategoriesPage } from './categories.tsx';
+import { CitiesPage } from './cities.tsx';
+import { useCities } from './city-lists.ts';
+import type { CityPageProps } from './city-page.tsx';
 import { DepartmentsPage } from './departments.tsx';
 import { PanelPage, type PersonActions } from './panel-page.tsx';
 import { toPanelPath, toPortal } from './paths.ts';
 import { ReasonsPage } from './reasons.tsx';
 import { RoutingPage } from './routing.tsx';
-import { CitiesScreen } from './screens/cities-screen.tsx';
 import {
   NoAccessScreen,
   SetupNeededScreen,
@@ -67,85 +69,28 @@ export function Protected({ children }: { children: (person: PersonActions) => R
   );
 }
 
-const useCities = () =>
-  useQuery({ queryKey: ['cities'], queryFn: ({ signal }) => api.listCities(signal) });
+export const CitiesRoute = () => (
+  <Protected>{(person) => <CitiesPage person={person} api={api} />}</Protected>
+);
 
-export function CitiesRoute() {
-  const cities = toLoadable(useCities());
-  return <Protected>{(person) => <CitiesScreen person={person} cities={cities} />}</Protected>;
-}
+type AnyCityPage = ComponentType<CityPageProps & { readonly api: AdminApi }>;
 
-export function CategoriesRoute() {
+/** Only an admin may read every city, so this is asked after it is known who is there. */
+function WithCity({ page: Page, person }: { page: AnyCityPage; person: PersonActions }) {
   const { cityId = '' } = useParams();
-  const cities = toLoadable(useCities());
-  return (
-    <Protected>
-      {(person) => (
-        <CategoriesPage key={cityId} person={person} cityId={cityId} cities={cities} api={api} />
-      )}
-    </Protected>
-  );
+  return <Page key={cityId} person={person} cityId={cityId} cities={useCities()} api={api} />;
 }
+const routeOf = (page: AnyCityPage) =>
+  function CityRoute() {
+    return <Protected>{(person) => <WithCity page={page} person={person} />}</Protected>;
+  };
 
-export function DepartmentsRoute() {
-  const { cityId = '' } = useParams();
-  const cities = toLoadable(useCities());
-  return (
-    <Protected>
-      {(person) => (
-        <DepartmentsPage key={cityId} person={person} cityId={cityId} cities={cities} api={api} />
-      )}
-    </Protected>
-  );
-}
-
-export function RoutesRoute() {
-  const { cityId = '' } = useParams();
-  const cities = toLoadable(useCities());
-  return (
-    <Protected>
-      {(person) => (
-        <RoutingPage key={cityId} person={person} cityId={cityId} cities={cities} api={api} />
-      )}
-    </Protected>
-  );
-}
-
-export function SettingsRoute() {
-  const { cityId = '' } = useParams();
-  const cities = toLoadable(useCities());
-  return (
-    <Protected>
-      {(person) => (
-        <SettingsPage key={cityId} person={person} cityId={cityId} cities={cities} api={api} />
-      )}
-    </Protected>
-  );
-}
-
-export function ReasonsRoute() {
-  const { cityId = '' } = useParams();
-  const cities = toLoadable(useCities());
-  return (
-    <Protected>
-      {(person) => (
-        <ReasonsPage key={cityId} person={person} cityId={cityId} cities={cities} api={api} />
-      )}
-    </Protected>
-  );
-}
-
-export function ThresholdsRoute() {
-  const { cityId = '' } = useParams();
-  const cities = toLoadable(useCities());
-  return (
-    <Protected>
-      {(person) => (
-        <ThresholdsPage key={cityId} person={person} cityId={cityId} cities={cities} api={api} />
-      )}
-    </Protected>
-  );
-}
+export const CategoriesRoute = routeOf(CategoriesPage);
+export const DepartmentsRoute = routeOf(DepartmentsPage);
+export const RoutesRoute = routeOf(RoutingPage);
+export const SettingsRoute = routeOf(SettingsPage);
+export const ReasonsRoute = routeOf(ReasonsPage);
+export const ThresholdsRoute = routeOf(ThresholdsPage);
 
 export function SignInRoute() {
   const [params] = useSearchParams();

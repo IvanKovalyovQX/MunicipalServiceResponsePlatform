@@ -1,14 +1,16 @@
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import { requireEnv } from '@msrp/service-kit';
+import { requireEnv, systemClock } from '@msrp/service-kit';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { createGeoApp } from '../../src/app.ts';
+import { CityAdmin } from '../../src/application/city-admin.ts';
 import { searchTerms, houseNumberKeys, nameKey, sortKey } from '../../src/domain/search-text.ts';
 import { MAP_DATA_VERSION, type ObjectType } from '../../src/domain/map.ts';
 import { migrateGeoDatabase } from '../../src/infrastructure/migrate.ts';
-import { openPool, openLimitedPool } from '../../src/infrastructure/pools.ts';
+import { openAdminPool, openLimitedPool, openPool } from '../../src/infrastructure/pools.ts';
+import { PostgresCityStore } from '../../src/infrastructure/postgres-city-store.ts';
 import { PostgresMapCatalog } from '../../src/infrastructure/postgres-map-catalog.ts';
 import { PostgresObjectCatalog } from '../../src/infrastructure/postgres-object-catalog.ts';
 import { readSettings } from '../../src/settings.ts';
@@ -39,10 +41,16 @@ export async function startGeo(databaseUrl: string, through = databaseUrl) {
   const settings = readSettings();
   const limited = () => openLimitedPool(through, settings.searchTimeoutMs);
   const [pool, objectPool, searchPool] = [openPool(through), limited(), limited()];
+  const adminPool = openAdminPool(through);
   const app = await createGeoApp({
     catalog: new PostgresMapCatalog(drizzle(pool)),
     objects: new PostgresObjectCatalog(objectPool, searchPool, settings),
     tilesPublicUrl: 'http://localhost/tiles',
+    cities: new CityAdmin(new PostgresCityStore(adminPool), systemClock),
+    access: {
+      ...{ gatewayToken: 'test', clock: systemClock },
+      assertionKey: generateKeyPairSync('ed25519').publicKey,
+    },
   });
   await app.listen(0, '127.0.0.1');
   const { port } = (app.getHttpServer() as { address(): AddressInfo }).address();
@@ -57,7 +65,13 @@ export async function startGeo(databaseUrl: string, through = databaseUrl) {
     },
     async stop() {
       await app.close();
-      await Promise.all([pool.end(), objectPool.end(), searchPool.end(), db.end()]);
+      await Promise.all([
+        pool.end(),
+        objectPool.end(),
+        searchPool.end(),
+        adminPool.end(),
+        db.end(),
+      ]);
     },
   };
 }

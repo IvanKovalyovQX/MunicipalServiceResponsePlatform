@@ -331,8 +331,8 @@ function missedStops(): string[] {
       element.checkVisibility({ visibilityProperty: true }) &&
       !element.matches(':disabled') &&
       !element.closest('[inert], [data-helper], [class*="maplibregl"]');
-    // Behind an open window nothing takes the focus.
-    const open = document.querySelector('dialog:modal');
+    // Behind an open window nothing takes the focus, also in another window.
+    const open = [...document.querySelectorAll('dialog:modal')].at(-1);
     if (!isUsable || (open && !open.contains(element))) continue;
     const isRadio = element.matches('[type="radio"]');
     const group = isRadio

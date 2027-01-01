@@ -10,6 +10,7 @@ import { ANALYTICS_ROUTES } from './analytics.controller.ts';
 import { createGatewayApp } from './app.ts';
 import { CATALOG_ADMIN_ROUTES } from './catalog-admin.controller.ts';
 import { CATALOG_ROUTES } from './catalog.controller.ts';
+import { CITY_ADMIN_ROUTES } from './city-admin.controller.ts';
 import { COMPLAINT_ROUTES } from './complaint.controller.ts';
 import { IDENTITY_ROUTES } from './identity-routes.ts';
 import { MEDIA_ROUTES } from './media.controller.ts';
@@ -101,6 +102,16 @@ beforeAll(async () => {
         },
       },
     },
+    {
+      serviceToken: 'geo-credential',
+      upstream: {
+        get: () => Promise.reject(new Error('not used')),
+        send: (request) => {
+          calls.push({ ...request, to: 'geo' });
+          return Promise.resolve(reply);
+        },
+      },
+    },
   );
   await app.listen(0, '127.0.0.1');
   base = await app.getUrl();
@@ -187,6 +198,7 @@ test('no route is served without being documented', () => {
     ...CATALOG_ROUTES.map((path) => `GET /${path}`),
     ...CATALOG_ADMIN_ROUTES,
     ...ANALYTICS_ROUTES,
+    ...CITY_ADMIN_ROUTES,
   ];
   expect(served.filter((route) => !documented.includes(route))).toEqual([]);
 });
@@ -553,5 +565,48 @@ test.each([
   ['GET', '/admin/categories', 404],
 ])('stage1-admin-categories AC-02: %s %s goes nowhere', async (method, path, status) => {
   expect((await call(method, path, { ...SAFE, cookie: STAFF })).status).toBe(status);
+  expect(calls).toEqual([]);
+});
+
+test('stage3-cities AC-01 (gateway only) ADM-01 ROLE-02: the cities of the admins need a staff session', async () => {
+  const one = `/admin/cities/${MEDIA_ID}`;
+  const headers = { ...SAFE, ...FORGED, 'content-type': 'application/json' };
+  for (const cookie of ['', RESIDENT]) {
+    expect((await call('GET', '/admin/cities', { ...FORGED, cookie })).status).toBe(401);
+    expect((await call('PUT', one, { ...headers, cookie }, '{}')).status).toBe(401);
+  }
+  const cookie = `${RESIDENT}; ${STAFF}`;
+  const res = await call('PUT', '/admin/cities/..%2fcities', { ...headers, cookie }, '{}');
+  expect(res.status).toBe(400);
+  expect(calls).toEqual([]);
+
+  const list = await call('GET', '/admin/cities?limit=1&cursor=a%2Fb', { ...FORGED, cookie });
+  expect([list.status, list.headers.get('cache-control')]).toEqual([200, 'no-store']);
+  expect(JSON.parse(calls[0]?.body ?? '')).toMatchObject({
+    ...{ accountType: 'STAFF', audience: 'geo-service' },
+  });
+  const sent = { 'x-msrp-service-token': 'geo-credential', 'x-msrp-assertion': 'signed' };
+  expect(calls[1]).toMatchObject({
+    ...{ to: 'geo', path: '/api/v1/admin/cities', query: '?limit=1&cursor=a%2Fb' },
+  });
+  expect(calls[1]?.headers).toEqual(sent);
+
+  calls = [];
+  expect((await call('PUT', one, { ...headers, cookie }, '{"version":1}')).status).toBe(200);
+  expect(calls[1]).toMatchObject({ to: 'geo', path: `/api/v1${one}`, body: '{"version":1}' });
+  expect(calls[1]?.headers).toEqual({ ...sent, 'content-type': 'application/json' });
+});
+
+test('stage3-cities AC-01 (gateway only) ROLE-02: no other way to change a city exists', async () => {
+  const both = { ...SAFE, cookie: `${RESIDENT}; ${STAFF}` };
+  for (const [method, path] of [
+    ['POST', '/admin/cities'],
+    ['DELETE', `/admin/cities/${MEDIA_ID}`],
+    ['PATCH', `/admin/cities/${MEDIA_ID}`],
+    ['GET', `/admin/cities/${MEDIA_ID}`],
+    ['PUT', `/cities/${MEDIA_ID}`],
+  ] as const) {
+    expect((await call(method, path, both)).status, `${method} ${path}`).toBe(404);
+  }
   expect(calls).toEqual([]);
 });

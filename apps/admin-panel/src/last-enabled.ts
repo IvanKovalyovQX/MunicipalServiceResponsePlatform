@@ -1,6 +1,9 @@
-import type { AdminCategory } from '@msrp/contracts';
+interface Entry {
+  readonly id: string;
+  readonly enabled: boolean;
+}
 
-/** Without this category residents could not report anything (D-15). */
-export const isLastEnabled = (categories: readonly AdminCategory[], id: string): boolean =>
-  categories.some((it) => it.id === id && it.enabled) &&
-  categories.every((it) => it.id === id || !it.enabled);
+/** Without this category or city residents could not report anything. */
+export const isLastEnabled = (entries: readonly Entry[], id: string): boolean =>
+  entries.some((it) => it.id === id && it.enabled) &&
+  entries.every((it) => it.id === id || !it.enabled);

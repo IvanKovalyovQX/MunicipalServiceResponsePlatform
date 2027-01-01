@@ -18,5 +18,5 @@ export {
   type PageFrame,
   type SetPasswordScreenProps,
 } from './recovery.tsx';
-export { useForm, type FormControl } from './use-form.ts';
+export { serverReasons, useForm, type FormControl } from './use-form.ts';
 export { checkEmail, checkName, collect, required, type Reasons } from './validation.ts';

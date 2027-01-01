@@ -18,6 +18,8 @@ If the system still answers, first run `pnpm backup:create` and `pnpm backup:che
 
 ## 2. When these steps apply
 
+**From slice 12a-1 of stage 3 on, this page does not apply**, until going back from stage 3 has been tried (slice 12j-1). `geo-service` has a new database change, so the command below prints other lines. The older version also has no screen for cities: a city that was disabled in the panel could then be enabled only with SQL, without a log entry.
+
 The older version is `e28fb1a`, the release of stage 1. Stage 2 came after it: the service of the statistics, the overdue thresholds and the emails about them. This command lists every database change since then:
 
 ```bash

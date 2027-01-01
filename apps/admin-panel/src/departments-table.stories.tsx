@@ -9,6 +9,7 @@ import {
   failsWith,
   fakeApi,
   inPanel,
+  openCity,
   longName,
   person,
   ready,
@@ -44,7 +45,7 @@ const meta: Meta<typeof DepartmentsPage> = {
   decorators: [inPanel],
   parameters: { path: `/cities/${cityA.id}/departments`, help: 'departments' },
   afterEach: expectHelp,
-  args: { person, cityId: cityA.id, cities: ready([cityA]), api: fakeApi([roads, repairs]) },
+  args: { person, cityId: cityA.id, cities: ready([openCity]), api: fakeApi([roads, repairs]) },
 };
 export default meta;
 type Story = StoryObj<typeof DepartmentsPage>;

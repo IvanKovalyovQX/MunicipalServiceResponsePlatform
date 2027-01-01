@@ -11,6 +11,11 @@ import {
 import { CatalogAdminController } from './catalog-admin.controller.ts';
 import { CATALOG_OPTIONS, CatalogController, type CatalogOptions } from './catalog.controller.ts';
 import {
+  CITY_ADMIN_OPTIONS,
+  CityAdminController,
+  type CityAdminOptions,
+} from './city-admin.controller.ts';
+import {
   COMPLAINT_OPTIONS,
   ComplaintController,
   type ComplaintOptions,
@@ -37,6 +42,7 @@ export async function createGatewayApp(
   media?: MediaOptions,
   complaints?: ComplaintOptions,
   analytics?: AnalyticsOptions,
+  cityAdmin?: CityAdminOptions,
 ): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(
     {
@@ -50,6 +56,7 @@ export async function createGatewayApp(
         ...(identity && media ? [MediaController] : []),
         ...(identity && complaints ? [ComplaintController] : []),
         ...(identity && analytics ? [AnalyticsController] : []),
+        ...(identity && cityAdmin ? [CityAdminController] : []),
       ],
       providers: [
         { provide: GEO_UPSTREAM, useValue: geo },
@@ -58,6 +65,7 @@ export async function createGatewayApp(
         ...(media ? [{ provide: MEDIA_OPTIONS, useValue: media }] : []),
         ...(complaints ? [{ provide: COMPLAINT_OPTIONS, useValue: complaints }] : []),
         ...(analytics ? [{ provide: ANALYTICS_OPTIONS, useValue: analytics }] : []),
+        ...(cityAdmin ? [{ provide: CITY_ADMIN_OPTIONS, useValue: cityAdmin }] : []),
       ],
     },
     { logger: ['error', 'warn'], bodyParser: false },

@@ -4,6 +4,7 @@ import type {
   AddRejectionReason,
   AdminCategory,
   AdminCategoryRouting,
+  AdminCity,
   AdminDepartment,
   AdminRejectionReason,
   AdminRoutingRule,
@@ -26,6 +27,7 @@ import { useState, type ReactNode } from 'react';
 import { MemoryRouter, useRoutes } from 'react-router';
 import { expect, fn, spyOn, waitFor, within } from 'storybook/test';
 import type { CategoriesApi } from './categories.tsx';
+import type { PanelCity } from './city-lists.ts';
 import type { DepartmentsApi } from './departments.tsx';
 import type { PersonActions } from './panel-page.tsx';
 import type { ReasonsApi } from './reasons.tsx';
@@ -46,6 +48,20 @@ export const cityB: City = {
   ...cityA,
   id: '22222222-2222-4222-8222-222222222222',
   name: { uk: 'Інше місто', en: 'Other City' },
+};
+/** `cityA` as the pages of a city know it: open, and residents see it. */
+export const openCity: PanelCity = {
+  ...{ id: cityA.id, name: cityA.name, enabled: true, isPublic: true },
+};
+const toAdminCity = ({ id, name, timezone }: City, enabled = true): AdminCity => ({
+  ...{ id, name, timezone, enabled, version: 1 },
+});
+export const adminCityA = toAdminCity(cityA);
+export const adminCityB = toAdminCity(cityB);
+/** Disabled. In English it comes first, in Ukrainian last. */
+export const fairTown: AdminCity = {
+  ...{ id: '33333333-3333-4333-8333-333333333333', enabled: false, version: 4 },
+  ...{ name: { uk: 'Ярмарок', en: 'Alpha City' }, timezone: 'Europe/Warsaw' },
 };
 export const road: AdminDepartment = {
   id: 'department-road',
@@ -375,6 +391,7 @@ export function answerAs(me: StaffMe | null) {
       return Promise.resolve(admin);
     }),
     spyOn(api, 'listCities').mockResolvedValue([cityA]),
+    spyOn(api, 'listAdminCities').mockResolvedValue([adminCityA]),
     spyOn(api, 'listCategories').mockResolvedValue([roads]),
     spyOn(api, 'listDepartments').mockResolvedValue([road]),
     spyOn(api, 'listRouting').mockResolvedValue([routed(roads, [route(west, road)])]),

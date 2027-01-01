@@ -8,9 +8,9 @@ import { useEffect, useState } from 'react';
 import type { AdminApi } from './api.ts';
 import {
   CityLinks,
+  CityNotReady,
   CityPage,
   hasStatus,
-  UnknownCity,
   type CityPageProps,
   type ShownCity,
 } from './city-page.tsx';
@@ -161,7 +161,9 @@ function CityCategories({ person, cityId, cityName, api }: CityCategoriesProps) 
   const nameOf = ({ name }: AdminCategory) => name[locale];
   const isDone = last !== undefined && 'name' in last.outcome;
 
-  if (hasStatus(categories.error, 404)) return <UnknownCity person={person} />;
+  if (hasStatus(categories.error, 404)) {
+    return <CityNotReady isRefused person={person} cityName={cityName} />;
+  }
   return (
     <PanelPage title={t('admin.title', { city: cityName })} person={person} help="categories">
       <CityLinks cityId={cityId} cityName={cityName} />

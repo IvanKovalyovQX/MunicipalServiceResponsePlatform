@@ -4,11 +4,13 @@ import type {
   AddRejectionReason,
   AdminCategory,
   AdminCategoryRouting,
+  AdminCity,
   AdminDepartment,
   AdminRejectionReason,
   AdminRoutingRule,
   AdminUnit,
   ChangeCategory,
+  ChangeCity,
   ChangeCitySettings,
   ChangeDepartment,
   ChangeOverdueThreshold,
@@ -53,6 +55,15 @@ export class AdminApi extends HttpClient {
 
   listCities(signal?: AbortSignal): Promise<City[]> {
     return this.all('/cities', signal);
+  }
+
+  /** Disabled ones too. */
+  listAdminCities(signal?: AbortSignal): Promise<AdminCity[]> {
+    return this.all('/admin/cities', signal);
+  }
+
+  changeCity(id: string, change: ChangeCity): Promise<AdminCity> {
+    return this.json('PUT', `/admin/cities/${segment(id)}`, { body: change });
   }
 
   listCategories(cityId: string, signal?: AbortSignal): Promise<AdminCategory[]> {

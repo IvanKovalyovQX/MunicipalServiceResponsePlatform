@@ -8,9 +8,9 @@ import { useEffect, useState } from 'react';
 import type { AdminApi } from './api.ts';
 import {
   CityLinks,
+  CityNotReady,
   CityPage,
   hasStatus,
-  UnknownCity,
   type CityPageProps,
   type ShownCity,
 } from './city-page.tsx';
@@ -69,7 +69,16 @@ function CitySettingsPage(props: ShownCity & Pick<SettingsPageProps, 'person' | 
     }
   };
 
-  if (isUnknown) return <UnknownCity person={person} />;
+  if (isUnknown) {
+    return (
+      <CityNotReady
+        isRefused
+        person={person}
+        cityName={cityName}
+        onAgain={() => setIsGone(false)}
+      />
+    );
+  }
   const loadable = toLoadable({
     ...{ data: settings.data, error: settings.error },
     refetch: () => {

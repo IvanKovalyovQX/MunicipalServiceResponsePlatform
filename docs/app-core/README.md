@@ -68,6 +68,8 @@ If the documents disagree about product behaviour, `REQUIREMENTS.md` wins.
 
 **Done when:** a second city has been launched using only the admin panel.
 
+**Update from stage 2:** run `pnpm infra:up`, which adds `GEO_GATEWAY_TOKEN` to `.env`, then `pnpm db:migrate`, and only then start the new version. Going back to the older version has not been tried yet ([ROLLBACK.md](ROLLBACK.md), section 2).
+
 ## Assumptions
 
 These decisions were made by default. The product owner confirmed all of them on 24 December 2026.

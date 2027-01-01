@@ -1,7 +1,13 @@
 import 'reflect-metadata';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
-import type { CityPage, DistrictPage, GeoObject, ObjectSearchPage } from '@msrp/contracts';
+import type {
+  AdminCity,
+  CityPage,
+  DistrictPage,
+  GeoObject,
+  ObjectSearchPage,
+} from '@msrp/contracts';
 import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
 import { createGatewayApp } from '../../src/app.ts';
@@ -66,6 +72,22 @@ function geoAnswer(path: string): [status: number, body: unknown] {
   return path.endsWith(object.id) ? [200, object] : [404, { code: 'NOT_FOUND' }];
 }
 
+const adminCity: AdminCity = {
+  ...{ id: CITY, name: { uk: 'Київ', en: 'Kyiv' }, timezone: 'Europe/Kyiv' },
+  ...{ enabled: true, version: 1 },
+};
+const CITY_CHANGED = 'an admin is signed in and the city has changed';
+let isCityChanged = false;
+/** The same for the admin routes. */
+function cityAdminAnswer(method: string): [status: number, body: unknown] {
+  if (method === 'GET') return [200, { items: [adminCity], nextCursor: null }];
+  return isCityChanged ? [409, { code: 'VERSION_CONFLICT' }] : [200, adminCity];
+}
+const toResponse = ([status, body]: [status: number, body: unknown]) => {
+  const contentType = status === 200 ? 'application/json' : 'application/problem+json';
+  return Promise.resolve({ status, contentType, body: JSON.stringify(body) });
+};
+
 const identity = createIdentityStub();
 const complaints = createComplaintStub();
 const analytics = createAnalyticsStub();
@@ -100,31 +122,42 @@ const setSearchFails = (value: boolean) => () => {
   searchFails = value;
   return Promise.resolve();
 };
+const setAdminState = (name: string) => async () => {
+  isCityChanged = false;
+  await setCatalogState(name)();
+};
 const stateHandlers = {
   ...Object.fromEntries(STATES.map((name) => [name, identity.setState(name)])),
   ...Object.fromEntries(COMPLAINT_STATES.map((name) => [name, complaints.setState(name)])),
   ...Object.fromEntries(ANALYTICS_STATES.map((name) => [name, analytics.setState(name)])),
-  ...Object.fromEntries(CATALOG_STATES.map((name) => [name, setCatalogState(name)])),
+  ...Object.fromEntries(CATALOG_STATES.map((name) => [name, setAdminState(name)])),
   'the city has objects': setSearchFails(false),
   'the object does not exist': () => Promise.resolve(),
   'the search is unavailable': setSearchFails(true),
+  [CITY_CHANGED]: async () => {
+    isCityChanged = true;
+    await setCatalogState(CITY_CHANGED)();
+  },
 };
 
 let app: Awaited<ReturnType<typeof createGatewayApp>>;
 beforeAll(async () => {
   app = await createGatewayApp(
     {
-      get: ({ path }) => {
-        const [status, body] = geoAnswer(path);
-        const contentType = status === 200 ? 'application/json' : 'application/problem+json';
-        return Promise.resolve({ status, contentType, body: JSON.stringify(body) });
-      },
+      get: ({ path }) => toResponse(geoAnswer(path)),
     },
     identity.options,
     catalogStub,
     complaints.options,
     complaints.options,
     analytics.options,
+    {
+      serviceToken: 'contract',
+      upstream: {
+        get: () => Promise.reject(new Error('not used')),
+        send: ({ method }) => toResponse(cityAdminAnswer(method)),
+      },
+    },
   );
   await app.listen(0, '127.0.0.1');
 });

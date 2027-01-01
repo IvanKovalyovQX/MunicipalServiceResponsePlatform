@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { awaitsAlerts, OWN_TABLES } from './databases.ts';
+import { APPEND_ONLY, awaitsAlerts, demandedTriggers, OWN_TABLES } from './databases.ts';
 import { refuse } from './failure.ts';
 import { NOT_MIGRATED } from './messages.ts';
 
@@ -33,4 +34,25 @@ test('stage2-threshold-state AC-10 (the rule and the text) D-11: a database that
 test('stage2-threshold-email AC-09: a notification database without the new tables is not damaged', () => {
   // They come with a migration, which a restore runs before it looks at the emails.
   expect(OWN_TABLES.notification).toEqual(['public.delivery']);
+});
+
+test('stage3-cities AC-10 (the rule only) NFR-07 ADM-10: the log of the map is demanded only of a set that has its migration', () => {
+  const journal = JSON.parse(
+    readFileSync(
+      new URL('../../../../services/geo-service/drizzle/meta/_journal.json', import.meta.url),
+      'utf8',
+    ),
+  ) as { entries: { readonly tag: string; readonly when: number }[] };
+  const geo = journal.entries.map(({ tag, when }) => ({ tag, createdAt: String(when) }));
+  const added = geo.findIndex(({ tag }) => tag === '0002_city_admin');
+  const EARLIER = [
+    ...['complaint_log_append_only', 'complaint_log_no_truncate'],
+    ...['staff_audit_log_append_only', 'catalog_audit_log_append_only'],
+  ];
+  const demanded = (migrations: { createdAt: string }[]) =>
+    demandedTriggers({ geo: { migrations } }).map(({ trigger }) => trigger);
+  expect(added).toBeGreaterThan(0);
+  expect(demanded(geo.slice(0, added))).toEqual(EARLIER);
+  expect(demanded(geo.slice(0, added + 1))).toEqual([...EARLIER, 'geo_audit_log_append_only']);
+  expect(APPEND_ONLY).toHaveLength(5);
 });

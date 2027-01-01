@@ -70,7 +70,10 @@ test.each([
     rows: withReplaced(adminTexts('stage1-admin-categories', '### 4.4', 'On "Changed meanwhile"')),
     atLeast: 35,
     used: ({ admin }: Translation) =>
-      texts({ ...admin, departments: {}, routes: {}, settings: {}, reasons: {}, thresholds: {} }),
+      texts({
+        ...{ ...admin, departments: {}, routes: {}, settings: {}, reasons: {}, thresholds: {} },
+        cityEdit: {},
+      }),
   },
   {
     name: 'stage1-admin-departments AC-NFR-01 NFR-01',
@@ -119,6 +122,15 @@ test.each([
     rows: adminTexts('stage2-overdue-threshold', '### 4.4', '### 4.5'),
     atLeast: 11,
     used: ({ admin }: Translation) => texts(admin.thresholds),
+  },
+  {
+    name: 'stage3-cities AC-06 AC-07 AC-08 (texts only) ADM-01 NFR-01',
+    // One row has two texts with " / " between them.
+    rows: adminTexts('stage3-cities', '### 4.5', '### 4.6').map((row) =>
+      row.map((cell) => cell.replace(' / ', '; ')),
+    ),
+    atLeast: 21,
+    used: ({ admin }: Translation) => texts(admin.cityEdit),
   },
   {
     name: 'stage2-overdue-alert AC-07 AC-09 (texts only) NFR-01',

@@ -8,9 +8,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { AdminApi } from './api.ts';
 import {
   CityLinks,
+  CityNotReady,
   CityPage,
   hasStatus,
-  UnknownCity,
   type CityPageProps,
   type ShownCity,
 } from './city-page.tsx';
@@ -153,7 +153,9 @@ function CityReasons(props: ShownCity & Pick<ReasonsPageProps, 'person' | 'api'>
     return t(DONE[shown.text], { name: shown.name[locale].trim() });
   };
 
-  if (hasStatus(error, 404)) return <UnknownCity person={person} />;
+  if (hasStatus(error, 404)) {
+    return <CityNotReady isRefused person={person} cityName={cityName} />;
+  }
   return (
     <PanelPage
       title={t('admin.reasons.title', { city: cityName })}

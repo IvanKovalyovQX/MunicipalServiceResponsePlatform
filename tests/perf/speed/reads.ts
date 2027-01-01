@@ -1,4 +1,4 @@
-/* The 37 public reads of the API: who asks, what a good answer holds, and the place in the mix. */
+/* The 38 public reads of the API: who asks, what a good answer holds, and the place in the mix. */
 import { forms } from './statistics.ts';
 import type { Check, Json, MixGroup, Send } from './measure.ts';
 
@@ -367,6 +367,7 @@ export const READS: readonly Read[] = [
       { name: 'portal admin', who: 'portalAdmin', path: '/staff/access-requests', check: some },
     ],
   },
+  { path: '/admin/cities', group: 'A', variants: listOf('platformAdmin', () => '/admin/cities') },
   {
     path: '/admin/cities/{cityId}/categories',
     group: 'A',

@@ -3,6 +3,7 @@ import { ProblemError } from '@msrp/service-kit';
 import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
 import { MAP_CATALOG, type MapCatalog } from '../application/map-catalog.ts';
 import { cityTilesKey, districtTilesKey } from '../domain/map.ts';
+import { AllowEveryone } from './access.ts';
 import { encodeCursor, parsePageRequest, parseUuid } from './pagination.ts';
 
 export const TILES_PUBLIC_URL = Symbol('TILES_PUBLIC_URL');
@@ -15,6 +16,7 @@ export class CitiesController {
   ) {}
 
   @Get()
+  @AllowEveryone()
   async listCities(@Query() query: Record<string, unknown>): Promise<CityPage> {
     const page = await this.catalog.listCities(parsePageRequest(query));
     return {
@@ -30,6 +32,7 @@ export class CitiesController {
   }
 
   @Get(':cityId/districts')
+  @AllowEveryone()
   async listDistricts(
     @Param('cityId') cityId: string,
     @Query() query: Record<string, unknown>,

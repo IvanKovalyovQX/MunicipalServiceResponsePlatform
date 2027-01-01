@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.16.0
+  version: 0.17.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -79,6 +79,51 @@ paths:
               schema: { $ref: '#/components/schemas/CategoryPage' }
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities:
+    get:
+      operationId: listAdminCities
+      summary: Every city, disabled ones and those without a map too. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of cities
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCityPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities/{cityId}:
+    put:
+      operationId: changeCity
+      summary: Change the name and the time zone of a city, disable or enable it. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeCity' }
+      responses:
+        '200':
+          description: The city as it is now, also when nothing was different
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCity' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
   /admin/cities/{cityId}/categories:
@@ -2410,6 +2455,35 @@ components:
       properties:
         version: { description: The version that the admin saw, type: integer, minimum: 1 }
         name: { $ref: '#/components/schemas/LocalizedText' }
+    AdminCity:
+      type: object
+      additionalProperties: false
+      required: [id, name, timezone, enabled, version]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        timezone: { type: string, examples: [Europe/Kyiv] }
+        enabled: { description: Residents see it, type: boolean }
+        version: { type: integer, minimum: 1 }
+    AdminCityPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminCity' } }
+        nextCursor: { type: [string, 'null'] }
+    ChangeCity:
+      description: The name is cleaned and checked as that of a category, and is unique among all cities
+      type: object
+      additionalProperties: false
+      required: [version, name, timezone, enabled]
+      properties:
+        version: { description: The version that the admin saw, type: integer, minimum: 1 }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        timezone:
+          description: A region name such as Europe/Kyiv, or the present value of the city
+          type: string
+        enabled: { type: boolean }
     AdminRejectionReason:
       type: object
       additionalProperties: false

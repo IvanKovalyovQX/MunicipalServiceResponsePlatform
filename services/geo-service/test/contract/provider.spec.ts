@@ -1,14 +1,24 @@
 import 'reflect-metadata';
+import { generateKeyPairSync } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import {
+  ASSERTION_HEADER,
+  SERVICE_TOKEN_HEADER,
+  signAssertion,
+  systemClock,
+  type StaffActor,
+} from '@msrp/service-kit';
 import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
+import { CityAdmin } from '../../src/application/city-admin.ts';
 import type { MapCatalog } from '../../src/application/map-catalog.ts';
 import {
   SearchUnavailableError,
   type ObjectCatalog,
 } from '../../src/application/object-catalog.ts';
 import { createGeoApp } from '../../src/app.ts';
+import type { ManagedCity } from '../../src/domain/city-change.ts';
 import type { MapObject } from '../../src/domain/map.ts';
 
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
@@ -80,9 +90,42 @@ const setSearchFails = (value: boolean) => () => {
   return Promise.resolve();
 };
 
+const TOKEN = 'contract';
+const keys = generateKeyPairSync('ed25519');
+const admin: StaffActor = {
+  ...{ accountId: RELEASE, sessionId: 's', sessionStartedAt: new Date(0).toISOString() },
+  ...{ type: 'STAFF', role: 'PLATFORM_ADMIN', cityId: null, unitIds: [] },
+};
+let stored: ManagedCity;
+const setVersion = (version: number) => () => {
+  stored = {
+    ...{ id: CITY, name: { uk: 'Київ', en: 'Kyiv' }, timezone: 'Europe/Kyiv', enabled: true },
+    version,
+  };
+  return Promise.resolve();
+};
+const cities = new CityAdmin(
+  {
+    list: () => Promise.resolve([stored]),
+    inCity: (cityId, work) =>
+      cityId !== CITY
+        ? Promise.resolve(null)
+        : work({
+            known: stored,
+            otherNames: () => Promise.resolve([]),
+            save: () => Promise.resolve(),
+            record: () => Promise.resolve(),
+          }),
+  },
+  systemClock,
+);
+
 let app: Awaited<ReturnType<typeof createGeoApp>>;
 beforeAll(async () => {
-  app = await createGeoApp({ catalog, objects, tilesPublicUrl: 'http://localhost:9000/map-tiles' });
+  app = await createGeoApp({
+    ...{ catalog, objects, cities, tilesPublicUrl: 'http://localhost:9000/map-tiles' },
+    access: { gatewayToken: TOKEN, assertionKey: keys.publicKey, clock: systemClock },
+  });
   await app.listen(0, '127.0.0.1');
 });
 afterAll(() => app.close());
@@ -95,8 +138,19 @@ test('geo-service honours the contracts of its consumers', { timeout: 30_000 }, 
     pactUrls: CONSUMERS.map((consumer) =>
       fileURLToPath(new URL(`../../../../pacts/${consumer}-geo-service.json`, import.meta.url)),
     ),
+    // Only the admin routes get a real credential: the others must answer without any.
+    requestFilter: (req, _res, next) => {
+      if (req.headers[ASSERTION_HEADER]) {
+        req.headers[SERVICE_TOKEN_HEADER] = TOKEN;
+        req.headers[ASSERTION_HEADER] = signAssertion(
+          ...([admin, 'geo-service', keys.privateKey, systemClock] as const),
+        );
+      }
+      next();
+    },
     stateHandlers: {
-      'a published city exists': () => Promise.resolve(),
+      'a published city exists': setVersion(1),
+      'the city was changed': setVersion(2),
       'the city does not exist': () => Promise.resolve(),
       'the city has objects': setSearchFails(false),
       'the object does not exist': () => Promise.resolve(),

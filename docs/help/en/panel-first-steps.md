@@ -7,7 +7,7 @@ see: [staff-management, categories, departments, routes, settings, rejection-rea
 
 # First steps in the admin panel
 
-The admin panel is a separate application with its own address. Only a platform administrator can use it. In the panel you set up the published cities. Access requests and staff are managed in the staff portal.
+The admin panel is a separate application with its own address. Only a platform administrator can use it. In the panel you set up the cities. Access requests and staff are managed in the staff portal.
 
 ## Before you sign in
 
@@ -22,7 +22,7 @@ If you forgot your password, choose **Forgot your password?**. It opens the staf
 
 ## Choose a city
 
-After sign-in you see **Cities**. Choose a city. Its pages are linked to each other:
+After sign-in you see **Cities**, both enabled and disabled. The name of an enabled city opens its pages. They are linked to each other:
 
 - **Categories**: what residents can report;
 - **Departments**: who does the work in the city;
@@ -32,6 +32,20 @@ After sign-in you see **Cities**. Choose a city. Its pages are linked to each ot
 - **Overdue thresholds**: how large a share of overdue complaints a unit may have.
 
 To return to the list of cities, choose **All cities**. Each of these pages has a link to its help article, which opens in a new tab.
+
+## Cities
+
+Each city has these buttons:
+
+- **Edit**: its names and its time zone;
+- **Disable**: the city closes for residents after you confirm;
+- **Enable**: the city is open again, and its pages open within about a minute.
+
+Names in Ukrainian and English are required, 2 to 80 characters, and not used by another city. A changed time zone counts the statistics of all periods again; deadlines of complaints do not move.
+
+A disabled city disappears from the map and takes no new complaints, and its open complaints still have to be finished. Deadlines and emails to authors go on, and access requests can only be rejected. The pages of a disabled city are closed in the panel.
+
+Every change is recorded in an audit log that cannot be edited.
 
 ## Set up a city in this order
 

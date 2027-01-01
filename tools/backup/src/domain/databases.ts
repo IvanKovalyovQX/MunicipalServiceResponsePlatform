@@ -47,13 +47,31 @@ export const awaitsAlerts = (present: readonly string[], migrations: number): bo
 /** Its rows can be made again by an import, and they are most of the map database. */
 export const UNSAVED_SCHEMA = 'osm_import';
 
+interface AppendOnly {
+  readonly database: Database;
+  readonly trigger: string;
+  /** `createdAt` of the migration that creates it. Absent for those that every backup has. */
+  readonly since?: string;
+}
 /** Entries of these tables are never changed or deleted (invariant 7). */
-export const APPEND_ONLY: readonly { database: Database; trigger: string }[] = [
+export const APPEND_ONLY: readonly AppendOnly[] = [
   { database: 'complaint', trigger: 'complaint_log_append_only' },
   { database: 'complaint', trigger: 'complaint_log_no_truncate' },
   { database: 'identity', trigger: 'staff_audit_log_append_only' },
   { database: 'catalog', trigger: 'catalog_audit_log_append_only' },
+  { database: 'geo', trigger: 'geo_audit_log_append_only', since: '1798243200000' },
 ];
+
+type Migrated = Partial<
+  Readonly<Record<Database, { readonly migrations: readonly { readonly createdAt: string }[] }>>
+>;
+/** What a set must have. One from before a migration gets its trigger when it is restored. */
+export const demandedTriggers = (databases: Migrated): readonly AppendOnly[] =>
+  APPEND_ONLY.filter(
+    ({ database, since }) =>
+      since === undefined ||
+      databases[database]?.migrations.some(({ createdAt }) => createdAt === since) === true,
+  );
 
 /** The same image as in infra/compose: a dump needs a server that is not older than its own. */
 export const POSTGRES_IMAGE =

@@ -8,9 +8,9 @@ import { useEffect, useState } from 'react';
 import type { AdminApi } from './api.ts';
 import {
   CityLinks,
+  CityNotReady,
   CityPage,
   hasStatus,
-  UnknownCity,
   type CityPageProps,
   type ShownCity,
 } from './city-page.tsx';
@@ -122,7 +122,9 @@ function CityRouting(props: ShownCity & Pick<RoutingPageProps, 'person' | 'api'>
     });
   };
 
-  if (hasStatus(error, 404)) return <UnknownCity person={person} />;
+  if (hasStatus(error, 404)) {
+    return <CityNotReady isRefused person={person} cityName={cityName} />;
+  }
   return (
     <PanelPage title={t('admin.routes.title', { city: cityName })} person={person} help="routes">
       <CityLinks cityId={cityId} cityName={cityName} />

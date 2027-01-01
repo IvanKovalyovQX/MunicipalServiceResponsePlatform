@@ -187,4 +187,33 @@ export const enAdmin: typeof ukAdmin = {
       'The threshold has changed in the meantime. Nothing was saved this time. Check the current data.',
     gone: 'This unit no longer exists.',
   },
+  /** ADM-01 (stage3-cities 4.5). */
+  cityEdit: {
+    city: 'City',
+    timezone: 'Time zone',
+    timezoneHint: 'A region name, for example Europe/Kyiv.',
+    enabled: 'Enabled',
+    disabled: 'Disabled',
+    editTitle: 'Edit city: {{city}}',
+    zoneTitle: 'Change the time zone?',
+    zoneText:
+      '{{city}}: {{from}} → {{to}}. The new zone applies to everything new and to the statistics of all periods: they are counted again, so figures can differ from files exported earlier. Existing complaints keep the old zone in their dates and emails, so the date filter can differ from a card by one day. Deadlines do not change. The change reaches every page within about 5 minutes.',
+    zoneConfirm: 'Change time zone',
+    disableTitle: 'Disable the city?',
+    disableText:
+      '{{city}}: its map and public pages disappear and no new complaints are accepted. Authors still see their complaints, and staff have to finish the open ones (no transfer). Deadlines, overdue alerts and emails to authors go on; followers get no emails and will not get the missed ones later. Access requests for this city can only be rejected. You can enable the city at any time.',
+    lastEnabled: 'This is the last enabled city. Residents will have no city at all.',
+    wasDisabled: 'City disabled: {{city}}.',
+    wasEnabled: 'City enabled: {{city}}. Its pages open within about a minute.',
+    changed:
+      'The city has changed in the meantime. Nothing was saved this time. Check the current data.',
+    busy: 'Nothing was saved. The map of this city may be being updated. Try again later.',
+    reused: 'A city with this name already exists.',
+    wrongZone: 'Choose a time zone from the list.',
+    closedTitle: 'This city is disabled: {{city}}',
+    closedText:
+      'Its pages are closed while it is disabled. You can enable it in the list under "All cities".',
+    notReadyTitle: 'The pages of this city are not ready yet: {{city}}',
+    notReadyText: 'Try again in about a minute.',
+  },
 };

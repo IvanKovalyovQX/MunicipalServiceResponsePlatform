@@ -184,7 +184,7 @@ The form shows examples under each category name to help residents choose correc
 
 - **ANL-01.** Statistics are available by city, district and department.
 - **ANL-02.** Periods: calendar month, quarter and year, with a comparison to the previous calendar period of the same kind. An unfinished period is compared with the same number of days at the start of the previous one.
-- **ANL-03.** Period boundaries use the city's time zone.
+- **ANL-03.** Period boundaries use the city's present time zone, also for past periods.
 - **ANL-04.** The overdue threshold is set in the admin panel for each unit, that is, a department in a district. It is a whole percentage from 1 to 99, initially 20% (A10).
 - **ANL-05.** The overdue share of a unit is its overdue complaints among its active ones. If it is above the unit's threshold, the statistics page shows an alert and an email is sent; a share equal to the threshold is not above it. Another email about the unit can be sent only after its share was no longer above the threshold, with the exceptions of NOT-07.
 - **ANL-06.** Any report can be exported to XLSX, CSV and PDF with the current filters.
@@ -205,7 +205,9 @@ If the denominator is zero, a dash is shown instead of 0%.
 
 ## 9. Admin panel
 
-- **ADM-01.** Add, edit and disable cities: name, time zone, languages, boundaries.
+- **ADM-01.** Add, edit and disable cities: name, time zone, default language (`uk` or `en`), boundaries. The panel lists every city, also disabled ones. A name is required in `uk` and `en`, is 2 to 80 characters long and is not used by another city in the same language. The time zone is a region name such as `Europe/Kyiv`. A changed time zone applies to everything new and to the statistics of all periods, which are counted again; a complaint already submitted keeps its zone for dates and emails, and its deadlines do not move.
+
+  A disabled city has no map and no public pages and accepts no new complaints. Authors still see their complaints. Staff finish the open ones and cannot transfer them. Deadlines, overdue alerts and emails to authors go on. No role can be requested or approved there; a pending request can only be rejected. Its settings in the panel are closed. Enabling it brings back everything. The last enabled city can be disabled.
 - **ADM-02.** Edit districts and boundaries on an interactive map.
 - **ADM-03.** The system does not save self-intersecting boundaries, and it shows overlaps and gaps between districts.
 - **ADM-04.** New boundaries apply to new complaints. Existing complaints keep their district, so statistics for past periods stay stable. A unit of a district that disappears becomes inactive: its staff keep it and finish its complaints; it gets no new staff and no new complaints.

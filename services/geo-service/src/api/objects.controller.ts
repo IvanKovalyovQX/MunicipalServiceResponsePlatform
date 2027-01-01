@@ -7,6 +7,7 @@ import {
   type ObjectCatalog,
 } from '../application/object-catalog.ts';
 import type { SearchLimits } from '../domain/search-text.ts';
+import { AllowEveryone } from './access.ts';
 import { encodeCursor, parsePageRequest, parseUuid } from './pagination.ts';
 import { nextSearchCursor, parseLimit, parseSearchRequest } from './search-request.ts';
 
@@ -29,6 +30,7 @@ export class ObjectsController {
 
   /** Before `:id`, which would take `search` for an ID. */
   @Get('search')
+  @AllowEveryone()
   async searchObjects(@Query() query: RawQuery): Promise<ObjectSearchPage> {
     const request = parseSearchRequest(query, this.limits);
     try {
@@ -44,11 +46,13 @@ export class ObjectsController {
   }
 
   @Get(':id')
+  @AllowEveryone()
   async getObject(@Param('id') id: string): Promise<GeoObject> {
     return found(await this.catalog.getObject(parseUuid('id', id)));
   }
 
   @Get(':id/segments')
+  @AllowEveryone()
   async listStreetSegments(
     @Param('id') id: string,
     @Query() { cursor, limit }: RawQuery,
@@ -60,6 +64,7 @@ export class ObjectsController {
   }
 
   @Get(':id/nearby')
+  @AllowEveryone()
   async listNearbyObjects(@Param('id') id: string): Promise<NearbyObjects> {
     return { items: [...found(await this.catalog.listNearby(parseUuid('id', id)))] };
   }

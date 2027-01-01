@@ -4,8 +4,9 @@ import { createGatewayApp } from './app.ts';
 import { allowedOrigins } from './origins.ts';
 import { HttpUpstream } from './upstream.ts';
 
+const geo = new HttpUpstream(requireEnv('GEO_SERVICE_URL'));
 const app = await createGatewayApp(
-  new HttpUpstream(requireEnv('GEO_SERVICE_URL')),
+  geo,
   {
     upstream: new HttpUpstream(requireEnv('IDENTITY_SERVICE_URL')),
     serviceToken: requireEnv('IDENTITY_GATEWAY_TOKEN'),
@@ -28,6 +29,7 @@ const app = await createGatewayApp(
     upstream: new HttpUpstream(requireEnv('ANALYTICS_SERVICE_URL')),
     serviceToken: requireEnv('ANALYTICS_GATEWAY_TOKEN'),
   },
+  { upstream: geo, serviceToken: requireEnv('GEO_GATEWAY_TOKEN') },
 );
 app.enableShutdownHooks();
 await app.listen(requirePort('API_GATEWAY_PORT'));

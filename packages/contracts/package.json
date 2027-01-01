@@ -11,7 +11,8 @@
     "./internal": "./src/internal.ts",
     "./city-settings": "./src/city-settings.ts",
     "./overdue-threshold": "./src/overdue-threshold.ts",
-    "./statistics": "./src/statistics.ts"
+    "./statistics": "./src/statistics.ts",
+    "./time-zones": "./src/time-zones.ts"
   },
   "scripts": {
     "generate": "openapi-typescript openapi/api.yaml -o src/generated/api.ts --array-length && openapi-typescript openapi/internal.yaml -o src/generated/internal.ts --array-length",

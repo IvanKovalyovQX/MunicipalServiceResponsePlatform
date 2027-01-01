@@ -17,6 +17,7 @@ import {
   road,
   roads,
   texts,
+  openCity,
 } from './story-kit.tsx';
 
 const onSave = fn<(content: AddCategory) => Promise<void>>(() => Promise.resolve());
@@ -175,7 +176,7 @@ const api = fakeApi([roads]);
 /** AC-04, AC-NFR-01: in the page, with a name that the server trims. */
 export const AddedInThePage: Story = {
   render: () => (
-    <CategoriesPage person={person} cityId={cityA.id} cities={ready([cityA])} api={api} />
+    <CategoriesPage person={person} cityId={cityA.id} cities={ready([openCity])} api={api} />
   ),
   play: async (context) => {
     const page = open(context);

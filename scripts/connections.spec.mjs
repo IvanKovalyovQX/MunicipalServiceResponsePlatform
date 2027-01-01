@@ -16,6 +16,7 @@ const POOLS = [
     ['geo-service/src/main.ts', 'openPool', 1, 10],
     // Called for the search and for the objects nearby.
     ['geo-service/src/main.ts', 'openLimitedPool', 2, 10],
+    ['geo-service/src/main.ts', 'openAdminPool', 1, 2],
     ['identity-service/src/start.ts', 'openDatabase', 1, 20],
     ['notification-service/src/app.ts', 'createPool', 2, 10],
     ['catalog-service/src/main.ts', 'openReadPool', 1, 10],
@@ -94,11 +95,11 @@ test('stage2-facts AC-NFR-03 (its table): the sizes are those of the code', () =
   }
 });
 
-test('stage2-facts AC-NFR-03 stage2-threshold-state AC-NFR-02 D-14: PostgreSQL has room for all of them and a backup', () => {
+test('stage2-facts AC-NFR-03 stage2-threshold-state AC-NFR-02 D-14 stage3-cities O-6: PostgreSQL has room for all of them and a backup', () => {
   const compose = read('infra/compose/docker-compose.yml');
   const limit = Number(/max_connections=(\d+)/.exec(compose)?.[1] ?? 100);
   const sum = POOLS.reduce((total, { times, size }) => total + times * size, BACKUP);
   assert.equal(limit, 200);
-  assert.equal(sum, 120);
+  assert.equal(sum, 122);
   assert.ok(sum <= limit, `${sum} of ${limit}`);
 });

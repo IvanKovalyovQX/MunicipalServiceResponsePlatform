@@ -7,6 +7,8 @@ import { panelRoutes } from './routes.tsx';
 import { api, queryClient } from './session.ts';
 import {
   admin,
+  adminCityA,
+  adminCityB,
   answerAs,
   cityA,
   cityB,
@@ -38,6 +40,7 @@ const HOME = `/cities/${cityA.id}`;
 const signedIn = () => {
   const restore = answerAs(admin);
   spyOn(api, 'listCities').mockResolvedValue([cityA, cityB]);
+  spyOn(api, 'listAdminCities').mockResolvedValue([adminCityA, adminCityB]);
   // The focus follows a person, not a redirect.
   Object.defineProperty(navigator, 'userActivation', {
     configurable: true,
@@ -269,6 +272,7 @@ export const LongNames: Story = {
   beforeEach: () => {
     const restore = signedIn();
     spyOn(api, 'listCities').mockResolvedValue([{ ...cityA, name: longName }]);
+    spyOn(api, 'listAdminCities').mockResolvedValue([{ ...adminCityA, name: longName }]);
     spyOn(api, 'listCategories').mockResolvedValue([{ ...roads, name: longName }]);
     return restore;
   },

@@ -1,7 +1,17 @@
 import type { ProblemCode } from '@msrp/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
-import { cityA, expectHelp, failsWith, inPanel, never, person, ready, road } from './story-kit.tsx';
+import {
+  cityA,
+  expectHelp,
+  failsWith,
+  inPanel,
+  never,
+  person,
+  ready,
+  road,
+  openCity,
+} from './story-kit.tsx';
 import { cityUnits, fakeThresholds, north, open, south, unitOf } from './thresholds-story-kit.tsx';
 import { ThresholdsPage, type ThresholdsApi } from './thresholds.tsx';
 
@@ -15,7 +25,7 @@ const meta: Meta<typeof ThresholdsPage> = {
     ...{ header: true, forced: true, windows: [[320, 800]], axeAt: [320, 1024] },
   },
   afterEach: expectHelp,
-  args: { person, cityId: cityA.id, cities: ready([cityA]), api: fakeThresholds() },
+  args: { person, cityId: cityA.id, cities: ready([openCity]), api: fakeThresholds() },
 };
 export default meta;
 type Story = StoryObj<typeof ThresholdsPage>;
@@ -107,11 +117,21 @@ export const UnknownCity: Story = {
   args: { cityId: '00000000-0000-4000-8000-000000000000' },
   play: expectUnknown,
 };
-/** It was published when the cities were read. */
+/** stage3-cities AC-07: it was there when the cities were read, and the catalog does not know it. */
+const expectNotReady = async (context: Context) => {
+  const { t, canvas, heading, locale } = open(context);
+  const city = cityA.name[locale];
+  await waitFor(() =>
+    expect(heading()).toHaveTextContent(t('admin.cityEdit.notReadyTitle', { city })),
+  );
+  await expect(canvas.getByText(t('admin.cityEdit.notReadyText'))).toBeVisible();
+  await expect(canvas.getByRole('button', { name: t('state.retry') })).toBeVisible();
+  await expect(canvas.getByRole('link', { name: t('admin.allCities') })).toBeVisible();
+};
 export const UnpublishedCity: Story = {
   parameters: { help: 'header' },
   args: { api: fakeThresholds([], { listUnits: failsWith(404, 'NOT_FOUND') }) },
-  play: expectUnknown,
+  play: expectNotReady,
 };
 
 /** The dialog closes, the list is read again and the message says that nothing was saved. */

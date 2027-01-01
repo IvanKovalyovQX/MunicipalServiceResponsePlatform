@@ -1,9 +1,10 @@
 import { fileURLToPath } from 'node:url';
+import { ASSERTION_HEADER, SERVICE_TOKEN_HEADER } from '@msrp/service-kit';
 import { MatchersV3, PactV3 } from '@pact-foundation/pact';
 import { expect, test } from 'vitest';
 import { HttpUpstream } from '../../src/upstream.ts';
 
-const { eachLike, uuid, string } = MatchersV3;
+const { boolean, eachLike, integer, string, uuid } = MatchersV3;
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
 const correlationId = '3f0c8f1e-7d3c-4a51-8a43-0f7c2e1d9b10';
 const pact = new PactV3({
@@ -106,3 +107,53 @@ test('passes on that the search is unavailable', async () => {
     expect(res.status).toBe(503);
   });
 });
+
+const text = { uk: string('Київ'), en: string('Kyiv') };
+const adminCity = {
+  ...{ id: uuid(CITY), name: text, timezone: string('Europe/Kyiv') },
+  ...{ enabled: boolean(true), version: integer(1) },
+};
+const change = {
+  ...{ version: 1, name: { uk: 'Нове місто', en: 'New Town' } },
+  ...{ timezone: 'Asia/Tokyo', enabled: false },
+};
+test.each([
+  [
+    ...(['the cities for an admin', 'a published city exists', 'GET', 200] as const),
+    { items: eachLike(adminCity), nextCursor: null },
+  ],
+  ['a change of a city', 'a published city exists', 'PUT', 200, adminCity],
+  [
+    ...(['an old version of a city', 'the city was changed', 'PUT', 409] as const),
+    { code: 'VERSION_CONFLICT' },
+  ],
+] as const)(
+  'stage3-cities AC-02 AC-08 (answers only) ADM-01: %s',
+  async (what, state, method, status, answer) => {
+    const path = `/api/v1/admin/cities${method === 'PUT' ? `/${CITY}` : ''}`;
+    const isChange = method === 'PUT';
+    pact
+      .given(state)
+      .uponReceiving(`a request about ${what}`)
+      .withRequest({
+        ...{ method, path, ...(isChange && { body: change }) },
+        // The provider test replaces the example credential and signs a real identity.
+        headers: {
+          ...{ [SERVICE_TOKEN_HEADER]: string('contract-example') },
+          ...{ [ASSERTION_HEADER]: string('signed'), ...(isChange && json) },
+        },
+      })
+      .willRespondWith({ status, headers: status === 200 ? json : problem, body: answer });
+    await pact.executeTest(async ({ url }) => {
+      const res = await new HttpUpstream(url).send({
+        ...{ method, path, query: '', correlationId },
+        headers: {
+          ...{ [SERVICE_TOKEN_HEADER]: 'contract-example', [ASSERTION_HEADER]: 'signed' },
+          ...(isChange && { 'content-type': 'application/json' }),
+        },
+        ...(isChange && { body: JSON.stringify(change) }),
+      });
+      expect(res.status).toBe(status);
+    });
+  },
+);
