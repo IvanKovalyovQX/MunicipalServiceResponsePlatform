@@ -1,5 +1,5 @@
 import type { Locale } from '@msrp/contracts';
-import { toLocale, useTranslation } from '@msrp/i18n';
+import { chooseLocale, toLocale, useTranslation } from '@msrp/i18n';
 import {
   Alert,
   AppHeader,
@@ -71,7 +71,7 @@ export function PanelPage(props: PanelPageProps) {
         label={t('app.language')}
         value={toLocale(i18n.language)}
         onChange={(language) => {
-          void i18n.changeLanguage(language);
+          chooseLocale(i18n, language);
           person?.onLanguage(language);
         }}
       />

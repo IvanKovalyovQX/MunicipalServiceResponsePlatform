@@ -2,6 +2,7 @@ import { useTranslation } from '@msrp/i18n';
 import { StateMessage } from '@msrp/ui';
 import { toLoadable, type Loadable } from '@msrp/ui/app';
 import { useQuery } from '@tanstack/react-query';
+import type { City } from '@msrp/contracts';
 import type { ReactNode } from 'react';
 import { ApiError } from './api.ts';
 import { isObjectId } from './map-location.ts';
@@ -61,8 +62,23 @@ export function DataState({ value }: { value: Loadable<unknown> }): ReactNode {
   if (error instanceof ApiError && (error.status === 404 || error.status === 400)) {
     return <NotFound />;
   }
+  return <Failed retry={retry} />;
+}
+
+function Failed({ retry }: { retry: () => void }) {
+  const { t } = useTranslation();
   const action = { label: t('state.retry'), onClick: retry };
   return <StateMessage kind="error" text={t('state.error')} action={action} />;
+}
+
+/** Instead of the map of a city that is not in the list, or not yet. */
+export function NoCityState({ cities }: { cities: Loadable<readonly City[]> }): ReactNode {
+  const { t } = useTranslation();
+  if (cities.status === 'loading') return <StateMessage kind="loading" text={t('state.loading')} />;
+  // Whatever the reason: it does not say that there is no city, and no such page.
+  if (cities.status === 'error') return <Failed retry={cities.retry} />;
+  if (cities.data.length > 0) return <NotFound />;
+  return <StateMessage heading kind="empty" text={t('state.empty')} />;
 }
 
 export function NotFound() {

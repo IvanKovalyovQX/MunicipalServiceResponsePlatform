@@ -20,10 +20,11 @@ export class CitiesController {
   async listCities(@Query() query: Record<string, unknown>): Promise<CityPage> {
     const page = await this.catalog.listCities(parsePageRequest(query));
     return {
-      items: page.items.map(({ id, name, timezone, bbox, releaseId }) => ({
+      items: page.items.map(({ id, name, timezone, defaultLanguage, bbox, releaseId }) => ({
         id,
         name,
         timezone,
+        defaultLanguage,
         bbox,
         tilesUrl: `${this.tilesUrl}/${cityTilesKey(id, releaseId)}`,
       })),

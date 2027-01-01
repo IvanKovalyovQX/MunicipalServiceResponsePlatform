@@ -1,7 +1,7 @@
 import type { AdminCity, ChangeCity } from '@msrp/contracts';
 import { TIME_ZONES } from '@msrp/contracts/time-zones';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { Actions, Button, Dialog, revealFocus, SelectField } from '@msrp/ui';
+import { Actions, Button, Dialog, LANGUAGE_NAMES, revealFocus, SelectField } from '@msrp/ui';
 import { Form, serverReasons, useForm } from '@msrp/ui/app';
 import { ApiError } from '@msrp/ui/http';
 import { useEffect, useState } from 'react';
@@ -12,8 +12,8 @@ import { NAME_FIELDS, NameFields } from './name-form.tsx';
 export const isBusy = (failure: unknown) =>
   failure instanceof ApiError && failure.code === 'SERVICE_UNAVAILABLE';
 
-const FIELDS = [...NAME_FIELDS, 'timezone'] as const;
-type Content = Pick<ChangeCity, 'name' | 'timezone'>;
+const FIELDS = [...NAME_FIELDS, 'timezone', 'defaultLanguage'] as const;
+type Content = Pick<ChangeCity, 'name' | 'timezone' | 'defaultLanguage'>;
 
 export interface CityFormProps {
   readonly city: AdminCity;
@@ -22,13 +22,15 @@ export interface CityFormProps {
   readonly onSave: (content: Content) => Promise<void>;
 }
 
-/** ADM-01: the names and the time zone. Another zone is confirmed before it is sent (D-01). */
+/** ADM-01: the names, the time zone and the default language. Another zone is confirmed before it is sent (D-01). */
 export function CityForm({ city, onClose, onSave }: CityFormProps) {
   const { t, i18n } = useTranslation();
   const form = useForm(FIELDS);
   const busy = t('admin.cityEdit.busy');
   const [name, setName] = useState(city.name);
   const [timezone, setTimezone] = useState(city.timezone);
+  const [language, setLanguage] = useState(toLocale(city.defaultLanguage));
+  const content: Content = { name, timezone, defaultLanguage: language };
   const [isConfirming, setIsConfirming] = useState(false);
   // The message above the fields can push the button that was used out of sight.
   useEffect(revealFocus, [form.failure]);
@@ -38,11 +40,11 @@ export function CityForm({ city, onClose, onSave }: CityFormProps) {
   };
   const submit = () => {
     if (timezone !== city.timezone) setIsConfirming(true);
-    else void form.submit({}, () => onSave({ name, timezone }));
+    else void form.submit({}, () => onSave(content));
   };
   const confirm = async () => {
     try {
-      await onSave({ name, timezone });
+      await onSave(content);
     } catch (failure) {
       if (!serverReasons(failure, FIELDS)) throw failure;
       // What is wrong stands at the fields.
@@ -73,6 +75,17 @@ export function CityForm({ city, onClose, onSave }: CityFormProps) {
             options={zones.map((zone) => ({ value: zone, label: zone }))}
             onChange={setTimezone}
             error={form.reasons.timezone && t('admin.cityEdit.wrongZone')}
+          />
+          <SelectField
+            label={t('admin.cityLanguage.label')}
+            hint={t('admin.cityLanguage.hint')}
+            name="defaultLanguage"
+            value={language}
+            options={LANGUAGE_NAMES.map(({ code, name: label }) => ({
+              ...{ value: code, label, lang: code },
+            }))}
+            onChange={(value) => setLanguage(toLocale(value))}
+            error={form.reasons.defaultLanguage && t('fieldError.INVALID')}
           />
           <Actions>
             <Button variant="secondary" unavailable={form.pending} onClick={close}>

@@ -38,7 +38,7 @@ export const Several: Story = {
     await expect(canvas.getAllByRole('columnheader').map(({ textContent }) => textContent)).toEqual(
       [
         ...[t('admin.cityEdit.city'), t('admin.status'), t('admin.cityEdit.timezone')],
-        t('table.actions'),
+        ...[t('admin.cityLanguage.label'), t('table.actions')],
       ],
     );
     const states = { uk: ['Увімкнене', 'Вимкнене'], en: ['Enabled', 'Disabled'] }[locale];
@@ -46,6 +46,10 @@ export const Several: Story = {
       const entry = within(await row(city));
       await expect(entry.getByText(states[city.enabled ? 0 : 1]!)).toBeVisible();
       await expect(entry.getByText(city.timezone)).toBeVisible();
+      // stage3-city-language AC-08
+      const language = entry.getByText(city.defaultLanguage === 'en' ? 'English' : 'Українська');
+      await expect(language).toBeVisible();
+      await expect(language).toHaveAttribute('lang', city.defaultLanguage);
       const buttons = entry.getAllByRole('button');
       await expect(buttons.map((it) => it.getAttribute('aria-label') ?? it.textContent)).toEqual(
         [t('admin.edit'), t(city.enabled ? 'admin.disable' : 'admin.enable')].map(

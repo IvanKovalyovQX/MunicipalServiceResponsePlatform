@@ -10,10 +10,10 @@ const me = { id: '1', email: 'o@example.test', emailConfirmed: true, locale: 'en
 const session = { me, isLoading: false, saveLocale: () => undefined };
 
 /** The page as a signed-in resident first sees it. A redirect draws nothing. */
-const open = (address: string) =>
+const open = (address: string, client = new QueryClient()) =>
   renderToString(
     <I18nextProvider i18n={createI18n('en')}>
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={client}>
         <SessionContextProvider value={session}>
           <MemoryRouter initialEntries={[address]}>
             <SignInPage />
@@ -36,4 +36,10 @@ test('AC-29 PRV-07: a signed-in resident can sign in again before deletion', () 
 
 test('AUTH-05: without a reason a signed-in resident is sent on', () => {
   expect(open('/sign-in')).toBe('');
+});
+
+test('stage3-city-language AC-03 (without a storage) AUTH-01: Google gets Ukrainian when no choice can be read', () => {
+  const client = new QueryClient();
+  client.setQueryData(['providers'], { google: true });
+  expect(open('/sign-in?reauth', client)).toContain('locale=uk"');
 });

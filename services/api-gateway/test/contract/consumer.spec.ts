@@ -4,8 +4,9 @@ import { MatchersV3, PactV3 } from '@pact-foundation/pact';
 import { expect, test } from 'vitest';
 import { HttpUpstream } from '../../src/upstream.ts';
 
-const { boolean, eachLike, integer, string, uuid } = MatchersV3;
+const { boolean, eachLike, integer, regex, string, uuid } = MatchersV3;
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
+const language = regex('^(uk|en)$', 'en');
 const correlationId = '3f0c8f1e-7d3c-4a51-8a43-0f7c2e1d9b10';
 const pact = new PactV3({
   consumer: 'api-gateway',
@@ -18,12 +19,15 @@ const problem = {
   'Content-Type': 'application/problem+json',
 };
 
-test('lists cities', async () => {
+test('stage3-city-language AC-06 (the shape only) ADM-01: lists cities', async () => {
   pact
     .given('a published city exists')
     .uponReceiving('a request for cities')
     .withRequest({ method: 'GET', path: '/api/v1/cities' })
-    .willRespondWith({ status: 200, headers: json, body: { items: eachLike({ id: uuid(CITY) }) } });
+    .willRespondWith({
+      ...{ status: 200, headers: json },
+      body: { items: eachLike({ id: uuid(CITY), defaultLanguage: language }) },
+    });
   await pact.executeTest(async ({ url }) => {
     const res = await new HttpUpstream(url).get({
       path: '/api/v1/cities',
@@ -111,11 +115,11 @@ test('passes on that the search is unavailable', async () => {
 const text = { uk: string('Київ'), en: string('Kyiv') };
 const adminCity = {
   ...{ id: uuid(CITY), name: text, timezone: string('Europe/Kyiv') },
-  ...{ enabled: boolean(true), version: integer(1) },
+  ...{ enabled: boolean(true), defaultLanguage: language, version: integer(1) },
 };
 const change = {
   ...{ version: 1, name: { uk: 'Нове місто', en: 'New Town' } },
-  ...{ timezone: 'Asia/Tokyo', enabled: false },
+  ...{ timezone: 'Asia/Tokyo', enabled: false, defaultLanguage: 'en' },
 };
 test.each([
   [

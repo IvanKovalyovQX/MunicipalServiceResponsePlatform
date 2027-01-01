@@ -1,6 +1,6 @@
 import type { StaffMe } from '@msrp/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { PortalPage } from './portal-page.tsx';
 import { controller, executor, inRouter, platformAdmin, portalAdmin, texts } from './story-kit.tsx';
 
@@ -89,3 +89,22 @@ export const PlatformAdmin = headerOf(platformAdmin, [
   '/statistics',
   '/help',
 ]);
+
+/** stage3-city-language AC-02 NFR-01: the switch of this application still saves each choice. */
+export const SwitchSavesTheChoice: Story = {
+  ...PlatformAdmin,
+  beforeEach: () => {
+    localStorage.removeItem('msrp.locale');
+    return () => localStorage.removeItem('msrp.locale');
+  },
+  play: async ({ canvasElement, globals }) => {
+    const button = (locale: string) =>
+      within(canvasElement).getByRole('button', { name: locale === 'en' ? /^EN – / : /^УК – / });
+    const shown = String(globals.locale);
+    for (const locale of [shown === 'en' ? 'uk' : 'en', shown]) {
+      await userEvent.click(button(locale));
+      await expect(localStorage.getItem('msrp.locale')).toBe(locale);
+      await expect(button(locale)).toHaveAttribute('aria-pressed', 'true');
+    }
+  },
+};

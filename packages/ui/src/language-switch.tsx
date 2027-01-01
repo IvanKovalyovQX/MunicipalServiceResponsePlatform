@@ -6,6 +6,10 @@ const LANGUAGES = [
 ] as const;
 export type LanguageCode = (typeof LANGUAGES)[number]['code'];
 
+/** In the language itself: to be shown with its `lang`. */
+export const LANGUAGE_NAMES: readonly { readonly code: LanguageCode; readonly name: string }[] =
+  LANGUAGES;
+
 export interface LanguageSwitchProps {
   readonly label: string;
   readonly value: LanguageCode;

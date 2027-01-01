@@ -101,6 +101,8 @@ export function TextField(props: TextFieldProps) {
 export interface Option {
   readonly value: string;
   readonly label: string;
+  /** Of the label, when it is not the language of the page. Only for a select. */
+  readonly lang?: string;
 }
 
 export interface SelectFieldProps extends FieldProps {
@@ -133,7 +135,7 @@ export function SelectField(props: SelectFieldProps) {
             </option>
           )}
           {options.map((option) => (
-            <option key={option.value} value={option.value}>
+            <option key={option.value} value={option.value} lang={option.lang}>
               {option.label}
             </option>
           ))}

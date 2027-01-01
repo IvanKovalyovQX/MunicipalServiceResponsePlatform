@@ -2,7 +2,7 @@ import type { ChangeCity, FieldError, LocalizedText } from '@msrp/contracts';
 import { badRequest, invalidFields } from '../application/problems.ts';
 import { LANGUAGES, nameProblem, normaliseName } from '../domain/city-texts.ts';
 
-const FIELDS = ['version', 'name', 'timezone', 'enabled'];
+const FIELDS = ['version', 'name', 'timezone', 'enabled', 'defaultLanguage'];
 const MAX_VERSION = 2_147_483_646;
 
 type Fields = Record<string, unknown>;
@@ -51,7 +51,13 @@ export function readCityChange(body: unknown): ChangeCity {
   const name = readName(body.name, fail);
   check('timezone', (value) => typeof value === 'string' && value !== '');
   check('enabled', (value) => typeof value === 'boolean');
+  // Absent in the requests of an older panel. Null is not absent.
+  const { defaultLanguage } = body;
+  if (defaultLanguage !== undefined && !LANGUAGES.some((it) => it === defaultLanguage)) {
+    fail('defaultLanguage');
+  }
   if (errors.length > 0) throw invalidFields(errors);
   const { version, timezone, enabled } = body as unknown as ChangeCity;
-  return { version, name, timezone, enabled };
+  const language = LANGUAGES.find((it) => it === defaultLanguage);
+  return { version, name, timezone, enabled, ...(language && { defaultLanguage: language }) };
 }

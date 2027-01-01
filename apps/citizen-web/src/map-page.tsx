@@ -1,14 +1,16 @@
 import type { BoundingBox, City, District, GeoObject } from '@msrp/contracts';
 import { toLocale, useTranslation, type TFunction } from '@msrp/i18n';
-import { CityMap, DistrictMap, type MapLabels } from '@msrp/map';
+import type { MapLabels } from '@msrp/map';
 import { StateMessage } from '@msrp/ui';
 import type { Loadable } from '@msrp/ui/app';
 import { ObjectSearch, StreetSections, type SearchObjects } from '@msrp/ui/objects';
 import { parseQuery } from 'geo-service/search-text';
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useMatch, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useCityLanguage } from './city-language.ts';
 import {
   DataState,
+  NoCityState,
   NotFound,
   useCities,
   useDistricts,
@@ -26,6 +28,7 @@ import {
   type WindowOrigin,
 } from './map-location.ts';
 import { MapPanel } from './map-panel.tsx';
+import { MapParts } from './map-parts.ts';
 import { coveredLeft, MapScreen, uncoveredHeight } from './map-screen.tsx';
 import { ObjectDialog } from './object-dialog.tsx';
 import { canReport, ReportDialog } from './report-dialog.tsx';
@@ -72,13 +75,22 @@ export function MapPage() {
   const city = cities.status === 'ready' && cities.data.find(({ id }) => id === cityId);
   const district =
     districts.status === 'ready' && districts.data.find(({ id }) => id === districtId);
+  useCityLanguage(city || undefined);
+  /** Nothing else of an old address is shown then: no object, no search. */
+  const isNoCityOpen = cities.status === 'ready' && cities.data.length === 0 && !district;
+  const hasObject = objectId !== null && !isNoCityOpen;
 
   const street = sections.status === 'ready' ? sections.data[0] : undefined;
   const shown = object.status === 'ready' ? object.data : street;
-  const title = shown?.title[locale] ?? (district || city || undefined)?.name[locale];
+  const title = isNoCityOpen
+    ? undefined
+    : (shown?.title[locale] ?? (district || city || undefined)?.name[locale]);
 
   let map: ReactNode;
-  if (districts.status !== 'ready') map = <DataState value={districts} />;
+  if (isNoCityOpen || (!city && !(districtId && districts.status === 'ready'))) {
+    // The list of cities says why, also when the districts answer first.
+    map = <NoCityState cities={cities} />;
+  } else if (districts.status !== 'ready') map = <DataState value={districts} />;
   else if (districtId) {
     map = district ? (
       <DistrictView
@@ -92,15 +104,15 @@ export function MapPage() {
     ) : (
       <NotFound />
     );
-  } else map = city ? <CityView key={city.id} city={city} /> : <DataState value={cities} />;
+  } else if (city) map = <CityView key={city.id} city={city} />;
 
   return (
     <>
       <MapScreen
         map={map}
         title={title}
-        choice={(objectId ?? streetId) ? location.key : null}
-        hasWindow={objectId !== null}
+        choice={(objectId ?? streetId) && !isNoCityOpen ? location.key : null}
+        hasWindow={hasObject}
       >
         <MapPanel
           cities={cities.status === 'ready' ? cities.data : undefined}
@@ -125,7 +137,8 @@ export function MapPage() {
             )
           }
           search={
-            districts.status === 'ready' && (
+            districts.status === 'ready' &&
+            !isNoCityOpen && (
               <ObjectSearch
                 key={cityId}
                 search={search}
@@ -138,7 +151,7 @@ export function MapPage() {
         />
       </MapScreen>
       {districtId &&
-        objectId !== null &&
+        hasObject &&
         (isReport && city && object.status === 'ready' && canReport(object.data) ? (
           <ReportDialog
             place={{ cityId, districtId, streetId, isReport }}
@@ -160,6 +173,7 @@ export function MapPage() {
 function CityView({ city }: { city: City }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const { CityMap } = useContext(MapParts);
   return (
     <MapOrError>
       {(onError) => (
@@ -188,6 +202,7 @@ interface DistrictViewProps {
 function DistrictView({ district, object, objectId, streetId, sections }: DistrictViewProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { DistrictMap } = useContext(MapParts);
   const { clickedIn } = windowOrigin(useLocation().state);
   // The browser history also remembers clicks in maps that are gone, for example before a reload.
   const [thisMap] = useState(() => performance.timeOrigin + performance.now());

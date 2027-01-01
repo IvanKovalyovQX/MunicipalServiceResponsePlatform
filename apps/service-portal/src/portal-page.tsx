@@ -1,5 +1,5 @@
 import type { Locale, StaffMe } from '@msrp/contracts';
-import { toLocale, useTranslation } from '@msrp/i18n';
+import { chooseLocale, toLocale, useTranslation } from '@msrp/i18n';
 import {
   AppHeader,
   AppName,
@@ -58,7 +58,7 @@ export function PortalHeader({ me, onLanguage }: PortalHeaderProps) {
       label={t('app.language')}
       value={locale}
       onChange={(next) => {
-        void i18n.changeLanguage(next);
+        chooseLocale(i18n, next);
         onLanguage?.(next);
       }}
     />

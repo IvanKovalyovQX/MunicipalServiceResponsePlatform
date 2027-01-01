@@ -6,7 +6,8 @@ import type { ManagedCity } from '../domain/city-change.ts';
 import type { PageRequest } from '../domain/page.ts';
 import { answered, inTransaction } from './admin-database.ts';
 
-const COLUMNS = `id, name, timezone, status = 'ACTIVE' AS enabled, version`;
+const COLUMNS = `id, name, timezone, status = 'ACTIVE' AS enabled, version,
+  default_language AS "defaultLanguage"`;
 
 export class PostgresCityStore implements CityStore {
   constructor(private readonly pool: pg.Pool) {}
@@ -51,10 +52,12 @@ class PostgresCityChange implements CityChange {
     return rows.map(({ name }) => name);
   }
 
-  async save({ id, name, timezone, enabled, version }: ManagedCity): Promise<void> {
+  async save(city: ManagedCity): Promise<void> {
+    const { id, name, timezone, enabled, version, defaultLanguage } = city;
     await this.client.query(
-      'UPDATE city SET name = $2, timezone = $3, status = $4, version = $5 WHERE id = $1',
-      [id, name, timezone, enabled ? 'ACTIVE' : 'DISABLED', version],
+      `UPDATE city SET name = $2, timezone = $3, status = $4, version = $5, default_language = $6
+       WHERE id = $1`,
+      [id, name, timezone, enabled ? 'ACTIVE' : 'DISABLED', version, defaultLanguage],
     );
   }
 

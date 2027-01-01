@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { ApiError } from './api.ts';
+import { useCityLanguage } from './city-language.ts';
 import { keys, usePaged, WITH_LINKS } from './complaint-data.ts';
 import {
   ComplaintScreen,
@@ -13,6 +14,7 @@ import {
   MyComplaintsScreen,
   SignInFirstScreen,
 } from './complaint-screens.tsx';
+import { useCities } from './map-data.tsx';
 import { Reopening, type ReopenPort } from './reopening.tsx';
 import { api, useMe, useSessionWatch } from './session.tsx';
 import { SitePage } from './site-header.tsx';
@@ -91,6 +93,11 @@ export function ComplaintPage() {
     queryKey: keys.page(id),
     queryFn: ({ signal }) => api.getComplaint(id, signal),
   });
+  const cities = useCities();
+  const cityId = complaint.data?.cityId;
+  useCityLanguage(
+    cities.status === 'ready' ? cities.data.find((city) => city.id === cityId) : undefined,
+  );
   const subscriptionKey = keys.subscription(me?.id ?? '', id);
   const subscription = useQuery({
     queryKey: subscriptionKey,

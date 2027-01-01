@@ -37,11 +37,13 @@ To return to the list of cities, choose **All cities**. Each of these pages has 
 
 Each city has these buttons:
 
-- **Edit**: its names and its time zone;
+- **Edit**: its names, its time zone and its default language;
 - **Disable**: the city closes for residents after you confirm;
 - **Enable**: the city is open again, and its pages open within about a minute.
 
 Names in Ukrainian and English are required, 2 to 80 characters, and not used by another city. A changed time zone counts the statistics of all periods again; deadlines of complaints do not move.
+
+The default language of a city is Ukrainian or English. The residents' site opens the pages of the city in it for a person who has not chosen a language in this browser. A person's own choice always wins, and both languages stay available. Emails and the staff applications do not use the default language of a city.
 
 A disabled city disappears from the map and takes no new complaints, and its open complaints still have to be finished. Deadlines and emails to authors go on, and access requests can only be rejected or approved for another city. The pages of a disabled city are closed in the panel.
 

@@ -9,14 +9,15 @@ const start: ManagedCity = {
   name: { uk: 'Старе', en: 'Old Town' },
   timezone: 'Europe/Kyiv',
   enabled: true,
+  defaultLanguage: 'uk',
   version: 1,
 };
-const { name, timezone, enabled, version } = start;
-const present = { name, timezone, enabled, version };
+const { name, timezone, enabled, defaultLanguage, version } = start;
+const present = { name, timezone, enabled, defaultLanguage, version };
 
 /** Keeps what a unit of work wrote only when it ended without an error, as a transaction does. */
-function setUp({ failsToRecord = false } = {}) {
-  const kept = { city: start, log: [] as CityRecord[], units: 0 };
+function setUp({ failsToRecord = false, city = start } = {}) {
+  const kept = { city, log: [] as CityRecord[], units: 0 };
   const store: CityStore = {
     list: () => Promise.resolve([kept.city]),
     async inCity(cityId, work) {
@@ -55,8 +56,8 @@ test('stage3-cities AC-09 (use case only) ADM-10: a saved change is recorded onc
     log: [
       {
         ...{ actorId: ACTOR, cityId: 'city-a', action: 'disabled', at: NOW },
-        before: { name: start.name, timezone: 'Europe/Kyiv', enabled: true },
-        after: { name: start.name, timezone: 'Europe/Kyiv', enabled: false },
+        before: { name: start.name, timezone: 'Europe/Kyiv', enabled: true, defaultLanguage: 'uk' },
+        after: { name: start.name, timezone: 'Europe/Kyiv', enabled: false, defaultLanguage: 'uk' },
       },
     ],
   });
@@ -93,4 +94,20 @@ test('stage3-cities AC-09 AC-08 (use case only) ADM-01: what changes nothing or 
     ...{ status: 404, code: 'NOT_FOUND' },
   });
   expect(kept).toEqual({ units: 4, city: start, log: [] });
+});
+
+test('stage3-city-language AC-07 (use case only) ADM-01 ADM-10: an absent language keeps the stored one', async () => {
+  const { kept, admin } = setUp({ city: { ...start, defaultLanguage: 'en' } });
+  const older = { name, timezone, version };
+  const changed = await admin.change('city-a', { ...older, enabled: false }, ACTOR);
+  expect(changed).toMatchObject({ enabled: false, defaultLanguage: 'en', version: 2 });
+  expect(kept.log).toMatchObject([
+    { action: 'disabled', before: { defaultLanguage: 'en' }, after: { defaultLanguage: 'en' } },
+  ]);
+  // A stale version saves no language either, and the same once more is no change.
+  const stale = admin.change('city-a', { ...present, defaultLanguage: 'uk' }, ACTOR);
+  await expect(stale).rejects.toMatchObject({ status: 409, code: 'VERSION_CONFLICT' });
+  await admin.change('city-a', { ...older, enabled: false, version: 2 }, ACTOR);
+  expect(kept.city).toEqual(changed);
+  expect(kept.log).toHaveLength(1);
 });

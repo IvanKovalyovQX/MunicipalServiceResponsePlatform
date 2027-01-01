@@ -31,7 +31,7 @@ export const en: typeof uk = {
     loading: 'Loading the map…',
     error: 'Could not load the data. Check your connection and try again.',
     mapError: 'Could not load the map. Try refreshing the page.',
-    empty: 'This city has no published map yet.',
+    empty: 'No city is open for complaints at the moment.',
     notFound: 'This page does not exist.',
     retry: 'Try again',
   },

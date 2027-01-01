@@ -9,6 +9,7 @@ type CityRow = {
   id: string;
   name: LocalizedText;
   timezone: string;
+  default_language: City['defaultLanguage'];
   release_id: string;
 } & BoxColumns;
 type DistrictRow = {
@@ -34,7 +35,7 @@ export class PostgresMapCatalog implements MapCatalog {
 
   async listCities({ afterId, limit }: PageRequest): Promise<Page<City>> {
     const { rows } = await this.db.execute<CityRow>(sql`
-      SELECT c.id, c.name, c.timezone, r.id AS release_id, ${box(sql`c.boundary`)}
+      SELECT c.id, c.name, c.timezone, c.default_language, r.id AS release_id, ${box(sql`c.boundary`)}
       FROM city c ${latestRelease}
       WHERE c.status = 'ACTIVE' AND (${afterId}::uuid IS NULL OR c.id > ${afterId}::uuid)
       ORDER BY c.id LIMIT ${limit + 1}`);
@@ -42,6 +43,7 @@ export class PostgresMapCatalog implements MapCatalog {
       id: row.id,
       name: row.name,
       timezone: row.timezone,
+      defaultLanguage: row.default_language,
       bbox: toBbox(row),
       releaseId: row.release_id,
     }));

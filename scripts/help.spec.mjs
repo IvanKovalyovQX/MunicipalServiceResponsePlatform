@@ -412,6 +412,26 @@ test('stage3-cities AC-11 DOC-03 DOC-05: the first steps article explains the ci
   }
 });
 
+const languageSpec = readFileSync(
+  new URL('../docs/specs/stage3-city-language/spec.md', import.meta.url),
+  'utf8',
+);
+test('stage3-city-language AC-10 DOC-03 DOC-05: the first steps article explains the default language', () => {
+  const rows = languageSpec
+    .slice(languageSpec.indexOf('Help "First steps"'), languageSpec.indexOf('\n## 5.'))
+    .split('\n')
+    .filter((line) => /^\| (Bullet|Paragraph) /.test(line))
+    .map((line) => line.slice(2, -2).split(' | '));
+  assert.equal(rows.length, 2);
+  const old = ['назви та часовий пояс;', 'its names and its time zone;'];
+  for (const [place, locale] of ['uk', 'en'].entries()) {
+    const text = read(locale, 'panel-first-steps.md');
+    const [found = ''] = text.match(CITY_TEXTS[place].section) ?? [];
+    for (const row of rows) assert.ok(found.includes(row[place + 1]), `${locale}: ${row[0]}`);
+    assert.ok(!text.includes(old[place]), locale);
+  }
+});
+
 test('stage1-help-admin AC-06 DOC-01: the first steps article is the approved text', () => {
   const articles = [
     ...between('### 5.6', '### 5.7').matchAll(

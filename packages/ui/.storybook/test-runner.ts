@@ -25,11 +25,20 @@ interface WindowSize {
   readonly height: number;
 }
 
+/**
+ * `parameters.ownLanguage`: the product decides the language of the page, and the story says which
+ * one it expects. The runner then looks at the page as the story left it, and changes nothing.
+ */
+const hasOwnLanguage = (parameters: Record<string, unknown>) => parameters.ownLanguage === true;
+
 /** Data typed by people in the stories. It stays as it was written in both languages. */
 const TYPED_DATA =
   /Petro Koval|Olena Test|Unknown person|Андрій Бондар|Ірина Мельник|Олена Шевчук|Олександра-Вікторія|Довге-ім’я|Подільський район|Печерський район/g;
 
-/** Everything a person reads or hears, except the language switch, which names both languages. */
+/**
+ * Everything a person reads or hears, except the names of the languages in themselves: in the
+ * language switch, and alone in an element that says so with its own `lang`.
+ */
 function readTexts(): string[] {
   const texts: string[] = [];
   const add = (text: string | null) => {
@@ -39,6 +48,8 @@ function readTexts(): string[] {
     if (node.nodeType === Node.TEXT_NODE) add(node.textContent);
     if (!(node instanceof Element)) return;
     if (node.matches('style, script, code, button[aria-pressed]')) return;
+    const named = { uk: 'Українська', en: 'English' }[node.getAttribute('lang') ?? ''];
+    if (named !== undefined && node.textContent === named) return;
     for (const name of ['aria-label', 'placeholder', 'title', 'alt']) add(node.getAttribute(name));
     node.childNodes.forEach(visit);
   };
@@ -80,7 +91,8 @@ const config: TestRunnerConfig = {
   async postVisit(page, context) {
     const { parameters } = await getStoryContext(page, context);
     const played = await page.evaluate(() => document.documentElement.lang);
-    if (played !== PLAYED) throw new Error(`Played in ${played}, not in ${PLAYED}`);
+    const own = hasOwnLanguage(parameters);
+    if (!own && played !== PLAYED) throw new Error(`Played in ${played}, not in ${PLAYED}`);
     // The checks below look at both languages, so one run of them is enough.
     if (PLAYED !== 'uk') return;
     await checkEscape(page, parameters);
@@ -91,8 +103,9 @@ const config: TestRunnerConfig = {
     await checkMouse(page, parameters);
     await checkPresses(page, parameters);
     await checkHalfTyped(page, parameters);
-    for (const locale of LOCALES) {
-      await setLocale(page, locale);
+    if (own && !LOCALES.includes(played)) throw new Error(`No language: ${played}`);
+    for (const locale of own ? [played] : LOCALES) {
+      if (!own) await setLocale(page, locale);
       await inLocale(page, locale);
       // AC-NFR-01: no text of the other language, whether from a wrong key or written in the code.
       const wrong = (await page.evaluate(readTexts))
@@ -126,6 +139,7 @@ const config: TestRunnerConfig = {
       }
       await checkNarrow(page, parameters, locale);
     }
+    if (own) return;
     // The story that is still on the page has finished changing before the next one starts.
     await setLocale(page, PLAYED);
     await inLocale(page, PLAYED);

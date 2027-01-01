@@ -19,6 +19,7 @@ import {
   second,
 } from './map-story-kit.tsx';
 import { resident, texts, withSession } from './story-kit.tsx';
+import { NoCityState } from './map-data.tsx';
 import { MapScreen } from './map-screen.tsx';
 import { NotFoundPage } from './pages.tsx';
 
@@ -297,6 +298,9 @@ type Message = 'loading' | 'error' | 'empty' | 'mapError' | 'notFound';
 function State({ kind }: { kind: Message }) {
   const { t } = useTranslation();
   if (kind === 'notFound') return <NotFoundPage />;
+  if (kind === 'empty') {
+    return <MapScreen map={<NoCityState cities={{ status: 'ready', data: [] }} />} />;
+  }
   const action = { label: t('state.retry'), onClick: () => undefined };
   const message = (
     <StateMessage
@@ -320,7 +324,10 @@ function State({ kind }: { kind: Message }) {
   );
 }
 
-/** AC-07: the message stands in the free part of the map, and an empty panel is not drawn. */
+/**
+ * AC-07: the message stands in the free part of the map, and an empty panel is not drawn.
+ * stage3-city-language AC-05: with no open city it is the heading of the page.
+ */
 const state = (kind: Message, width: number): Story => ({
   parameters: { windowSize: { width, height: 800 } },
   render: () => <State kind={kind} />,
@@ -337,7 +344,7 @@ const state = (kind: Message, width: number): Story => ({
     await expect(top).toBeGreaterThan(header);
     await expect(bottom).toBeLessThan(lowest);
     const headings = canvas.queryAllByRole('heading', { level: 1 });
-    if (kind === 'notFound') {
+    if (kind === 'notFound' || kind === 'empty') {
       await expect(headings).toEqual([text]);
       await expect(getComputedStyle(text).fontSize).toBe('22px');
     } else await expect(headings).toHaveLength(kind === 'mapError' ? 1 : 0);

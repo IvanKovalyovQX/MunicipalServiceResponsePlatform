@@ -32,8 +32,8 @@ type Context = Parameters<NonNullable<Story['play']>>[0];
 const TOKYO = 'Asia/Tokyo';
 const NEW_NAME = { uk: 'Нове місто', en: 'New Town' };
 /** What is sent without a change. */
-const bodyOf = ({ version, name, timezone, enabled }: AdminCity) => ({
-  ...{ version, name, timezone, enabled },
+const bodyOf = ({ version, name, timezone, enabled, defaultLanguage }: AdminCity) => ({
+  ...{ version, name, timezone, enabled, defaultLanguage },
 });
 const expectSent = (context: Context, city: AdminCity, over: Partial<AdminCity>, times = 1) =>
   Promise.all([

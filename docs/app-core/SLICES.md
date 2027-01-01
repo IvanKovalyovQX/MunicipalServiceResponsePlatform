@@ -171,7 +171,7 @@ Decisions, approved by the human on 2026-12-30 with the plan:
 |---|---|---|---|
 | 12a-1 | The platform admin sees all cities, edits the name and time zone, disables and enables; each change is logged | ADM-01 (name, time zone, status), ADM-10 | done |
 | 12a-2 | The statistics and the staff portal keep working for a disabled city | ANL-01, ADM-01 | done |
-| 12a-3 | The default language of a city; a true text when no city is open | ADM-01 (default language) | in progress |
+| 12a-3 | The default language of a city; a true text when no city is open | ADM-01 (default language) | done |
 | 12b-1 | The map of a city is updated from the panel: import, report, confirmation, publishing | ADM-01 | todo |
 | 12b-2 | A new city is added from the panel, ready for its first complaint | ADM-01 | todo |
 | 12c-1 | Boundary drafts; the server refuses self-intersecting ones and finds gaps and overlaps | ADM-03, ADM-11 | todo |

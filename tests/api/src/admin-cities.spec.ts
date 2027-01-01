@@ -14,8 +14,15 @@ import {
 } from './fixtures/complaints.ts';
 import { accountId } from './fixtures/media.ts';
 import { ownPage } from './fixtures/moderation.ts';
-import { ownCity, unitCount, type OwnCity } from './fixtures/own-city.ts';
-import { listAll, rootVisitor, signedInResident, unitsOf } from './fixtures/people.ts';
+import { askAllCities, ownCity, unitCount, type OwnCity } from './fixtures/own-city.ts';
+import {
+  CITY_A,
+  CITY_B,
+  listAll,
+  rootVisitor,
+  signedInResident,
+  unitsOf,
+} from './fixtures/people.ts';
 import { card, member, UNKNOWN } from './fixtures/staff-work.ts';
 import { expect, test } from './fixtures/test.ts';
 import { Visitor } from './fixtures/visitor.ts';
@@ -75,7 +82,10 @@ test('stage3-cities AC-01 ADM-01 ROLE-01 ROLE-02: only a platform admin reads an
   const { id } = await newCity();
   await expect.poll(() => unitCount(id), { timeout: 20_000 }).toBe(10);
   const before = await seen(id);
-  const wanted = bodyOf(before, { name: { uk: `Чуже ${mark()}`, en: `Foreign ${mark()}` } });
+  const wanted = bodyOf(before, {
+    name: { uk: `Чуже ${mark()}`, en: `Foreign ${mark()}` },
+    defaultLanguage: 'en',
+  });
   const { visitor: resident } = await signedInResident();
   const staff = await Promise.all(
     (['EXECUTOR', 'CONTROLLER', 'PORTAL_ADMIN'] as const).map((role) => member(admin, role)),
@@ -109,7 +119,10 @@ test('stage3-cities AC-02 (the data only) ADM-01 D-05: the list has disabled cit
   const [a, b] = [await newCity(), await newCity()];
   await change(b.id, { enabled: false });
   const cities = await read();
-  const common = { name: { uk: 'Власне місто', en: 'Own City' }, timezone: 'Europe/Kyiv' };
+  const common = {
+    ...{ name: { uk: 'Власне місто', en: 'Own City' }, timezone: 'Europe/Kyiv' },
+    defaultLanguage: 'uk',
+  };
   expect(cities.find(({ id }) => id === a.id)).toEqual({
     ...{ ...common, id: a.id, enabled: true, version: 1 },
   });
@@ -313,7 +326,7 @@ test('stage3-cities AC-09 (the rows and the table) ADM-10: each saved change is 
     { name, timezone: 'Asia/Tokyo', enabled: true },
     { name, timezone: 'Asia/Tokyo', enabled: false },
     { name, timezone: 'Asia/Tokyo', enabled: true },
-  ];
+  ].map((state) => ({ ...state, defaultLanguage: 'uk' }));
   const actions = ['updated', 'updated', 'disabled', 'enabled'];
   expect(rows).toEqual(
     actions.map((action, index) => ({
@@ -334,5 +347,68 @@ test('stage3-cities AC-09 (the rows and the table) ADM-10: each saved change is 
   ]) {
     await expect(inGeo(statement), statement).rejects.toThrow('geo_audit_log is append-only');
   }
+  expect(await logOf(id)).toEqual(rows);
+});
+
+test('stage3-city-language AC-06 AC-09 (the column of a migrated database) ADM-01 ROLE-02: every read of a city but the internal one gives its language', async () => {
+  // Inserted without the language, as an import does.
+  const { id } = await newCity();
+  const guest = await Visitor.open('citizenWeb');
+  const open = await listAll<City>(guest, '/cities');
+  const all = await read();
+  for (const known of [CITY_A, CITY_B, id]) {
+    const shown = expectSchema(
+      'City',
+      open.find((city) => city.id === known),
+    );
+    expect(shown.defaultLanguage).toBe('uk');
+    expect(all.find((city) => city.id === known)?.defaultLanguage).toBe('uk');
+  }
+  for (const city of [...open, ...all]) expect(['uk', 'en']).toContain(city.defaultLanguage);
+  const { items: internal } = (await (await askAllCities()).json()) as {
+    items: { readonly id: string }[];
+  };
+  expect(internal.find((city) => city.id === id)).toBeDefined();
+  for (const city of internal) expect(city).not.toHaveProperty('defaultLanguage');
+});
+
+test('stage3-city-language AC-07 ADM-01 ADM-10: the language is changed, checked and logged like the name', async () => {
+  const { id } = await newCity();
+  const first = await seen(id);
+  const english = await change(id, { defaultLanguage: 'en' });
+  expect(english).toEqual({ ...first, defaultLanguage: 'en', version: first.version + 1 });
+  expect((await publicCity(id))?.defaultLanguage).toBe('en');
+
+  const same = await put(id, bodyOf(english, { defaultLanguage: 'en' }), 200);
+  expect(await same.json()).toEqual(english);
+  expect(await logOf(id)).toHaveLength(1);
+
+  // An older panel does not send the language.
+  expect(bodyOf(english)).not.toHaveProperty('defaultLanguage');
+  expect(await change(id, { enabled: false })).toMatchObject({ defaultLanguage: 'en' });
+  const last = await change(id, { enabled: true });
+  expect(last).toMatchObject({ enabled: true, defaultLanguage: 'en' });
+
+  const rows = await logOf(id);
+  const state = { name: first.name, timezone: first.timezone, enabled: true };
+  const [before, after] = [
+    { ...state, defaultLanguage: 'uk' },
+    { ...state, defaultLanguage: 'en' },
+  ];
+  expect(rows).toMatchObject([
+    { action: 'updated', old_value: before, new_value: after },
+    { action: 'disabled', old_value: after, new_value: { ...after, enabled: false } },
+    { action: 'enabled', old_value: { ...after, enabled: false }, new_value: after },
+  ]);
+
+  for (const defaultLanguage of ['de', 'UK', '', null]) {
+    const answer = await put(id, { ...bodyOf(last), defaultLanguage }, 400);
+    expect(await answer.json(), String(defaultLanguage)).toMatchObject(
+      refusal('VALIDATION_FAILED', 'defaultLanguage', 'INVALID'),
+    );
+  }
+  const stale = await put(id, bodyOf(first, { defaultLanguage: 'uk' }), 409);
+  expect(await stale.json()).toMatchObject({ code: 'VERSION_CONFLICT' });
+  expect(await seen(id)).toEqual(last);
   expect(await logOf(id)).toEqual(rows);
 });

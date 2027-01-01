@@ -6,20 +6,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import {
-  AccountPage,
-  CheckEmailPage,
-  ConfirmEmailPage,
-  ForgotPasswordPage,
-  RegisterPage,
-  ResetPasswordPage,
-  SignInPage,
-} from './account-pages.tsx';
 import { ApiError } from './api.ts';
-import { AppShell } from './app-shell.tsx';
-import { MapPage } from './map-page.tsx';
-import { ComplaintPage, MyComplaintPage, MyComplaintsPage } from './complaint-pages.tsx';
-import { HomePage, NotFoundPage } from './pages.tsx';
+import { routes } from './routes.tsx';
 
 const i18n = startBrowserI18n();
 watchLinkToken();
@@ -34,34 +22,7 @@ const queryClient = new QueryClient({
   },
 });
 
-const router = createBrowserRouter([
-  {
-    element: <AppShell />,
-    children: [
-      { path: '/', element: <HomePage /> },
-      {
-        // One element for both addresses, so that the search stays while the map changes.
-        path: '/cities/:cityId',
-        element: <MapPage />,
-        children: [
-          { index: true, element: null },
-          { path: 'districts/:districtId', element: null },
-        ],
-      },
-      { path: '/sign-in', element: <SignInPage /> },
-      { path: '/register', element: <RegisterPage /> },
-      { path: '/check-email', element: <CheckEmailPage /> },
-      { path: '/confirm-email', element: <ConfirmEmailPage /> },
-      { path: '/forgot-password', element: <ForgotPasswordPage /> },
-      { path: '/reset-password', element: <ResetPasswordPage /> },
-      { path: '/account', element: <AccountPage /> },
-      { path: '/my-complaints', element: <MyComplaintsPage /> },
-      { path: '/my-complaints/:id', element: <MyComplaintPage /> },
-      { path: '/complaints/:id', element: <ComplaintPage /> },
-      { path: '*', element: <NotFoundPage /> },
-    ],
-  },
-]);
+const router = createBrowserRouter(routes);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('No #root element');

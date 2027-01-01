@@ -35,6 +35,7 @@ const catalog: MapCatalog = {
           id: CITY,
           name: { uk: 'Київ', en: 'Kyiv' },
           timezone: 'Europe/Kyiv',
+          defaultLanguage: 'en',
           bbox: [30.2, 50.2, 30.8, 50.6],
           releaseId: RELEASE,
         },
@@ -108,7 +109,7 @@ let stored: ManagedCity;
 const setVersion = (version: number) => () => {
   stored = {
     ...{ id: CITY, name: { uk: 'Київ', en: 'Kyiv' }, timezone: 'Europe/Kyiv', enabled: true },
-    version,
+    ...{ defaultLanguage: 'en', version },
   };
   return Promise.resolve();
 };

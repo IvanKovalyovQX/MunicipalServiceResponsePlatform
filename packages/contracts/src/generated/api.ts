@@ -1382,6 +1382,8 @@ export interface components {
             name: components["schemas"]["LocalizedText"];
             /** @example Europe/Kyiv */
             timezone: string;
+            /** @description The language in which residents first see the city. Always sent; optional for an older service. */
+            defaultLanguage?: components["schemas"]["Locale"];
             bbox: components["schemas"]["BoundingBox"];
             /**
              * Format: uri
@@ -1689,6 +1691,8 @@ export interface components {
             timezone: string;
             /** @description Residents see it */
             enabled: boolean;
+            /** @description Always sent; optional for an older service */
+            defaultLanguage?: components["schemas"]["Locale"];
             version: number;
         };
         AdminCityPage: {
@@ -1703,6 +1707,8 @@ export interface components {
             /** @description A region name such as Europe/Kyiv, or the present value of the city */
             timezone: string;
             enabled: boolean;
+            /** @description Without it the city keeps its present language */
+            defaultLanguage?: components["schemas"]["Locale"];
         };
         AdminRejectionReason: {
             /** Format: uuid */

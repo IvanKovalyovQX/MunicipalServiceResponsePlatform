@@ -80,7 +80,7 @@ test.each([
     used: ({ admin }: Translation) =>
       texts({
         ...{ ...admin, departments: {}, routes: {}, settings: {}, reasons: {}, thresholds: {} },
-        cityEdit: {},
+        ...{ cityEdit: {}, cityLanguage: {} },
       }),
   },
   {
@@ -149,6 +149,15 @@ test.each([
     used: ({ portal }: Translation) => texts(portal.city),
   },
   {
+    name: 'stage3-city-language AC-05 AC-08 (texts only) ADM-01 NFR-01',
+    // The names of the languages are those of the language switch, the same in both languages.
+    rows: adminTexts('stage3-city-language', '### 4.7', 'The saved message').filter(
+      ([use = '']) => use !== '---' && !use.startsWith('Panel: values'),
+    ),
+    atLeast: 3,
+    used: ({ admin, state }: Translation) => [...texts(admin.cityLanguage), state.empty],
+  },
+  {
     name: 'stage2-overdue-alert AC-07 AC-09 (texts only) NFR-01',
     rows: adminTexts('stage2-overdue-alert', '### 4.4', '### 4.5'),
     atLeast: 5,
@@ -171,4 +180,12 @@ test.each([
   const cells = (column: 1 | 2) => rows.map((row) => row[column]).join('\n');
   expect(en.filter((text) => !cells(1).includes(text))).toEqual([]);
   expect(uk.filter((text) => !cells(2).includes(text))).toEqual([]);
+});
+
+test('stage3-city-language AC-05 (texts only) ADM-01: nothing says any more that a city has no map yet', () => {
+  for (const { translation } of Object.values(resources)) {
+    expect(
+      texts(translation).filter((text) => /no published map|опублікованої карти/.test(text)),
+    ).toEqual([]);
+  }
 });

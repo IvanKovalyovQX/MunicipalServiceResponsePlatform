@@ -1,4 +1,4 @@
-import { toLocale, useTranslation } from '@msrp/i18n';
+import { accountLocale, useTranslation } from '@msrp/i18n';
 import {
   ForgotPasswordScreen,
   Loaded,
@@ -63,12 +63,11 @@ export function SignInPage() {
 export function RegisterPage() {
   const returnTo = returnPathFrom(useLocation());
   const navigate = useNavigate();
-  const { i18n } = useTranslation();
   return (
     <RegisterScreen
       returnTo={returnTo}
       onSubmit={async (credentials) => {
-        await api.register({ ...credentials, locale: toLocale(i18n.language), returnTo });
+        await api.register({ ...credentials, locale: accountLocale(), returnTo });
         // Kept in memory: a URL or the browser history would show it to the next person.
         registered.email = credentials.email;
         await navigate(withReturnPath('/check-email', returnTo));

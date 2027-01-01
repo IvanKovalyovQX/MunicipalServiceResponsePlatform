@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import type { ChangeCity } from '@msrp/contracts';
 import { MatchersV3, PactV3 } from '@pact-foundation/pact';
 import { expect, test } from 'vitest';
 import { AdminApi } from '../../src/api.ts';
@@ -46,10 +47,12 @@ const reason = {
 const adminCity = {
   ...{ id: uuid(CITY), name, timezone: string('Europe/Kyiv') },
   ...{ enabled: boolean(true), version: integer(1) },
+  // stage3-city-language AC-06 AC-08 ADM-01 (the shape only)
+  defaultLanguage: regex('^(uk|en)$', 'en'),
 };
-const cityChange = {
+const cityChange: ChangeCity = {
   ...{ version: 1, name: { uk: 'Нова назва', en: 'New name' } },
-  ...{ timezone: 'Europe/Kyiv', enabled: false },
+  ...{ timezone: 'Europe/Kyiv', enabled: false, defaultLanguage: 'en' },
 };
 const page = (item: object) => ({ items: eachLike(item), nextCursor: null });
 const content = {
@@ -144,7 +147,9 @@ const calls: Call[] = [
   {
     ...{ what: 'every city', state: admin, method: 'GET', path: '/admin/cities' },
     ...{ cookie: SESSION, status: 200, answer: page(adminCity) },
-    result: [{ id: CITY, timezone: 'Europe/Kyiv', enabled: true, version: 1 }],
+    result: [
+      { id: CITY, timezone: 'Europe/Kyiv', enabled: true, version: 1, defaultLanguage: 'en' },
+    ],
     run: (api) => api.listAdminCities(),
   },
   {

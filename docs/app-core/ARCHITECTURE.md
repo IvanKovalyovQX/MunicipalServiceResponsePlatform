@@ -165,7 +165,7 @@ Unit IDs in `staff_role` and `access_request` refer to units of `catalog-service
 It stores no address, link or text of an email. Account emails (`delivery`) and complaint emails have their own queues, workers and database connections, so neither holds up the other. Emails to controllers about a unit use the connections of the complaint emails, with a queue and one worker of their own.
 
 ### geo-service
-- `city`: id, name (uk, en), timezone, boundary, status, version
+- `city`: id, name (uk, en), timezone, default_language (`uk`, `en`), boundary, status, version
 - `district`: id, city_id, osm_id?, name (uk, en), boundary, version, status
 - `geo_object`: id, city_id, district_id, type (`BUILDING`, `STREET_SEGMENT`, `AREA`), address?, geometry, status, title? (uk, en), title_kind? (`OWN`, `GENERATED`), detail? (uk, en), street_key?, search_vector?, sort keys, manually_edited_at?
 - `map_release`: id, city_id, published_at, data_version; the newest one is live
@@ -173,7 +173,7 @@ It stores no address, link or text of an email. Account emails (`delivery`) and 
 - `geo_object_lineage`: old_object_id, new_object_id, reason
 - `geo_audit_log`: id, actor_id, city_id, entity_type (`CITY`), entity_id, action, old_value, new_value, created_at; append-only
 
-`geo-service` checks the service token and the session assertion of its admin routes; its reads for residents and services stay open. A change locks the row of its city and writes one row of `geo_audit_log` in the same transaction.
+`geo-service` checks the service token and the session assertion of its admin routes; its reads for residents and services stay open. A change locks the row of its city and writes one row of `geo_audit_log` in the same transaction. The public list of cities gives each city's `defaultLanguage`. `citizen-web` shows the public pages of a city in it when the browser holds no chosen language, and saves nothing. The internal list does not carry it.
 
 `GET /internal/cities` answers `analytics-service`, `identity-service` and `complaint-service`, each with its own token: every city with `id`, `name`, `timezone`, `enabled` and `published` (on the public list). The three keep what they know when it fails. Decisions about roles and new complaints use the public list.
 
@@ -380,7 +380,7 @@ Cities are for platform admins only and served by `geo-service`:
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/admin/cities` | Every city with its `version`, disabled ones too |
-| PUT | `/admin/cities/{cityId}` | Change names and time zone, disable, enable |
+| PUT | `/admin/cities/{cityId}` | Change names, time zone and default language, disable, enable |
 
 `GET /internal/categories/{id}/complaints` of `complaint-service` answers `catalog-service` only: whether the category has complaints.
 

@@ -72,6 +72,8 @@ const page = <T,>(items: T[], nextCursor: string | null = null) => answer({ item
 const missing = () => Promise.reject(new ApiError(404, 'NOT_FOUND'));
 const follows = () => answer({ ...followed, id: 'open' });
 const fakeApi = () => ({
+  // The public page reads the cities for its language. These stories are about other things.
+  listCities: spyOn(api, 'listCities').mockImplementation(() => answer([])),
   getMe: spyOn(api, 'getMe').mockImplementation(() => answer(resident)),
   objectHistory: spyOn(api, 'objectHistory').mockImplementation((_id, cursor) =>
     cursor ? page([open]) : page([closed], 'next'),

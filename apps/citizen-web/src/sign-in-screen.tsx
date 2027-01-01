@@ -1,4 +1,4 @@
-import { toLocale, useTranslation } from '@msrp/i18n';
+import { accountLocale, useTranslation } from '@msrp/i18n';
 import { Alert, Button, buttonClass, Divider, Stack } from '@msrp/ui';
 import { CredentialsForm, type Credentials } from '@msrp/ui/app';
 import { useState } from 'react';
@@ -23,7 +23,7 @@ const NOTICES = {
 } as const;
 
 export function SignInScreen({ returnTo, googleEnabled, notice, onSubmit }: SignInScreenProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [diia, setDiia] = useState(false);
   return (
     <SitePage card title={t('auth.signInTitle')}>
@@ -31,10 +31,7 @@ export function SignInScreen({ returnTo, googleEnabled, notice, onSubmit }: Sign
       {/* It may arrive after the form is in use, so the form keeps its place below it. */}
       {googleEnabled && (
         <>
-          <a
-            className={buttonClass('secondary')}
-            href={googlePath(returnTo, toLocale(i18n.language))}
-          >
+          <a className={buttonClass('secondary')} href={googlePath(returnTo, accountLocale())}>
             {t('auth.google')}
           </a>
           <Divider>{t('auth.orByEmail')}</Divider>

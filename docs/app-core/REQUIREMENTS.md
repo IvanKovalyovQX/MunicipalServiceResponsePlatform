@@ -205,9 +205,9 @@ If the denominator is zero, a dash is shown instead of 0%.
 
 ## 9. Admin panel
 
-- **ADM-01.** Add, edit and disable cities: name, time zone, default language (`uk` or `en`), boundaries. The panel lists every city, also disabled ones. A name is required in `uk` and `en`, is 2 to 80 characters long and is not used by another city in the same language. The time zone is a region name such as `Europe/Kyiv`. A changed time zone applies to everything new and to the statistics of all periods, which are counted again; a complaint already submitted keeps its zone for dates and emails, and its deadlines do not move.
+- **ADM-01.** Add, edit and disable cities: name, time zone, default language (`uk` or `en`), boundaries. The panel lists every city, also disabled ones. A name is required in `uk` and `en`, is 2 to 80 characters long and is not used by another city in the same language. The time zone is a region name such as `Europe/Kyiv`. The default language is `uk` or `en`; a present or imported city has `uk`, and both languages stay available whatever it is. A changed time zone applies to everything new and to the statistics of all periods, which are counted again; a complaint already submitted keeps its zone for dates and emails, and its deadlines do not move.
 
-  A disabled city has no map and no public pages and accepts no new complaints. Authors still see their complaints. Staff finish the open ones and cannot transfer them; the staff portal shows the city's name marked as disabled and keeps its time zone and filters. Deadlines, overdue alerts and emails to authors go on. No role can be requested or saved there; a pending request can only be rejected or approved for another city. Its settings in the panel are closed. Enabling it brings back everything. The last enabled city can be disabled.
+  A disabled city has no map and no public pages and accepts no new complaints. Authors still see their complaints. Staff finish the open ones and cannot transfer them; the staff portal shows the city's name marked as disabled and keeps its time zone and filters. Deadlines, overdue alerts and emails to authors go on. No role can be requested or saved there; a pending request can only be rejected or approved for another city. Its settings in the panel are closed. Enabling it brings back everything. The last enabled city can be disabled. When no city is open, residents are told so.
 - **ADM-02.** Edit districts and boundaries on an interactive map.
 - **ADM-03.** The system does not save self-intersecting boundaries, and it shows overlaps and gaps between districts.
 - **ADM-04.** New boundaries apply to new complaints. Existing complaints keep their district, so statistics for past periods stay stable. A unit of a district that disappears becomes inactive: its staff keep it and finish its complaints; it gets no new staff and no new complaints.
@@ -232,7 +232,7 @@ If the denominator is zero, a dash is shown instead of 0%.
 
 The figures below are targets, to be verified by load measurements before launch.
 
-- **NFR-01.** The interface is in Ukrainian and English, with Ukrainian as the default. Text is not hard-coded.
+- **NFR-01.** The interface is in Ukrainian and English, with Ukrainian as the default. Text is not hard-coded. The residents' application shows the public pages of a city in the city's default language to a person who has not chosen a language in this browser; a choice always wins. The automatic language is not a choice: it is not saved and does not set the language of an account or of emails. The staff portal, the admin panel and emails do not use the default language of a city.
 - **NFR-02.** All applications work on screens from 360 px wide.
 - **NFR-03.** Accessibility: WCAG 2.2 level AA.
 - **NFR-04.** 95% of API read requests complete in under 500 ms, excluding file downloads.

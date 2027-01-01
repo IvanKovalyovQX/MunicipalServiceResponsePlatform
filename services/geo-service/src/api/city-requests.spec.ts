@@ -65,3 +65,19 @@ test('stage3-cities AC-03 (reading only) spec 5.2: no other shape and no other f
     refused(['name.uk', 'INVALID'], ['name.en', 'INVALID']),
   );
 });
+
+test('stage3-city-language AC-07 (reading only) ADM-01: the language is uk, en or absent', () => {
+  for (const defaultLanguage of ['uk', 'en']) {
+    expect(readCityChange({ ...body, defaultLanguage })).toEqual({ ...body, defaultLanguage });
+  }
+  // Not `uk`: what is stored stays.
+  expect(readCityChange(body)).not.toHaveProperty('defaultLanguage');
+  for (const defaultLanguage of ['de', 'UK', '', null, 5, ['en']]) {
+    expect(refusal({ ...body, defaultLanguage }), JSON.stringify(defaultLanguage)).toMatchObject(
+      refused(['defaultLanguage', 'INVALID']),
+    );
+  }
+  expect(refusal({ ...body, timezone: '', defaultLanguage: 'de' })).toMatchObject(
+    refused(['timezone', 'INVALID'], ['defaultLanguage', 'INVALID']),
+  );
+});

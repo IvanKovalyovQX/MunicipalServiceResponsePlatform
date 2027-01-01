@@ -15,6 +15,7 @@ import type {
   ChangeCitySettings,
   City,
   CitySettings,
+  Locale,
   ProblemCode,
   StaffMe,
 } from '@msrp/contracts';
@@ -53,15 +54,16 @@ export const cityB: City = {
 export const openCity: PanelCity = {
   ...{ id: cityA.id, name: cityA.name, enabled: true, isPublic: true },
 };
-const toAdminCity = ({ id, name, timezone }: City, enabled = true): AdminCity => ({
-  ...{ id, name, timezone, enabled, version: 1 },
+const toAdminCity = ({ id, name, timezone }: City, defaultLanguage: Locale): AdminCity => ({
+  ...{ id, name, timezone, enabled: true, defaultLanguage, version: 1 },
 });
-export const adminCityA = toAdminCity(cityA);
-export const adminCityB = toAdminCity(cityB);
+export const adminCityA = toAdminCity(cityA, 'uk');
+export const adminCityB = toAdminCity(cityB, 'en');
 /** Disabled. In English it comes first, in Ukrainian last. */
 export const fairTown: AdminCity = {
   ...{ id: '33333333-3333-4333-8333-333333333333', enabled: false, version: 4 },
   ...{ name: { uk: 'Ярмарок', en: 'Alpha City' }, timezone: 'Europe/Warsaw' },
+  defaultLanguage: 'en',
 };
 export const road: AdminDepartment = {
   id: 'department-road',

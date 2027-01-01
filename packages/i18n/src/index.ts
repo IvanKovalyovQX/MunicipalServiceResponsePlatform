@@ -37,12 +37,35 @@ export function createI18n(locale: Locale): i18n {
 
 const LOCALE_KEY = 'msrp.locale';
 
-/** The language of the page: remembered in the browser and set in `<html lang>`. */
+/** What the person has chosen in this browser, if anything. Another tab may have changed it. */
+export function storedLocale(): Locale | undefined {
+  try {
+    const stored = localStorage.getItem(LOCALE_KEY);
+    return LOCALES.find((locale) => locale === stored);
+  } catch {
+    // There is no storage, or it is forbidden.
+    return undefined;
+  }
+}
+
+/** For an account and its emails: never a language that the person only happened to be shown. */
+export const accountLocale = (): Locale => storedLocale() ?? DEFAULT_LOCALE;
+
+/**
+ * For the language switch, also for the language that is shown already. Everything else that calls
+ * `changeLanguage` shows a language and saves nothing.
+ */
+export function chooseLocale(instance: i18n, locale: Locale): void {
+  // First, because what is drawn again may read it.
+  localStorage.setItem(LOCALE_KEY, locale);
+  void instance.changeLanguage(locale);
+}
+
+/** The language of the page: the one chosen in this browser. It is always in `<html lang>`. */
 export function startBrowserI18n(): i18n {
-  const instance = createI18n(toLocale(localStorage.getItem(LOCALE_KEY)));
+  const instance = createI18n(accountLocale());
   document.documentElement.lang = instance.language;
   instance.on('languageChanged', (locale) => {
-    localStorage.setItem(LOCALE_KEY, locale);
     document.documentElement.lang = locale;
   });
   return instance;

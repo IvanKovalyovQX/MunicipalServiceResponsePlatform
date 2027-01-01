@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { expect, test } from 'vitest';
 import { mergeCity } from './publish.ts';
 
-test('stage3-cities AC-10 (the statement only) ADM-01: an import changes only the boundary of a city that it knows', async () => {
+test('stage3-cities AC-10 stage3-city-language AC-09 (the statement only) ADM-01: an import changes only the boundary of a city that it knows', async () => {
   const statements: string[] = [];
   const db = {
     query: (text: string) => {
@@ -19,4 +19,6 @@ test('stage3-cities AC-10 (the statement only) ADM-01: an import changes only th
   expect(ofCity[0]?.split(' ON CONFLICT ')[1]).toBe(
     '(id) DO UPDATE SET boundary = excluded.boundary',
   );
+  // A new city gets the default of the column, and a known one keeps what an admin has set.
+  expect(ofCity[0]).not.toContain('default_language');
 });

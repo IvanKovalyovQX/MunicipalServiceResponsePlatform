@@ -55,6 +55,10 @@ export function open({ canvasElement, globals }: Shown) {
     (await inDialog()).getByRole<HTMLSelectElement>('combobox', {
       name: t('admin.cityEdit.timezone'),
     });
+  const language = async () =>
+    (await inDialog()).getByRole<HTMLSelectElement>('combobox', {
+      name: t('admin.cityLanguage.label'),
+    });
   const typeNames = async (name: LocalizedText) => {
     for (const language of ['uk', 'en'] as const) {
       await userEvent.clear(await field(language));
@@ -80,7 +84,19 @@ export function open({ canvasElement, globals }: Shown) {
     (await canvas.findAllByRole('rowheader')).map(({ textContent }) => textContent);
   const row = ({ name }: AdminCity) => rowOf(canvasElement, name[locale]);
   return {
-    ...{ t, canvas, locale, button, editing, zoneQuestion, disabling, inDialog, field, zone },
+    ...{
+      t,
+      canvas,
+      locale,
+      button,
+      editing,
+      zoneQuestion,
+      disabling,
+      inDialog,
+      field,
+      zone,
+      language,
+    },
     ...{ typeNames, dialogButton, press, escape, closed, finished, heading, names, row },
   };
 }

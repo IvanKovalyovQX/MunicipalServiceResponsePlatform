@@ -1,3 +1,5 @@
+import type { Language } from './city-texts.ts';
+
 export interface LocalizedText {
   readonly uk: string;
   readonly en: string;
@@ -10,6 +12,7 @@ export interface City {
   readonly id: string;
   readonly name: LocalizedText;
   readonly timezone: string;
+  readonly defaultLanguage: Language;
   readonly bbox: BoundingBox;
   readonly releaseId: string;
 }

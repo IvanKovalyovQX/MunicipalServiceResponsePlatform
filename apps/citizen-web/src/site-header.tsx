@@ -1,4 +1,4 @@
-import { toLocale, useTranslation } from '@msrp/i18n';
+import { chooseLocale, toLocale, useTranslation } from '@msrp/i18n';
 import { AppHeader, AppName, HeaderLinks, Icon, LanguageSwitch, PageLayout } from '@msrp/ui';
 import type { ComponentProps } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
@@ -22,7 +22,7 @@ export function SiteHeader() {
         label={t('app.language')}
         value={toLocale(i18n.language)}
         onChange={(language) => {
-          void i18n.changeLanguage(language);
+          chooseLocale(i18n, language);
           saveLocale(language);
         }}
       />

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.18.0
+  version: 0.19.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -2060,6 +2060,11 @@ components:
         id: { type: string, format: uuid }
         name: { $ref: '#/components/schemas/LocalizedText' }
         timezone: { type: string, examples: [Europe/Kyiv] }
+        defaultLanguage:
+          description: >-
+            The language in which residents first see the city. Always sent; optional for an older
+            service.
+          allOf: [{ $ref: '#/components/schemas/Locale' }]
         bbox: { $ref: '#/components/schemas/BoundingBox' }
         tilesUrl:
           description: PMTiles archive with the `districts` and `district_labels` layers
@@ -2468,6 +2473,9 @@ components:
         name: { $ref: '#/components/schemas/LocalizedText' }
         timezone: { type: string, examples: [Europe/Kyiv] }
         enabled: { description: Residents see it, type: boolean }
+        defaultLanguage:
+          description: Always sent; optional for an older service
+          allOf: [{ $ref: '#/components/schemas/Locale' }]
         version: { type: integer, minimum: 1 }
     AdminCityPage:
       type: object
@@ -2488,6 +2496,9 @@ components:
           description: A region name such as Europe/Kyiv, or the present value of the city
           type: string
         enabled: { type: boolean }
+        defaultLanguage:
+          description: Without it the city keeps its present language
+          allOf: [{ $ref: '#/components/schemas/Locale' }]
     AdminRejectionReason:
       type: object
       additionalProperties: false

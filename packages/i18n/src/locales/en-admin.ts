@@ -188,6 +188,10 @@ export const enAdmin: typeof ukAdmin = {
     gone: 'This unit no longer exists.',
   },
   /** ADM-01 (stage3-cities 4.5). */
+  cityLanguage: {
+    label: 'Default language',
+    hint: 'The pages of the city open in it for people who have not chosen a language. The staff applications do not use it.',
+  },
   cityEdit: {
     city: 'City',
     timezone: 'Time zone',

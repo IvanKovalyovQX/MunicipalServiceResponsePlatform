@@ -35,8 +35,8 @@ export interface CityStore {
   inCity<T>(cityId: string, work: (change: CityChange) => Promise<T>): Promise<T | null>;
 }
 
-const contentOf = ({ name, timezone, enabled }: ManagedCity): CityContent => ({
-  ...{ name, timezone, enabled },
+const contentOf = ({ name, timezone, enabled, defaultLanguage }: ManagedCity): CityContent => ({
+  ...{ name, timezone, enabled, defaultLanguage },
 });
 
 /** ADM-01: what a platform admin does with the cities. */
@@ -52,7 +52,9 @@ export class CityAdmin {
   async change(cityId: string, wanted: ChangeCity, actorId: string): Promise<ManagedCity> {
     const city = await this.store.inCity(cityId, async (change) => {
       const { known } = change;
-      const result = changeCity(known, wanted, await change.otherNames());
+      // An older panel does not know the language, and must not reset it.
+      const defaultLanguage = wanted.defaultLanguage ?? known.defaultLanguage;
+      const result = changeCity(known, { ...wanted, defaultLanguage }, await change.otherNames());
       if (result.kind === 'stale') throw versionConflict();
       if (result.kind === 'wrong-zone') {
         throw invalidFields([{ field: 'timezone', reason: 'INVALID' }]);

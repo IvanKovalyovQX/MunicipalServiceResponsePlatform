@@ -23,6 +23,7 @@ const cities: CityPage = {
       id: CITY,
       name: { uk: 'Київ', en: 'Kyiv' },
       timezone: 'Europe/Kyiv',
+      defaultLanguage: 'en',
       bbox: [30.2, 50.2, 30.8, 50.6],
       tilesUrl: 'http://localhost:9000/map-tiles/city.pmtiles',
     },
@@ -74,7 +75,7 @@ function geoAnswer(path: string): [status: number, body: unknown] {
 
 const adminCity: AdminCity = {
   ...{ id: CITY, name: { uk: 'Київ', en: 'Kyiv' }, timezone: 'Europe/Kyiv' },
-  ...{ enabled: true, version: 1 },
+  ...{ enabled: true, defaultLanguage: 'en', version: 1 },
 };
 const CITY_CHANGED = 'an admin is signed in and the city has changed';
 let isCityChanged = false;

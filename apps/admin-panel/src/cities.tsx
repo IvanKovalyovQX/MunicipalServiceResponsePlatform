@@ -1,6 +1,6 @@
 import type { AdminCity, ChangeCity, LocalizedText } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import { NoticePlace, StateMessage } from '@msrp/ui';
+import { LANGUAGE_NAMES, NoticePlace, StateMessage } from '@msrp/ui';
 import { Loaded, problemText, toLoadable } from '@msrp/ui/app';
 import { ApiError } from '@msrp/ui/http';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -69,14 +69,15 @@ export function CitiesPage({ person, api }: CitiesPageProps) {
   };
   /** Rejects when the dialog can show what is wrong. Otherwise it closes over the new list. */
   const change = async (
-    { id, version, name, timezone, enabled }: AdminCity,
+    { id, version, name, timezone, enabled, defaultLanguage }: AdminCity,
     over: Partial<Omit<ChangeCity, 'version'>>,
     text: keyof typeof DONE,
   ) => {
     let next: Outcome;
     setOutcome(undefined);
     try {
-      const saved = await api.changeCity(id, { version, name, timezone, enabled, ...over });
+      const known = { version, name, timezone, enabled, defaultLanguage };
+      const saved = await api.changeCity(id, { ...known, ...over });
       next = { text, name: saved.name };
     } catch (failure) {
       if (failure instanceof ApiError && failure.code === 'VERSION_CONFLICT') {
@@ -143,6 +144,14 @@ export function CitiesPage({ person, api }: CitiesPageProps) {
                 {
                   ...{ label: t('admin.cityEdit.timezone'), width: '10rem' },
                   of: ({ timezone }) => timezone,
+                },
+                {
+                  ...{ label: t('admin.cityLanguage.label'), width: '8rem' },
+                  of: ({ defaultLanguage }) => (
+                    <span lang={defaultLanguage}>
+                      {LANGUAGE_NAMES.find(({ code }) => code === defaultLanguage)?.name}
+                    </span>
+                  ),
                 },
               ]}
               items={cities.toSorted(byName)}

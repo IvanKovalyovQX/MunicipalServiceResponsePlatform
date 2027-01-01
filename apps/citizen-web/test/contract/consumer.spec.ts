@@ -18,7 +18,7 @@ const mapFields = {
   tilesUrl: regex('^https?://.+\\.pmtiles$', 'http://localhost:9000/map-tiles/a.pmtiles'),
 };
 
-test('lists cities', async () => {
+test('stage3-city-language AC-06 (the shape only) ADM-01: lists cities', async () => {
   pact
     .given('a published city exists')
     .uponReceiving('a request for cities')
@@ -26,10 +26,18 @@ test('lists cities', async () => {
     .willRespondWith({
       status: 200,
       headers,
-      body: { items: eachLike({ id: uuid(CITY), ...mapFields }), nextCursor: null },
+      body: {
+        items: eachLike({
+          ...{ id: uuid(CITY), ...mapFields },
+          defaultLanguage: regex('^(uk|en)$', 'en'),
+        }),
+        nextCursor: null,
+      },
     });
   await pact.executeTest(async ({ url }) => {
-    expect(await new ApiClient(url).listCities()).toMatchObject([{ id: CITY }]);
+    expect(await new ApiClient(url).listCities()).toMatchObject([
+      { id: CITY, defaultLanguage: 'en' },
+    ]);
   });
 });
 

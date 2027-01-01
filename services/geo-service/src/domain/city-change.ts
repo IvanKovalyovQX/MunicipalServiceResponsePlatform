@@ -8,6 +8,8 @@ export interface CityContent {
   readonly timezone: string;
   /** Residents see it. */
   readonly enabled: boolean;
+  /** In which the residents' site first shows the city. */
+  readonly defaultLanguage: Language;
 }
 export interface ManagedCity extends CityContent {
   readonly id: string;
@@ -29,10 +31,11 @@ const zones: ReadonlySet<string> = new Set(TIME_ZONES);
 const isZone = (wanted: string, known: ManagedCity) =>
   wanted === known.timezone || zones.has(wanted);
 
-const isSame = (known: CityContent, { name, timezone, enabled }: CityContent) =>
+const isSame = (known: CityContent, { name, timezone, enabled, defaultLanguage }: CityContent) =>
   LANGUAGES.every((language) => known.name[language] === name[language]) &&
   known.timezone === timezone &&
-  known.enabled === enabled;
+  known.enabled === enabled &&
+  known.defaultLanguage === defaultLanguage;
 
 /** ADM-01. The checks in the order of the specification (4.2). `others` are the names in use. */
 export function changeCity(
@@ -45,8 +48,11 @@ export function changeCity(
   const languages = reusedNames(wanted.name, others, known.name);
   if (languages.length > 0) return { kind: 'reused', languages };
   if (isSame(known, wanted)) return { kind: 'same' };
-  const { name, timezone, enabled } = wanted;
+  const { name, timezone, enabled, defaultLanguage } = wanted;
   const action = enabled === known.enabled ? 'updated' : enabled ? 'enabled' : 'disabled';
-  const city = { id: known.id, name, timezone, enabled, version: known.version + 1 };
+  const city = {
+    ...{ id: known.id, name, timezone, enabled, defaultLanguage },
+    version: known.version + 1,
+  };
   return { kind: 'changed', city, action };
 }

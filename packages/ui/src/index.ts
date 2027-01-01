@@ -30,7 +30,12 @@ export {
 } from './fields.tsx';
 export { FieldGroup, type FieldGroupProps } from './field-group.tsx';
 export { Icon, type IconName } from './icon.tsx';
-export { LanguageSwitch, type LanguageCode, type LanguageSwitchProps } from './language-switch.tsx';
+export {
+  LANGUAGE_NAMES,
+  LanguageSwitch,
+  type LanguageCode,
+  type LanguageSwitchProps,
+} from './language-switch.tsx';
 export {
   Actions,
   Apart,

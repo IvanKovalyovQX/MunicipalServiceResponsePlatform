@@ -27,6 +27,11 @@ const signIn: Play = async ({ canvasElement, globals }) => {
 /** stage1-look-map AC-NFR-02: the frame of the focus also on a low phone window. */
 export const WithGoogle: Story = {
   parameters: { focusAt: [[360, 480]] },
+  // stage3-city-language AC-03: the address carries the choice, and not the language shown.
+  beforeEach: ({ globals }) => {
+    localStorage.setItem('msrp.locale', String(globals.locale));
+    return () => localStorage.removeItem('msrp.locale');
+  },
   play: async (context) => {
     const { canvasElement, globals } = context;
     onSubmit.mockClear();

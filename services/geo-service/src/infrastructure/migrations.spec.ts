@@ -35,3 +35,12 @@ test('stage3-cities AC-10 (text only) ADM-10: the migration only adds the versio
       'ON geo_audit_log FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();',
   );
 });
+
+test('stage3-city-language AC-09 (text only) ADM-01 NFR-07: the migration only adds the language, Ukrainian for every city', () => {
+  const text = read('0003_city_language.sql').replaceAll(/^\s*--.*$/gm, '');
+  expect(text.replaceAll(/\s+/g, ' ').trim()).toBe(
+    "ALTER TABLE city ADD COLUMN default_language text NOT NULL DEFAULT 'uk' " +
+      "CHECK (default_language IN ('uk', 'en'));",
+  );
+  expect(entries.find(({ tag }) => tag === '0003_city_language')?.when).toBe(1_798_329_600_000);
+});

@@ -36,7 +36,7 @@ test('stage2-threshold-email AC-09: a notification database without the new tabl
   expect(OWN_TABLES.notification).toEqual(['public.delivery']);
 });
 
-test('stage3-cities AC-10 (the rule only) NFR-07 ADM-10: the log of the map is demanded only of a set that has its migration', () => {
+test('stage3-cities AC-10 stage3-city-language AC-09 (the rule only) NFR-07 ADM-10: the log of the map is demanded only of a set that has its migration', () => {
   const journal = JSON.parse(
     readFileSync(
       new URL('../../../../services/geo-service/drizzle/meta/_journal.json', import.meta.url),
@@ -54,5 +54,8 @@ test('stage3-cities AC-10 (the rule only) NFR-07 ADM-10: the log of the map is d
   expect(added).toBeGreaterThan(0);
   expect(demanded(geo.slice(0, added))).toEqual(EARLIER);
   expect(demanded(geo.slice(0, added + 1))).toEqual([...EARLIER, 'geo_audit_log_append_only']);
+  // stage3-city-language AC-09: a later migration adds a column and no rule.
+  expect(geo.at(added + 1)?.tag).toBe('0003_city_language');
+  expect(demanded(geo)).toEqual(demanded(geo.slice(0, added + 1)));
   expect(APPEND_ONLY).toHaveLength(5);
 });
