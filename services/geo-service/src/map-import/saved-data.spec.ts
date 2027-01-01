@@ -6,6 +6,7 @@ import {
   markDownload,
   moveDownloads,
   readMark,
+  savedFolder,
   writeMark,
   type MoveOptions,
   type NewestRelease,
@@ -135,5 +136,46 @@ test('stage3-map-publish AC-09 (the mark only) ADM-01: a download that is gone g
   for (const wrong of ['', 'null', '[]', '{"cityId":"city-a"}']) {
     await fs.writeFile(join(saved, 'alpha', 'release.json'), wrong);
     expect(await readMark(join(saved, 'alpha'))).toBeNull();
+  }
+});
+
+test('stage3-new-city-versions AC-01 (with real folders) ADM-01 D-02: a city without a name is saved by its ID', async () => {
+  const cityId = '11111111-2222-4333-8444-aaaabbbbcccc';
+  const own = { cityId, releaseId: 'release-2' };
+  const folder = join(downloads, UPDATE);
+  const target = join(saved, `city-${cityId}`);
+  expect(savedFolder(cityId, null)).toBe(`city-${cityId}`);
+  expect(savedFolder(cityId, 'alpha')).toBe('alpha');
+  await fs.mkdir(target);
+  await fs.writeFile(join(target, 'buildings-9.json'), 'old buildings');
+  const original = join(root, 'original');
+  await writeMark(folder, own);
+  await fs.cp(downloads, original, { recursive: true });
+
+  const unnamed = { downloadName: null };
+  const layers = ['buildings-1.json', 'districts.json', 'release.json', 'streets.json'];
+  for (let round = 0; round < 2; round++) {
+    // The second time over the data of its own earlier publication.
+    await fs.cp(original, downloads, { recursive: true });
+    expect(await move({}, unnamed)).toEqual([]);
+    expect(await namesIn(target)).toEqual(layers);
+    expect(await readMark(target)).toEqual(own);
+    expect(await namesIn(downloads)).toEqual([]);
+    expect(await namesIn(saved)).toEqual(['alpha', 'beta', `city-${cityId}`]);
+  }
+  expect(await fs.readFile(join(saved, 'alpha', 'districts.json'), 'utf8')).toBe('old districts');
+
+  // With a name it is the folder that the command reads.
+  await fs.cp(original, downloads, { recursive: true });
+  await move();
+  expect(await readMark(join(saved, 'alpha'))).toEqual(own);
+
+  // The ID of a mark is read from a file, so it must never lead out of the folder.
+  for (const wrong of ['../beta', 'x/../../beta', '', UPDATE.toUpperCase()]) {
+    await fs.cp(original, downloads, { recursive: true });
+    await writeMark(folder, { cityId: wrong, releaseId: 'release-2' });
+    await move({}, unnamed);
+    expect(await namesIn(saved)).toEqual(['alpha', 'beta', `city-${cityId}`]);
+    expect(await namesIn(downloads)).toEqual([UPDATE]);
   }
 });

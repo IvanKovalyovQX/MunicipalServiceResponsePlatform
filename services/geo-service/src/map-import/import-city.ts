@@ -4,9 +4,11 @@ import { MAP_DATA_VERSION } from '../domain/map.ts';
 import pg from 'pg';
 import { systemClock } from '@msrp/service-kit';
 import type { CityConfig, CityIdentity } from './domain/city.ts';
+import { holdBoundary } from './boundary.ts';
+import { countChanges } from './count.ts';
 import { extractFeatures } from './domain/features.ts';
 import type { OsmElement } from './domain/osm.ts';
-import { mergeCity } from './publish.ts';
+import { matchObjects, mergeCity } from './publish.ts';
 import { stateOfRelease, type KnownRelease, type PublishedState } from './import-state.ts';
 import { buildReport, districtChanges } from './report.ts';
 import { stageCity } from './stage.ts';
@@ -22,6 +24,8 @@ export async function withDatabase<T>(
   work: (db: pg.Client) => Promise<T>,
 ): Promise<T> {
   const db = new pg.Client({ connectionString });
+  // A connection lost between two queries would end the process. The next query fails instead.
+  db.on('error', () => undefined);
   await db.connect();
   try {
     return await work(db);
@@ -81,6 +85,26 @@ export interface ImportOptions {
   readonly origin?: MapOrigin | null;
   /** The newest release that the caller knew when it chose the data. Undefined: it knew nothing. */
   readonly decidedOn: string | null | undefined;
+  /** Refuses what the panel refuses, and a district that would go: nobody looks at the report. */
+  readonly isUnattended?: boolean;
+}
+
+/** Units of staff belong to districts, so a new reading of old data must not empty one unseen. */
+async function checkDistricts(db: pg.ClientBase, cityId: string): Promise<void> {
+  await matchObjects(db, cityId);
+  // As before a publication: without it the planner compares every pair of rows.
+  await db.query('ANALYZE osm_import.object');
+  const { hasDistricts, hasObjects, emptied, effects } = await countChanges(db, cityId, {
+    ...{ dataDate: null, mapPublishedAt: null, sourceName: null, isMapOutdated: true },
+  });
+  if (!hasDistricts) throw new Error('The data has no districts');
+  const lost = [...emptied, ...effects.goneDistricts.map(({ name }) => name)];
+  if (lost.length > 0) {
+    throw new Error(
+      `These districts would be gone or empty: ${lost.map(({ en }) => en).join(', ')}`,
+    );
+  }
+  if (!hasObjects) throw new Error('The data has no objects');
 }
 
 /**
@@ -91,7 +115,7 @@ export async function importCity(
   db: pg.Client,
   city: ImportedCity,
   elements: readonly OsmElement[],
-  { publish, downloadName, origin = null, decidedOn }: ImportOptions,
+  { publish, downloadName, origin = null, decidedOn, isUnattended = false }: ImportOptions,
 ): Promise<string | null> {
   // One import at a time: the staging tables are shared.
   await db.query(`SELECT pg_advisory_lock(hashtext('osm-import'))`);
@@ -116,6 +140,8 @@ export async function importCity(
     return null;
   }
   return inTransaction(db, async () => {
+    await holdBoundary(db, city);
+    if (isUnattended) await checkDistricts(db, city.id);
     const now = systemClock.now();
     console.table(await mergeCity(db, city, now));
     await saveSource(db, city);

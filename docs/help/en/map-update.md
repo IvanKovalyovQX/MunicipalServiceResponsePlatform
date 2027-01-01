@@ -21,6 +21,12 @@ Choose **Publish map**. If a district disappears, or more than 10% of the buildi
 
 Give people to the units of new districts in the staff portal. A complaint sent from a new district in the first minute can arrive in "Unrouted". Units of a district that disappeared become inactive; their staff finish the open complaints. A disabled city stays disabled, and its new districts get units after it is enabled. Old map files are kept. In a city that is not open yet, new districts get units and routes within about a minute, and a platform administrator can give people to these units before the opening.
 
+## After a new version of the application
+
+A new version can need newer map data. Search in a city then does not work until its map is renewed. Whoever runs the server renews the cities from the data saved at their last publication: nothing is downloaded, and a city stays open, not open or disabled. If that data is missing or not enough, this page says that search does not work: choose **Start update**, then **Publish map**, also when nothing has changed.
+
+For a city added in the panel whose map was published before this data was kept, publish one update. If the report finds no changes, there is nothing to publish yet: do it after the new version.
+
 ## Cancel, expiry and failure
 
 **Cancel update** discards the result; it is possible until you confirm. A report expires after 7 days and is out of date when the map data has changed. After a failure the map stays as it was; start again. A mistake in the data is corrected in OpenStreetMap and published by a new update.

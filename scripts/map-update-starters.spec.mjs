@@ -74,3 +74,20 @@ test('stage3-map-publish AC-NFR-01 (the text of the starters only) G-5 G-10: eve
     assert.match(read(path), /COMPLAINT_GEO_TOKEN/, path);
   }
 });
+
+test('stage3-new-city-versions AC-05 (the text of env:start only) ADM-01 D-03 G-7: the cities of the panel are renewed after Kyiv and before the services start', () => {
+  const steps = scriptsOf('package.json')['env:start'].split(' && ');
+  assert.deepEqual(steps.slice(-3), [
+    'pnpm map:import kyiv --if-missing --publish',
+    'pnpm map:import --panel-cities',
+    'pnpm dev',
+  ]);
+  // Every step waits for the one before it.
+  assert.doesNotMatch(steps.join(), /[;&|]/);
+  // A city that the panel could publish can be renewed: the same memory.
+  const [, heap] =
+    read('services/geo-service/src/map-import/job-process.ts').match(/JOB_HEAP_MB = ([\d_]+)/) ??
+    [];
+  const { start } = scriptsOf('tools/osm-import/package.json');
+  assert.ok(heap && start.includes(` --max-old-space-size=${heap.replace('_', '')} `));
+});

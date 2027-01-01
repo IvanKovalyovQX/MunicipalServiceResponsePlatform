@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.23.0
+  version: 0.24.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -2686,6 +2686,11 @@ components:
         enabled: { type: boolean }
         hasSource: { description: Without one the map cannot be updated here, type: boolean }
         mapPublishedAt: { type: string, format: date-time }
+        mapOutdated:
+          description: >-
+            True while the published map was made for an older version and search does not work.
+            Absent otherwise
+          type: boolean
         processAnswers:
           description: The import process gave a sign of life in the last 30 seconds
           type: boolean
@@ -2799,7 +2804,9 @@ components:
       additionalProperties: false
       required: [upToDate, objects, movedObjects, districts, editedDistricts, quality]
       properties:
-        upToDate: { type: boolean }
+        upToDate:
+          description: Nothing would change, and the published map was made for the current version
+          type: boolean
         dataDate: { description: Of the oldest part of the data, type: string, format: date-time }
         mapPublishedAt: { description: The map that was compared, type: string, format: date-time }
         sourceName:

@@ -33,6 +33,7 @@ import { unitCount } from './fixtures/own-city.ts';
 import { listAll, rootVisitor, signedInResident } from './fixtures/people.ts';
 import { remember } from './fixtures/secrets.ts';
 import { card, inCatalog } from './fixtures/staff-work.ts';
+import { removeSaved } from './fixtures/panel-renewal.ts';
 import { expect, test } from './fixtures/test.ts';
 import { Visitor } from './fixtures/visitor.ts';
 
@@ -106,6 +107,7 @@ test.afterAll(async () => {
     const { update } = await readUpdate(admin, id);
     if (update) await cancel(admin, id, update.id);
     await inGeo(`UPDATE city SET status = 'DISABLED' WHERE id = $1`, [id]);
+    await removeSaved(id);
   }
 });
 

@@ -1818,6 +1818,8 @@ export interface components {
             hasSource: boolean;
             /** Format: date-time */
             mapPublishedAt?: string;
+            /** @description True while the published map was made for an older version and search does not work. Absent otherwise */
+            mapOutdated?: boolean;
             /** @description The import process gave a sign of life in the last 30 seconds */
             processAnswers: boolean;
             /** @description The city whose map is being updated now, when it is another one */
@@ -1883,6 +1885,7 @@ export interface components {
         MapObjectType: "BUILDING" | "STREET_SEGMENT" | "AREA";
         /** @description What publishing would change. Only when READY */
         MapReport: {
+            /** @description Nothing would change, and the published map was made for the current version */
             upToDate: boolean;
             /**
              * Format: date-time

@@ -608,10 +608,44 @@ test('stage3-map-prepare AC-10 stage3-map-publish AC-10 (the help only) ADM-01 D
       const [, heading, body] = text.match(/^\*\*(.+?)\.\*\* (.+)$/);
       return [`## ${heading}`, body];
     });
+    // stage3-new-city-versions 4.9 adds a section before the one about cancelling.
+    const version = versionSection(locale);
+    assert.equal(version.length, 3);
+    sections.splice(4, 0, ...version);
     assert.deepEqual(blocks, [
       ...[intro.replace(/^\*\*.+?\*\* /, ''), `## ${name}`, `${name}${rest}`],
       ...[...sections, last],
     ]);
+  }
+});
+
+const versionsSpec = readFileSync(
+  new URL('../docs/specs/stage3-new-city-versions/spec.md', import.meta.url),
+  'utf8',
+);
+/** Its heading and paragraphs, in this language. */
+function versionSection(locale) {
+  const help = versionsSpec.slice(
+    versionsSpec.indexOf('### 4.9'),
+    versionsSpec.indexOf('\n## 5. '),
+  );
+  const [, quoted = ''] = help.match(new RegExp(`\n${locale}:\n\n((?:>.*\n)+)`)) ?? [];
+  const text = quoted.replaceAll(/^> ?/gm, '').trim();
+  return text.split('\n\n');
+}
+
+test('stage3-new-city-versions AC-10 (the help only) ADM-01 DOC-03 DOC-05: platform admins read what a new version means for a map', () => {
+  for (const [locale, next] of [
+    ['en', '## Cancel, expiry and failure'],
+    ['uk', '## Скасування, прострочення та помилки'],
+  ]) {
+    const section = versionSection(locale);
+    assert.equal(section.length, 3, locale);
+    assert.match(section[0], /^## /);
+    assert.ok(
+      read(locale, 'map-update.md').includes(`\n\n${section.join('\n\n')}\n\n${next}\n\n`),
+      locale,
+    );
   }
 });
 

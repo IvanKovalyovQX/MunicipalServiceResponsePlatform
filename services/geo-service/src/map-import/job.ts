@@ -57,8 +57,13 @@ export async function runJob(db: pg.ClientBase, options: JobOptions): Promise<bo
     await matchObjects(db, cityId);
     // As before a publication: without it the planner compares every pair of rows.
     await db.query('ANALYZE osm_import.object');
-    const { rows: releases } = await db.query<{ id: string; published_at: Date }>(
-      'SELECT id, published_at FROM map_release WHERE city_id = $1 ORDER BY published_at DESC LIMIT 1',
+    const { rows: releases } = await db.query<{
+      id: string;
+      published_at: Date;
+      data_version: number;
+    }>(
+      `SELECT id, published_at, data_version FROM map_release WHERE city_id = $1
+       ORDER BY published_at DESC LIMIT 1`,
       [cityId],
     );
     const [release] = releases;
@@ -66,6 +71,7 @@ export async function runJob(db: pg.ClientBase, options: JobOptions): Promise<bo
       dataDate,
       mapPublishedAt: release?.published_at ?? null,
       sourceName,
+      isMapOutdated: release !== undefined && release.data_version < MAP_DATA_VERSION,
     });
     if (!counted.hasDistricts) throw new UpdateFailure('NO_DISTRICTS');
     if (counted.emptied.length > 0) throw new UpdateFailure('DISTRICT_EMPTIED', counted.emptied);

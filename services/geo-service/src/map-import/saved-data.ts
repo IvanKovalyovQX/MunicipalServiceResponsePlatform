@@ -40,6 +40,7 @@ export async function markDownload(folder: string, mark: SavedMark): Promise<boo
 
 export interface NewestRelease {
   readonly releaseId: string | null;
+  /** Null for a city added in the panel, which no city file names. */
   readonly downloadName: string | null;
 }
 export interface MoveOptions {
@@ -51,7 +52,11 @@ export interface MoveOptions {
   readonly files?: Pick<typeof import('node:fs/promises'), 'cp' | 'rename' | 'rm'>;
 }
 
+/** The prefix keeps it apart from the folders of updates, which are named by an ID alone. */
+export const savedFolder = (cityId: string, downloadName: string | null): string =>
+  downloadName ?? `city-${cityId}`;
 const NAME = /^[a-z-]+$/;
+const CITY_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /**
  * After a publication its download takes the place of the saved one. That cannot be one step with
@@ -70,9 +75,12 @@ export async function moveDownloads({
     const mark = await readMark(folder);
     if (!mark) continue;
     const newest = await newestOf(mark.cityId);
-    const name = newest?.downloadName;
     // The publication was undone, or the map was published again since.
-    if (!name || !NAME.test(name) || newest.releaseId !== mark.releaseId) continue;
+    if (newest?.releaseId !== mark.releaseId) continue;
+    const { downloadName } = newest;
+    // Both become a part of a path.
+    if (downloadName === null ? !CITY_ID.test(mark.cityId) : !NAME.test(downloadName)) continue;
+    const name = savedFolder(mark.cityId, downloadName);
     try {
       await replace(folder, `${saved}/${name}`, files);
     } catch (error) {

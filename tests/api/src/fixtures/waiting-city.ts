@@ -15,6 +15,7 @@ import {
   type Edition,
 } from './map-update.ts';
 import { addedCity, newRelation } from './new-city.ts';
+import { removeSaved } from './panel-renewal.ts';
 import { expect } from './test.ts';
 import type { Visitor } from './visitor.ts';
 
@@ -48,6 +49,7 @@ export async function closeAll(admin: Visitor, made: readonly string[]): Promise
     const { update } = await readUpdate(admin, id);
     if (update) await cancel(admin, id, update.id);
     await inGeo(`UPDATE city SET status = 'DISABLED' WHERE id = $1`, [id]);
+    await removeSaved(id);
   }
 }
 

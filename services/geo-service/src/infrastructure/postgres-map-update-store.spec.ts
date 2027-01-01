@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { expect, test } from 'vitest';
+import { MAP_DATA_VERSION } from '../domain/map.ts';
 import { PostgresMapUpdateStore } from './postgres-map-update-store.ts';
 
 const [CITY, OTHER] = [
@@ -9,7 +10,7 @@ const [CITY, OTHER] = [
 const name = (text: string) => ({ uk: text, en: text });
 const city = {
   ...{ cityId: CITY, cityName: name('Here'), enabled: true, hasSource: true, mapPublishedAt: null },
-  ...{ newestReleaseId: 'release', isStaged: true, seenAt: null },
+  ...{ newestReleaseId: 'release', isStaged: true, seenAt: null, mapDataVersion: null },
 };
 const update = (cityId: string, state: string) => ({
   ...{ id: `update of ${cityId}`, ofCity: cityId, ofCityName: name('Its city'), state },
@@ -99,4 +100,17 @@ test('stage3-map-publish AC-04 AC-03 (statements only) ADM-01: a confirmation ho
     const found = await database([{ ...city, ...update(OTHER, state) }]).store.read(CITY);
     expect(found?.running, state).toMatchObject({ cityId: OTHER });
   }
+});
+
+test('stage3-new-city-versions AC-09 (what is found only) ADM-01 D-06: a map is outdated below the version of the search', async () => {
+  const isOutdated = async (mapDataVersion: number | null) => {
+    const { asked, store } = database([{ ...city, mapDataVersion, id: null, state: null }]);
+    const found = await store.read(CITY);
+    expect(asked[0]).toContain('r.data_version AS "mapDataVersion"');
+    return found?.city.isMapOutdated;
+  };
+  expect(await isOutdated(MAP_DATA_VERSION - 1)).toBe(true);
+  expect(await isOutdated(MAP_DATA_VERSION)).toBe(false);
+  // A city without a map has nothing to be searched.
+  expect(await isOutdated(null)).toBe(false);
 });

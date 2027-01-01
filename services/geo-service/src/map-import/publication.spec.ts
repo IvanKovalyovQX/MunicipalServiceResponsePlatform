@@ -49,7 +49,7 @@ interface Settings {
   readonly failing?: string;
   readonly error?: Error;
   readonly dataVersion?: number;
-  readonly downloadName?: string | null;
+  readonly hasData?: boolean;
 }
 function setUp({ failing, error = new Error('broken'), ...given }: Settings = {}) {
   const counts = { updated: 6, hidden: 1, created: 2, published: 1, ...given.counts };
@@ -63,12 +63,7 @@ function setUp({ failing, error = new Error('broken'), ...given }: Settings = {}
   const rowsOf: Record<string, () => unknown[]> = {
     held: () => [{ cityId: 'city-a' }],
     'staging lock': () => [{ taken: locks.shift() }],
-    city: () => [
-      {
-        ...{ id: 'city-a', name: west, timezone: 'Europe/Kyiv' },
-        downloadName: given.downloadName === undefined ? 'alpha' : given.downloadName,
-      },
-    ],
+    city: () => [{ id: 'city-a', name: west, timezone: 'Europe/Kyiv' }],
     facts: () => [{ ...facts, ...given.facts }],
     live: () => [{ objects: { BUILDING: 20 }, districts: [west, east] }],
   };
@@ -93,7 +88,7 @@ function setUp({ failing, error = new Error('broken'), ...given }: Settings = {}
     upload: () => step('upload'),
     saveMark: async () => {
       await step('mark');
-      return true;
+      return given.hasData !== false;
     },
   };
   return {
@@ -240,9 +235,15 @@ test('stage3-map-publish AC-08 (statements only) ADM-10 D-07: the entry is writt
   });
 });
 
-test('stage3-map-publish AC-09 (without a name only) ADM-01: a city that the command does not know is published, and nothing is saved', async () => {
-  const { steps, run } = setUp({ downloadName: null });
-  expect(await run()).toEqual({ isPublished: true, isSaved: false });
-  expect(steps).not.toContain('mark');
-  expect(steps.at(-1)).toBe('commit');
+test('stage3-new-city-versions AC-01 (statements only) ADM-01 D-02: every publication saves its data', async () => {
+  const { steps, statements, run } = setUp();
+  expect(await run()).toEqual({ isPublished: true, isSaved: true });
+  expect(steps.indexOf('mark')).toBeGreaterThan(steps.indexOf('release'));
+  // Whether a city file names the city is not asked, and no name is given to it.
+  expect(statements.filter(({ text }) => text.includes('osm_download_name'))).toEqual([]);
+
+  // A person removed the download: the map is published all the same.
+  const { steps: others, run: runWithout } = setUp({ hasData: false });
+  expect(await runWithout()).toEqual({ isPublished: true, isSaved: false });
+  expect(others.at(-1)).toBe('commit');
 });

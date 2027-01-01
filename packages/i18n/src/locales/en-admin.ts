@@ -270,6 +270,8 @@ export const enAdmin: typeof ukAdmin = {
     notPublished: 'No map is published yet.',
     cityDisabled: 'The city is disabled. Updating its map does not enable it.',
     noSource: 'The map of this city cannot be updated from the panel.',
+    outdated:
+      'Search does not work in this city until its map is renewed: start an update and publish the map, even if nothing has changed.',
     source: 'Source: OpenStreetMap relation {{relation}}, district level {{level}}.',
     first: {
       notOpen:

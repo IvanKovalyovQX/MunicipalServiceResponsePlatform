@@ -46,6 +46,7 @@ export default defineConfig({
         'new-city-catalog.spec.ts',
         'new-city-map.spec.ts',
         'new-city-staff.spec.ts',
+        'new-city-versions.spec.ts',
         'root.setup.ts',
         'threshold-emails.spec.ts',
       ],
@@ -117,7 +118,14 @@ export default defineConfig({
       testMatch: 'new-city-staff.spec.ts',
       fullyParallel: false,
     },
-    { name: 'log-scan', dependencies: ['new-city-staff'], testMatch: 'log-scan.spec.ts' },
+    // Its command renews every outdated city of the panel, whoever made it.
+    {
+      name: 'new-city-versions',
+      dependencies: ['new-city-staff'],
+      testMatch: 'new-city-versions.spec.ts',
+      fullyParallel: false,
+    },
+    { name: 'log-scan', dependencies: ['new-city-versions'], testMatch: 'log-scan.spec.ts' },
   ],
   webServer: services(),
 });

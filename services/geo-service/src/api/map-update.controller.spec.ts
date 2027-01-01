@@ -14,7 +14,10 @@ const report = {
 
 const view = (over: Partial<MapUpdateView> = {}): MapUpdateView => ({
   snapshot: {
-    city: { id: CITY, name: east, enabled: true, hasSource: true, mapPublishedAt: at },
+    city: {
+      ...{ id: CITY, name: east, enabled: true, hasSource: true, mapPublishedAt: at },
+      isMapOutdated: false,
+    },
     ...{ facts: { isStaged: true, newestReleaseId: null, dataVersion: 1 }, running: null },
     update: {
       ...{ id: UPDATE, state: 'READY', startedBy: 'staff-1', startedAt: at, finishedAt: at },
@@ -138,4 +141,14 @@ test('stage3-map-publish AC-01 AC-02 (the answer only) ADM-01: new fields name n
       { name: 'Cache-Control', value: 'no-store' },
     ]);
   }
+});
+
+test('stage3-new-city-versions AC-09 (the answer only) ADM-01 D-06: the field is there only for an outdated map', async () => {
+  const answerFor = (isMapOutdated: boolean) => {
+    const { snapshot, ...rest } = view();
+    const city = { ...snapshot.city, isMapOutdated };
+    return setUp({ ...rest, snapshot: { ...snapshot, city } }).controller.read(CITY, 'staff-1');
+  };
+  expect(await answerFor(true)).toMatchObject({ mapOutdated: true });
+  expect(await answerFor(false)).not.toHaveProperty('mapOutdated');
 });

@@ -275,8 +275,9 @@ Facts hold no resident, member of staff, text, number, category or object (ANL-0
 - An object that has disappeared is hidden, not deleted. Its history is preserved.
 - Districts are matched once, before anything else: by OSM ID, then by name, then by boundary overlap of at least 50%. A renamed district keeps its ID, and so do the units that belong to it.
 - The import does not overwrite manual edits by an admin.
-- The saved download of a city has a mark (`release.json`) that names the release made from it. A map published from the panel is only ever replaced by its own saved data or by a download that was asked for: without the mark, `--publish` refuses, and the automatic update of `env:start` prints a warning and keeps the map.
-- `MAP_DATA_VERSION` grows when an application version needs data that older imports lack. `env:start` then repeats the import from the cached download. Until it succeeds, the old map works and search answers `503`.
+- The saved download of a city has a mark (`release.json`) that names the release made from it. It is in `.cache/osm/<download name>`, and for a city added in the panel in `.cache/osm/city-<cityId>`, on the computer of the import process. A map published from the panel is only ever replaced by its own saved data or by a download that was asked for: without the mark, `--publish` refuses, and an automatic update prints a warning and keeps the map.
+- `MAP_DATA_VERSION` grows when an application version needs data that older imports lack. Until a city is imported again, its old map works and search answers `503`. `env:start` repeats the import of Kyiv and the seeded cities, then runs `pnpm map:import --panel-cities`, which renews every panel city with an outdated map, only from its saved data. A report of a map update is not "up to date" while the published map is outdated.
+- The command gives no city its first map when another city has the same boundary; it checks before the download and again under the `city-admin` lock.
 
 ### Tiles
 

@@ -100,6 +100,8 @@ export async function countChanges(
     readonly dataDate: Date | null;
     readonly mapPublishedAt: Date | null;
     readonly sourceName: LocalizedText | null;
+    /** Made for an older version, so that the search needs a new release in any case. */
+    readonly isMapOutdated: boolean;
   },
 ): Promise<CountedCity> {
   const { live, created, updated, hidden, districts, inside } = await readCounts(db, cityId);
@@ -154,7 +156,7 @@ export async function countChanges(
       ),
     },
     report: {
-      upToDate: isUpToDate(objects, figures),
+      upToDate: !basis.isMapOutdated && isUpToDate(objects, figures),
       ...(basis.dataDate && { dataDate: basis.dataDate.toISOString() }),
       ...(basis.mapPublishedAt && { mapPublishedAt: basis.mapPublishedAt.toISOString() }),
       sourceName: basis.sourceName,

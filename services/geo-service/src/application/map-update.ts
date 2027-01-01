@@ -33,6 +33,8 @@ export interface MapUpdateSnapshot {
     readonly enabled: boolean;
     readonly hasSource: boolean;
     readonly mapPublishedAt: Date | null;
+    /** Made for an older version. The search of the city does not work then. */
+    readonly isMapOutdated: boolean;
   };
   readonly facts: MapFacts;
   readonly update: StoredMapUpdate | null;

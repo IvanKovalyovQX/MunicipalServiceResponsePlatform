@@ -34,9 +34,6 @@ export interface PublicationResult {
   readonly isSaved: boolean;
 }
 
-interface City extends CityIdentity {
-  readonly downloadName: string | null;
-}
 interface Facts {
   readonly report: MapReport | null;
   readonly confirmedBy: string;
@@ -124,9 +121,8 @@ export async function runPublication(
     { dataVersion, draw, upload, saveMark }: PublicationOptions,
   ): Promise<PublicationResult> {
     // Only with the row of the city held can nothing else publish it.
-    const { rows: cities } = await client.query<City>(
-      `SELECT id, name, timezone, osm_download_name AS "downloadName"
-       FROM city WHERE id = $1 FOR UPDATE`,
+    const { rows: cities } = await client.query<CityIdentity>(
+      'SELECT id, name, timezone FROM city WHERE id = $1 FOR UPDATE',
       [cityId],
     );
     const { rows: found } = await client.query<Facts>(FACTS, [update.id, cityId]);
@@ -186,7 +182,7 @@ export async function runPublication(
         publishedAt,
       ],
     );
-    const isSaved = city.downloadName !== null && (await saveMark({ cityId, releaseId }));
+    const isSaved = await saveMark({ cityId, releaseId });
 
     const now = clock.now();
     const { rowCount } = await client.query(

@@ -35,6 +35,7 @@ function toAnswer({ snapshot, ...view }: MapUpdateView, actorId: string): CityMa
   return {
     ...{ cityId: city.id, cityName: city.name, enabled: city.enabled, hasSource: city.hasSource },
     ...(city.mapPublishedAt && { mapPublishedAt: city.mapPublishedAt.toISOString() }),
+    ...(city.isMapOutdated && { mapOutdated: true }),
     processAnswers: view.processAnswers,
     ...(runningElsewhere && { runningElsewhere }),
     ...(update &&

@@ -187,6 +187,7 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
       ? []
       : [t(isNew ? 'admin.mapUpdate.first.notOpen' : 'admin.mapUpdate.cityDisabled')]),
     ...(data.hasSource ? [] : [t('admin.mapUpdate.noSource')]),
+    ...(data.hasSource && data.mapOutdated ? [t('admin.mapUpdate.outdated')] : []),
     ...(data.runningElsewhere
       ? [t('admin.mapUpdate.otherCity', { city: nameOf(data.runningElsewhere.name) })]
       : []),

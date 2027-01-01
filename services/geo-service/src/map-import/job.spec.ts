@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { expect, test } from 'vitest';
+import { MAP_DATA_VERSION } from '../domain/map.ts';
 import { runJob } from './job.ts';
 import { mergeCity, WILL_CREATE, WILL_HIDE, WILL_UPDATE } from './publish.ts';
 import { saveSource } from './import-city.ts';
@@ -29,7 +30,13 @@ function fakeDatabase(answers: readonly (readonly [RegExp, () => Answer])[] = []
 
 function setUp(
   districts: unknown[],
-  { elements = testCityElements(), locks = [true], saved = 1, hasObjects = true } = {},
+  {
+    elements = testCityElements(),
+    locks = [true],
+    saved = 1,
+    hasObjects = true,
+    mapVersion = 0,
+  } = {},
 ) {
   const left = [...locks];
   const { statements, values, db } = fakeDatabase([
@@ -40,6 +47,12 @@ function setUp(
     [/pg_try_advisory_lock/, () => ({ rows: [{ taken: left.shift() }] })],
     [/AS srid/, () => ({ rows: [{ srid: 32636 }] })],
     [/AS "hasObjects"/, () => ({ rows: [{ hasObjects }] })],
+    [
+      /^SELECT id, published_at, data_version FROM map_release/,
+      () => ({
+        rows: mapVersion ? [{ id: 'release-1', published_at: NOW, data_version: mapVersion }] : [],
+      }),
+    ],
     [/AS "stagedBuildings"/, () => ({ rows: districts })],
     [
       /^SELECT type, district_id AS "districtId"/,
@@ -171,4 +184,18 @@ test('stage3-new-city AC-06 (statements only) ADM-01 D-07: a report needs distri
   expect(first.statements.find((it) => it.includes('AS "hasObjects"'))).toContain(
     'WHERE city_id = $1 AND district_id IS NOT NULL',
   );
+});
+
+test('stage3-new-city-versions AC-06 (the rule only) ADM-01 D-05: a report without changes is up to date only for a current map', async () => {
+  const reportFor = async (mapVersion: number) => {
+    const { statements, values, run } = setUp([row], { mapVersion });
+    await run();
+    return values[at(statements, /SET state = 'READY'/)]?.[3];
+  };
+  expect(await reportFor(MAP_DATA_VERSION)).toMatchObject({ upToDate: true });
+  const outdated = await reportFor(MAP_DATA_VERSION - 1);
+  expect(outdated).toMatchObject({
+    ...{ upToDate: false, movedObjects: 0, districts: [{ marks: [] }] },
+    objects: Array.from({ length: 3 }, () => ({ added: 0, changed: 0, hidden: 0, returned: 0 })),
+  });
 });

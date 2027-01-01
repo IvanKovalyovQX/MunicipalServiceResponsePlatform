@@ -210,12 +210,16 @@ test.each([
       ...adminTexts('stage3-map-publish', '### 4.9', '### 4.10'),
       // stage3-new-city AC-06 (texts only)
       ...NEW_CITY_TEXTS.filter(([use = '']) => FIRST_MAP.includes(use)),
+      // stage3-new-city-versions AC-09 (texts only)
+      ...adminTexts('stage3-new-city-versions', '### 4.5', '### 4.6').filter(([use]) =>
+        use?.startsWith('`admin.'),
+      ),
     ]
       .filter(([use]) => use !== '---')
       .map((row) =>
         row.map((cell) => cell.replaceAll(' / ', '; ').replace('`common.cancel`; ', '')),
       ),
-    atLeast: 79,
+    atLeast: 80,
     used: ({ admin }: Translation) => texts(admin.mapUpdate),
   },
   {

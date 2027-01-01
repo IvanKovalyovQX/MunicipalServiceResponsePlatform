@@ -1,3 +1,4 @@
+import { BoundaryTaken } from './boundary.ts';
 import type { CityConfig } from './domain/city.ts';
 import { parseOverpassResponse, type OsmElement } from './domain/osm.ts';
 import type { MapOrigin } from './import-city.ts';
@@ -18,6 +19,8 @@ export interface CommandOptions {
     readonly ifMissing: boolean;
   };
   readonly release: KnownRelease | null;
+  /** Rejects with `BoundaryTaken` when another city has the boundary of a city without a map. */
+  readonly checkBoundary: () => Promise<void>;
   /** Returns the new release, or null when it only prints the report. */
   readonly importCity: (
     elements: readonly OsmElement[],
@@ -26,7 +29,7 @@ export interface CommandOptions {
 }
 
 /** Every layer from its file, or null. Nothing is downloaded. */
-async function readSaved(
+export async function readSaved(
   city: CityConfig,
   folder: string,
   releaseId: string,
@@ -47,6 +50,18 @@ async function readSaved(
  * the panel is only ever replaced by its own data, or by a download that was asked for.
  */
 export async function runCommand(options: CommandOptions): Promise<void> {
+  try {
+    // Before anything is downloaded.
+    await options.checkBoundary();
+    await importOrUpdate(options);
+  } catch (error) {
+    // The start of an installation goes on without this city.
+    if (!options.flags.ifMissing || !(error instanceof BoundaryTaken)) throw error;
+    console.warn(`WARNING: ${error.message}`);
+  }
+}
+
+async function importOrUpdate(options: CommandOptions): Promise<void> {
   const { city, name, folder, url, flags, release } = options;
   const put = async (elements: readonly OsmElement[], origin: MapOrigin | null) => {
     const releaseId = await options.importCity(elements, origin);

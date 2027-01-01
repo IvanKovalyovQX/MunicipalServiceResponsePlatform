@@ -45,15 +45,18 @@ The command asks for a password. Sign in to `service-portal` with it and set up 
 pnpm map:import kyiv                      # download, stage and print the report
 pnpm map:import kyiv --publish            # confirm: merge into the live map and release tiles
 pnpm map:import kyiv --publish --refresh  # download fresh data first
+pnpm map:import --panel-cities             # after a new version: renew the panel cities from their saved data
 ```
 
 Cities are described in `tools/osm-import/cities/`. A repeated import keeps object IDs, hides objects missing from OSM and does not overwrite manual edits.
 
 A platform admin can also update the map of a city in the admin panel ("Map update"): compare it with fresh data and publish the result. That runs in the import process of `geo-service`, a second process without a port: `pnpm dev` starts it, and in production it is `pnpm --filter geo-service start:import`. It needs the database and internet access to `OVERPASS_URL`, and to publish also Docker with the image that `pnpm infra:up` builds, and `MAP_S3_ACCESS_KEY` and `MAP_S3_SECRET_KEY`. In production that key may only put objects into `TILES_BUCKET`. `MAP_UPDATE_DIR` (`.cache/osm/updates`) and `MAP_UPDATE_POLL_SECONDS` (2) are optional; every installation needs a folder of its own. While an update compares, `pnpm map:import` and `pnpm env:start` can wait for it without a message.
 
-A new city is added on **Cities** in the panel: its boundary and district level from openstreetmap.org, then its first map, then, about a minute later, a check of its categories, routes and settings on its pages, its staff in the staff portal, then **Open**. The map bucket has to exist already: the first `pnpm map:import` or the seed creates it. A panel city has no saved download; after a version with newer map data, update its map in the panel.
+A new city is added on **Cities** in the panel: its boundary and district level from openstreetmap.org, then its first map, then, about a minute later, a check of its categories, routes and settings on its pages, its staff in the staff portal, then **Open**. The map bucket has to exist already: the first `pnpm map:import` or the seed creates it. A publication from the panel saves its data in `.cache/osm/city-<cityId>`. A city published before this was done needs one more publication from the panel before the next version with newer map data; without changes in the data, do it after that version.
 
 After a publication from the panel, the saved download in `.cache/osm/<city>` is the one of that map. If it is missing, for example on another computer, `pnpm env:start` keeps the map and prints a warning, and `pnpm map:import <city> --publish` refuses: update the map in the panel, or add `--refresh`.
+
+After a version that needs newer map data, `pnpm env:start` renews the panel cities; in production run `pnpm map:import --panel-cities` on the computer of the import process. The folder `.cache/osm` of that computer must survive an update of the application: it is not in a backup. A city whose data is missing keeps its map, without search, until a platform admin updates it in the panel. The command does not add a city whose boundary another city already has.
 
 ## Tests
 

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { MAP_DATA_VERSION } from '../domain/map.ts';
+import { BoundaryTaken } from './boundary.ts';
 import { runCommand, type CommandOptions } from './command.ts';
 import type { OsmElement } from './domain/osm.ts';
 import type { MapOrigin } from './import-city.ts';
@@ -58,11 +59,13 @@ async function run(
   flags: Partial<CommandOptions['flags']>,
   release: KnownRelease | null,
   works = true,
+  checkBoundary = () => Promise.resolve(),
 ) {
   const all = { publish: false, refresh: false, ifMissing: false, ...flags };
   const imported: { ids: number[]; origin: MapOrigin | null; mark: unknown }[] = [];
   const result = await runCommand({
     ...{ city, name: 'alpha', folder, url: 'http://source.invalid', flags: all, release },
+    checkBoundary,
     importCity: async (elements: readonly OsmElement[], origin) => {
       const ids = elements.map(({ id }) => id).filter((id) => id !== 5);
       imported.push({ ids, origin, mark: await readMark(folder) });
@@ -182,4 +185,39 @@ test('stage3-map-publish AC-09 ADM-01: which run writes a mark', async () => {
   const failed = await run({ publish: true, refresh: true }, current, false);
   expect(failed.result).toBe('no storage');
   expect(await readMark(folder)).toBeNull();
+});
+
+test('stage3-new-city-versions AC-07 AC-08 (the command) ADM-01 D-07 O-2: a person gets an error, the start of an installation a warning', async () => {
+  const holder = { id: 'city-c', name: { en: 'Gamma' } };
+  const text =
+    'Alpha was not imported: another city has the same boundary, Gamma (city-c). Manage that city ' +
+    'in the admin panel; if residents must see it first, set VITE_DEFAULT_CITY_ID to its ID.';
+  const taken = () => Promise.reject(new BoundaryTaken(city, holder));
+  await save([], null);
+  for (const flags of [{}, { publish: true }, { publish: true, refresh: true }]) {
+    expect(await run(flags, null, true, taken)).toEqual({ result: text, imported: [] });
+  }
+  expect(printed).toEqual([]);
+  const automatic = { publish: true, ifMissing: true };
+  expect(await run(automatic, null, true, taken)).toEqual({ result: 'ended', imported: [] });
+  expect(printed).toEqual([`WARNING: ${text}`]);
+  // The refusal came before the download.
+  expect(asked).not.toHaveBeenCalled();
+
+  // Found only under the lock, after a first import had downloaded everything.
+  const late = async (flags: CommandOptions['flags'], error: Error) =>
+    runCommand({
+      ...{ city, name: 'alpha', folder, url: 'http://source.invalid', flags, release: null },
+      checkBoundary: () => Promise.resolve(),
+      importCity: () => Promise.reject(error),
+    });
+  const all = { ...automatic, refresh: false };
+  printed.length = 0;
+  await late(all, new BoundaryTaken(city, holder));
+  expect(printed).toEqual([`WARNING: ${text}`]);
+  await expect(late({ ...all, ifMissing: false }, new BoundaryTaken(city, holder))).rejects.toThrow(
+    text,
+  );
+  // Anything else still stops the start: there would be no map at all.
+  await expect(late(all, new Error('no storage'))).rejects.toThrow('no storage');
 });

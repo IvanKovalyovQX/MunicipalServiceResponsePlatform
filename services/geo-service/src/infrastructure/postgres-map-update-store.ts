@@ -17,6 +17,7 @@ interface CityRow {
   readonly hasSource: boolean;
   readonly mapPublishedAt: Date | null;
   readonly newestReleaseId: string | null;
+  readonly mapDataVersion: number | null;
   /** Null without an update. */
   readonly isStaged: boolean | null;
   readonly seenAt: Date | null;
@@ -38,6 +39,7 @@ const RUNNING = `(${RUNNING_STATES.map((state) => `'${state}'`).join(', ')})`;
 const FIND = `SELECT c.id AS "cityId", c.name AS "cityName", c.status = 'ACTIVE' AS enabled,
     c.osm_relation_id IS NOT NULL AS "hasSource",
     r.published_at AS "mapPublishedAt", r.id AS "newestReleaseId",
+    r.data_version AS "mapDataVersion",
     -- Every import replaces all staged rows of a city, and only an update marks them.
     -- They are replaced together, so one object tells it. A city has too many to read them all
     -- here, and the publication does before it changes anything. The order is that of an index,
@@ -59,7 +61,7 @@ const FIND = `SELECT c.id AS "cityId", c.name AS "cityName", c.status = 'ACTIVE'
   FROM city c
   LEFT JOIN osm_import.map_update own ON own.city_id = c.id
   LEFT JOIN LATERAL (
-    SELECT id, published_at FROM map_release WHERE city_id = c.id
+    SELECT id, published_at, data_version FROM map_release WHERE city_id = c.id
     ORDER BY published_at DESC LIMIT 1
   ) r ON true
   LEFT JOIN osm_import.map_update u
@@ -84,8 +86,12 @@ export async function findMapUpdate(
   const updates = rows.flatMap((it) => (it.id === null ? [] : [it]));
   const running = updates.find(({ state }) => isRunning(state));
   const { enabled, hasSource, mapPublishedAt, newestReleaseId, seenAt } = row;
+  const isMapOutdated = row.mapDataVersion !== null && row.mapDataVersion < MAP_DATA_VERSION;
   return {
-    city: { id: row.cityId, name: row.cityName, enabled, hasSource, mapPublishedAt },
+    city: {
+      ...{ id: row.cityId, name: row.cityName, enabled, hasSource, mapPublishedAt },
+      isMapOutdated,
+    },
     facts: { isStaged: row.isStaged ?? false, newestReleaseId, dataVersion: MAP_DATA_VERSION },
     update: updates.find(({ ofCity }) => ofCity === row.cityId) ?? null,
     running: running ? { ...running, cityId: running.ofCity, cityName: running.ofCityName } : null,

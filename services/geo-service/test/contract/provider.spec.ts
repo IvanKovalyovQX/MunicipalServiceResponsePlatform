@@ -240,7 +240,8 @@ const setMap =
   };
 const mapCity = { id: CITY, name: { uk: 'Київ', en: 'Kyiv' }, enabled: true, hasSource: true };
 const snapshot = (): MapUpdateSnapshot => ({
-  ...{ city: { ...mapCity, mapPublishedAt: systemClock.now() }, facts, update },
+  ...{ city: { ...mapCity, mapPublishedAt: systemClock.now(), isMapOutdated: false } },
+  ...{ facts, update },
   running:
     update && isRunning(update.state) ? { ...update, cityId: CITY, cityName: mapCity.name } : null,
   seenAt: systemClock.now(),

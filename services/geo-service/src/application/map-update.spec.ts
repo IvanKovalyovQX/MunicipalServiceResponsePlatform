@@ -41,7 +41,10 @@ function setUp(
     : isStoredRunning
       ? { ...own, cityId: 'city-a', cityName: name('Alpha') }
       : null;
-  const city = { id: 'city-a', name: name('Alpha'), enabled: false, mapPublishedAt: null };
+  const city = {
+    ...{ id: 'city-a', name: name('Alpha'), enabled: false, mapPublishedAt: null },
+    isMapOutdated: false,
+  };
   const found: MapUpdateSnapshot = {
     ...{ city: { ...city, hasSource }, facts, update: own, running, seenAt: NOW },
     ...over,

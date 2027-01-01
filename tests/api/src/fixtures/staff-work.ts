@@ -89,7 +89,7 @@ export interface Member {
 export async function member(
   root: Visitor,
   role: Parameters<typeof activeStaff>[1]['role'],
-  { units, cityId = CITY_A }: { units?: readonly Unit[]; cityId?: string } = {},
+  { units, cityId = CITY_A }: { units?: readonly Pick<Unit, 'id'>[]; cityId?: string } = {},
 ): Promise<Member> {
   const name = `Zorian Test-${randomBytes(5).toString('hex')}`;
   const unitIds = units?.map((unit) => unit.id);
