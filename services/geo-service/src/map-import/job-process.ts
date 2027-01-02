@@ -1,7 +1,8 @@
 import { fork } from 'node:child_process';
 import { readdir, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { FAILURE_CODES, type FailureCode } from '../domain/map-update.ts';
+import { BORDER_FAILURES, type JobFailure } from '../domain/boundary-publication.ts';
+import { FAILURE_CODES } from '../domain/map-update.ts';
 import type { JobOutcome, RunningJob, TakenUpdate } from './supervisor.ts';
 
 /** The memory of one job. Kyiv was not measured. */
@@ -27,8 +28,8 @@ export const jobArguments = () => [
   ...['--import', import.meta.resolve('tsx'), `--max-old-space-size=${JOB_HEAP_MB}`],
 ];
 
-const isCode = (value: unknown): value is FailureCode =>
-  FAILURE_CODES.some((code) => code === value);
+const isCode = (value: unknown): value is JobFailure =>
+  [...FAILURE_CODES, ...BORDER_FAILURES].some((code) => code === value);
 
 const isWord = (value: unknown): value is string =>
   typeof value === 'string' && /^\w{1,40}$/.test(value);
@@ -51,9 +52,9 @@ export function readOutcome(message: unknown): JobOutcome {
 }
 
 export function startJob(update: TakenUpdate, folder: string): RunningJob {
-  const { id, holder, confirmedAt } = update;
+  const { id, holder, confirmedAt, kind } = update;
   const entry = confirmedAt ? '../publish-job.ts' : '../import-job.ts';
-  const child = fork(fileURLToPath(new URL(entry, import.meta.url)), [id, holder], {
+  const child = fork(fileURLToPath(new URL(entry, import.meta.url)), [id, holder, kind], {
     env: (confirmedAt ? publishEnv : jobEnv)(process.env, folder),
     execArgv: jobArguments(),
     // Nothing that a job prints is kept, because it could repeat what the source wrote.

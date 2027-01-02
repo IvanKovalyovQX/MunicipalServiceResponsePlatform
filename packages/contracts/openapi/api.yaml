@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.28.0
+  version: 0.29.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -328,6 +328,50 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BoundaryChanges' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities/{cityId}/boundary-draft/publication:
+    get:
+      operationId: getBoundaryPublication
+      summary: The last publication of district borders of a city, and whether one can begin. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Without any outline, so it can be asked again and again
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CityBoundaryPublication' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: publishBoundaryDraft
+      summary: Confirm the saved draft. The import process then publishes exactly what was seen, or nothing. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfirmBoundaryDraft' }
+      responses:
+        '202':
+          description: Confirmed. It waits for the import process
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CityBoundaryPublication' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -2772,14 +2816,79 @@ components:
           description: The import process gave a sign of life in the last 30 seconds
           type: boolean
         runningElsewhere:
-          description: The city whose map is being updated now, when it is another one
+          description: The city whose map is being updated or whose borders are being published now, when it is another one
           type: object
           additionalProperties: false
           required: [cityId, name]
           properties:
             cityId: { type: string, format: uuid }
             name: { $ref: '#/components/schemas/LocalizedText' }
+        bordersPublishing:
+          description: >-
+            True while district borders of this city are being published. No update can be started or
+            published then. Absent otherwise
+          type: boolean
         update: { $ref: '#/components/schemas/MapUpdate' }
+    ConfirmBoundaryDraft:
+      description: What the admin saw. If anything of it is no longer so, nothing is published
+      type: object
+      additionalProperties: false
+      required: [version, base, releaseId, newProblems]
+      properties:
+        version: { type: integer, minimum: 0 }
+        base: { type: string, pattern: '^[0-9a-f]{64}$' }
+        releaseId: { type: string, format: uuid }
+        newProblems:
+          description: The new overlaps and gaps that the admin agreed to. 0 when there are none
+          type: integer
+          minimum: 0
+    CityBoundaryPublication:
+      type: object
+      additionalProperties: false
+      required: [cityId, processAnswers, reportWaits]
+      properties:
+        cityId: { type: string, format: uuid }
+        processAnswers:
+          description: The import process gave a sign of life in the last 30 seconds
+          type: boolean
+        otherJob:
+          description: The city of the map update, or of the borders of another city, that runs now
+          type: object
+          additionalProperties: false
+          required: [cityId, name]
+          properties:
+            cityId: { type: string, format: uuid }
+            name: { $ref: '#/components/schemas/LocalizedText' }
+        reportWaits:
+          description: The report of a map update of this city waits. A publication makes it out of date
+          type: boolean
+        publication: { $ref: '#/components/schemas/BoundaryPublication' }
+    BoundaryPublication:
+      type: object
+      additionalProperties: false
+      required: [id, state, confirmedAt, confirmedByMe, waitingForImport]
+      properties:
+        id: { type: string, format: uuid }
+        state: { type: string, enum: [CONFIRMED, PUBLISHING, PUBLISHED, FAILED] }
+        confirmedAt: { type: string, format: date-time }
+        confirmedByMe: { type: boolean }
+        waitingForImport: { description: Another import has to end first, type: boolean }
+        failureCode:
+          description: Only with FAILED. Nothing was changed then
+          type: string
+          enum:
+            - MAP_CHANGED
+            - PREVENTED
+            - NOT_CONFIRMED
+            - PUBLISH_UNAVAILABLE
+            - TIMED_OUT
+            - INTERRUPTED
+            - INTERNAL
+        publishedAt: { description: Only with PUBLISHED, type: string, format: date-time }
+        notDrawn:
+          description: Only with PUBLISHED. Objects that are too small for the map
+          type: integer
+          minimum: 0
     Outline:
       description: >-
         GeoJSON in WGS 84 with at most 7 decimals. Answers give exterior rings counter-clockwise and

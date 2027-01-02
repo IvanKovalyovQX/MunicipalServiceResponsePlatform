@@ -80,7 +80,7 @@ const drafted = (isOwn: boolean): Story => ({
       page,
       ...[t('admin.boundary.discard.action'), t('admin.boundary.edit.undo')],
       t('admin.boundary.edit.save'),
-      t('admin.boundary.changes.again'),
+      ...[t('admin.boundary.changes.again'), t('admin.boundary.publish.action')],
     );
     // Both borders of the changed district at once.
     await waitFor(() => expect(onMap().published).toEqual([westNow, eastNow]));

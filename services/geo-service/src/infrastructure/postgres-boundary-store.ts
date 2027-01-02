@@ -90,7 +90,7 @@ const PROBLEMS = `WITH drawn AS MATERIALIZED (
       WHERE ST_DWithin(d.shape, s.shape, 0.0000001)))::text[] AS "districtIds"
   FROM chosen s`;
 
-const lockCity = 'SELECT 1 FROM city WHERE id = $1 FOR UPDATE';
+export const lockCity = 'SELECT 1 FROM city WHERE id = $1 FOR UPDATE';
 const text = ({ outline }: { readonly outline: Outline }) => JSON.stringify(outline);
 
 const log = (error: unknown) =>
@@ -100,7 +100,7 @@ const log = (error: unknown) =>
 
 /** PostGIS gives up on a few shapes with an error of its own. No input may end as a fault of ours. */
 export async function shapes<Row extends pg.QueryResultRow>(
-  client: pg.PoolClient,
+  client: pg.ClientBase,
   statement: string,
   values: unknown[],
 ): Promise<Row[]> {
@@ -133,16 +133,16 @@ export async function inLimits<T>(
 }
 
 /** Compiling takes longer than running here, because the planner takes every shape for costly. */
-export const withoutCompiling = (client: pg.PoolClient) =>
+export const withoutCompiling = (client: pg.ClientBase) =>
   client.query(`SELECT set_config('jit', 'off', true)`);
 
-export async function find(client: pg.PoolClient, cityId: string): Promise<BoundaryFacts | null> {
+export async function find(client: pg.ClientBase, cityId: string): Promise<BoundaryFacts | null> {
   const { rows } = await client.query<BoundaryFacts>(FIND, [cityId]);
   return rows[0] ?? null;
 }
 
-async function findProblems(
-  client: pg.PoolClient,
+export async function findProblems(
+  client: pg.ClientBase,
   published: readonly OutlinedDistrict[],
   shown: readonly OutlinedDistrict[],
 ): Promise<FoundProblems> {
@@ -218,7 +218,7 @@ export class PostgresBoundaryStore implements BoundaryStore {
           ]);
           return new Set(rows.map(({ id }) => id));
         },
-        save: (after) => save(client, after),
+        save: (after) => saveDraft(client, after),
         problems: (shown) => findProblems(client, facts.districts, shown),
       });
     });
@@ -226,8 +226,8 @@ export class PostgresBoundaryStore implements BoundaryStore {
 }
 
 /** The row stays after a discard, so that a version is never used again. */
-async function save(
-  client: pg.PoolClient,
+export async function saveDraft(
+  client: pg.ClientBase,
   { cityId, version, base, savedBy, savedAt, draft }: BoundaryFacts,
 ): Promise<void> {
   await client.query(

@@ -5,6 +5,7 @@ import type {
   AdminCity,
   BoundaryChanges,
   BoundaryDraft,
+  CityBoundaryPublication,
   CityMapUpdate,
   MapEffects,
   CityPage,
@@ -194,6 +195,13 @@ const MAP_STATES: Record<string, [status: number, body: unknown]> = {
   'complaints cannot be counted': [503, { code: 'SERVICE_UNAVAILABLE' }],
   'the map update failed': [200, mapUpdate('FAILED', { failure: emptied })],
   'the city has no map update': [202, mapUpdate('QUEUED')],
+  'the map waits for its borders': [
+    200,
+    {
+      ...{ cityId: CITY, cityName: adminCity.name, enabled: true, hasSource: true },
+      ...{ processAnswers: true, bordersPublishing: true },
+    } satisfies CityMapUpdate,
+  ],
   'the map update is cancelled': CONFLICT,
   'the city has its first report': [200, firstMap({ uk: 'Київ', en: 'Kyiv' })],
   'the boundary has no name': [200, firstMap(null)],
@@ -245,6 +253,18 @@ function movedObjects(openComplaints?: number): BoundaryChanges {
     emptiedDistrictIds: [districtId],
   };
 }
+const noPublication: CityBoundaryPublication = {
+  ...{ cityId: CITY, processAnswers: true, reportWaits: false },
+};
+const publicationOf = (
+  over: Partial<NonNullable<CityBoundaryPublication['publication']>>,
+): CityBoundaryPublication => ({
+  ...noPublication,
+  publication: {
+    ...{ id: districtId, state: 'PUBLISHING', confirmedAt: date, confirmedByMe: false },
+    ...{ waitingForImport: false, ...over },
+  },
+});
 /** What geo-service answers about boundaries. */
 const BOUNDARY_STATES: Record<string, [status: number, body: unknown]> = {
   'the city has a draft of boundaries': [
@@ -255,6 +275,25 @@ const BOUNDARY_STATES: Record<string, [status: number, body: unknown]> = {
       problems: { total: 1, newTotal: 0, items: [{ ...gap, outline: outlined.outline }] },
     } satisfies BoundaryDraft,
   ],
+  'no borders were published and another job runs': [
+    200,
+    { ...noPublication, reportWaits: true, otherJob: { cityId: CITY, name: districtName } },
+  ],
+  'the borders are being published': [200, publicationOf({ waitingForImport: true })],
+  'the borders were published': [
+    200,
+    publicationOf({ state: 'PUBLISHED', publishedAt: date, notDrawn: 1 }),
+  ],
+  'the borders were not published': [
+    200,
+    publicationOf({ state: 'FAILED', failureCode: 'PREVENTED' }),
+  ],
+  'the draft can be published': [202, publicationOf({ state: 'CONFIRMED', confirmedByMe: true })],
+  'another map job runs': [
+    409,
+    { code: 'CONFLICT', errors: [{ field: 'mapJob', reason: 'INVALID' }] },
+  ],
+  'the city is held': [503, { code: 'SERVICE_UNAVAILABLE' }],
   'the draft moves objects': [200, { ...movedObjects(2), openComplaints: 2 }],
   'complaints on moved objects cannot be counted': [200, movedObjects()],
   'the changes cannot be counted': [503, { code: 'SERVICE_UNAVAILABLE' }],
@@ -295,7 +334,8 @@ const BOUNDARY_STATES: Record<string, [status: number, body: unknown]> = {
 let boundaryState = '';
 /** What geo-service answers to an admin. */
 function adminAnswer(method: string, path: string): [status: number, body: unknown] {
-  if (/\/boundary-draft(\/changes)?$/.test(path)) return BOUNDARY_STATES[boundaryState] ?? CONFLICT;
+  if (/\/boundary-draft(\/(changes|publication))?$/.test(path))
+    return BOUNDARY_STATES[boundaryState] ?? CONFLICT;
   return path.includes('/map-update') ? mapAnswer(path) : cityAdminAnswer(method);
 }
 

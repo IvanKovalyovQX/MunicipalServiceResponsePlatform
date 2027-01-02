@@ -1,10 +1,16 @@
-import type { BoundaryDraft, StaffMe } from '@msrp/contracts';
+import type { BoundaryDraft, CityBoundaryPublication, StaffMe } from '@msrp/contracts';
 import { ApiError } from '@msrp/ui/http';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { held, small, smallSaved } from './boundary-edit-story-kit.tsx';
 import { at, EAST, shape, WEST } from './boundary-example.ts';
-import { changesOf, withoutUnusedButton, withoutWork } from './boundary-story-kit.tsx';
+import {
+  changesOf,
+  endQuietly,
+  publicationOf,
+  withoutUnusedButton,
+  withoutWork,
+} from './boundary-story-kit.tsx';
 import { begin, choose, move, unsavedIn, type Work } from './boundary-work.ts';
 import {
   answers,
@@ -48,6 +54,7 @@ const meta: Meta<typeof Panel> = {
     spyOn(api, 'getBoundaryChanges').mockImplementation((_id, seen) =>
       Promise.resolve(changesOf(seen)),
     );
+    spyOn(api, 'getBoundaryPublication').mockImplementation(() => Promise.resolve(publicationOf()));
     spyOn(api, 'discardBoundaryDraft').mockImplementation(discard);
     return () => {
       withoutWork();
@@ -87,7 +94,9 @@ const pageOf = (globals: Globals) => {
   const silent = async () => {
     const edit = ['saved', 'samePublished', 'failed'] as const;
     const results = ['done', 'gone', 'changed'] as const;
+    const publishing = ['refused', 'busy', 'noAnswer', 'waiting'] as const;
     for (const text of [
+      ...publishing.map((key) => t(`admin.boundary.publish.${key}`)),
       ...edit.map((key) => t(`admin.boundary.edit.${key}`)),
       ...results.map((key) => t(`admin.boundary.discard.${key}`)),
     ]) {
@@ -134,8 +143,11 @@ async function signIn(
 /** With an answer that the story gives, or refuses. */
 function waiting<T>() {
   const { promise, give } = held<() => T>();
+  const answered = promise.then((answer) => answer());
+  // An ended play may refuse what nobody waits for. Whoever does wait still gets the refusal.
+  answered.catch(() => undefined);
   return {
-    promise: promise.then((answer) => answer()),
+    promise: answered,
     give: (value: T) => give(() => value),
     refuse: (error: Error) =>
       give(() => {
@@ -375,3 +387,121 @@ export const NotToldToSomebodyElse: Story = {
     await expect(save).toHaveBeenCalledTimes(1);
   },
 };
+
+/** stage3-boundary-publish AC-10 ADM-11 G-8: the question, its tick and its answer are of one person. */
+const publish = fn<typeof api.publishBoundaryDraft>();
+let confirmed = waiting<CityBoundaryPublication>();
+const asked = (next: StaffMe, isSent: boolean): Story => ({
+  beforeEach: () => {
+    confirmed = waiting<CityBoundaryPublication>();
+    publish.mockReset().mockReturnValue(confirmed.promise);
+    spyOn(api, 'publishBoundaryDraft').mockImplementation(publish);
+    const draft = smallSaved(1, { [WEST]: savedWest });
+    const problems = { total: 1, newTotal: 1, items: [] };
+    read.mockResolvedValue({ ...draft, problems });
+  },
+  play: async ({ globals, abortSignal }) => {
+    const { t, opened, inDialog, silent } = pageOf(globals);
+    const own = confirmed;
+    const ask = async () => {
+      const name = t('admin.boundary.publish.action');
+      await userEvent.click(await screen.findByRole('button', { name }));
+      return screen.findByRole('checkbox');
+    };
+    await opened();
+    boundaryWorks.claim(admin.id);
+    await userEvent.click(await ask());
+    await expect(screen.getByRole('checkbox')).toBeChecked();
+    if (isSent) await inDialog(t('admin.boundary.publish.confirm'));
+    await expect(publish).toHaveBeenCalledTimes(isSent ? 1 : 0);
+    await signIn(next, globals, () => abortSignal.aborted);
+    if (abortSignal.aborted) return;
+    await expect(document.querySelector('dialog')).toBeNull();
+    if (isSent) own.refuse(conflict());
+    await aWhile();
+    await expect(document.querySelector('dialog')).toBeNull();
+    await silent();
+    // Asked anew, with nothing ticked.
+    await expect(await ask()).not.toBeChecked();
+    await expect(publish).toHaveBeenCalledTimes(isSent ? 1 : 0);
+  },
+});
+export const DialogForSomebodyElse = asked(other, false);
+export const DialogAfterSigningInAgain = asked(admin, false);
+export const ConfirmedForSomebodyElse = asked(other, true);
+/** The page stays open here, as in W3: only the change of the owner can close the question. */
+export const DialogOnAPageTakenOver: Story = {
+  beforeEach: asked(other, false).beforeEach,
+  play: async ({ globals }) => {
+    const { t, opened } = pageOf(globals);
+    await opened();
+    boundaryWorks.claim(admin.id);
+    const name = t('admin.boundary.publish.action');
+    await userEvent.click(await screen.findByRole('button', { name }));
+    await userEvent.click(await screen.findByRole('checkbox'));
+    await expect(document.querySelector('dialog')).not.toBeNull();
+    boundaryWorks.claim(other.id);
+    await waitFor(() => expect(document.querySelector('dialog')).toBeNull());
+    await userEvent.click(await screen.findByRole('button', { name }));
+    await expect(await screen.findByRole('checkbox')).not.toBeChecked();
+    await expect(publish).not.toHaveBeenCalled();
+  },
+};
+
+/** stage3-boundary-publish AC-09 AC-10 G-7: said once, by the page of the same person that is open. */
+const leftWhile = (how: 'discard' | 'publish', failure: () => Error): Story => ({
+  beforeEach: () => {
+    renew();
+    confirmed = waiting<CityBoundaryPublication>();
+    publish.mockReset().mockReturnValue(confirmed.promise);
+    spyOn(api, 'publishBoundaryDraft').mockImplementation(publish);
+    discard.mockReturnValue(answer.promise);
+    read.mockResolvedValue(smallSaved(1, { [WEST]: savedWest }));
+  },
+  play: async ({ globals }) => {
+    const { t, opened, inDialog } = pageOf(globals);
+    const request = how === 'publish' ? confirmed : answer;
+    const page = `/cities/${adminCityA.id}/district-boundaries`;
+    await opened();
+    boundaryWorks.claim(admin.id);
+    const action = t(`admin.boundary.${how}.action`);
+    await userEvent.click(await screen.findByRole('button', { name: action }));
+    await inDialog(how === 'publish' ? t('admin.boundary.publish.confirm') : action);
+    await goTo('/help');
+    request.refuse(failure());
+    await waitFor(() => expect(boundaryWorks.left(adminCityA.id)).toBeDefined());
+    await goTo(page);
+    const text = how === 'publish' ? t('admin.boundary.publish.refused') : t('problem.temporary');
+    await expect(await screen.findByText(text)).toBeVisible();
+    await expect(screen.getAllByText(text)).toHaveLength(1);
+    await goTo('/help');
+    await goTo(page);
+    await opened();
+    await aWhile();
+    await expect(screen.queryByText(text)).toBeNull();
+    await expect((how === 'publish' ? publish : discard).mock.calls).toHaveLength(1);
+  },
+});
+export const DiscardFailedAfterLeaving = leftWhile(
+  'discard',
+  () => new ApiError(503, 'SERVICE_UNAVAILABLE'),
+);
+export const ConfirmationRefusedAfterLeaving = leftWhile('publish', conflict);
+
+endQuietly(
+  SavedForSomebodyElse,
+  RefusedWhileNobodyKnowsWho,
+  SavedWhileNobodyKnowsWho,
+  TakenOverInAReading,
+  TakenOverInOpening,
+  DiscardedForSomebodyElse,
+  DiscardRefusedForSomebodyElse,
+  SamePersonAgain,
+  NotToldToSomebodyElse,
+  DialogForSomebodyElse,
+  DialogAfterSigningInAgain,
+  ConfirmedForSomebodyElse,
+  DialogOnAPageTakenOver,
+  DiscardFailedAfterLeaving,
+  ConfirmationRefusedAfterLeaving,
+);

@@ -37,7 +37,7 @@ A transfer changes neither the deadline nor the priority. Reopening starts a new
 
 ## One complaint
 
-Open a complaint to see its description, files, place on the map, assignee, deadline and evidence. **History of actions** shows who did what and when. The resident is never named.
+Open a complaint to see its description, files, place on the map, assignee, deadline and evidence. **History of actions** shows who did what and when. The resident is never named. A complaint keeps the district it had when it was sent. After district borders change, the object can be in another district.
 
 The public sees the description and files only after a portal administrator has decided. **Waiting for moderation** means that there is no decision yet. You see everything, and what is hidden from the public is marked **Hidden**.
 

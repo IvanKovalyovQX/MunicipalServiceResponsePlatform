@@ -1,10 +1,11 @@
-import type { Position } from '@msrp/contracts';
+import type { BoundaryChanges, CityBoundaryPublication, Position } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import type { BoundaryEditing, BoundaryMapProps } from '@msrp/map';
 import { Button, StatusPlace } from '@msrp/ui';
 import { formatTime } from '@msrp/ui/dates';
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { useBoundaryChanges, type ChangesInput } from './boundary-changes.ts';
+import { mayPublish } from './boundary-publication.ts';
 import { keyOf, sidesAt } from './boundary-shape.ts';
 import { choosePoint, draftOf, pointsIn, type Work } from './boundary-work.ts';
 import { goToHeading } from './go-to-heading.ts';
@@ -22,6 +23,9 @@ export interface BoundaryWorkspaceProps extends EditorInput {
   readonly reading: boolean;
   readonly onCheck: () => void;
   readonly onDiscard: () => void;
+  /** Nothing when it is not known. */
+  readonly publication: CityBoundaryPublication | undefined;
+  readonly onPublish: (answer: BoundaryChanges) => void;
 }
 
 /** The button that opened each window. */
@@ -41,10 +45,11 @@ export function BoundaryWorkspace(props: BoundaryWorkspaceProps) {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
   const editor = useBoundaryEditor(props);
-  const { work, unsaved, conflict, isLocked, saving, question, choose, moveTo } = editor;
+  const { work, unsaved, conflict, isLocked, isBusy, question, choose, moveTo } = editor;
   const isUnsaved = unsaved.length > 0;
-  const { api, reading, reread } = props;
-  const changes = useBoundaryChanges({ api, data, saving, reading, reread });
+  const { api, reading, reread, publication, onPublish } = props;
+  const changes = useBoundaryChanges({ api, data, saving: isBusy, reading, reread });
+  const now = changes?.now ?? { kind: 'waiting' };
   // On other districts nothing can be saved any more, so nothing is changed either.
   const canEdit = data.state !== 'OUT_OF_DATE' && conflict?.kind !== 'map-changed';
   const timeOf = (time: string) => formatTime(time, city.timezone, locale);
@@ -109,6 +114,14 @@ export function BoundaryWorkspace(props: BoundaryWorkspaceProps) {
     <>
       <BoundaryView
         {...{ data, map, checking, onCheck, editing, isUnsaved, changes }}
+        mayPublish={mayPublish({
+          ...{ data, now, isUnsaved, isBusy: isBusy || reading, state: publication },
+        })}
+        onPublish={() => {
+          if (now.kind !== 'known') return;
+          editor.forget();
+          onPublish(now.answer);
+        }}
         draft={isUnsaved ? draftOf(work) : (data.draft?.districts ?? NONE)}
         controls={({ hasCanvas, onShow }) => (
           <>
@@ -150,7 +163,7 @@ export function BoundaryWorkspace(props: BoundaryWorkspaceProps) {
             <div data-actions="">
               <Button
                 variant="secondary"
-                unavailable={saving}
+                unavailable={isBusy}
                 onClick={() => {
                   editor.forget();
                   onDiscard();

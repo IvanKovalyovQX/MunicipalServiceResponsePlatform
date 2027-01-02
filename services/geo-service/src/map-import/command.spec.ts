@@ -25,8 +25,10 @@ const panel = (over: Partial<KnownRelease> = {}): KnownRelease => ({
   ...{ id: 'release-1', dataVersion: MAP_DATA_VERSION - 1, updateId: 'update-1', dataDate: DATE },
   ...over,
 });
+const EAST = { uk: 'Східний', en: 'Eastern' };
 const fromCommand = { updateId: null, dataDate: null };
 
+vi.mock('node:timers/promises', () => ({ setTimeout: () => Promise.resolve() }));
 let folder: string;
 const asked = vi.fn<(body: string) => void>();
 const printed: string[] = [];
@@ -60,11 +62,12 @@ async function run(
   release: KnownRelease | null,
   works = true,
   checkBoundary = () => Promise.resolve(),
+  of: CommandOptions['city'] = city,
 ) {
   const all = { publish: false, refresh: false, ifMissing: false, ...flags };
   const imported: { ids: number[]; origin: MapOrigin | null; mark: unknown }[] = [];
   const result = await runCommand({
-    ...{ city, name: 'alpha', folder, url: 'http://source.invalid', flags: all, release },
+    ...{ city: of, name: 'alpha', folder, url: 'http://source.invalid', flags: all, release },
     checkBoundary,
     importCity: async (elements: readonly OsmElement[], origin) => {
       const ids = elements.map(({ id }) => id).filter((id) => id !== 5);
@@ -240,7 +243,7 @@ test('stage3-edited-borders AC-06 AC-NFR-01 (the command only) ADM-04 G-3: a rel
 
 test('stage3-edited-borders AC-01 AC-NFR-01 (saved data only) ADM-02 O-1: the buildings of a kept border are read when they were saved', async () => {
   const ring = [[30, 50] as const, [31, 50] as const, [30, 51] as const, [30, 50] as const];
-  const kept = { ...city, keptBorders: [{ districtId: 'east', rings: [ring] }] };
+  const kept = { ...city, keptBorders: [{ districtId: 'east', name: EAST, rings: [ring] }] };
   const idsOf = async () => (await readSaved(kept, folder, 'release-1'))?.map(({ id }) => id);
   await save();
   // Saved before the border was edited.
@@ -253,4 +256,57 @@ test('stage3-edited-borders AC-01 AC-NFR-01 (saved data only) ADM-02 O-1: the bu
   await rm(join(folder, 'kept-east.json'));
   await rm(join(folder, 'streets.json'));
   expect(await idsOf()).toBeUndefined();
+});
+
+test('stage3-boundary-publish AC-11 (the command only) ADM-02 O-7 G-12: when only the buildings of a kept border are missing and the source is silent, the saved data is published', async () => {
+  const ring = [[30, 50] as const, [31, 50] as const, [30, 51] as const, [30, 50] as const];
+  const borders = [
+    { districtId: 'east', name: EAST, rings: [ring] },
+    { districtId: 'west', name: { uk: 'Західний', en: 'Western' }, rings: [ring] },
+  ];
+  const kept = { ...city, keptBorders: borders };
+  const go = (flags: Partial<CommandOptions['flags']>) =>
+    run(flags, panel(fromCommand), true, undefined, kept);
+  const automatic = { publish: true, ifMissing: true };
+  const answering = globalThis.fetch;
+  const silent = (_url: string, init: { body: URLSearchParams }) => {
+    asked(init.body.get('data') ?? '');
+    return Promise.reject(new Error('no route'));
+  };
+  const names = () => printed.map((text) => /edited district (\w+) \(/.exec(text)?.[1]);
+
+  await save(LAYERS, null);
+  vi.stubGlobal('fetch', silent);
+  const { result, imported } = await go(automatic);
+  expect([result, imported[0]?.ids, names()]).toEqual(['ended', SAVED, ['Eastern', 'Western']]);
+  expect(printed[0]).toContain('Східний');
+  // Every attempt was about the first border.
+  const questions = asked.mock.calls.map(([query]) => query);
+  expect(questions).toHaveLength(10);
+  expect(new Set(questions).size).toBe(1);
+  expect(questions[0]).toContain('poly:');
+  expect(await readdir(folder)).not.toContain('kept-east.json');
+
+  // A person who asks for the import gets the error, as before.
+  for (const flags of [{ publish: true }, {}]) {
+    expect((await go(flags)).result).toMatch(/Overpass request failed/);
+  }
+  // With another layer missing the data would be incomplete, also when that one is answered.
+  await save(['districts', 'streets', 'buildings-5'], null);
+  printed.length = 0;
+  vi.stubGlobal('fetch', (url: string, init: { body: URLSearchParams }) =>
+    (init.body.get('data') ?? '').includes('poly:')
+      ? silent(url, init)
+      : Promise.resolve(new Response(layer('areas', 99))),
+  );
+  expect(await go(automatic)).toEqual({ result: 'ended', imported: [] });
+  expect(printed).toEqual([expect.stringContaining('Alpha was not updated')]);
+
+  // What the source answers is used and saved.
+  await save(LAYERS, null);
+  printed.length = 0;
+  vi.stubGlobal('fetch', answering);
+  expect((await go(automatic)).imported[0]?.ids).toEqual([...SAVED, 99, 99]);
+  expect(printed).toEqual([]);
+  expect(await readdir(folder)).toContain('kept-east.json');
 });

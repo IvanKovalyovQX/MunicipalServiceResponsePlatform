@@ -56,6 +56,13 @@ test('stage3-cities AC-10 stage3-city-language AC-09 (the rule only) NFR-07 ADM-
   expect(demanded(geo.slice(0, added + 1))).toEqual([...EARLIER, 'geo_audit_log_append_only']);
   // stage3-city-language AC-09: a later migration adds a column and no rule.
   expect(geo.at(added + 1)?.tag).toBe('0003_city_language');
-  expect(demanded(geo)).toEqual(demanded(geo.slice(0, added + 1)));
-  expect(APPEND_ONLY).toHaveLength(5);
+  // stage3-boundary-publish AC-07 G-9: the log of borders has a rule of its own.
+  const borders = geo.findIndex(({ tag }) => tag === '0009_boundary_publication');
+  expect(borders).toBeGreaterThan(added);
+  expect(demanded(geo.slice(0, borders))).toEqual(demanded(geo.slice(0, added + 1)));
+  expect(demanded(geo.slice(0, borders + 1))).toEqual([
+    ...EARLIER,
+    ...['geo_audit_log_append_only', 'boundary_log_append_only'],
+  ]);
+  expect(APPEND_ONLY).toHaveLength(6);
 });

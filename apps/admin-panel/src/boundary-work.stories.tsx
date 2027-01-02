@@ -4,7 +4,13 @@ import { ApiError } from '@msrp/ui/http';
 import { expect, fireEvent, fn, screen, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { held, small, smallSaved } from './boundary-edit-story-kit.tsx';
 import { at, shape, WEST } from './boundary-example.ts';
-import { changesOf, withoutUnusedButton, withoutWork } from './boundary-story-kit.tsx';
+import {
+  changesOf,
+  endQuietly,
+  publicationOf,
+  withoutUnusedButton,
+  withoutWork,
+} from './boundary-story-kit.tsx';
 import { addAfter } from './boundary-points.ts';
 import { begin, choose, move, unsavedIn } from './boundary-work.ts';
 import {
@@ -50,6 +56,7 @@ const meta: Meta<typeof Panel> = {
     spyOn(api, 'getBoundaryChanges').mockImplementation((_id, seen) =>
       Promise.resolve(changesOf(seen)),
     );
+    spyOn(api, 'getBoundaryPublication').mockImplementation(() => Promise.resolve(publicationOf()));
     return () => {
       withoutWork();
       showButton();
@@ -400,3 +407,20 @@ export const SignedOutInAnotherTab: Story = {
     await expect(warns()).toBe(false);
   },
 };
+
+endQuietly(
+  OnOtherPages,
+  NothingToLose,
+  BackDuringASave,
+  RefusedBeforeTheReturn,
+  RefusedAfterTheReturn,
+  ConflictBeforeTheReturn,
+  ConflictAfterTheReturn,
+  SessionEndsInASave,
+  SessionEndsInADiscard,
+  AnotherPersonSignsIn,
+  SessionWarning,
+  SignOut,
+  SignOutWithoutWork,
+  SignedOutInAnotherTab,
+);

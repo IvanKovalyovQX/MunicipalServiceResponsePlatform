@@ -1,11 +1,14 @@
 import type pg from 'pg';
 import type { EffectBasis } from '../application/map-effects.ts';
 import type {
+  DeadJobs,
   MapUpdateChange,
   MapUpdateSnapshot,
   MapUpdateStore,
   StoredMapUpdate,
+  StoredPublication,
 } from '../application/map-update.ts';
+import { isPublishing } from '../domain/boundary-publication.ts';
 import { MAP_DATA_VERSION, type LocalizedText } from '../domain/map.ts';
 import { isRunning, RUNNING_STATES } from '../domain/map-update.ts';
 import { answered, inTransaction } from './admin-database.ts';
@@ -21,7 +24,16 @@ interface CityRow {
   /** Null without an update. */
   readonly isStaged: boolean | null;
   readonly seenAt: Date | null;
+  readonly borders: readonly BordersRow[] | null;
 }
+/** From JSON, which has no dates. */
+type BordersRow = Omit<StoredPublication, 'confirmedAt' | 'leaseUntil' | 'finishedAt'> & {
+  readonly cityId: string;
+  readonly cityName: LocalizedText;
+  readonly confirmedAt: string;
+  readonly leaseUntil: string | null;
+  readonly finishedAt: string | null;
+};
 /** With an update of this city, or the one that runs in any city. All empty without both. */
 type FoundRow = CityRow &
   (
@@ -52,6 +64,12 @@ const FIND = `SELECT c.id AS "cityId", c.name AS "cityName", c.status = 'ACTIVE'
         ORDER BY o.osm_type, o.osm_id LIMIT 1) = own.id,
       false) AS "isStaged",
     (SELECT seen_at FROM osm_import.map_update_process) AS "seenAt",
+    (SELECT json_agg(json_build_object('id', b.id, 'cityId', b.city_id, 'cityName', place.name,
+        'state', b.state, 'confirmedBy', b.confirmed_by, 'confirmedAt', b.confirmed_at,
+        'leaseUntil', b.lease_until, 'waitingForImport', b.waiting_for_import,
+        'failureCode', b.failure_code, 'finishedAt', b.finished_at, 'notDrawn', b.not_drawn))
+      FROM osm_import.boundary_publication b JOIN city place ON place.id = b.city_id
+      WHERE b.city_id = c.id OR b.state IN ('CONFIRMED', 'PUBLISHING')) AS borders,
     u.id, u.city_id AS "ofCity", its.name AS "ofCityName", u.state, u.started_by AS "startedBy",
     u.started_at AS "startedAt", u.finished_at AS "finishedAt", u.lease_until AS "leaseUntil",
     u.waiting_for_import AS "waitingForImport", u.failure_code AS "failureCode",
@@ -74,7 +92,33 @@ export async function lockMapUpdates(client: pg.PoolClient): Promise<void> {
   await client.query(`SELECT pg_advisory_xact_lock(hashtext('map-update'))`);
   // The job does not wait for its turn, so without this it could end after the look.
   await client.query('SELECT 1 FROM osm_import.map_update ORDER BY city_id FOR UPDATE');
+  await client.query('SELECT 1 FROM osm_import.boundary_publication ORDER BY city_id FOR UPDATE');
 }
+
+const dateOf = (value: string | null) => (value === null ? null : new Date(value));
+const toPublication = ({ confirmedAt, leaseUntil, finishedAt, ...row }: BordersRow) => ({
+  ...{ ...row, confirmedAt: new Date(confirmedAt) },
+  ...{ leaseUntil: dateOf(leaseUntil), finishedAt: dateOf(finishedAt) },
+});
+
+export const deadJobs = (client: pg.PoolClient): DeadJobs => ({
+  fail: async (updateId, code, at) => {
+    await client.query(
+      `UPDATE osm_import.map_update
+       SET state = 'FAILED', failure_code = $2, finished_at = $3, holder = NULL
+       WHERE id = $1 AND state IN ${RUNNING}`,
+      [updateId, code, at],
+    );
+  },
+  failBorders: async (publicationId, code, at) => {
+    await client.query(
+      `UPDATE osm_import.boundary_publication
+       SET state = 'FAILED', failure_code = $2, finished_at = $3, holder = NULL
+       WHERE id = $1 AND state IN ('CONFIRMED', 'PUBLISHING')`,
+      [publicationId, code, at],
+    );
+  },
+});
 
 export async function findMapUpdate(
   db: pg.Pool | pg.PoolClient,
@@ -85,6 +129,7 @@ export async function findMapUpdate(
   if (!row) return null;
   const updates = rows.flatMap((it) => (it.id === null ? [] : [it]));
   const running = updates.find(({ state }) => isRunning(state));
+  const borders = (row.borders ?? []).map(toPublication);
   const { enabled, hasSource, mapPublishedAt, newestReleaseId, seenAt } = row;
   const isMapOutdated = row.mapDataVersion !== null && row.mapDataVersion < MAP_DATA_VERSION;
   return {
@@ -95,6 +140,10 @@ export async function findMapUpdate(
     facts: { isStaged: row.isStaged ?? false, newestReleaseId, dataVersion: MAP_DATA_VERSION },
     update: updates.find(({ ofCity }) => ofCity === row.cityId) ?? null,
     running: running ? { ...running, cityId: running.ofCity, cityName: running.ofCityName } : null,
+    borders: {
+      last: borders.find((it) => it.cityId === row.cityId) ?? null,
+      running: borders.find(({ state }) => isPublishing(state)) ?? null,
+    },
     seenAt,
   };
 }
@@ -121,14 +170,7 @@ export class PostgresMapUpdateStore implements MapUpdateStore {
       if (!found) return null;
       return work({
         found,
-        fail: async (updateId, code, at) => {
-          await client.query(
-            `UPDATE osm_import.map_update
-             SET state = 'FAILED', failure_code = $2, finished_at = $3, holder = NULL
-             WHERE id = $1 AND state IN ${RUNNING}`,
-            [updateId, code, at],
-          );
-        },
+        ...deadJobs(client),
         start: async ({ id, startedBy, at }) => {
           await client.query('DELETE FROM osm_import.map_update WHERE city_id = $1', [cityId]);
           await client.query(

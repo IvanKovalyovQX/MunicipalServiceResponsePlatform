@@ -713,6 +713,32 @@ test('stage3-boundary-preview AC-08 (gateway only) ADM-11: the changes of a draf
   ]);
 });
 
+test('stage3-boundary-publish AC-03 (gateway only) ADM-11: borders are published with a staff session and from the application only', async () => {
+  const path = `${BOUNDARIES}/publication`;
+  const body = JSON.stringify({ version: 1 });
+  for (const cookie of ['', RESIDENT]) {
+    expect((await call('GET', path, { ...FORGED, cookie })).status).toBe(401);
+    expect((await call('POST', path, { ...withJson, cookie }, body)).status).toBe(401);
+  }
+  calls = [];
+  const foreign = { 'content-type': 'application/json', cookie: STAFF };
+  expect((await call('POST', path, foreign, body)).status).toBe(403);
+  const wrong = '/admin/cities/not-an-id/boundary-draft/publication';
+  for (const method of ['GET', 'POST']) {
+    const sent = method === 'POST' ? body : undefined;
+    expect((await call(method, wrong, { ...withJson, cookie: STAFF }, sent)).status).toBe(400);
+  }
+  expect(calls).toEqual([]);
+  for (const method of ['GET', 'POST']) {
+    const sent = method === 'POST' ? body : undefined;
+    const res = await call(method, path, { ...withJson, ...FORGED, cookie: STAFF }, sent);
+    expect([res.status, res.headers.get('cache-control')]).toEqual([200, 'no-store']);
+    expect(calls.map(({ to }) => to)).toEqual(['identity', 'geo']);
+    expect([calls[1]?.method, calls[1]?.path]).toEqual([method, `/api/v1${path}`]);
+    calls = [];
+  }
+});
+
 test('stage3-boundary-drafts AC-NFR-02 (gateway only) D-09 G-7: only a saved draft may be large', async () => {
   const headers = { ...withJson, cookie: STAFF };
   const zip = (bytes: number) => new Uint8Array(gzipSync(padded(bytes)));

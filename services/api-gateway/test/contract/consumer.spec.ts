@@ -564,3 +564,72 @@ test.each([
     });
   },
 );
+
+const publicationOf = (state: string, more: object = {}) => ({
+  ...{ cityId: uuid(CITY), processAnswers: boolean(true), reportWaits: boolean(false) },
+  publication: {
+    ...{ id: uuid(DISTRICT), state, confirmedAt: date, confirmedByMe: boolean(false) },
+    ...{ waitingForImport: boolean(false), ...more },
+  },
+});
+const CAN_PUBLISH = 'the city has a draft that can be published';
+test.each([
+  [
+    ...(['none yet', 'the city has a draft and a map update runs', 'GET', 200] as const),
+    {
+      ...{ cityId: uuid(CITY), processAnswers: boolean(true), reportWaits: boolean(false) },
+      otherJob: { cityId: uuid(CITY), name: { uk: string('Київ'), en: string('Kyiv') } },
+    },
+  ],
+  [
+    ...(['waiting', 'the borders wait for another import', 'GET', 200] as const),
+    publicationOf('PUBLISHING', { waitingForImport: boolean(true) }),
+  ],
+  [
+    ...(['published', 'the borders were published', 'GET', 200] as const),
+    publicationOf('PUBLISHED', { publishedAt: date, notDrawn: integer(1) }),
+  ],
+  [
+    ...(['failed', 'the borders were not published', 'GET', 200] as const),
+    publicationOf('FAILED', { failureCode: 'NOT_CONFIRMED' }),
+  ],
+  [
+    ...(['confirmed', CAN_PUBLISH, 'POST', 202] as const),
+    publicationOf('CONFIRMED', { confirmedByMe: boolean(true) }),
+  ],
+  ['older', CAN_PUBLISH, 'POST', 409, { code: 'VERSION_CONFLICT' }],
+  [
+    ...(['another job', 'the city has a draft and a map update runs', 'POST', 409] as const),
+    { code: 'CONFLICT', errors: [{ field: 'mapJob', reason: 'INVALID' }] },
+  ],
+  ['busy', 'the city is held by a map import', 'POST', 503, { code: 'SERVICE_UNAVAILABLE' }],
+] as const)(
+  'stage3-boundary-publish AC-01 AC-03 AC-04 AC-06 (the answers only) ADM-11: %s',
+  async (what, state, method, status, answer) => {
+    const path = `/api/v1/admin/cities/${CITY}/boundary-draft/publication`;
+    const version = what === 'older' ? 1 : 2;
+    const releaseId = '0b9d2a0e-6f0e-4b3a-8f0e-0d3c1b2a4f55';
+    const body = { version, base: savedDraft.base, releaseId, newProblems: 1 };
+    const isSent = method === 'POST';
+    const sent = { [SERVICE_TOKEN_HEADER]: 'contract-example', [ASSERTION_HEADER]: 'signed' };
+    pact
+      .given(state)
+      .uponReceiving(`a request about the publication of borders: ${what}`)
+      .withRequest({
+        ...{ method, path, ...(isSent && { body }) },
+        headers: {
+          ...Object.fromEntries(Object.entries(sent).map(([name, value]) => [name, string(value)])),
+          ...(isSent && json),
+        },
+      })
+      .willRespondWith({ status, headers: status < 400 ? json : problem, body: answer });
+    await pact.executeTest(async ({ url }) => {
+      const res = await new HttpUpstream(url).send({
+        ...{ method, path, query: '', correlationId },
+        headers: { ...sent, ...(isSent && { 'content-type': 'application/json' }) },
+        ...(isSent && { body: JSON.stringify(body) }),
+      });
+      expect(res.status).toBe(status);
+    });
+  },
+);

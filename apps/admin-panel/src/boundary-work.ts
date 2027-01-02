@@ -378,21 +378,44 @@ export class BoundaryWorks {
   /** One for all the time that the works belong to one person. */
   #session = Symbol('owner');
   #isOwnerKnown = true;
+  /** The questions who is signed in, counted. Answers up to `#answered` do not count any more. */
+  #asked = 0;
+  #answered = 0;
   #works = new Map<string, { readonly work: Work; readonly name: LocalizedText }>();
   #unsaved: readonly UnsavedCity[] = [];
   #saving = new Map<string, symbol>();
   #left = new Map<string, Outcome>();
   #listeners = new Set<() => void>();
 
-  /** Called with everybody who signs in. The work of another person goes. */
+  /** Called with everybody who signs in on this tab. The work of another person goes. */
   claim(ownerId: string): void {
+    this.#own(ownerId);
+    this.#answered = this.#asked;
+  }
+  /**
+   * Call it before the server is asked who is signed in, and what it returns with the answer. That
+   * is false, and changes nothing, when the answer may be about the person before: somebody signed
+   * in or out, or a later question was answered, since it was asked.
+   */
+  askOwner(): (ownerId: string) => boolean {
+    this.#asked += 1;
+    const question = this.#asked;
+    return (ownerId) => {
+      if (question <= this.#answered) return false;
+      this.#own(ownerId);
+      this.#answered = question;
+      return true;
+    };
+  }
+  /** Somebody signed in from another tab. Until a new answer nobody knows whose the works are. */
+  doubtOwner(): void {
+    this.#isOwnerKnown = false;
+    this.#answered = this.#asked;
+  }
+  #own(ownerId: string): void {
     if (this.#owner !== undefined && this.#owner !== ownerId) this.clear();
     this.#owner = ownerId;
     this.#isOwnerKnown = true;
-  }
-  /** Somebody signed in from another tab. Until `claim` nobody knows whose the works are. */
-  doubtOwner(): void {
-    this.#isOwnerKnown = false;
   }
   /**
    * For work that waits for an answer: returns whether the person who began it is still the one
@@ -404,6 +427,7 @@ export class BoundaryWorks {
   }
   clear(): void {
     this.#owner = undefined;
+    this.#answered = this.#asked;
     this.#session = Symbol('owner');
     this.#works.clear();
     this.#saving.clear();

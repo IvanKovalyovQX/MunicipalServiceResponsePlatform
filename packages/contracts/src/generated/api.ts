@@ -211,6 +211,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/cities/{cityId}/boundary-draft/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last publication of district borders of a city, and whether one can begin. Platform admin only */
+        get: operations["getBoundaryPublication"];
+        put?: never;
+        /** Confirm the saved draft. The import process then publishes exactly what was seen, or nothing. Platform admin only */
+        post: operations["publishBoundaryDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/cities/{cityId}/categories": {
         parameters: {
             query?: never;
@@ -1857,13 +1875,62 @@ export interface components {
             mapOutdated?: boolean;
             /** @description The import process gave a sign of life in the last 30 seconds */
             processAnswers: boolean;
-            /** @description The city whose map is being updated now, when it is another one */
+            /** @description The city whose map is being updated or whose borders are being published now, when it is another one */
             runningElsewhere?: {
                 /** Format: uuid */
                 cityId: string;
                 name: components["schemas"]["LocalizedText"];
             };
+            /** @description True while district borders of this city are being published. No update can be started or published then. Absent otherwise */
+            bordersPublishing?: boolean;
             update?: components["schemas"]["MapUpdate"];
+        };
+        /** @description What the admin saw. If anything of it is no longer so, nothing is published */
+        ConfirmBoundaryDraft: {
+            version: number;
+            base: string;
+            /** Format: uuid */
+            releaseId: string;
+            /** @description The new overlaps and gaps that the admin agreed to. 0 when there are none */
+            newProblems: number;
+        };
+        CityBoundaryPublication: {
+            /** Format: uuid */
+            cityId: string;
+            /** @description The import process gave a sign of life in the last 30 seconds */
+            processAnswers: boolean;
+            /** @description The city of the map update, or of the borders of another city, that runs now */
+            otherJob?: {
+                /** Format: uuid */
+                cityId: string;
+                name: components["schemas"]["LocalizedText"];
+            };
+            /** @description The report of a map update of this city waits. A publication makes it out of date */
+            reportWaits: boolean;
+            publication?: components["schemas"]["BoundaryPublication"];
+        };
+        BoundaryPublication: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            state: "CONFIRMED" | "PUBLISHING" | "PUBLISHED" | "FAILED";
+            /** Format: date-time */
+            confirmedAt: string;
+            confirmedByMe: boolean;
+            /** @description Another import has to end first */
+            waitingForImport: boolean;
+            /**
+             * @description Only with FAILED. Nothing was changed then
+             * @enum {string}
+             */
+            failureCode?: "MAP_CHANGED" | "PREVENTED" | "NOT_CONFIRMED" | "PUBLISH_UNAVAILABLE" | "TIMED_OUT" | "INTERRUPTED" | "INTERNAL";
+            /**
+             * Format: date-time
+             * @description Only with PUBLISHED
+             */
+            publishedAt?: string;
+            /** @description Only with PUBLISHED. Objects that are too small for the map */
+            notDrawn?: number;
         };
         /** @description GeoJSON in WGS 84 with at most 7 decimals. Answers give exterior rings counter-clockwise and holes clockwise */
         Outline: {
@@ -3593,6 +3660,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoundaryChanges"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getBoundaryPublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Without any outline, so it can be asked again and again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityBoundaryPublication"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    publishBoundaryDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmBoundaryDraft"];
+            };
+        };
+        responses: {
+            /** @description Confirmed. It waits for the import process */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityBoundaryPublication"];
                 };
             };
             400: components["responses"]["Problem"];

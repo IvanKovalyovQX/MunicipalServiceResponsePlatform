@@ -235,6 +235,14 @@ export const MATRIX: readonly Operation[] = [
     ...(['GET /admin/cities/{cityId}/boundary-draft/changes', { any: PLATFORM_ONLY }] as const),
     ...([undefined, 400] as const),
   ),
+  ...(['GET', 'POST'] as const).map((method) =>
+    op(
+      `${method} /admin/cities/{cityId}/boundary-draft/publication`,
+      { any: PLATFORM_ONLY },
+      method === 'POST' ? {} : undefined,
+      method === 'POST' ? 400 : 200,
+    ),
+  ),
   op('PUT /admin/cities/{cityId}/boundary-draft', { any: PLATFORM_ONLY }, {}, 400),
   op('GET /admin/cities/{cityId}/categories', { any: PLATFORM_ONLY }, undefined, 200),
   op('POST /admin/cities/{cityId}/categories', { any: PLATFORM_ONLY }, {}, 400),

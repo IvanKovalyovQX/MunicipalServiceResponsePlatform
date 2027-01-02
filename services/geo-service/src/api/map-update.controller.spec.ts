@@ -26,8 +26,15 @@ const view = (over: Partial<MapUpdateView> = {}): MapUpdateView => ({
       ...{ confirmedAt: null, confirmedBy: null, notDrawn: null },
     },
     seenAt: null,
+    borders: { last: null, running: null },
   },
-  ...{ processAnswers: false, runningElsewhere: null, state: 'READY', failureCode: null },
+  ...{
+    processAnswers: false,
+    runningElsewhere: null,
+    bordersPublishing: false,
+    state: 'READY',
+    failureCode: null,
+  },
   ...over,
 });
 function setUp(answer = view()) {

@@ -1,11 +1,11 @@
 import type { LocalizedText } from '../domain/map.ts';
-import type { FailureCode } from '../domain/map-update.ts';
+import type { JobFailure } from '../domain/boundary-publication.ts';
 import type { OsmElement, Tags } from './domain/osm.ts';
 
 /** Ends an update. It carries a code only: nothing that the source wrote may reach a log. */
 export class UpdateFailure extends Error {
   constructor(
-    readonly code: FailureCode,
+    readonly code: JobFailure,
     readonly districts: readonly LocalizedText[] = [],
   ) {
     super(code);

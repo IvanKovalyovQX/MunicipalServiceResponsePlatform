@@ -25,6 +25,8 @@ export const CITY_ADMIN_ROUTES: readonly string[] = [
   'GET /admin/cities/:cityId/boundary-draft',
   'PUT /admin/cities/:cityId/boundary-draft',
   'GET /admin/cities/:cityId/boundary-draft/changes',
+  'GET /admin/cities/:cityId/boundary-draft/publication',
+  'POST /admin/cities/:cityId/boundary-draft/publication',
 ];
 
 export interface CityAdminOptions {
@@ -103,6 +105,18 @@ export class CityAdminController {
 
   @Get(':cityId/boundary-draft/changes')
   boundaryChanges(@Req() req: Request, @Res() res: Response): Promise<void> {
+    parseUuid('cityId', String(req.params.cityId));
+    return this.forward(req, res);
+  }
+
+  @Get(':cityId/boundary-draft/publication')
+  boundaryPublication(@Req() req: Request, @Res() res: Response): Promise<void> {
+    parseUuid('cityId', String(req.params.cityId));
+    return this.forward(req, res);
+  }
+
+  @Post(':cityId/boundary-draft/publication')
+  publishBoundaryDraft(@Req() req: Request, @Res() res: Response): Promise<void> {
     parseUuid('cityId', String(req.params.cityId));
     return this.forward(req, res);
   }

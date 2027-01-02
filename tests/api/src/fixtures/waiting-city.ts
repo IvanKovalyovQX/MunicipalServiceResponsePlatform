@@ -61,13 +61,14 @@ export function holding(database: () => string) {
     holder = undefined;
     await client?.end();
   }
-  async function hold(text: string, values: unknown[] = []): Promise<void> {
+  /** A lock of a table has no rows. */
+  async function hold(text: string, values: unknown[] = [], rows: number | null = 1) {
     holder = new pg.Client({ connectionString: database() });
     holder.on('error', () => undefined);
     await holder.connect();
     await holder.query(`BEGIN; SET LOCAL idle_in_transaction_session_timeout = '60s'`);
     const { rowCount } = await holder.query(text, values);
-    expect(rowCount).toBe(1);
+    expect(rowCount).toBe(rows);
   }
   return { hold, letGo };
 }

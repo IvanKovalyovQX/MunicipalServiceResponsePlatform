@@ -46,6 +46,8 @@ export default defineConfig({
         'analytics-outage.spec.ts',
         'analytics-statistics.spec.ts',
         'analytics-thresholds.spec.ts',
+        'boundary-publish-jobs.spec.ts',
+        'boundary-publish.spec.ts',
         'kept-districts.spec.ts',
         'kept-renewal.spec.ts',
         'log-scan.spec.ts',
@@ -145,7 +147,20 @@ export default defineConfig({
       testMatch: 'kept-renewal.spec.ts',
       fullyParallel: false,
     },
-    { name: 'log-scan', dependencies: ['kept-renewal'], testMatch: 'log-scan.spec.ts' },
+    // A publication of borders is a map job too, and a held one keeps everybody from publishing.
+    {
+      name: 'boundary-publish',
+      dependencies: ['kept-renewal'],
+      testMatch: 'boundary-publish.spec.ts',
+      fullyParallel: false,
+    },
+    {
+      name: 'boundary-publish-jobs',
+      dependencies: ['boundary-publish'],
+      testMatch: 'boundary-publish-jobs.spec.ts',
+      fullyParallel: false,
+    },
+    { name: 'log-scan', dependencies: ['boundary-publish-jobs'], testMatch: 'log-scan.spec.ts' },
   ],
   webServer: services(),
 });

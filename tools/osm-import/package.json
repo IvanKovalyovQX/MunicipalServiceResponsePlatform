@@ -6,6 +6,7 @@
     "start": "tsx --max-old-space-size=4096 --env-file=../../.env src/cli.ts",
     "seed": "tsx --env-file=../../.env src/seed.ts",
     "typecheck": "tsc -p .",
+    "test:unit": "vitest run src",
     "test:integration": "tsx --env-file=../../.env ./node_modules/vitest/vitest.mjs run test --no-file-parallelism"
   },
   "dependencies": {

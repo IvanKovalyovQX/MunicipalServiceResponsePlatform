@@ -1,4 +1,10 @@
-import type { BoundaryDraft, LocalizedText } from '@msrp/contracts';
+import type {
+  BoundaryDraft,
+  CityBoundaryPublication,
+  ConfirmBoundaryDraft,
+  LocalizedText,
+} from '@msrp/contracts';
+import { ApiError } from '@msrp/ui/http';
 import type { AdminApi } from './api.ts';
 import {
   isChanged,
@@ -9,6 +15,8 @@ import {
   type DiscardResult,
   type Refusal,
 } from './boundary.ts';
+import { publishResultOf, type PublishResult } from './boundary-publication.ts';
+import { TASK_LIMIT_MS } from './in-time.ts';
 import {
   afterSave,
   begin,
@@ -22,8 +30,7 @@ import {
   type Work,
 } from './boundary-work.ts';
 
-/** From the press on, with every request that belongs to it. Then the page can be used again. */
-export const TASK_LIMIT_MS = 30_000;
+export { TASK_LIMIT_MS } from './in-time.ts';
 
 export interface Reading {
   readonly data: BoundaryDraft | undefined;
@@ -33,9 +40,13 @@ export interface Reading {
 export type Outcome =
   | { readonly kind: 'saved'; readonly state: BoundaryDraft['state'] }
   | { readonly kind: 'refused'; readonly refusal: Refusal }
-  | { readonly kind: 'discarded'; readonly result: DiscardResult | 'noAnswer' }
+  | { readonly kind: 'discarded'; readonly result: DiscardResult | 'noAnswer' | Failed }
+  | { readonly kind: 'notPublished'; readonly result: PublishResult }
   /** Nobody has looked yet what is saved now. The page that reads it shows that. */
-  | { readonly kind: 'changed' | 'notSaved' };
+  | { readonly kind: 'notDiscarded' | 'notSaved' };
+export interface Failed {
+  readonly failure: unknown;
+}
 
 /** The page that began it. */
 export interface TaskPage {
@@ -61,7 +72,7 @@ type IsLive = () => boolean;
  * it or, when that was left, by the one that is open next.
  */
 async function run(
-  { works, city, page }: TaskInput,
+  { works, city, page }: Omit<TaskInput, 'api'>,
   work: (isLive: IsLive) => Promise<Outcome | undefined>,
   late: Outcome | undefined,
 ): Promise<void> {
@@ -162,6 +173,14 @@ export async function takeOver(
   const isOwn = works.ownership();
   page.tell(outcome);
   const { data, error } = await page.reread();
+  if (outcome.kind === 'notDiscarded') {
+    const result = resultOf(true, error ? undefined : data);
+    if (!result || !isOwn()) return;
+    const found: Outcome = { kind: 'discarded', result };
+    if (page.isOpen()) page.tell(found);
+    else works.leave(city.id, found);
+    return;
+  }
   const now = works.read(city.id);
   if (outcome.kind !== 'notSaved' || !isOwn() || !now || !data || error) return;
   const { work, conflict } = settle(data, now);
@@ -200,14 +219,18 @@ export function discardSaved(
         await api.discardBoundaryDraft(city.id, seen);
       } catch (failure) {
         if (!isLive()) return undefined;
-        if (!page.isOpen()) return { kind: 'changed' };
+        if (!page.isOpen() && !isChanged(failure)) {
+          const result = failure instanceof ApiError ? { failure } : 'noAnswer';
+          return { kind: 'discarded', result };
+        }
+        if (!page.isOpen()) return { kind: 'notDiscarded' };
         if (!isChanged(failure)) throw failure;
         wasRefused = true;
       }
       if (!isLive()) return undefined;
       if (!wasRefused) works.drop(city.id);
       if (!page.isOpen()) {
-        return wasRefused ? { kind: 'changed' } : { kind: 'discarded', result: 'done' };
+        return wasRefused ? { kind: 'notDiscarded' } : { kind: 'discarded', result: 'done' };
       }
       // The answer of a discard says nothing about overlaps and gaps.
       const again = await page.reread();
@@ -215,5 +238,32 @@ export function discardSaved(
       return isLive() && result ? { kind: 'discarded', result } : undefined;
     },
     { kind: 'discarded', result: 'noAnswer' },
+  );
+}
+
+export interface PublishInput extends Omit<TaskInput, 'api'> {
+  readonly api: Pick<AdminApi, 'publishBoundaryDraft'>;
+  /** Of the person who saw what is confirmed. */
+  readonly isOwn: () => boolean;
+  /** The state of the publication that has begun. The city stays locked until it is shown. */
+  readonly onConfirmed: (state: CityBoundaryPublication) => Promise<void>;
+}
+
+/** One request. Without an answer nobody knows whether the draft is published, so it is not sent again. */
+export function publishDraft(input: PublishInput, wanted: ConfirmBoundaryDraft): Promise<void> {
+  const { api, city, page, isOwn, onConfirmed } = input;
+  return run(
+    input,
+    async (isLive) => {
+      if (!isLive() || !isOwn()) return undefined;
+      try {
+        const state = await api.publishBoundaryDraft(city.id, wanted);
+        if (isLive() && page.isOpen()) await onConfirmed(state);
+        return undefined;
+      } catch (failure) {
+        return { kind: 'notPublished', result: publishResultOf(failure) };
+      }
+    },
+    { kind: 'notPublished', result: 'noAnswer' },
   );
 }

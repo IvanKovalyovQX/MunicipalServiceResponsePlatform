@@ -39,14 +39,16 @@ export class BoundaryChanges {
   ) {}
 
   async read(cityId: string, wanted: WantedChanges): Promise<BoundaryChangesView> {
-    // At the same time, so that both together stay within the limit of the gateway.
-    const counting = this.complaints.count(cityId).then(
-      ({ objects }) => objects,
-      () => null,
-    );
+    let counting: Promise<ReadonlyMap<string, number> | null> = Promise.resolve(null);
     const found = await this.store.count(cityId, (facts) => {
       const refusal = changesRefusalOf(facts, wanted);
       if (refusal) throw refused(refusal);
+      // At the same time as the changes, so that both stay within the limit of the gateway. Not
+      // before, because a refused question may not cost the other service anything.
+      counting = this.complaints.count(cityId).then(
+        ({ objects }) => objects,
+        () => null,
+      );
     });
     if (!found) throw cityNotFound();
     const { facts, changes } = found;

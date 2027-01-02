@@ -4,12 +4,12 @@ import { Actions, Button, LoneLink, NoticePlace, StatusPlace } from '@msrp/ui';
 import { Loaded, problemText, toLoadable } from '@msrp/ui/app';
 import { formatDay, formatTime } from '@msrp/ui/dates';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import type { AdminApi } from './api.ts';
 import { ALL_CITIES } from './city-lists.ts';
 import { hasStatus, UnknownCity } from './city-page.tsx';
-import { goToHeading } from './go-to-heading.ts';
+import { Leaving } from './leaving.tsx';
 import { PanelPage, type PersonActions } from './panel-page.tsx';
 import { ConfirmDialog } from './screens/confirm-dialog.tsx';
 import { MapEffectsView, MapWarnings, NewDistricts } from './screens/map-effects.tsx';
@@ -109,7 +109,8 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
   const map = useQuery({
     ...{ queryKey: key, enabled: !isUnknown },
     queryFn: ({ signal }) => api.getMapUpdate(cityId, signal),
-    refetchInterval: ({ state }) => isRunning(state.data?.update) && everyMs,
+    refetchInterval: ({ state }) =>
+      (isRunning(state.data?.update) || state.data?.bordersPublishing === true) && everyMs,
   });
   const error = map.error ?? (city ? undefined : cities.error);
   const shown = toLoadable({
@@ -188,13 +189,15 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
       : [t(isNew ? 'admin.mapUpdate.first.notOpen' : 'admin.mapUpdate.cityDisabled')]),
     ...(data.hasSource ? [] : [t('admin.mapUpdate.noSource')]),
     ...(data.hasSource && data.mapOutdated ? [t('admin.mapUpdate.outdated')] : []),
+    ...(data.bordersPublishing ? [t('admin.mapUpdate.bordersPublishing')] : []),
     ...(data.runningElsewhere
       ? [t('admin.mapUpdate.otherCity', { city: nameOf(data.runningElsewhere.name) })]
       : []),
   ];
+  const isOtherJob = data?.runningElsewhere !== undefined || data?.bordersPublishing === true;
   const canStart =
-    data?.hasSource === true && !data.runningElsewhere && !isRunning(update) && !canCancel(update);
-  const canPublish = hasChanges(update) && !data?.runningElsewhere && effects.status === 'ready';
+    data?.hasSource === true && !isOtherJob && !isRunning(update) && !canCancel(update);
+  const canPublish = hasChanges(update) && !isOtherJob && effects.status === 'ready';
   const cityName = city && nameOf(city.name);
   return (
     <PanelPage
@@ -318,17 +321,4 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
       )}
     </PanelPage>
   );
-}
-
-/** A button that can disappear while it has the focus, which then goes to the start of the page. */
-function Leaving({ children }: { children: ReactNode }) {
-  const place = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const button = place.current;
-    return () => {
-      // Still on the page here, and gone right after.
-      if (button?.contains(document.activeElement)) queueMicrotask(goToHeading);
-    };
-  }, []);
-  return <span ref={place}>{children}</span>;
 }

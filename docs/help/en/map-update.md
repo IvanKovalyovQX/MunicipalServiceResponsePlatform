@@ -19,7 +19,7 @@ A district whose borders were edited keeps its border and name in every map upda
 
 ## Publishing
 
-Choose **Publish map**. If a district disappears, or more than 10% of the buildings, street sections or other areas of the city or of a district would be hidden, tick that you have checked the changes. Once confirmed, publishing cannot be cancelled, and it cannot be undone in the panel. Residents see the old map until it has finished, then the new one; a page that is already open can show the old map for up to 5 minutes. While it runs, changes of this city are not saved.
+Choose **Publish map**. If a district disappears, or more than 10% of the buildings, street sections or other areas of the city or of a district would be hidden, tick that you have checked the changes. Once confirmed, publishing cannot be cancelled, and it cannot be undone in the panel. Residents see the old map until it has finished, then the new one; a page that is already open can show the old map for up to 5 minutes. While it runs, changes of this city are not saved. While district borders are published in any city, an update cannot be started or published. Publishing the borders of a city puts its waiting report out of date.
 
 ## After publishing
 

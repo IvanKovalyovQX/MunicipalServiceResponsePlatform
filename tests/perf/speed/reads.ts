@@ -15,6 +15,8 @@ export const NOT_READS = [
   '/admin/cities/{cityId}/map-update/{updateId}/effects',
   // Only a saved draft has an answer, and the speed system has none.
   '/admin/cities/{cityId}/boundary-draft/changes',
+  // Asked only while borders are published, as the state of a map update is.
+  '/admin/cities/{cityId}/boundary-draft/publication',
 ];
 
 /** What the reads are about. All of it is in the disposable system. */

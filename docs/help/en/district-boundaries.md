@@ -47,6 +47,12 @@ A draft cannot be published while an object would be in no district, while a dis
 
 After a move, two objects of one district can have the same name until the next map update.
 
+## Publishing
+
+Save the draft, check what would change and choose **Publish draft**. Only what you saw is published: if the draft or the map has changed, nothing happens. If there are new overlaps or gaps, tick that you know. Publishing may take several minutes and you may close the page. It cannot be cancelled or undone. To correct a mistake, change the borders again and publish; the old borders are no longer shown, so note them before you publish. Any platform administrator can publish a draft, also one that another saved. No email is sent, so tell the units yourself.
+
+Complaints already sent keep their district and unit, and past statistics do not change. New complaints follow the new borders; where no unit handles the category in the new district, they arrive in "Unrouted". A changed district keeps its border and name in later map updates. While a map is updated or published in any city, borders cannot be published.
+
 ## Discarding a draft
 
 **Discard draft** removes the draft after a confirmation, also one that another administrator saved. It cannot be undone.

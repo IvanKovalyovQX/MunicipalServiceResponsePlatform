@@ -3,7 +3,9 @@ import { toLocale, useTranslation } from '@msrp/i18n';
 import { Actions, Alert, Button, Stack } from '@msrp/ui';
 import { useRef, type ReactNode } from 'react';
 import { obstaclesOf, outlineOfBox, type ShownChanges } from '../boundary-changes.ts';
+import type { MayPublish } from '../boundary-publication.ts';
 import styles from '../boundary.module.css';
+import { Leaving } from '../leaving.tsx';
 import { Entry, type WantedPlace } from './boundary-lists.tsx';
 
 export interface BoundaryChangesProps {
@@ -12,18 +14,20 @@ export interface BoundaryChangesProps {
   readonly isUnsaved: boolean;
   /** Absent when there is no map to show it on. */
   readonly onShow: ((place: WantedPlace) => void) | undefined;
+  readonly mayPublish: MayPublish;
+  readonly onPublish: () => void;
 }
 
 /** ADM-11: what publishing the saved draft would change. Unknown numbers are never shown as 0. */
 export function BoundaryChangesSection(props: BoundaryChangesProps) {
-  const { data, changes, isUnsaved, onShow } = props;
+  const { data, changes, isUnsaved, onShow, mayPublish, onPublish } = props;
   const { now, again } = changes;
-  const { t, i18n } = useTranslation();
-  const locale = toLocale(i18n.language);
-  const number = (value: number) => new Intl.NumberFormat(locale).format(value);
+  const { t } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
+  const toHeading = () => heading.current?.focus();
   const answer = now.kind === 'known' ? now.answer : undefined;
   const moved = answer?.moved.total ?? 0;
+  const newTotal = data.problems?.newTotal ?? 0;
   return (
     <section>
       <Stack>
@@ -53,14 +57,30 @@ export function BoundaryChangesSection(props: BoundaryChangesProps) {
           </Button>
         </div>
         {answer && (
-          <Counted
-            {...{ data, answer, number, onShow }}
-            onAgain={() => {
-              // The button goes away with the numbers.
-              heading.current?.focus();
-              again();
-            }}
-          />
+          <Leaving goTo={toHeading}>
+            <MovedObjects {...{ data, answer, onShow, toHeading }} onAgain={again} />
+          </Leaving>
+        )}
+        {/* Always on the page: a region that appears together with its text may not be read out. */}
+        <div role="status">{answer && <Obstacles {...{ data, answer, mayPublish }} />}</div>
+        {answer && answer.outside.total > 0 && (
+          <Leaving goTo={toHeading}>
+            <OutsideObjects {...{ data, answer, onShow }} />
+          </Leaving>
+        )}
+        {answer && newTotal > 0 && (
+          <>
+            <h3>{t('admin.boundary.changes.newHeading')}</h3>
+            <p>{t('admin.boundary.changes.newProblems', { count: newTotal })}</p>
+          </>
+        )}
+        {mayPublish.kind === 'yes' && (
+          <Leaving goTo={toHeading}>
+            {/* `useFocusBack` finds the button here. */}
+            <div data-actions="">
+              <Button onClick={onPublish}>{t('admin.boundary.publish.action')}</Button>
+            </div>
+          </Leaving>
         )}
       </Stack>
     </section>
@@ -69,39 +89,48 @@ export function BoundaryChangesSection(props: BoundaryChangesProps) {
 
 interface CountedProps extends Pick<BoundaryChangesProps, 'data' | 'onShow'> {
   readonly answer: BoundaryChanges;
-  readonly number: (value: number) => string;
-  readonly onAgain: () => void;
 }
 type Item = BoundaryChanges['outside']['items'][number];
 type Group = BoundaryChanges['outside']['groups'][number];
 
-function Counted({ data, answer, number, onShow, onAgain }: CountedProps) {
+/** The words for the numbers and the districts of one answer. */
+function useWords({ data, answer }: Pick<CountedProps, 'data' | 'answer'>) {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
-  const { moved, outside, emptiedDistrictIds, openComplaints } = answer;
-  const { isUnchecked, prevents, isReady } = obstaclesOf(data, answer);
+  const number = (value: number) => new Intl.NumberFormat(locale).format(value);
   const names = new Map(data.districts.map(({ districtId, name }) => [districtId, name[locale]]));
   const nameOf = (id: string) => names.get(id) ?? id;
-  const pairOf = ({ fromDistrictId, toDistrictId }: { [key in PairKey]: string }) =>
-    t('admin.boundary.changes.pair', { from: nameOf(fromDistrictId), to: nameOf(toDistrictId) });
-  const fromOf = ({ fromDistrictId }: { fromDistrictId: string }) =>
-    t('admin.boundary.changes.outsideFrom', { district: nameOf(fromDistrictId) });
-  const byText = <T,>(list: readonly T[], textOf: (it: T) => string) =>
-    list.toSorted((a, b) => textOf(a).localeCompare(textOf(b), locale));
-  const numbersOf = ({ buildings, streetSegments, areas }: Group) =>
-    t('admin.boundary.changes.numbers', {
-      ...{ buildings: number(buildings), streets: number(streetSegments), areas: number(areas) },
-    });
-  const cutOf = ({ total, items }: { total: number; items: readonly unknown[] }) =>
-    total > items.length && (
-      <p>
-        {t('admin.boundary.changes.first', {
-          ...{ shown: number(items.length), total: number(total) },
-        })}
-      </p>
-    );
-  const same = sameNames([...moved.items, ...outside.items], locale);
-  const newTotal = data.problems?.newTotal ?? 0;
+  const { moved, outside } = answer;
+  return {
+    ...{ t, nameOf, same: sameNames([...moved.items, ...outside.items], locale) },
+    pairOf: ({ fromDistrictId, toDistrictId }: { [key in PairKey]: string }) =>
+      t('admin.boundary.changes.pair', { from: nameOf(fromDistrictId), to: nameOf(toDistrictId) }),
+    fromOf: ({ fromDistrictId }: { fromDistrictId: string }) =>
+      t('admin.boundary.changes.outsideFrom', { district: nameOf(fromDistrictId) }),
+    byText: <T,>(list: readonly T[], textOf: (it: T) => string) =>
+      list.toSorted((a, b) => textOf(a).localeCompare(textOf(b), locale)),
+    numbersOf: ({ buildings, streetSegments, areas }: Group) =>
+      t('admin.boundary.changes.numbers', {
+        ...{ buildings: number(buildings), streets: number(streetSegments), areas: number(areas) },
+      }),
+    cutOf: ({ total, items }: { total: number; items: readonly unknown[] }) =>
+      total > items.length && (
+        <p>
+          {t('admin.boundary.changes.first', {
+            ...{ shown: number(items.length), total: number(total) },
+          })}
+        </p>
+      ),
+  };
+}
+
+/** What changes district, and the open complaints on it. */
+function MovedObjects(
+  props: CountedProps & { readonly onAgain: () => void; readonly toHeading: () => void },
+) {
+  const { answer, onShow, onAgain, toHeading } = props;
+  const { t, same, pairOf, byText, numbersOf, cutOf } = useWords(props);
+  const { moved, openComplaints } = answer;
   return (
     <>
       {moved.total > 0 && (
@@ -124,11 +153,13 @@ function Counted({ data, answer, number, onShow, onAgain }: CountedProps) {
       {openComplaints === undefined && (
         <>
           <Alert kind="error">{t('admin.boundary.changes.uncounted')}</Alert>
-          <Actions>
-            <Button variant="secondary" onClick={onAgain}>
-              {t('admin.boundary.changes.tryAgain')}
-            </Button>
-          </Actions>
+          <Leaving goTo={toHeading}>
+            <Actions>
+              <Button variant="secondary" onClick={onAgain}>
+                {t('admin.boundary.changes.tryAgain')}
+              </Button>
+            </Actions>
+          </Leaving>
         </>
       )}
       {cutOf(moved)}
@@ -148,51 +179,69 @@ function Counted({ data, answer, number, onShow, onAgain }: CountedProps) {
           ))}
         </ul>
       )}
-      {prevents && (
-        <>
-          <h3>{t('admin.boundary.changes.prevents')}</h3>
-          {outside.total > 0 && (
-            <>
-              <p>{t('admin.boundary.changes.outside', { count: outside.total })}</p>
-              <ul role="list" className={styles.list}>
-                {byText(outside.groups, fromOf).map((it) => (
-                  <li key={it.fromDistrictId} className={styles.entry}>
-                    <div className={styles.facts}>
-                      <p className={styles.name}>{fromOf(it)}</p>
-                      <p>{numbersOf(it)}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              {cutOf(outside)}
-              <ul role="list" className={styles.list}>
-                {outside.items.map((it) => (
-                  <ObjectEntry
-                    key={it.objectId}
-                    item={it}
-                    same={same.get(it.objectId)}
-                    onShow={onShow}
-                  >
-                    <p>{fromOf(it)}</p>
-                  </ObjectEntry>
-                ))}
-              </ul>
-            </>
-          )}
-          {emptiedDistrictIds.length > 0 && (
-            <ul role="list" className={styles.list}>
-              {byText(emptiedDistrictIds, nameOf).map((id) => (
-                <li key={id} className={styles.entry}>
-                  <p>{t('admin.boundary.changes.emptied', { district: nameOf(id) })}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-          {isUnchecked && <p>{t('admin.boundary.changes.unchecked')}</p>}
-        </>
+    </>
+  );
+}
+
+/** What prevents publishing, or that nothing does. Read out when it changes. */
+function Obstacles(
+  props: Pick<CountedProps, 'data' | 'answer'> & Pick<BoundaryChangesProps, 'mayPublish'>,
+) {
+  const { data, answer, mayPublish } = props;
+  const { i18n } = useTranslation();
+  const { t, nameOf, byText } = useWords(props);
+  const { outside, emptiedDistrictIds } = answer;
+  const { isUnchecked, prevents, isReady } = obstaclesOf(data, answer);
+  return (
+    <Stack>
+      {prevents && <h3>{t('admin.boundary.changes.prevents')}</h3>}
+      {outside.total > 0 && <p>{t('admin.boundary.changes.outside', { count: outside.total })}</p>}
+      {emptiedDistrictIds.length > 0 && (
+        <ul role="list" className={styles.list}>
+          {byText(emptiedDistrictIds, nameOf).map((id) => (
+            <li key={id} className={styles.entry}>
+              <p>{t('admin.boundary.changes.emptied', { district: nameOf(id) })}</p>
+            </li>
+          ))}
+        </ul>
       )}
+      {isUnchecked && <p>{t('admin.boundary.changes.unchecked')}</p>}
       {isReady && <p>{t('admin.boundary.changes.ready')}</p>}
-      {newTotal > 0 && <p>{t('admin.boundary.changes.newProblems', { count: newTotal })}</p>}
+      {mayPublish.kind === 'silent' && <p>{t('admin.boundary.publish.silent')}</p>}
+      {mayPublish.kind === 'otherJob' && (
+        <p>
+          {t('admin.boundary.publish.otherJob', { city: mayPublish.city[toLocale(i18n.language)] })}
+        </p>
+      )}
+    </Stack>
+  );
+}
+
+/** What would be in no district. */
+function OutsideObjects(props: CountedProps) {
+  const { onShow } = props;
+  const { outside } = props.answer;
+  const { same, fromOf, byText, numbersOf, cutOf } = useWords(props);
+  return (
+    <>
+      <ul role="list" className={styles.list}>
+        {byText(outside.groups, fromOf).map((it) => (
+          <li key={it.fromDistrictId} className={styles.entry}>
+            <div className={styles.facts}>
+              <p className={styles.name}>{fromOf(it)}</p>
+              <p>{numbersOf(it)}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {cutOf(outside)}
+      <ul role="list" className={styles.list}>
+        {outside.items.map((it) => (
+          <ObjectEntry key={it.objectId} item={it} same={same.get(it.objectId)} onShow={onShow}>
+            <p>{fromOf(it)}</p>
+          </ObjectEntry>
+        ))}
+      </ul>
     </>
   );
 }

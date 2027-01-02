@@ -1,5 +1,5 @@
 import { BoundaryTaken } from './boundary.ts';
-import type { CityConfig } from './domain/city.ts';
+import type { CityConfig, KeptBorder } from './domain/city.ts';
 import { parseOverpassResponse, type OsmElement } from './domain/osm.ts';
 import type { MapOrigin } from './import-city.ts';
 import { ensureImported, stateOfRelease, type KnownRelease } from './import-state.ts';
@@ -65,6 +65,12 @@ export async function runCommand(options: CommandOptions): Promise<void> {
   }
 }
 
+const warnOfMissing = ({ name }: KeptBorder) =>
+  console.warn(
+    `WARNING: the map service did not answer about the edited district ${name.en} (${name.uk}). ` +
+      'The map is updated from the saved data. Buildings that only this request gives are missing until the next update.',
+  );
+
 async function importOrUpdate(options: CommandOptions): Promise<void> {
   const { city, name, folder, url, flags, release } = options;
   const put = async (elements: readonly OsmElement[], origin: MapOrigin | null) => {
@@ -92,6 +98,8 @@ async function importOrUpdate(options: CommandOptions): Promise<void> {
       ...{ url, cacheDir: folder, refresh: flags.refresh },
       // From here on the folder holds more than the data of a release.
       beforeDownload: () => removeMark(folder),
+      // Without this update search would not work, so a map from the saved data is better.
+      ...(isAutomatic && release && { onKeptMissing: warnOfMissing }),
     });
     await put(elements, null);
   });

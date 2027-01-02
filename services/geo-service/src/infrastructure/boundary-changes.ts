@@ -48,23 +48,12 @@ export const DRAFT_CHANGES = `(
 const list = (rows: string) => `(SELECT COALESCE(json_agg(r), '[]') FROM (${rows}) r)`;
 const ofType = (type: string) => `(count(*) FILTER (WHERE type = '${type}'))::int`;
 
-const COUNT = `WITH change AS MATERIALIZED (
-    SELECT c.*, g.type, g.sort_key FROM ${DRAFT_CHANGES} c JOIN geo_object g ON g.id = c.object_id
-  ), placed AS (
-    SELECT *, row_number() OVER (
-      PARTITION BY to_id IS NULL ORDER BY sort_key, object_id) AS place FROM change
-  )
-  SELECT ${list(`SELECT from_id AS "fromDistrictId", to_id AS "toDistrictId",
+/** Both read `change`, the changes with the `type` of the object, before any of them is written. */
+export const GROUPS = list(`SELECT from_id AS "fromDistrictId", to_id AS "toDistrictId",
       ${ofType('BUILDING')} AS buildings, ${ofType('STREET_SEGMENT')} AS "streetSegments",
       ${ofType('AREA')} AS areas
-    FROM change GROUP BY from_id, to_id ORDER BY from_id, to_id`)} AS groups,
-  ${list(`SELECT g.id AS "objectId", g.type, g.title, g.detail, g.address,
-      p.from_id AS "fromDistrictId", p.to_id AS "toDistrictId",
-      ARRAY[ST_XMin(g.geometry), ST_YMin(g.geometry), ST_XMax(g.geometry), ST_YMax(g.geometry)] AS bbox
-    FROM placed p JOIN geo_object g ON g.id = p.object_id
-    WHERE p.place <= $2 ORDER BY p.place, p.object_id`)} AS items,
-  ARRAY(SELECT object_id FROM change WHERE to_id IS NOT NULL)::text[] AS "movedIds",
-  ${list(`SELECT lost.id AS "districtId", lost.now,
+    FROM change GROUP BY from_id, to_id ORDER BY from_id, to_id`);
+export const BUILDINGS = list(`SELECT lost.id AS "districtId", lost.now,
       lost.now - (SELECT count(*)::int FROM change WHERE type = 'BUILDING' AND from_id = lost.id)
         + (SELECT count(*)::int FROM change WHERE type = 'BUILDING' AND to_id = lost.id) AS after
     FROM (
@@ -72,7 +61,22 @@ const COUNT = `WITH change AS MATERIALIZED (
       WHERE status = 'ACTIVE' AND type = 'BUILDING'
         AND district_id IN (SELECT from_id FROM change WHERE type = 'BUILDING')
       GROUP BY district_id
-    ) lost ORDER BY lost.id`)} AS buildings`;
+    ) lost ORDER BY lost.id`);
+
+const COUNT = `WITH change AS MATERIALIZED (
+    SELECT c.*, g.type, g.sort_key FROM ${DRAFT_CHANGES} c JOIN geo_object g ON g.id = c.object_id
+  ), placed AS (
+    SELECT *, row_number() OVER (
+      PARTITION BY to_id IS NULL ORDER BY sort_key, object_id) AS place FROM change
+  )
+  SELECT ${GROUPS} AS groups,
+  ${list(`SELECT g.id AS "objectId", g.type, g.title, g.detail, g.address,
+      p.from_id AS "fromDistrictId", p.to_id AS "toDistrictId",
+      ARRAY[ST_XMin(g.geometry), ST_YMin(g.geometry), ST_XMax(g.geometry), ST_YMax(g.geometry)] AS bbox
+    FROM placed p JOIN geo_object g ON g.id = p.object_id
+    WHERE p.place <= $2 ORDER BY p.place, p.object_id`)} AS items,
+  ARRAY(SELECT object_id FROM change WHERE to_id IS NOT NULL)::text[] AS "movedIds",
+  ${BUILDINGS} AS buildings`;
 
 type ItemRow = Omit<ChangedObject, 'title'> & {
   title: LocalizedText | null;

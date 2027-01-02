@@ -300,6 +300,52 @@ describe('unsaved boundaries', () => {
     expect([isOwn(), ofNext()]).toEqual([false, false]);
   });
 
+  test.each(['extendSession', 'checkSessionEnd'] as const)(
+    'stage3-boundary-publish AC-10 (the session only) ADM-11 G-8: %s that began before another tab signed in says nothing about who is there now',
+    async (read) => {
+      const tab = await openWithWork();
+      const isOwn = tab.boundaryWorks.ownership();
+      const answers: ((me: StaffMe) => void)[] = [];
+      vi.stubGlobal(
+        'fetch',
+        () => new Promise<Response>((resolve) => answers.push((me) => resolve(Response.json(me)))),
+      );
+      const early = tab[read]();
+      expect(answers).toHaveLength(1);
+      const other = new BroadcastChannel(tab.SESSION_CHANNEL);
+      other.postMessage('signed-in');
+      await vi.waitFor(() => expect(isOwn()).toBe(false));
+      answers[0]!(admin);
+      await early;
+      expect(isOwn()).toBe(false);
+      // The times of the session before are not those of this one.
+      expect(tab.sessionClock.read()).toBeUndefined();
+
+      const late = tab.extendSession();
+      answers.at(-1)!(admin);
+      await late;
+      expect(isOwn()).toBe(true);
+      expect(tab.boundaryWorks.unsaved()).toHaveLength(1);
+      other.close();
+    },
+  );
+
+  test('stage3-boundary-publish AC-10 (the order of answers only) ADM-11 G-8: an older answer does not bring the person before back', async () => {
+    const { boundaryWorks } = await openWithWork();
+    const [older, newer] = [boundaryWorks.askOwner(), boundaryWorks.askOwner()];
+    expect(newer('admin-b')).toBe(true);
+    const isOwn = boundaryWorks.ownership();
+    expect(older(admin.id)).toBe(false);
+    expect(isOwn()).toBe(true);
+    // Somebody who has just signed in on this tab is known without a question.
+    const before = boundaryWorks.askOwner();
+    boundaryWorks.claim('admin-c');
+    expect(before('admin-b')).toBe(false);
+    const afterSigningOut = boundaryWorks.askOwner();
+    boundaryWorks.clear();
+    expect(afterSigningOut('admin-c')).toBe(false);
+  });
+
   test('stage3-boundary-move AC-09 (where it is kept) ADM-11 G-7: nothing of the work is stored in the browser or logged', async () => {
     const stored = vi.fn();
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: stored, removeItem: stored });

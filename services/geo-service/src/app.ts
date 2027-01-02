@@ -6,6 +6,7 @@ import { CallerGuard, type AccessOptions } from './api/access.ts';
 import {
   BOUNDARY_CHANGES,
   BOUNDARY_DRAFTS,
+  BOUNDARY_PUBLICATIONS,
   BoundaryDraftController,
 } from './api/boundary-draft.controller.ts';
 import { CitiesController, TILES_PUBLIC_URL } from './api/cities.controller.ts';
@@ -17,6 +18,7 @@ import { MAP_EFFECTS, MAP_UPDATES, MapUpdateController } from './api/map-update.
 import { ObjectsController, SEARCH_LIMITS_OPTION } from './api/objects.controller.ts';
 import type { BoundaryChanges } from './application/boundary-changes.ts';
 import type { BoundaryDrafts } from './application/boundary-draft.ts';
+import type { BoundaryPublications } from './application/boundary-publications.ts';
 import type { CityAdmin } from './application/city-admin.ts';
 import { MAP_CATALOG, type MapCatalog } from './application/map-catalog.ts';
 import type { MapEffects } from './application/map-effects.ts';
@@ -37,6 +39,7 @@ export interface GeoAppOptions {
   readonly mapEffects: MapEffects;
   readonly boundaryDrafts: BoundaryDrafts;
   readonly boundaryChanges: BoundaryChanges;
+  readonly boundaryPublications: BoundaryPublications;
   readonly access: AccessOptions;
 }
 
@@ -58,6 +61,7 @@ export async function createGeoApp(options: GeoAppOptions): Promise<NestExpressA
         { provide: MAP_EFFECTS, useValue: options.mapEffects },
         { provide: BOUNDARY_DRAFTS, useValue: options.boundaryDrafts },
         { provide: BOUNDARY_CHANGES, useValue: options.boundaryChanges },
+        { provide: BOUNDARY_PUBLICATIONS, useValue: options.boundaryPublications },
       ],
     },
     { logger: ['error', 'warn'] },

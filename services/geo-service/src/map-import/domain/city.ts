@@ -7,6 +7,7 @@ export interface CityIdentity {
 /** A district whose borders an admin edited, by its exterior rings of longitude and latitude. */
 export interface KeptBorder {
   readonly districtId: string;
+  readonly name: { readonly uk: string; readonly en: string };
   readonly rings: readonly (readonly (readonly [number, number])[])[];
 }
 

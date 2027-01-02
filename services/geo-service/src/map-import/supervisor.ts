@@ -1,14 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { describeError, type Clock } from '@msrp/service-kit';
 import type { LocalizedText } from '../domain/map.ts';
-import { LEASE_MS, UPDATE_LIMIT_MS, type FailureCode } from '../domain/map-update.ts';
+import type { JobFailure } from '../domain/boundary-publication.ts';
+import { LEASE_MS, UPDATE_LIMIT_MS } from '../domain/map-update.ts';
+import type { JobKind } from './job-session.ts';
 
 export interface TakenUpdate {
+  readonly kind: JobKind;
   readonly id: string;
   readonly holder: string;
   readonly cityId: string;
   readonly startedAt: Date;
-  /** Set when an admin confirmed the report: then it is published, otherwise prepared. */
+  /** Set when an admin confirmed the report or the draft: then it is published, otherwise prepared. */
   readonly confirmedAt: Date | null;
 }
 
@@ -20,11 +23,12 @@ export interface UpdateQueue {
   take(holder: string, now: Date, leaseUntil: Date): Promise<TakenUpdate | null>;
   /** False when the update was cancelled, replaced or ended. */
   renew(update: TakenUpdate, leaseUntil: Date): Promise<boolean>;
+  /** False when it had ended already, also when it is published and only the answer was lost. */
   fail(
     update: TakenUpdate,
-    failure: { code: FailureCode; districts: readonly LocalizedText[] },
+    failure: { code: JobFailure; districts: readonly LocalizedText[] },
     now: Date,
-  ): Promise<void>;
+  ): Promise<boolean>;
   /** Ends what the job still does in the database. */
   endSessions(updateId: string): Promise<void>;
   /** Updates whose download is still needed. */
@@ -46,7 +50,7 @@ export type JobOutcome =
     }
   | {
       readonly kind: 'failed';
-      readonly code: FailureCode;
+      readonly code: JobFailure;
       readonly districts: readonly LocalizedText[];
       readonly reason?: ErrorReason;
     }
@@ -160,22 +164,30 @@ export class Supervisor {
   /** Without a code the update has ended already, and only the job is stopped. */
   private async end(
     current: Current,
-    code?: FailureCode,
+    code?: JobFailure,
     districts: readonly LocalizedText[] = [],
     reason?: ErrorReason,
   ): Promise<void> {
     if (current.isEnded) return;
     current.isEnded = true;
     const { update } = current;
-    if (code && update.confirmedAt) {
-      report(update, 'error', { message: 'The map was not published', code, error: reason });
-    }
+    const tell = (message: string) => {
+      if (!code || !update.confirmedAt) return;
+      report(update, 'error', { message, code, error: reason });
+    };
     const { queue, clock } = this.options;
     current.job.kill();
     // A container does not end with the process that started it.
     if (update.confirmedAt) await this.removeContainers();
     try {
-      if (code) await queue.fail(update, { code, districts }, clock.now());
+      const hasFailed =
+        code &&
+        (await queue.fail(update, { code, districts }, clock.now()).catch((error: unknown) => {
+          // The last statement may have been stored before the database went away.
+          tell('It is not known whether the map was published');
+          throw error;
+        }));
+      if (hasFailed) tell('The map was not published');
       await queue.endSessions(update.id);
     } catch (error) {
       // The lease ends by itself, and every reader then sees an interrupted update.

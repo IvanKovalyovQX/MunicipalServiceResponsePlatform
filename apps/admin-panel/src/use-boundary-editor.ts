@@ -1,6 +1,7 @@
 import type { AdminCity, BoundaryDraft, Position } from '@msrp/contracts';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { DiscardResult, Refusal } from './boundary.ts';
+import type { Refusal } from './boundary.ts';
+import type { PublishResult } from './boundary-publication.ts';
 import { addAfter, joinTo, remove, targetOf, type Target } from './boundary-points.ts';
 import {
   begin,
@@ -32,7 +33,12 @@ export interface EditorInput {
   /** The page shows this answer from now on. */
   readonly onAnswer: (answer: BoundaryDraft) => void;
   readonly onSaved: (now: Pick<BoundaryDraft, 'state'>) => void;
-  readonly onDiscarded: (result: DiscardResult | 'noAnswer') => void;
+  /** Borders of the city are published, so nothing can be changed or saved. */
+  readonly isPublishing: boolean;
+  readonly onDiscarded: (result: Extract<Outcome, { kind: 'discarded' }>['result']) => void;
+  /** A publication that somebody else has confirmed may be the reason. */
+  readonly onRefused: () => void;
+  readonly onNotPublished: (result: PublishResult) => void;
   readonly stopReading: TaskPage['stopReading'];
   /** Something new begins, so what was said about the last save is over. */
   readonly onAct: () => void;
@@ -52,6 +58,7 @@ export type Question =
 export function useBoundaryEditor(input: EditorInput) {
   const { city, data, api, works, reread, stopReading, onAnswer, onSaved, onDiscarded, onAct } =
     input;
+  const { isPublishing, onNotPublished, onRefused } = input;
   const id = data.cityId;
   const kept = useSyncExternalStore(works.subscribe, () => works.read(id));
   const { work, conflict, wasStored } = useMemo(() => settle(data, kept), [data, kept]);
@@ -62,7 +69,8 @@ export function useBoundaryEditor(input: EditorInput) {
   /** Counted, so that each one is read out. */
   const [note, setNote] = useState<{ id: number; of: Note }>();
   const [event, setEvent] = useState<{ id: number; of: Event }>();
-  const isLocked = saving || conflict !== undefined || data.state === 'OUT_OF_DATE';
+  const isBusy = saving || isPublishing;
+  const isLocked = isBusy || conflict !== undefined || data.state === 'OUT_OF_DATE';
 
   const keep = (next: Work) => works.keep(next, city.name);
   useEffect(() => {
@@ -90,8 +98,12 @@ export function useBoundaryEditor(input: EditorInput) {
   };
   const tell = (outcome: Outcome) => {
     if (outcome.kind === 'saved') onSaved(outcome);
-    if (outcome.kind === 'refused') refuse(outcome.refusal);
+    if (outcome.kind === 'refused') {
+      refuse(outcome.refusal);
+      onRefused();
+    }
     if (outcome.kind === 'discarded') onDiscarded(outcome.result);
+    if (outcome.kind === 'notPublished') onNotPublished(outcome.result);
   };
   const task: TaskInput = {
     ...{ api, works, city: { id, name: city.name } },
@@ -159,6 +171,8 @@ export function useBoundaryEditor(input: EditorInput) {
 
   const run = (begun: () => Promise<void>) => {
     setQuestion(undefined);
+    // It may have begun since the question was asked. The page says that.
+    if (isPublishing) return;
     forget();
     void begun();
   };
@@ -196,7 +210,7 @@ export function useBoundaryEditor(input: EditorInput) {
     },
   };
   return {
-    ...{ work, unsaved, conflict, saving, isLocked, question, refusal, note, event },
+    ...{ work, unsaved, conflict, saving, isBusy, isLocked, question, refusal, note, event },
     ...{
       choose,
       moveTo,

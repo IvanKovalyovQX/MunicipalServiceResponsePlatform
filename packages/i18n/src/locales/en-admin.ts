@@ -307,6 +307,8 @@ export const enAdmin: typeof ukAdmin = {
     cancel: 'Cancel update',
     cancelTitle: 'Cancel the update?',
     cancelText: '{{city}}: the result of the update is discarded. The map does not change.',
+    bordersPublishing:
+      'District borders of this city are being published. Start when it has finished.',
     otherCity: 'The map of another city is being updated: {{city}}. Start when it has finished.',
     startedByMe: 'Started: {{time}}, by you',
     startedByOther: 'Started: {{time}}, by another platform administrator',
@@ -497,8 +499,50 @@ export const enAdmin: typeof ukAdmin = {
       emptied: '{{district}}: the district would have no buildings left.',
       unchecked: 'Overlaps and gaps were not checked. Publishing is possible only after the check.',
       ready: 'Nothing prevents publishing this draft.',
+      newHeading: 'New overlaps and gaps',
       newProblems:
         'New overlaps and gaps: {{count}}. They do not prevent publishing, but you will be asked to confirm them. In the list they are not marked "already on the published map".',
+    },
+    publish: {
+      action: 'Publish draft',
+      title: 'Publish the district borders?',
+      textMine: '{{city}}: the draft saved by you, {{time}}.',
+      textOther: '{{city}}: the draft saved by another platform administrator, {{time}}.',
+      moved: 'Objects that change district: {{count}}.',
+      complaints: 'Open complaints on them: {{count}}. They keep their district and unit.',
+      final:
+        'Residents see the new borders when publishing has finished; a page that is already open can take 5 minutes more. Publishing cannot be cancelled or undone, and the old borders will not be shown any more.',
+      disabled: 'The city stays disabled.',
+      notOpen: 'The city stays not open.',
+      reportWaits: 'The map update report that waits will be out of date.',
+      tick: 'I know that new overlaps and gaps will be published: {{count}}',
+      tickMissing: 'Tick the box to publish.',
+      confirm: 'Publish',
+      refused: 'The draft cannot be published now. Check what is shown and try again.',
+      busy: 'Nothing was published. Try again later.',
+      noAnswer: 'No answer came. Check the state on this page.',
+      otherJob: 'A map is being updated or published: {{city}}. Publish when it has finished.',
+      silent: 'The import process does not answer. Ask whoever runs the server.',
+      waiting: 'The borders are waiting to be published.',
+      running:
+        'The borders are being published. Until it has finished, the draft and the city cannot be changed. You may close the page.',
+      otherImport: 'Another map import is running. Publishing goes on after it.',
+      byMe: 'Confirmed by you.',
+      byOther: 'Confirmed by another platform administrator.',
+      done: 'The borders were published: {{time}}.',
+      failed: {
+        MAP_CHANGED:
+          'Not published: the draft or the map has changed. Check the changes and publish again.',
+        PREVENTED:
+          'Not published: an object would be in no district, or a district would have no buildings.',
+        NOT_CONFIRMED:
+          'Not published: the number of new overlaps and gaps is not the one that was confirmed. Check again.',
+        PUBLISH_UNAVAILABLE:
+          'Not published: the map files could not be made. Ask whoever runs the server.',
+        TIMED_OUT: 'Not published: it took more than an hour.',
+        INTERRUPTED: 'Not published: publishing stopped. The draft is kept; try again.',
+        INTERNAL: 'Not published: publishing stopped. The draft is kept; try again.',
+      },
     },
     discard: {
       action: 'Discard draft',

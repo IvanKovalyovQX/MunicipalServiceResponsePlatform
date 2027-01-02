@@ -3,8 +3,18 @@ import { existsSync } from 'node:fs';
 import { cp, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { MAP_UPDATES } from '../stack/env.ts';
-import { districtOf, keep, releaseOfBorders } from './fixtures/kept-district.ts';
-import { inGeo, readUpdate, report, requests } from './fixtures/map-update.ts';
+import { pathOf as draftPathOf } from './fixtures/boundary-city.ts';
+import { border, confirm, publicationEnded, seen } from './fixtures/boundary-publish.ts';
+import { districtOf, districtsOf, keep, releaseOfBorders } from './fixtures/kept-district.ts';
+import {
+  houseOf,
+  inGeo,
+  readUpdate,
+  report,
+  requests,
+  serveData,
+  type Edition,
+} from './fixtures/map-update.ts';
 import { requestSearch } from './fixtures/map.ts';
 import { changed } from './fixtures/new-city.ts';
 import {
@@ -29,11 +39,13 @@ const made: string[] = [];
 let admin: Visitor;
 let root: Visitor;
 let cityId: string;
+let relation: number;
+const edition = fullData();
 
 test.beforeAll(async () => {
   [admin, root] = await Promise.all([rootVisitor('adminPanel'), rootVisitor()]);
   expect(await outdatedIds()).toEqual([]);
-  cityId = (await newMapCity(admin, made, fullData())).id;
+  ({ id: cityId, relation } = await newMapCity(admin, made, edition));
   await publishMap(admin, cityId);
   await untilSaved(cityId);
   // Search is for open cities only.
@@ -101,4 +113,77 @@ test('stage3-edited-borders AC-06 (the move of a download) ADM-04 G-3: a downloa
   await expect.poll(() => existsSync(work), { timeout: 30_000, intervals: [200] }).toBe(false);
   expect((await filesOf(savedOf(cityId)))['extra.json']).toBe('{}');
   expect(await markOf()).toEqual({ cityId, releaseId: data.id });
+});
+
+test('stage3-boundary-publish AC-08 ADM-02 ADM-04 D-09 G-5: borders published from drafts stay in a renewal and in a later map update', async () => {
+  const rows = await inGeo<{ id: string }>(
+    `SELECT id FROM district WHERE city_id = $1 AND status = 'ACTIVE' ORDER BY ST_XMin(boundary)`,
+    [cityId],
+  );
+  const city = { id: cityId, path: draftPathOf(cityId), districts: rows.map(({ id }) => id) };
+  const [west] = city.districts;
+  // The case before left a release of borders, which names the one with the data.
+  const dataId = await dataOf();
+  expect(dataId).not.toBeNull();
+  const mark = await markOf();
+  const publishAt = async (x: number) => {
+    const { wanted, changes } = await seen(admin, city, border(city, x));
+    expect(changes).toMatchObject({ outside: { total: 0 }, emptiedDistrictIds: [] });
+    await confirm(admin, city, wanted);
+    expect(await publicationEnded(admin, city)).toMatchObject({ state: 'PUBLISHED' });
+    return changes.moved.total;
+  };
+  // House 41 is the first of East, and the second border takes it into West.
+  await publishAt(400);
+  expect(await dataOf()).toBe(dataId);
+  await age(cityId);
+  const outdated = await newestOf(cityId);
+  const house = await houseOf(cityId, '41');
+  const placeOf = async () =>
+    (
+      await inGeo<{ district_id: string }>('SELECT district_id FROM geo_object WHERE id = $1', [
+        house,
+      ])
+    )[0]!.district_id;
+  expect(await placeOf()).not.toBe(west);
+  expect(await publishAt(560)).toBeGreaterThan(0);
+  expect(await placeOf()).toBe(west);
+  const second = await newestOf(cityId);
+  expect(second.id).not.toBe(outdated.id);
+  // Still the release with the data, not the first one of borders, and still outdated.
+  expect([await dataOf(), second.data_version]).toEqual([dataId, 1]);
+  expect(await markOf()).toEqual(mark);
+  expect(await outdatedIds()).toEqual([cityId]);
+  const published = await districtsOf(cityId);
+  const shapes = published.map(({ id, name, outline, edited }) => ({ id, name, outline, edited }));
+  expect(shapes.every(({ edited }) => edited)).toBe(true);
+  const unchanged = async () => {
+    const now = await districtsOf(cityId);
+    expect(now.map(({ id, name, outline, edited }) => ({ id, name, outline, edited }))).toEqual(
+      shapes,
+    );
+    expect(await placeOf()).toBe(west);
+    expect(await searchStatus()).toBe(200);
+  };
+
+  const asked = (await requests()).length;
+  const { code, output } = await renew();
+  expect(code, output).toBe(0);
+  expect(output).toContain('Cities added in the panel: 1 updated, 0 not updated');
+  expect((await requests()).length).toBe(asked);
+  expect(await outdatedIds()).toEqual([]);
+  await unchanged();
+
+  // Without house 8, so there is something to publish.
+  const buildings = Object.entries(edition.buildings).map(([id, list]) => [
+    id,
+    list.filter((it) => it.tags?.['addr:housenumber'] !== '8'),
+  ]);
+  await serveData(relation, {
+    ...edition,
+    buildings: Object.fromEntries(buildings) as Edition['buildings'],
+  });
+  await publishMap(admin, cityId);
+  expect(await dataOf()).toBeNull();
+  await unchanged();
 });

@@ -174,6 +174,8 @@ test('stage3-boundary-page AC-01 (the article only) ADM-02 DOC-05: its names in 
     named.push(add, remove, join);
     // stage3-boundary-preview 8.3
     named.push(admin.boundary.changes.again);
+    // stage3-boundary-publish 8.3
+    named.push(admin.boundary.publish.action);
     if (locale === 'en') named.push(auth.signOut);
     expect(new Set(boldIn(blocks))).toEqual(new Set(named));
   }

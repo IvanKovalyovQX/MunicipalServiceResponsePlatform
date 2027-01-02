@@ -787,6 +787,98 @@ test.each(saves)(
   },
 );
 
+const ownPublication = (state: string, more: object = {}) => ({
+  ...{ cityId: uuid(CITY), processAnswers: boolean(true), reportWaits: boolean(false) },
+  publication: {
+    ...{ id: uuid(UPDATE), state, confirmedAt: date, confirmedByMe: boolean(false) },
+    ...{ waitingForImport: boolean(false), ...more },
+  },
+});
+const toConfirm = { ...SEEN, releaseId: DISTRICT, newProblems: 1 };
+const publicationOfCity = {
+  ...{ method: 'GET', path: `${inCity}/boundary-draft/publication` },
+  run: (api: AdminApi) => api.getBoundaryPublication(CITY),
+};
+const confirming = {
+  ...{ method: 'POST', path: publicationOfCity.path, sent: toConfirm },
+  run: (api: AdminApi) => api.publishBoundaryDraft(CITY, toConfirm),
+};
+test.each([
+  {
+    ...{ ...publicationOfCity, what: 'a city whose borders were never published', status: 200 },
+    ...{ why: 'no borders were published and another job runs' },
+    answer: {
+      ...{ cityId: uuid(CITY), processAnswers: boolean(true), reportWaits: boolean(true) },
+      otherJob: { cityId: uuid(CITY), name },
+    },
+    result: { reportWaits: true, otherJob: { cityId: CITY } },
+  },
+  {
+    ...{ ...publicationOfCity, what: 'borders that wait for an import', status: 200 },
+    ...{ why: 'the borders are being published' },
+    answer: ownPublication('PUBLISHING', { waitingForImport: boolean(true) }),
+    result: { publication: { state: 'PUBLISHING', waitingForImport: true } },
+  },
+  {
+    ...{ ...publicationOfCity, what: 'published borders', status: 200 },
+    ...{ why: 'the borders were published' },
+    answer: ownPublication('PUBLISHED', { publishedAt: date, notDrawn: integer(1) }),
+    result: { publication: { state: 'PUBLISHED', notDrawn: 1 } },
+  },
+  {
+    ...{ ...publicationOfCity, what: 'borders that were not published', status: 200 },
+    ...{ why: 'the borders were not published' },
+    answer: ownPublication('FAILED', { failureCode: 'PREVENTED' }),
+    result: { publication: { state: 'FAILED', failureCode: 'PREVENTED' } },
+  },
+  {
+    ...{ ...confirming, what: 'confirming a draft', why: 'the draft can be published' },
+    ...{ status: 202, answer: ownPublication('CONFIRMED', { confirmedByMe: boolean(true) }) },
+    result: { publication: { state: 'CONFIRMED', confirmedByMe: true } },
+  },
+  {
+    ...{ ...confirming, what: 'confirming an older draft', status: 409 },
+    ...{ why: 'the draft of boundaries has changed', answer: { code: 'VERSION_CONFLICT' } },
+  },
+  {
+    ...{ ...confirming, what: 'confirming a draft while a map job runs', status: 409 },
+    why: 'another map job runs',
+    answer: { code: 'CONFLICT', errors: [{ field: 'mapJob', reason: 'INVALID' }] },
+  },
+  {
+    ...{ ...confirming, what: 'confirming a draft of a busy city', status: 503 },
+    ...{ why: 'the city is held', answer: { code: 'SERVICE_UNAVAILABLE' } },
+  },
+])(
+  'stage3-boundary-publish AC-01 AC-03 AC-04 AC-06 (the request and the answer) ADM-11: $what',
+  async ({ why, ...call }) => {
+    const result = 'result' in call ? call.result : undefined;
+    browser.cookie = SESSION;
+    expectRequest({ ...call, state: `${admin} and ${why}`, cookie: SESSION });
+    await pact.executeTest(async ({ url }) => {
+      const answer = call.run(new AdminApi(url));
+      if (result) expect(await answer).toMatchObject(result);
+      else await expect(answer).rejects.toMatchObject({ status: call.status });
+    });
+  },
+);
+
+test('stage3-boundary-publish AC-06 (the answer only) ADM-01 ADM-11: a map that cannot be updated because its borders are being published', async () => {
+  browser.cookie = SESSION;
+  expectRequest({
+    ...{ ...reading, what: 'the map of a city whose borders are being published', cookie: SESSION },
+    state: `${admin} and the map waits for its borders`,
+    status: 200,
+    answer: {
+      ...{ cityId: uuid(CITY), cityName: name, enabled: boolean(true), hasSource: boolean(true) },
+      ...{ processAnswers: boolean(true), bordersPublishing: true },
+    },
+  });
+  await pact.executeTest(async ({ url }) => {
+    expect(await reading.run(new AdminApi(url))).toMatchObject({ bordersPublishing: true });
+  });
+});
+
 const confirmation = { reviewed: true };
 const publishing = {
   ...{ method: 'POST', path: `${mapOfCity}/${UPDATE}/publish`, sent: confirmation },

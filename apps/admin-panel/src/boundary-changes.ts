@@ -3,6 +3,7 @@ import { ApiError } from '@msrp/ui/http';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { AdminApi } from './api.ts';
+import { inTime } from './in-time.ts';
 import { ADMIN } from './session.ts';
 
 /**
@@ -16,7 +17,8 @@ export const changesQuery = (
 ) =>
   queryOptions({
     queryKey: [ADMIN, 'boundary-changes', cityId, version, base, round],
-    queryFn: ({ signal }) => api.getBoundaryChanges(cityId, { version, base }, signal),
+    queryFn: ({ signal }) =>
+      inTime(signal, (own) => api.getBoundaryChanges(cityId, { version, base }, own)),
     ...{ gcTime: 0, staleTime: Infinity, retry: false, networkMode: 'always' },
     ...{ refetchOnWindowFocus: false, refetchOnReconnect: false },
     // Equal numbers are new numbers too: a mark on the map goes away with the old ones.

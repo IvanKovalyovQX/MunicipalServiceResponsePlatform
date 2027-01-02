@@ -35,7 +35,7 @@ Each period is compared with the one before it. A period that has not ended is c
 
 The numbers in brackets show what a percentage is made of: 33.3% (1 of 3). A dash means that there is nothing to count from. It is not zero.
 
-A transferred complaint counts as submitted where it first arrived, as resolved or rejected where that was done, and as overdue where it is now. So a department can resolve more complaints than were submitted to it.
+A transferred complaint counts as submitted where it first arrived, as resolved or rejected where that was done, and as overdue where it is now. So a department can resolve more complaints than were submitted to it. A complaint keeps the district it had when it was sent. After district borders change, the object can be in another district.
 
 ## Units above their overdue threshold
 

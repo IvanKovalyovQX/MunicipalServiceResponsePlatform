@@ -22,7 +22,7 @@ export interface BoundarySavingProps {
 /** ADM-11: undo and save, and what stands in the way of it. */
 export function BoundarySaving({ editor, canEdit, timeOf, onUndo, onShow }: BoundarySavingProps) {
   const { t } = useTranslation();
-  const { work, unsaved, conflict, saving, isLocked, save, ask } = editor;
+  const { work, unsaved, conflict, saving, isBusy, isLocked, save, ask } = editor;
   const said = {
     'map-changed': () => t('admin.boundary.edit.mapChanged'),
     mine: (time: string) => t('admin.boundary.edit.mineElsewhere', { time }),
@@ -63,7 +63,7 @@ export function BoundarySaving({ editor, canEdit, timeOf, onUndo, onShow }: Boun
                 <Button
                   key={kind}
                   variant="secondary"
-                  unavailable={saving}
+                  unavailable={isBusy}
                   onClick={() => ask({ kind })}
                 >
                   {t(`admin.boundary.edit.${kind}`)}

@@ -27,6 +27,8 @@ const isObject = (value: unknown): value is Fields =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const hasOnly = (value: Fields, names: readonly string[]) =>
   Object.keys(value).every((name) => names.includes(name));
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_VERSION;
 const list = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
 
 /** In all rings, the closing ones included, and also in what is wrong in another way. */
@@ -119,11 +121,7 @@ export function readDraft(body: unknown): ReadDraft {
   if (countPositions(sent) > MAX_POSITIONS) return tooLong('districts.points');
 
   const errors: FieldError[] = [];
-  const isVersion =
-    typeof version === 'number' &&
-    Number.isInteger(version) &&
-    version >= 0 &&
-    version <= MAX_VERSION;
+  const isVersion = isCount(version);
   const isBase = typeof base === 'string' && BASE.test(base);
   if (!isVersion) errors.push(faultIn('version', version));
   if (!isBase) errors.push(faultIn('base', base));
@@ -131,6 +129,35 @@ export function readDraft(body: unknown): ReadDraft {
   const read = readDistricts(sent, errors);
   if (!isVersion || !isBase || errors.length > 0) return { kind: 'wrong-fields', errors };
   return { kind: 'wanted', wanted: { version, base, districts: read } };
+}
+
+export type ReadConfirmation =
+  | {
+      readonly kind: 'wanted';
+      readonly wanted: { version: number; base: string; releaseId: string; newProblems: number };
+    }
+  | Exclude<ReadDraft, { kind: 'wanted' }>;
+
+/** What an admin saw before confirming. No outline and no other number is accepted. */
+export function readConfirmation(body: unknown): ReadConfirmation {
+  if (!isObject(body)) return { kind: 'wrong-body', detail: 'A JSON object is needed' };
+  if (!hasOnly(body, ['version', 'base', 'releaseId', 'newProblems'])) {
+    const detail = 'Only version, base, releaseId and newProblems are accepted';
+    return { kind: 'wrong-body', detail };
+  }
+  const { version, base, releaseId: sentId, newProblems } = body;
+  const releaseId = typeof sentId === 'string' ? sentId.toLowerCase() : '';
+  const isBase = typeof base === 'string' && BASE.test(base);
+  const isRelease = UUID.test(releaseId);
+  if (isCount(version) && isBase && isRelease && isCount(newProblems)) {
+    return { kind: 'wanted', wanted: { version, base, releaseId, newProblems } };
+  }
+  const errors: FieldError[] = [];
+  if (!isCount(version)) errors.push(faultIn('version', version));
+  if (!isBase) errors.push(faultIn('base', base));
+  if (!isRelease) errors.push(faultIn('releaseId', sentId));
+  if (!isCount(newProblems)) errors.push(faultIn('newProblems', newProblems));
+  return { kind: 'wrong-fields', errors };
 }
 
 export type ReadWantedChanges =

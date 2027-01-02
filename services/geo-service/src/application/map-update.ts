@@ -12,6 +12,12 @@ import {
   type UpdateState,
   type UpdateTimes,
 } from '../domain/map-update.ts';
+import {
+  isPublishing,
+  publicationStateOf,
+  type PublicationFailure,
+  type PublicationTimes,
+} from '../domain/boundary-publication.ts';
 import type { EffectBasis } from './map-effects.ts';
 import { cityNotFound, notPossible, updateNotFound } from './problems.ts';
 
@@ -23,6 +29,16 @@ export interface StoredMapUpdate extends UpdateTimes {
   readonly failureDistricts: readonly LocalizedText[] | null;
   readonly report: MapReport | null;
   /** Objects that are too small to be drawn. Known after the publication. */
+  readonly notDrawn: number | null;
+}
+
+/** A publication of district borders. */
+export interface StoredPublication extends PublicationTimes {
+  readonly id: string;
+  readonly confirmedBy: string;
+  readonly waitingForImport: boolean;
+  /** Set when it ended. */
+  readonly finishedAt: Date | null;
   readonly notDrawn: number | null;
 }
 
@@ -40,13 +56,25 @@ export interface MapUpdateSnapshot {
   readonly update: StoredMapUpdate | null;
   /** The one stored as running on the whole platform, in this city or another. */
   readonly running: (UpdateTimes & { id: string; cityId: string; cityName: LocalizedText }) | null;
+  readonly borders: {
+    /** The last one of the city. */
+    readonly last: StoredPublication | null;
+    /** The one stored as running on the whole platform, in this city or another. */
+    readonly running:
+      (StoredPublication & { readonly cityId: string; readonly cityName: LocalizedText }) | null;
+  };
   /** The last sign of life of the import process. */
   readonly seenAt: Date | null;
 }
 
-export interface MapUpdateChange {
-  readonly found: MapUpdateSnapshot;
+/** Saves what already counts as failed. */
+export interface DeadJobs {
   fail(updateId: string, code: FailureCode, at: Date): Promise<void>;
+  failBorders(publicationId: string, code: PublicationFailure, at: Date): Promise<void>;
+}
+
+export interface MapUpdateChange extends DeadJobs {
+  readonly found: MapUpdateSnapshot;
   /** Takes the place of the last update of the city. */
   start(update: { id: string; startedBy: string; at: Date }): Promise<void>;
   cancel(updateId: string, at: Date): Promise<void>;
@@ -66,20 +94,46 @@ export interface MapUpdateView {
   readonly snapshot: MapUpdateSnapshot;
   readonly processAnswers: boolean;
   readonly runningElsewhere: { readonly cityId: string; readonly name: LocalizedText } | null;
+  /** District borders of this city are being published. */
+  readonly bordersPublishing: boolean;
   readonly state: UpdateState | null;
   readonly failureCode: FailureCode | null;
 }
 
-/** One at a time. What already counts as failed is saved so, or it would hold the only place. */
-async function refuseRunning(
-  { running, facts }: MapUpdateSnapshot,
-  change: Pick<MapUpdateChange, 'fail'>,
+/** The publication of borders that runs now, in any city. */
+export function livingBorders({ borders: { running } }: MapUpdateSnapshot, now: Date) {
+  return running && isPublishing(publicationStateOf(running, now).state) ? running : null;
+}
+/** The update of a map that runs now, in any city. */
+export function livingUpdate({ running, facts }: MapUpdateSnapshot, now: Date) {
+  return running && isRunning(stateOf(running, facts, now).state) ? running : null;
+}
+
+/**
+ * One map job at a time, an update or a publication of borders. What already counts as failed is
+ * saved so, or it would hold the only place.
+ */
+export async function findRunningJob(
+  found: MapUpdateSnapshot,
+  dead: DeadJobs,
   now: Date,
-): Promise<void> {
-  if (!running) return;
-  const { state, failureCode } = stateOf(running, facts, now);
-  if (isRunning(state)) throw notPossible('Another update of a map is running');
-  await change.fail(running.id, failureCode ?? 'INTERNAL', now);
+): Promise<'update' | 'borders' | null> {
+  if (livingUpdate(found, now)) return 'update';
+  if (livingBorders(found, now)) return 'borders';
+  const { running, facts, borders } = found;
+  if (running) {
+    await dead.fail(running.id, stateOf(running, facts, now).failureCode ?? 'INTERNAL', now);
+  }
+  if (borders.running) {
+    const { failureCode } = publicationStateOf(borders.running, now);
+    await dead.failBorders(borders.running.id, failureCode ?? 'INTERNAL', now);
+  }
+  return null;
+}
+async function refuseRunning(found: MapUpdateSnapshot, dead: DeadJobs, now: Date): Promise<void> {
+  const job = await findRunningJob(found, dead, now);
+  if (job === 'update') throw notPossible('Another update of a map is running');
+  if (job === 'borders') throw notPossible('District borders are being published');
 }
 
 /**
@@ -159,16 +213,17 @@ export class MapUpdates {
 
   private view(snapshot: MapUpdateSnapshot): MapUpdateView {
     const now = this.clock.now();
-    const { city, facts, running, seenAt, update } = snapshot;
-    const isElsewhere =
-      running !== null &&
-      running.cityId !== city.id &&
-      isRunning(stateOf(running, facts, now).state);
+    const { city, facts, seenAt, update } = snapshot;
+    const borders = livingBorders(snapshot, now);
+    const elsewhere = [livingUpdate(snapshot, now), borders].find(
+      (job) => job && job.cityId !== city.id,
+    );
     const found = update && stateOf(update, facts, now);
     return {
       snapshot,
       processAnswers: isAnswering(seenAt, now),
-      runningElsewhere: isElsewhere ? { cityId: running.cityId, name: running.cityName } : null,
+      runningElsewhere: elsewhere ? { cityId: elsewhere.cityId, name: elsewhere.cityName } : null,
+      bordersPublishing: borders?.cityId === city.id,
       state: found?.state ?? null,
       failureCode: found?.failureCode ?? null,
     };

@@ -68,6 +68,7 @@ test('stage3-new-city AC-05 AC-07 (statements only) ADM-01 G-1: the order of the
   order(
     ...[/FROM city WHERE id = \$1 FOR UPDATE$/, /^SELECT EXISTS \(SELECT 1 FROM map_release/],
     ...[CITY_ADMIN, OTHERS, MAP_UPDATE, /^SELECT 1 FROM osm_import\.map_update .*FOR UPDATE$/],
+    /^SELECT 1 FROM osm_import\.boundary_publication .*FOR UPDATE$/,
     ...[/FROM city c/, /^DELETE FROM osm_import\.map_update WHERE city_id = \$1$/, /^UPDATE city/],
   );
   // The map is not part of the statement that waits for the row: it would see what was before.

@@ -26,6 +26,13 @@ export interface HeldUpdate {
   readonly holder: string;
 }
 
+/** Where the state of a job is stored: an update of a map, or a publication of borders. */
+export const JOB_TABLES = {
+  update: 'osm_import.map_update',
+  borders: 'osm_import.boundary_publication',
+} as const;
+export type JobKind = keyof typeof JOB_TABLES;
+
 const LOCK_RETRY_MS = 2_000;
 
 /** The staging tables are shared with the command, so one import uses them at a time. */
@@ -33,10 +40,11 @@ export async function takeStaging(
   db: pg.ClientBase,
   update: HeldUpdate,
   wait: (ms: number) => Promise<unknown> = delay,
+  kind: JobKind = 'update',
 ): Promise<void> {
   const setWaiting = (isWaiting: boolean) =>
     db.query(
-      'UPDATE osm_import.map_update SET waiting_for_import = $3 WHERE id = $1 AND holder = $2',
+      `UPDATE ${JOB_TABLES[kind]} SET waiting_for_import = $3 WHERE id = $1 AND holder = $2`,
       [...[update.id, update.holder], isWaiting],
     );
   for (let hasWaited = false; ; hasWaited = true) {

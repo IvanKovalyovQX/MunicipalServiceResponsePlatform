@@ -14,6 +14,7 @@ import {
 import styles from '../boundary.module.css';
 import { goToHeading } from '../go-to-heading.ts';
 import type { ShownChanges } from '../boundary-changes.ts';
+import type { MayPublish } from '../boundary-publication.ts';
 import { BoundaryChangesSection } from './boundary-changes.tsx';
 import {
   BoundaryDistricts,
@@ -40,6 +41,8 @@ export interface BoundaryViewProps {
   readonly children: ReactNode;
   /** Nothing without a saved draft on the districts of now. */
   readonly changes: ShownChanges | undefined;
+  readonly mayPublish: MayPublish;
+  readonly onPublish: () => void;
   readonly checking: boolean;
   readonly onCheck: () => void;
 }
@@ -51,6 +54,7 @@ const NONE: readonly never[] = [];
 export function BoundaryView(props: BoundaryViewProps) {
   const { data, draft, isUnsaved, map, editing, controls, children, changes, checking, onCheck } =
     props;
+  const { mayPublish, onPublish } = props;
   const { t } = useTranslation();
   const nameOf = useNameOf();
   const [hasCanvas, setCanvas] = useState(true);
@@ -104,7 +108,7 @@ export function BoundaryView(props: BoundaryViewProps) {
         />
         {changes && (
           <BoundaryChangesSection
-            {...{ data, changes, isUnsaved }}
+            {...{ data, changes, isUnsaved, mayPublish, onPublish }}
             onShow={hasCanvas && counted ? showOf(counted) : undefined}
           />
         )}

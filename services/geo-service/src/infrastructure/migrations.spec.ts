@@ -168,6 +168,38 @@ test('stage3-edited-borders AC-06 (who reads the column only) ADM-04 G-3: only w
     .filter((name) => name.endsWith('.ts') && !name.endsWith('.spec.ts'))
     .filter((name) => readFileSync(new URL(name, source), 'utf8').includes('data_release_id'));
   expect(files.toSorted()).toEqual([
+    // Writes it: that of the release before.
+    'map-import/boundary-publication.ts',
     ...['map-import/import-city.ts', 'map-import/renewal.ts', 'map-import/update-queue.ts'],
   ]);
+});
+
+test('stage3-boundary-publish AC-06 AC-07 (text only) ADM-10 ADM-11 NFR-07: 0009 only adds the state and the log with its trigger', () => {
+  const found = read('0009_boundary_publication.sql')
+    .replaceAll(/^\s*--.*$/gm, '')
+    .split(';')
+    .map((it) => it.replaceAll(/\s+/g, ' ').trim())
+    .filter((it) => it !== '');
+  expect(found).toHaveLength(4);
+  const [state, running, log, trigger] = found;
+  // Backups leave this schema out, so no publication comes back with one.
+  expect(state).toMatch(
+    /^CREATE TABLE osm_import\.boundary_publication \( city_id uuid PRIMARY KEY/,
+  );
+  expect(state).toContain("CHECK (state IN ('CONFIRMED', 'PUBLISHING', 'PUBLISHED', 'FAILED'))");
+  expect(running).toBe(
+    'CREATE UNIQUE INDEX boundary_publication_running ON osm_import.boundary_publication ' +
+      "((true)) WHERE state IN ('CONFIRMED', 'PUBLISHING')",
+  );
+  expect(log).toBe(
+    'CREATE TABLE boundary_log ( id uuid PRIMARY KEY, actor_id uuid NOT NULL, ' +
+      'city_id uuid NOT NULL, created_at timestamptz NOT NULL, old_value jsonb NOT NULL, ' +
+      'new_value jsonb NOT NULL )',
+  );
+  expect(trigger).toBe(
+    'CREATE TRIGGER boundary_log_append_only BEFORE UPDATE OR DELETE OR TRUNCATE ' +
+      'ON boundary_log FOR EACH STATEMENT EXECUTE FUNCTION refuse_change()',
+  );
+  // tools/backup knows the migration by this number.
+  expect(entries[9]).toMatchObject({ tag: '0009_boundary_publication', when: 1_798_848_000_000 });
 });

@@ -3,11 +3,13 @@ import type {
   BoundaryDraft,
   BoundaryDraftChange,
   BoundaryProblem,
+  CityBoundaryPublication,
   Locale,
   Outline,
   Position,
 } from '@msrp/contracts';
 import type { BoundaryMapProps } from '@msrp/map';
+import type { StoryObj } from '@storybook/react-vite';
 import { useEffect } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { BoundaryApi } from './boundary-page.tsx';
@@ -82,9 +84,26 @@ export const changesOf = (
   ...{ emptiedDistrictIds: [], openComplaints: 0, ...over },
 });
 
+type Publication = NonNullable<CityBoundaryPublication['publication']>;
+/** No borders are published and the import process answers, unless it is given. */
+export const publicationOf = (
+  publication?: Partial<Publication>,
+  over: Partial<CityBoundaryPublication> = {},
+): CityBoundaryPublication => ({
+  ...{ cityId: adminCityA.id, processAnswers: true, reportWaits: false, ...over },
+  ...(publication && {
+    publication: {
+      ...{ id: '7b1f0c52-3c1d-4b0a-9a53-1c2d3e4f5b02', state: 'CONFIRMED' },
+      ...{ confirmedAt: '2027-01-01T23:30:00.000Z', confirmedByMe: true },
+      ...{ waitingForImport: false, ...publication },
+    },
+  }),
+});
+
 /** A server that keeps what it is told. `store` is what happens there meanwhile. */
 export function fakeBoundaries(start: BoundaryDraft = ownDraft, over: Partial<BoundaryApi> = {}) {
   let now = start;
+  let publication = publicationOf();
   const save = ({ version, base, districts }: BoundaryDraftChange): Promise<BoundaryDraft> => {
     if (version !== now.version) return failsWith(409, 'VERSION_CONFLICT')();
     if (base !== now.base) {
@@ -131,6 +150,18 @@ export function fakeBoundaries(start: BoundaryDraft = ownDraft, over: Partial<Bo
             ? Promise.resolve(changesOf(now))
             : failsWith(409, 'VERSION_CONFLICT')()),
     ),
+    getBoundaryPublication: fn<BoundaryApi['getBoundaryPublication']>(
+      over.getBoundaryPublication ?? (() => Promise.resolve(publication)),
+    ),
+    publishBoundaryDraft: fn<BoundaryApi['publishBoundaryDraft']>(
+      over.publishBoundaryDraft ??
+        (() => {
+          publication = publicationOf({});
+          return Promise.resolve(publication);
+        }),
+    ),
+    /** What the import process does meanwhile. */
+    setPublication: (next: CityBoundaryPublication) => (publication = next),
     store: (next: BoundaryDraft) => (now = next),
     now: () => now,
     /** As the server does it. */
@@ -223,4 +254,22 @@ export function withoutUnusedButton() {
   const watch = new MutationObserver(remove);
   watch.observe(document.body, { childList: true, subtree: true });
   return () => watch.disconnect();
+}
+
+/**
+ * The runner plays a story again when it sets the language, and goes on to the next one without
+ * waiting. What such an ended play finds is about a page that has gone, and would be counted as a
+ * failure of the next story.
+ */
+export function endQuietly(...stories: readonly Pick<StoryObj<{ path: string }>, 'play'>[]) {
+  for (const story of stories) {
+    const play = story.play!;
+    story.play = async (context) => {
+      try {
+        await play(context);
+      } catch (error) {
+        if (!context.abortSignal.aborted) throw error;
+      }
+    };
+  }
 }

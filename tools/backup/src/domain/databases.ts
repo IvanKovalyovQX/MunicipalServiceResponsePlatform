@@ -60,6 +60,7 @@ export const APPEND_ONLY: readonly AppendOnly[] = [
   { database: 'identity', trigger: 'staff_audit_log_append_only' },
   { database: 'catalog', trigger: 'catalog_audit_log_append_only' },
   { database: 'geo', trigger: 'geo_audit_log_append_only', since: '1798243200000' },
+  { database: 'geo', trigger: 'boundary_log_append_only', since: '1798848000000' },
 ];
 
 type Migrated = Partial<

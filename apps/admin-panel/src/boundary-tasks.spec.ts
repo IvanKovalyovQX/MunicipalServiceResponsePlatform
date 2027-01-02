@@ -1,10 +1,11 @@
-import type { BoundaryDraft } from '@msrp/contracts';
+import type { BoundaryDraft, CityBoundaryPublication } from '@msrp/contracts';
 import { ApiError } from '@msrp/ui/http';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { at, cityOf, EAST, savedCity, shape, WEST } from './boundary-example.ts';
 import {
   discardSaved,
   openSaved,
+  publishDraft,
   saveWork,
   takeOver,
   TASK_LIMIT_MS,
@@ -311,4 +312,129 @@ test('stage3-boundary-points AC-10 (the saving flag only) ADM-11 D-07: only the 
   third();
   expect(works.isSaving('one')).toBe(true);
   next();
+});
+
+describe('the confirmation', () => {
+  const wanted = { version: 2, base: stored.base, releaseId: 'r', newProblems: 1 };
+  const state: CityBoundaryPublication = { cityId: CITY, processAnswers: true, reportWaits: false };
+  function confirming() {
+    const kit = setUp();
+    const answer = held<CityBoundaryPublication>();
+    const onConfirmed = vi.fn(() => Promise.resolve());
+    const api = { publishBoundaryDraft: vi.fn(answer.ask) };
+    const isOwn = kit.works.ownership();
+    const input = { ...kit.input, api, isOwn, onConfirmed };
+    return { ...kit, answer, api, onConfirmed, input };
+  }
+  const noAnswer: Outcome = { kind: 'notPublished', result: 'noAnswer' };
+
+  test('stage3-boundary-publish AC-09 ADM-11 G-7: it is given 30 s and is never sent again', async () => {
+    for (const late of ['give', 'refuse'] as const) {
+      const { works, told, answer, api, onConfirmed, input, page } = confirming();
+      const task = publishDraft(input, wanted);
+      await vi.advanceTimersByTimeAsync(TASK_LIMIT_MS - 1);
+      expect([works.isSaving(CITY), told]).toEqual([true, []]);
+      await vi.advanceTimersByTimeAsync(1);
+      await task;
+      expect([works.isSaving(CITY), told]).toEqual([false, [noAnswer]]);
+      if (late === 'give') answer.give(state);
+      else answer.refuse(conflict());
+      await settled();
+      expect(told).toEqual([noAnswer]);
+      expect(onConfirmed).not.toHaveBeenCalled();
+      expect(page.reread).not.toHaveBeenCalled();
+      expect(api.publishBoundaryDraft).toHaveBeenCalledExactlyOnceWith(CITY, wanted);
+    }
+  });
+
+  test('stage3-boundary-publish AC-09 ADM-11 G-7: what the answer means', async () => {
+    const accepted = confirming();
+    const task = publishDraft(accepted.input, wanted);
+    accepted.answer.give(state);
+    await task;
+    expect(accepted.onConfirmed).toHaveBeenCalledExactlyOnceWith(state);
+    expect(accepted.told).toEqual([]);
+    const forbidden = new ApiError(403, 'FORBIDDEN');
+    for (const [failure, result] of [
+      [conflict(), 'refused'],
+      [new ApiError(503, 'SERVICE_UNAVAILABLE'), 'busy'],
+      // It may have been accepted.
+      ...[502, 504, 500].map((status) => [new ApiError(status, undefined), 'noAnswer'] as const),
+      [new TypeError('no network'), 'noAnswer'],
+      [forbidden, { failure: forbidden }],
+    ] as const) {
+      const { told, answer, input, onConfirmed } = confirming();
+      const refused = publishDraft(input, wanted);
+      answer.refuse(failure);
+      await refused;
+      expect(told).toEqual([{ kind: 'notPublished', result }]);
+      expect(onConfirmed).not.toHaveBeenCalled();
+    }
+  });
+
+  test('stage3-boundary-publish AC-10 ADM-11 G-8: a page that was left tells it only to the same person', async () => {
+    for (const isSame of [true, false]) {
+      const { works, told, state: open, answer, input } = confirming();
+      const task = publishDraft(input, wanted);
+      open.isOpen = false;
+      if (!isSame) works.claim('b');
+      answer.refuse(conflict());
+      await task;
+      expect(told).toEqual([]);
+      const outcome = { kind: 'notPublished', result: 'refused' };
+      expect(works.takeLeft(CITY)).toEqual(isSame ? outcome : undefined);
+      expect(works.takeLeft(CITY)).toBeUndefined();
+    }
+  });
+
+  test('stage3-boundary-publish AC-10 ADM-11 G-8: what another person saw is not sent', async () => {
+    const { works, told, api, input } = confirming();
+    works.claim('b');
+    await publishDraft(input, wanted);
+    expect(api.publishBoundaryDraft).not.toHaveBeenCalled();
+    expect(told).toEqual([]);
+  });
+});
+
+test('stage3-boundary-publish AC-09 ADM-11 (12c-3b backlog 14, 15): a discard whose page was left is told once', async () => {
+  const unavailable = new ApiError(503, 'SERVICE_UNAVAILABLE');
+  for (const { answer, left, says } of [
+    {
+      answer: (kit: ReturnType<typeof held<BoundaryDraft>>) => kit.give(cityOf()),
+      ...{ left: { kind: 'discarded', result: 'done' }, says: ['done'] },
+    },
+    {
+      answer: (kit: ReturnType<typeof held<BoundaryDraft>>) => kit.refuse(unavailable),
+      left: { kind: 'discarded', result: { failure: unavailable } },
+      says: [{ failure: unavailable }],
+    },
+    {
+      answer: (kit: ReturnType<typeof held<BoundaryDraft>>) => kit.refuse(new TypeError('none')),
+      ...{ left: { kind: 'discarded', result: 'noAnswer' }, says: ['noAnswer'] },
+    },
+    // Nobody has looked yet what there is instead.
+    {
+      answer: (kit: ReturnType<typeof held<BoundaryDraft>>) => kit.refuse(conflict()),
+      ...{ left: { kind: 'notDiscarded' }, says: ['changed'] },
+    },
+  ]) {
+    const { works, told, state, api, page, input } = setUp();
+    const request = held<BoundaryDraft>();
+    api.discardBoundaryDraft.mockImplementation(request.ask);
+    const task = discardSaved(input, stored);
+    state.isOpen = false;
+    answer(request);
+    await task;
+    expect([told, page.reread.mock.calls]).toEqual([[], []]);
+    const outcome = works.takeLeft(CITY)!;
+    expect(outcome).toEqual(left);
+    expect(works.takeLeft(CITY)).toBeUndefined();
+
+    state.isOpen = true;
+    page.reread.mockResolvedValue(readingOf(savedCity(3, { [WEST]: westMoved })));
+    await takeOver(input, outcome);
+    const results = told.flatMap((it) => (it.kind === 'discarded' ? [it.result] : []));
+    expect(results).toEqual(says);
+    expect(api.discardBoundaryDraft).toHaveBeenCalledOnce();
+  }
 });

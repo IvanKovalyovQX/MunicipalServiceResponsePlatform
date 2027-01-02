@@ -39,9 +39,10 @@ export const api = new AdminApi('', recordEnd, (method, path) => {
 });
 
 async function loadMe(signal?: AbortSignal): Promise<StaffMe> {
+  const claimed = boundaryWorks.askOwner();
   const me = await api.getMe(signal);
-  boundaryWorks.claim(me.id);
-  sessionClock.start(me.session, Date.now());
+  // Otherwise it may be about the person before, and a newer answer is on its way.
+  if (claimed(me.id)) sessionClock.start(me.session, Date.now());
   return me;
 }
 

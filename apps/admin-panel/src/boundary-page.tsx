@@ -1,8 +1,8 @@
 import type { BoundaryDraft } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import type { BoundaryMapProps } from '@msrp/map';
-import { LoneLink, NoticePlace } from '@msrp/ui';
-import { Loaded, toLoadable } from '@msrp/ui/app';
+import { Alert, LoneLink, NoticePlace } from '@msrp/ui';
+import { Loaded, problemText, toLoadable } from '@msrp/ui/app';
 import { formatTime } from '@msrp/ui/dates';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
@@ -10,13 +10,15 @@ import { Link } from 'react-router';
 import type { AdminApi } from './api.ts';
 import { LazyMap } from './boundary-map.tsx';
 import { hasNoMap, type DiscardResult } from './boundary.ts';
-import { discardSaved } from './boundary-tasks.ts';
+import { askedOf, usePublication, type Asked, type PublishResult } from './boundary-publication.ts';
+import { discardSaved, publishDraft, type Failed } from './boundary-tasks.ts';
 import type { BoundaryWorks } from './boundary-work.ts';
 import { BoundaryWorkspace } from './boundary-workspace.tsx';
 import { goToHeading } from './go-to-heading.ts';
 import { ALL_CITIES } from './city-lists.ts';
 import { hasStatus, UnknownCity } from './city-page.tsx';
 import { PanelPage, type PersonActions } from './panel-page.tsx';
+import { PublicationState, PublishBordersDialog } from './screens/boundary-publishing.tsx';
 import { ConfirmDialog } from './screens/confirm-dialog.tsx';
 import { ADMIN, boundaryWorks } from './session.ts';
 import { useFocusBack } from './use-focus-back.ts';
@@ -29,6 +31,8 @@ export type BoundaryApi = Pick<
   | 'getBoundaryChanges'
   | 'saveBoundaryDraft'
   | 'discardBoundaryDraft'
+  | 'getBoundaryPublication'
+  | 'publishBoundaryDraft'
 >;
 export interface BoundaryPageProps {
   readonly person: PersonActions;
@@ -38,17 +42,24 @@ export interface BoundaryPageProps {
   readonly map?: ComponentType<BoundaryMapProps>;
   /** The unsaved work of this person, of every city. */
   readonly works?: BoundaryWorks;
+  /** How often the state is read while borders are published. Stories do not wait so long. */
+  readonly everyMs?: number;
 }
 
 const KIND = { done: 'success', gone: 'info', changed: 'error', noAnswer: 'error' } as const;
 interface Said {
   readonly kind: 'success' | 'info' | 'error';
-  readonly text: `discard.${DiscardResult | 'noAnswer'}` | 'edit.saved' | 'edit.samePublished';
+  readonly text:
+    | `discard.${DiscardResult | 'noAnswer'}`
+    | `publish.${Extract<PublishResult, string>}`
+    | 'edit.saved'
+    | 'edit.samePublished'
+    | Failed;
 }
 
 /** ADM-02, ADM-03, ADM-11: the borders of the districts of a city, and the draft of them. */
 export function BoundaryPage(props: BoundaryPageProps) {
-  const { person, cityId, api, map = LazyMap, works = boundaryWorks } = props;
+  const { person, cityId, api, map = LazyMap, works = boundaryWorks, everyMs = 5_000 } = props;
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
   const cities = useQuery({
@@ -72,6 +83,9 @@ export function BoundaryPage(props: BoundaryPageProps) {
     setLate(undefined);
     return draft.refetch();
   };
+  const publication = usePublication({
+    ...{ api, cityId, everyMs, readDraft, isWanted: !isUnknown },
+  });
   const failure = draft.error ?? late ?? (city ? undefined : cities.error);
   // While it is read again the page says that, also after an answer that it had before.
   const error = draft.isFetching && draft.error ? undefined : failure;
@@ -91,10 +105,17 @@ export function BoundaryPage(props: BoundaryPageProps) {
     works.unsaved().some((it) => it.cityId === cityId.toLowerCase()),
   );
   useFocusBack(asking && { label: t('admin.boundary.discard.action') });
+  /** What the open dialog is about, and whether the person who opened it is still signed in. */
+  const [publishing, setPublishing] = useState<Asked & { readonly isOwn: () => boolean }>();
+  const isAskedByOwn = useSyncExternalStore(works.subscribe, () => publishing?.isOwn() ?? false);
+  // For good: the tick and the numbers of one person are not for the next one.
+  if (publishing && !isAskedByOwn) setPublishing(undefined);
+  useFocusBack(publishing && { label: t('admin.boundary.publish.action') });
 
   const hasAsked = useRef(false);
   const reread = () => {
     hasAsked.current = true;
+    publication.again();
     return readDraft();
   };
   const keepAnswer = (answer: BoundaryDraft) => {
@@ -112,8 +133,37 @@ export function BoundaryPage(props: BoundaryPageProps) {
       isOpen.current = false;
     };
   }, []);
-  const tellDiscarded = (result: DiscardResult | 'noAnswer') =>
-    say({ kind: KIND[result], text: `discard.${result}` });
+  const tellDiscarded = (result: DiscardResult | 'noAnswer' | Failed) =>
+    say(
+      typeof result === 'string'
+        ? { kind: KIND[result], text: `discard.${result}` }
+        : { kind: 'error', text: result },
+    );
+  const tellNotPublished = (result: PublishResult) =>
+    say({ kind: 'error', text: typeof result === 'string' ? `publish.${result}` : result });
+  const publish = async (asked: NonNullable<typeof publishing>) => {
+    say();
+    let isRefused = false;
+    await publishDraft(
+      {
+        ...{ api, works, isOwn: asked.isOwn },
+        city: { id: asked.city.id, name: asked.city.name },
+        onConfirmed: publication.keep,
+        page: {
+          ...{ isOpen: () => isOpen.current, reread, stopReading, onAnswer: keepAnswer },
+          tell: (outcome) => {
+            if (outcome.kind !== 'notPublished') return;
+            isRefused = true;
+            tellNotPublished(outcome.result);
+          },
+        },
+      },
+      asked.wanted,
+    );
+    setPublishing(undefined);
+    // Something is not as it was seen, or nobody knows how it is.
+    if (isRefused) void reread();
+  };
   /** Rejects when the dialog can show what is wrong. Otherwise it closes over a new reading. */
   const discard = async (seen: BoundaryDraft) => {
     say();
@@ -143,7 +193,9 @@ export function BoundaryPage(props: BoundaryPageProps) {
     // The button that asked has gone with everything else of the answer before.
     if (document.activeElement === document.body) goToHeading();
   }, [draft.error, late]);
-  const savedAs = notice.said?.text.startsWith('edit.') ? notice.id : undefined;
+  const saidText = notice.said?.text;
+  const savedAs =
+    typeof saidText === 'string' && saidText.startsWith('edit.') ? notice.id : undefined;
   useEffect(() => {
     if (savedAs === undefined) return;
     // The button that saved is not possible any more, and the result stands at the top.
@@ -177,10 +229,17 @@ export function BoundaryPage(props: BoundaryPageProps) {
             notice={
               notice.said && {
                 ...{ id: notice.id, kind: notice.said.kind },
-                children: t(`admin.boundary.${notice.said.text}`),
+                children:
+                  typeof notice.said.text === 'string'
+                    ? t(`admin.boundary.${notice.said.text}`)
+                    : problemText(t, notice.said.text.failure),
               }
             }
           />
+          <PublicationState publication={publication.state?.publication} timeOf={timeOf} />
+          {publication.failure !== undefined && !error && (
+            <Alert kind="error">{problemText(t, publication.failure)}</Alert>
+          )}
           {error !== null && error !== undefined && isUnsaved && (
             <p>{t('admin.boundary.edit.stillKept')}</p>
           )}
@@ -191,6 +250,15 @@ export function BoundaryPage(props: BoundaryPageProps) {
                   {...{ city, data, api, works, map, checking, reread, stopReading }}
                   reading={draft.isFetching}
                   onDiscarded={tellDiscarded}
+                  onNotPublished={tellNotPublished}
+                  onRefused={publication.again}
+                  isPublishing={publication.isLocked}
+                  publication={publication.state}
+                  onPublish={(answer) => {
+                    const asked =
+                      publication.state && askedOf(city, data, answer, publication.state);
+                    if (asked) setPublishing({ ...asked, isOwn: works.ownership() });
+                  }}
                   onAct={sayNoMore}
                   onAnswer={keepAnswer}
                   onSaved={({ state }) =>
@@ -206,6 +274,13 @@ export function BoundaryPage(props: BoundaryPageProps) {
             }
           </Loaded>
         </>
+      )}
+      {publishing && (
+        <PublishBordersDialog
+          {...{ asked: publishing, timeOf, cityName: publishing.city.name[locale] }}
+          onClose={() => setPublishing(undefined)}
+          onConfirm={() => publish(publishing)}
+        />
       )}
       {asking?.draft && (
         <ConfirmDialog

@@ -13,9 +13,14 @@ import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
 import { BoundaryChanges } from '../../src/application/boundary-changes.ts';
 import { BoundaryDrafts } from '../../src/application/boundary-draft.ts';
+import { BoundaryPublications } from '../../src/application/boundary-publications.ts';
 import { CityAdmin } from '../../src/application/city-admin.ts';
 import { MapEffects } from '../../src/application/map-effects.ts';
-import { MapUpdates, type MapUpdateSnapshot } from '../../src/application/map-update.ts';
+import {
+  MapUpdates,
+  type MapUpdateSnapshot,
+  type StoredPublication,
+} from '../../src/application/map-update.ts';
 import type { MapCatalog } from '../../src/application/map-catalog.ts';
 import {
   SearchUnavailableError,
@@ -25,6 +30,7 @@ import { unavailable } from '../../src/application/problems.ts';
 import { createGeoApp } from '../../src/app.ts';
 import type { CountedChanges } from '../../src/domain/boundary-changes.ts';
 import type { BoundaryFacts } from '../../src/domain/boundary-draft.ts';
+import { isPublishing } from '../../src/domain/boundary-publication.ts';
 import type { ManagedCity } from '../../src/domain/city-change.ts';
 import { isRunning } from '../../src/domain/map-update.ts';
 import { fingerprintOf } from '../../src/domain/outline.ts';
@@ -244,12 +250,20 @@ const setMap =
     areComplaintsDown = areDown;
     return setUpdate(make)();
   };
+let borders: StoredPublication | null = null;
 const mapCity = { id: CITY, name: { uk: 'Київ', en: 'Kyiv' }, enabled: true, hasSource: true };
 const snapshot = (): MapUpdateSnapshot => ({
   ...{ city: { ...mapCity, mapPublishedAt: systemClock.now(), isMapOutdated: false } },
   ...{ facts, update },
   running:
     update && isRunning(update.state) ? { ...update, cityId: CITY, cityName: mapCity.name } : null,
+  borders: {
+    last: borders,
+    running:
+      borders && isPublishing(borders.state)
+        ? { ...borders, cityId: CITY, cityName: mapCity.name }
+        : null,
+  },
   seenAt: systemClock.now(),
 });
 const gone = { id: UPDATE, name: { uk: 'Поділ', en: 'Podil' } };
@@ -277,6 +291,7 @@ const mapUpdates = new MapUpdates(
       work({
         found: snapshot(),
         fail: () => Promise.resolve(),
+        failBorders: () => Promise.resolve(),
         start: ({ id, startedBy, at }) => {
           update = mapUpdate({ id, startedBy, startedAt: at });
           return Promise.resolve();
@@ -397,6 +412,46 @@ const boundaryChanges = new BoundaryChanges(
   },
 );
 
+/** Another admin confirmed it. */
+const setBorders =
+  (
+    over: Partial<StoredPublication> | null,
+    other: () => Update | null = () => null,
+    draft: BoundaryFacts['draft'] = [{ ...outlined, outline: square(2) }],
+  ) =>
+  async () => {
+    await setBoundary(2, draft)();
+    update = other();
+    const now = systemClock.now();
+    borders = over && {
+      ...{ id: UPDATE, state: 'PUBLISHING', confirmedBy: RELEASE, confirmedAt: now },
+      ...{ leaseUntil: new Date(now.getTime() + 60_000), waitingForImport: false },
+      ...{ failureCode: null, finishedAt: null, notDrawn: null, ...over },
+    };
+  };
+const boundaryPublications = new BoundaryPublications(
+  {
+    read: () => Promise.resolve(snapshot()),
+    confirming: (_cityId, work) =>
+      isCountUnavailable
+        ? Promise.reject(unavailable())
+        : work({
+            ...{ facts: boundary, found: snapshot() },
+            fail: () => Promise.resolve(),
+            failBorders: () => Promise.resolve(),
+            confirm: ({ id, confirmedBy, at }) =>
+              setBorders({
+                id,
+                confirmedBy,
+                confirmedAt: at,
+                state: 'CONFIRMED',
+                leaseUntil: null,
+              })(),
+          }),
+  },
+  systemClock,
+);
+
 let app: Awaited<ReturnType<typeof createGeoApp>>;
 beforeAll(async () => {
   app = await createGeoApp({
@@ -408,6 +463,7 @@ beforeAll(async () => {
       mapEffects,
       boundaryDrafts,
       boundaryChanges,
+      boundaryPublications,
       tilesPublicUrl: 'http://localhost:9000/map-tiles',
     },
     access: {
@@ -502,6 +558,25 @@ test.each(CONSUMERS)(
         'the draft moves objects and complaints cannot be counted': setChanges(2, 'complaints'),
         'the draft of boundaries was saved again': setChanges(3),
         'the changes cannot be counted now': setChanges(2, 'count'),
+        'no borders were published': setBorders(null),
+        'the city has a draft that can be published': async () => {
+          isCountUnavailable = false;
+          await setBorders(null)();
+        },
+        'the borders wait for another import': setBorders({ waitingForImport: true }),
+        'the borders were published': setBorders(
+          { state: 'PUBLISHED', finishedAt: systemClock.now(), notDrawn: 1 },
+          () => null,
+          [],
+        ),
+        'the borders were not published': setBorders({
+          ...{ state: 'FAILED', failureCode: 'NOT_CONFIRMED', finishedAt: systemClock.now() },
+        }),
+        'the city has a draft and a map update runs': setBorders(null, () => mapUpdate({})),
+        'the city is held by a map import': async () => {
+          await setBorders(null)();
+          isCountUnavailable = true;
+        },
         'the sent outline crosses itself': setBoundary(0, [], true),
         'the city has objects': setSearchFails(false),
         'the object does not exist': () => Promise.resolve(),

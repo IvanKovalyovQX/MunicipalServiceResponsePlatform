@@ -31,13 +31,14 @@ function readReviewed(body: unknown): boolean {
 /** Who started and who confirmed it is told only as "you or not": this service knows no names of staff. */
 function toAnswer({ snapshot, ...view }: MapUpdateView, actorId: string): CityMapUpdate {
   const { city, update } = snapshot;
-  const { state, failureCode, runningElsewhere } = view;
+  const { state, failureCode, runningElsewhere, bordersPublishing } = view;
   return {
     ...{ cityId: city.id, cityName: city.name, enabled: city.enabled, hasSource: city.hasSource },
     ...(city.mapPublishedAt && { mapPublishedAt: city.mapPublishedAt.toISOString() }),
     ...(city.isMapOutdated && { mapOutdated: true }),
     processAnswers: view.processAnswers,
     ...(runningElsewhere && { runningElsewhere }),
+    ...(bordersPublishing && { bordersPublishing }),
     ...(update &&
       state && {
         update: {

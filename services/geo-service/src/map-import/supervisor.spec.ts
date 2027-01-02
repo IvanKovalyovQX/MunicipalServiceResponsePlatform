@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import type pg from 'pg';
 import { JOB_HEAP_MB, jobArguments, jobEnv, publishEnv, readOutcome } from './job-process.ts';
+import { takeStaging } from './job-session.ts';
 import { JOB_DATABASE_LIMITS, jobName } from './job.ts';
 import {
   Supervisor,
@@ -19,6 +20,8 @@ function setUp() {
   const now = () => new Date(START + seconds * 1_000);
   const waiting = {
     ...{ update: 'update-1' as string | null, isHeld: true, isDown: false },
+    /** The job ended well, but its last answer was lost. */
+    isPublished: false,
     /** Set for a publication of a report that was started long ago. */
     started: null as Date | null,
   };
@@ -38,7 +41,7 @@ function setUp() {
       const times = started
         ? { startedAt: started, confirmedAt: now() }
         : { startedAt: now(), confirmedAt: null };
-      return id ? { id, holder, cityId: 'city-a', ...times } : null;
+      return id ? { kind: 'update', id, holder, cityId: 'city-a', ...times } : null;
     },
     renew: async (_update, leaseUntil) => {
       await failing();
@@ -48,6 +51,7 @@ function setUp() {
     fail: async ({ id }, { code, districts }) => {
       await failing();
       calls.push(['fail', id, code, ...districts.map(({ en }) => en)].join(' '));
+      return !waiting.isPublished;
     },
     endSessions: async (id) => {
       await failing();
@@ -184,7 +188,7 @@ test('stage3-map-prepare AC-06 stage3-map-publish AC-04 AC-05 (statements only) 
   const queue = new PostgresUpdateQueue(pool);
   const now = new Date(START);
   const update = {
-    ...{ id: 'update-1', holder: 'holder-1', cityId: 'city-a' },
+    ...{ kind: 'update' as const, id: 'update-1', holder: 'holder-1', cityId: 'city-a' },
     ...{ startedAt: now, confirmedAt: null },
   };
   expect(await queue.take('holder-1', now, now)).toBeNull();
@@ -193,7 +197,8 @@ test('stage3-map-prepare AC-06 stage3-map-publish AC-04 AC-05 (statements only) 
   await queue.endSessions('update-1');
   expect(await queue.kept(now)).toEqual([]);
 
-  const [take, renew, fail, sessions, kept] = texts;
+  // No update waits, so borders may.
+  const [take, , renew, fail, sessions, kept] = texts;
   expect(take?.[0]).toMatch(
     /SET state = CASE state WHEN 'QUEUED' THEN 'PREPARING' ELSE 'PUBLISHING' END, .* WHERE \(state = 'QUEUED' AND started_at > \$3\) OR \(state = 'CONFIRMED' AND confirmed_at > \$4\) RETURNING/,
   );
@@ -208,7 +213,7 @@ test('stage3-map-prepare AC-06 stage3-map-publish AC-04 AC-05 (statements only) 
   expect(sessions?.[1]).toEqual([jobName('update-1')]);
   // A report that has expired needs its download no longer.
   expect(kept?.[0]).toMatch(
-    /state IN \('QUEUED', 'PREPARING', 'CONFIRMED', 'PUBLISHING'\) OR \(state = 'READY' AND finished_at > \$1\)$/,
+    /state IN \('QUEUED', 'PREPARING', 'CONFIRMED', 'PUBLISHING'\) OR \(state = 'READY' AND finished_at > \$1\) UNION ALL SELECT id FROM osm_import\.boundary_publication WHERE state IN \('CONFIRMED', 'PUBLISHING'\)$/,
   );
   expect(kept?.[1]).toEqual([new Date(START - 168 * 3_600_000)]);
 });
@@ -340,4 +345,75 @@ test('stage3-map-publish AC-NFR-01 (settings only) ADM-01: what a publication jo
     'OVERPASS_URL',
     'PATH',
   ]);
+});
+
+test('stage3-boundary-publish AC-05 (the log only) ADM-11 G-6: a lost answer of the last statement is no failure', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const told = () =>
+    error.mock.calls.map(([line]) => String(line)).filter((it) => it.includes('not published'));
+  for (const isPublished of [false, true]) {
+    const { supervisor, waiting, end, taken } = setUp();
+    Object.assign(waiting, { started: new Date(START), isPublished });
+    await supervisor.poll();
+    taken();
+    await end({ kind: 'failed', code: 'INTERNAL', districts: [] });
+    await vi.waitFor(() => expect(taken()).toContain('sessions update-1'));
+    expect(told()).toHaveLength(1);
+  }
+  // The database is away: nobody knows, and the line says exactly that.
+  const { supervisor, waiting, end } = setUp();
+  waiting.started = new Date(START);
+  await supervisor.poll();
+  waiting.isDown = true;
+  error.mockClear();
+  await end({ kind: 'failed', code: 'INTERNAL', districts: [] });
+  await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(2));
+  expect(told()).toEqual([]);
+  expect(JSON.parse(String(error.mock.calls[0]?.[0]))).toMatchObject({
+    ...{ message: 'It is not known whether the map was published', code: 'INTERNAL' },
+  });
+  error.mockRestore();
+});
+
+test('stage3-boundary-publish AC-06 AC-05 (statements only) ADM-11 G-3 G-6: borders are taken when no update waits, and every state goes to its own table', async () => {
+  const texts: [string, unknown[]][] = [];
+  const now = new Date(START);
+  const row = { id: 'borders-1', holder: 'h', cityId: 'c', startedAt: now, confirmedAt: now };
+  const pool = {
+    query: (text: string, values: unknown[]) => {
+      const statement = text.replaceAll(/\s+/g, ' ').trim();
+      texts.push([statement, values]);
+      const isFound = /^UPDATE osm_import\.boundary_publication/.test(statement);
+      return Promise.resolve({ rows: isFound ? [row] : [], rowCount: isFound ? 1 : 0 });
+    },
+  } as unknown as pg.Pool;
+  const queue = new PostgresUpdateQueue(pool);
+  const taken = await queue.take('h', now, now);
+  expect(taken).toEqual({ kind: 'borders', ...row });
+  expect(texts[0]?.[0]).toMatch(/^UPDATE osm_import\.map_update/);
+  expect(texts[1]?.[0]).toMatch(
+    /SET state = 'PUBLISHING', holder = \$1, lease_until = \$2 WHERE state = 'CONFIRMED' AND confirmed_at > \$3 RETURNING/,
+  );
+  expect(texts[1]?.[1]).toEqual(['h', now, new Date(START - 5 * 60_000)]);
+  texts.length = 0;
+  expect(await queue.renew(taken!, now)).toBe(true);
+  expect(await queue.fail(taken!, { code: 'PREVENTED', districts: [] }, now)).toBe(true);
+  for (const [text] of texts) expect(text).toMatch(/^UPDATE osm_import\.boundary_publication SET/);
+  expect(texts[1]?.[0]).toMatch(/WHERE id = \$1 AND holder = \$2 AND state = 'PUBLISHING'$/);
+  // Another import is running: it is said where the state is read.
+  texts.length = 0;
+  const locks = [false, true];
+  const db = {
+    query: (text: string, values: unknown[]) => {
+      texts.push([text, values]);
+      return Promise.resolve({ rows: /try_advisory/.test(text) ? [{ taken: locks.shift() }] : [] });
+    },
+  } as unknown as pg.ClientBase;
+  await takeStaging(db, taken!, () => Promise.resolve(), 'borders');
+  const marks = texts.filter(([text]) => text.includes('waiting_for_import'));
+  expect(marks.map(([, values]) => values[2])).toEqual([true, false]);
+  for (const [text] of marks) expect(text).toContain('UPDATE osm_import.boundary_publication SET');
+  expect(readOutcome({ kind: 'failed', code: 'NOT_CONFIRMED' })).toMatchObject({
+    code: 'NOT_CONFIRMED',
+  });
 });

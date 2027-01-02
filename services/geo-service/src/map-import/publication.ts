@@ -15,18 +15,21 @@ export interface DrawnTiles {
   /** Objects that are too small to be drawn. */
   readonly notDrawn: number;
 }
-export interface PublicationOptions {
+/** What a publication of a report and one of borders need alike. */
+export interface OutsideOptions {
   readonly update: HeldUpdate;
   readonly clock: Clock;
-  /** That of the code that runs now, which may be newer than the report. */
-  readonly dataVersion: number;
   /** Everything outside the database that is needed. Checked before anything is locked. */
   readonly ready: () => Promise<void>;
   readonly draw: (cityId: string, releaseId: string) => Promise<DrawnTiles>;
   readonly upload: (files: ReadonlyMap<string, string>) => Promise<void>;
+  readonly wait?: (ms: number) => Promise<unknown>;
+}
+export interface PublicationOptions extends OutsideOptions {
+  /** That of the code that runs now, which may be newer than the report. */
+  readonly dataVersion: number;
   /** Ties the download of this update to the release. False when there is nothing to save. */
   readonly saveMark: (mark: { cityId: string; releaseId: string }) => Promise<boolean>;
-  readonly wait?: (ms: number) => Promise<unknown>;
 }
 export interface PublicationResult {
   /** False when the update was no longer held by this job. Everything is undone then. */

@@ -259,6 +259,51 @@ const previewHelp = previewSpec.slice(
   previewSpec.indexOf('### 8.3'),
   previewSpec.indexOf('\n## 9. As built'),
 );
+const bordersSpec = readFileSync(
+  new URL('../docs/specs/stage3-boundary-publish/spec.md', import.meta.url),
+  'utf8',
+);
+const bordersHelp = bordersSpec.slice(
+  bordersSpec.indexOf('### 8.3'),
+  bordersSpec.indexOf('\n## 9. As built'),
+);
+/** stage3-boundary-publish 8.3: one section more about publishing. */
+const withPublishing = (locale, text) => {
+  const quotes = bordersHelp.match(/(?:^>.*\n)+/gm);
+  assert.equal(quotes.length, 2);
+  const section = quotes[locale === 'en' ? 0 : 1]
+    .replaceAll(/^> ?/gm, '')
+    .replace(/^\*\*(.+?)\*\*\n/, '## $1\n');
+  const isBefore = locale === 'en' ? '\n## Discarding a draft\n' : '\n## Відкидання чернетки\n';
+  assert.equal(text.split(isBefore).length, 2);
+  return text.replace(isBefore, () => `\n${section}${isBefore}`);
+};
+/** stage3-boundary-publish 8.3: what it adds to the map article and to the two about complaints. */
+const bordersSentence = (locale, isMap) => {
+  const found = [...bordersHelp.matchAll(/["«]([^"»]+?\.)["»]/g)].map(([, it]) => it);
+  assert.equal(found.length, 4);
+  return found[(isMap ? 0 : 2) + (locale === 'en' ? 0 : 1)];
+};
+/** An article as it was approved before, without that sentence. */
+const withoutBorders = (locale, file) => {
+  const parts = read(locale, file).split(` ${bordersSentence(locale, file === 'map-update.md')}`);
+  assert.equal(parts.length, 2, `${locale}: ${file}`);
+  return parts.join('');
+};
+test('stage3-boundary-publish AC-NFR-01 (the help only) ADM-04 ADM-11 DOC-03 DOC-05: three articles say what publishing borders means for them', () => {
+  for (const [locale, heading] of [
+    ['en', 'Publishing'],
+    ['uk', 'Публікація'],
+  ]) {
+    const section = sectionOf(read(locale, 'map-update.md'), heading);
+    assert.ok(section.trimEnd().endsWith(bordersSentence(locale, true)), locale);
+    for (const file of ['statistics.md', 'complaints-view.md']) {
+      const old = withoutBorders(locale, file);
+      assert.ok(old.length > 0 && !old.includes(bordersSentence(locale, false)), file);
+    }
+  }
+});
+
 /** stage3-boundary-preview 8.3: two sentences change, one goes, and there is a section more. */
 const withPreview = (locale, text) => {
   const index = locale === 'en' ? 0 : 1;
@@ -286,7 +331,7 @@ const withPreview = (locale, text) => {
   return result;
 };
 
-test('stage3-boundary-page AC-01 (the help only) ADM-02 DOC-04 DOC-05, stage3-boundary-preview AC-NFR-01 (the help only): the article about district boundaries is the approved text', () => {
+test('stage3-boundary-page AC-01 (the help only) ADM-02 DOC-04 DOC-05, stage3-boundary-preview AC-NFR-01 (the help only), stage3-boundary-publish AC-NFR-01 (the help only): the article about district boundaries is the approved text', () => {
   for (const locale of ['uk', 'en']) {
     const [, approved] = boundaryHelp.match(
       new RegExp(
@@ -298,7 +343,8 @@ test('stage3-boundary-page AC-01 (the help only) ADM-02 DOC-04 DOC-05, stage3-bo
     const at = approved.indexOf('\n## ') + 1;
     const moving = withPoints(locale, movingPoints(locale));
     const text = `${approved.slice(0, at)}${moving}\n${approved.slice(at)}`;
-    assert.equal(read(locale, 'district-boundaries.md'), withPreview(locale, text), locale);
+    const wanted = withPublishing(locale, withPreview(locale, text));
+    assert.equal(read(locale, 'district-boundaries.md'), wanted, locale);
   }
 });
 
@@ -342,7 +388,31 @@ test('stage3-boundary-preview AC-NFR-01 (the texts only) ADM-11 NFR-01: the page
       if (row[column] !== 'unchanged') assert.equal(boundary[group][key], row[column], name);
     }
     const keys = rows.flatMap(([, it]) => (it.startsWith('changes.') ? [it.slice(8)] : []));
-    assert.deepEqual(Object.keys(boundary.changes).toSorted(), keys.toSorted());
+    // stage3-boundary-publish 8.2 adds one.
+    assert.deepEqual(Object.keys(boundary.changes).toSorted(), [...keys, 'newHeading'].toSorted());
+  }
+});
+
+test('stage3-boundary-publish AC-NFR-01 (the texts only) ADM-11 NFR-01: the page says what was approved, in both languages', () => {
+  const table = bordersSpec.slice(bordersSpec.indexOf('### 8.2'), bordersSpec.indexOf('### 8.3'));
+  const rows = [...table.matchAll(/^\| (`[\w.]+`(?:, `[\w.]+`)*) \| (.+?) \| (.+?) \|$/gm)];
+  assert.equal(rows.length, 30);
+  const [, heading, headingUk] = table.match(/newHeading` "(.+?)" \/ «(.+?)»/);
+  const [, waits, waitsUk] = table.match(/bordersPublishing`: "(.+?)" \/ «(.+?)»/);
+  for (const [{ boundary, mapUpdate }, column, newHeading, bordersPublishing] of [
+    [enAdmin, 2, heading, waits],
+    [ukAdmin, 3, headingUk, waitsUk],
+  ]) {
+    const approved = { failed: {} };
+    for (const row of rows) {
+      for (const [, key] of row[1].matchAll(/`([\w.]+)`/g)) {
+        if (key.startsWith('failed.')) approved.failed[key.slice(7)] = row[column];
+        else approved[key] = row[column];
+      }
+    }
+    assert.deepEqual(boundary.publish, approved);
+    assert.equal(boundary.changes.newHeading, newHeading);
+    assert.equal(mapUpdate.bordersPublishing, bordersPublishing);
   }
 });
 
@@ -740,7 +810,10 @@ test('stage3-map-prepare AC-10 stage3-map-publish AC-10 (the help only) ADM-01 D
     ['en', paragraphs.slice(0, 6)],
     ['uk', paragraphs.slice(6)],
   ]) {
-    const [, ...blocks] = read(locale, 'map-update.md').split('\n\n# ')[1].trim().split('\n\n');
+    const [, ...blocks] = withoutBorders(locale, 'map-update.md')
+      .split('\n\n# ')[1]
+      .trim()
+      .split('\n\n');
     const [intro, report, publishing, after, cancel, last] = wanted.map((text) =>
       // The developer writes the name of the queue as the interface has it.
       text.replace('до черги нерозподілених', 'до черги «Нерозподілені»'),
@@ -949,7 +1022,7 @@ test('stage2-help-statistics AC-01 DOC-01: the article about statistics is the a
     const added = disabledText('`statistics`')[locale === 'uk' ? 0 : 1];
     const wanted = approved.replace('\n## ', `\n${added}\n\n## `);
     assert.notEqual(wanted, approved);
-    assert.equal(read(locale, 'statistics.md'), wanted, locale);
+    assert.equal(withoutBorders(locale, 'statistics.md'), wanted, locale);
   }
 });
 

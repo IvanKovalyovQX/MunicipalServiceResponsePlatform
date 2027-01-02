@@ -7,6 +7,8 @@ import pg from 'pg';
 import { createGeoApp } from '../../src/app.ts';
 import { BoundaryChanges } from '../../src/application/boundary-changes.ts';
 import { BoundaryDrafts } from '../../src/application/boundary-draft.ts';
+import { BoundaryPublications } from '../../src/application/boundary-publications.ts';
+import { PostgresBoundaryPublications } from '../../src/infrastructure/boundary-publications.ts';
 import { CityAdmin } from '../../src/application/city-admin.ts';
 import { MapEffects } from '../../src/application/map-effects.ts';
 import { MapUpdates } from '../../src/application/map-update.ts';
@@ -65,6 +67,10 @@ export async function startGeo(databaseUrl: string, through = databaseUrl) {
     boundaryChanges: new BoundaryChanges(new PostgresBoundaryChanges(adminPool), {
       count: () => Promise.reject(new Error('not here')),
     }),
+    boundaryPublications: new BoundaryPublications(
+      new PostgresBoundaryPublications(adminPool),
+      systemClock,
+    ),
     access: {
       ...{ gatewayToken: 'test', clock: systemClock },
       callerTokens: {

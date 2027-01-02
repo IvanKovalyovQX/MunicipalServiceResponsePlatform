@@ -50,19 +50,45 @@ export async function downloadCity(
     refresh: boolean;
     /** Called before the folder gets anything new. */
     beforeDownload?: () => Promise<void>;
+    /**
+     * Allows a saved download without the buildings of kept borders, when only they are missing and
+     * the source does not answer. Called for each of them.
+     */
+    onKeptMissing?: (border: KeptBorder) => void;
   },
 ): Promise<OsmElement[]> {
   await mkdir(options.cacheDir, { recursive: true });
 
+  const kept = new Map(city.keptBorders?.map((it) => [keptLayer(it), it]));
+  let isOnlyKeptMissing = true;
+  let isSourceSilent = false;
   const layer = async (name: string, query: string): Promise<OsmElement[]> => {
+    const border = kept.get(name);
     const file = `${options.cacheDir}/${name}.json`;
     if (!options.refresh) {
       const cached = await readFile(file, 'utf8').catch(() => null);
       if (cached) return parseOverpassResponse(cached);
     }
+    isOnlyKeptMissing &&= border !== undefined;
+    const { onKeptMissing } = options;
+    const goOn =
+      isOnlyKeptMissing && border && onKeptMissing ? () => onKeptMissing(border) : undefined;
+    // Its attempts take minutes, so it is not asked about every border.
+    if (goOn && isSourceSilent) {
+      goOn();
+      return [];
+    }
     await options.beforeDownload?.();
     console.log(`  downloading ${name}`);
-    const text = await request(options.url, query);
+    let text: string;
+    try {
+      text = await request(options.url, query);
+    } catch (error) {
+      if (!goOn) throw error;
+      isSourceSilent = true;
+      goOn();
+      return [];
+    }
     // Renaming is atomic, so an interrupted write is never taken for a finished layer.
     await writeFile(`${file}.part`, text);
     await rename(`${file}.part`, file);
@@ -77,6 +103,7 @@ export const boundaryQuery = (relationId: number) => `rel(${relationId});out tag
 
 /** A saved download can be older than the edit of the borders. Then it has no such layer. */
 export const isKeptLayer = (name: string) => name.startsWith('kept-');
+const keptLayer = ({ districtId }: KeptBorder) => `kept-${districtId}`;
 const insideOf = ({ rings }: KeptBorder) => {
   const parts = rings.map((ring) => {
     const places = ring.map(([lon, lat]) => `${lat} ${lon}`).join(' ');
@@ -116,7 +143,7 @@ export async function cityLayers(
     );
   }
   for (const border of city.keptBorders ?? []) {
-    await add(`kept-${border.districtId}`, `${area}${insideOf(border)}`);
+    await add(keptLayer(border), `${area}${insideOf(border)}`);
   }
   return elements;
 }

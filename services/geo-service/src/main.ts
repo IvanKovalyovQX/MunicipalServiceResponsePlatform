@@ -4,10 +4,12 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { createGeoApp } from './app.ts';
 import { BoundaryChanges } from './application/boundary-changes.ts';
 import { BoundaryDrafts } from './application/boundary-draft.ts';
+import { BoundaryPublications } from './application/boundary-publications.ts';
 import { CityAdmin } from './application/city-admin.ts';
 import { MapEffects } from './application/map-effects.ts';
 import { MapUpdates } from './application/map-update.ts';
 import { PostgresBoundaryChanges } from './infrastructure/boundary-changes.ts';
+import { PostgresBoundaryPublications } from './infrastructure/boundary-publications.ts';
 import { HttpComplaints } from './infrastructure/http-complaints.ts';
 import {
   openAdminPool,
@@ -45,6 +47,10 @@ const app = await createGeoApp({
   boundaryChanges: new BoundaryChanges(
     new PostgresBoundaryChanges(openChangesPool(database)),
     complaints,
+  ),
+  boundaryPublications: new BoundaryPublications(
+    new PostgresBoundaryPublications(adminPool),
+    systemClock,
   ),
   access: {
     ...readTokens(),

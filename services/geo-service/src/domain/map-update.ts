@@ -57,6 +57,25 @@ export interface FoundState {
 
 const failed = (failureCode: FailureCode): FoundState => ({ state: 'FAILED', failureCode });
 
+/** Why something that was confirmed does not run any more. Null while it waits or runs. */
+export function publishingFailure(
+  job: {
+    readonly state: 'CONFIRMED' | 'PUBLISHING';
+    readonly confirmedAt: Date | null;
+    readonly leaseUntil: Date | null;
+  },
+  now: Date,
+): 'TIMED_OUT' | 'INTERRUPTED' | null {
+  const time = now.getTime();
+  const since = job.confirmedAt?.getTime() ?? 0;
+  if (time >= since + UPDATE_LIMIT_MS) return 'TIMED_OUT';
+  const isForgotten =
+    job.state === 'CONFIRMED'
+      ? time >= since + TAKE_LIMIT_MS
+      : !job.leaseUntil || time >= job.leaseUntil.getTime();
+  return isForgotten ? 'INTERRUPTED' : null;
+}
+
 /**
  * The state as it is now. It is found from the time and the map at every read, so it is also true
  * when the import process has stopped.
@@ -71,10 +90,8 @@ export function stateOf(update: UpdateTimes, facts: MapFacts, now: Date): FoundS
   }
   // The age of the report and the map no longer matter here. The job itself checks the map.
   if (state === 'CONFIRMED' || state === 'PUBLISHING') {
-    const since = confirmedAt?.getTime() ?? 0;
-    if (time >= since + UPDATE_LIMIT_MS) return failed('TIMED_OUT');
-    const isForgotten = state === 'CONFIRMED' ? time >= since + TAKE_LIMIT_MS : hasNoLease;
-    if (isForgotten) return failed('INTERRUPTED');
+    const failure = publishingFailure({ state, confirmedAt, leaseUntil }, now);
+    if (failure) return failed(failure);
   }
   if (state === 'READY') {
     if (!finishedAt || time >= finishedAt.getTime() + REPORT_LIFE_MS) {

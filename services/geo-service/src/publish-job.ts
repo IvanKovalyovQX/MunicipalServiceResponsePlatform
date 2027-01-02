@@ -2,17 +2,18 @@ import { dirname } from 'node:path';
 import { describeError, requireEnv, systemClock } from '@msrp/service-kit';
 import pg from 'pg';
 import { MAP_DATA_VERSION } from './domain/map.ts';
+import { runBoundaryPublication } from './map-import/boundary-publication.ts';
 import { instanceOf, publicationTool } from './map-import/containers.ts';
 import { jobConnection } from './map-import/job-session.ts';
 import { checkOutside, storageSettings } from './map-import/outside.ts';
-import { runPublication } from './map-import/publication.ts';
+import { runPublication, type OutsideOptions } from './map-import/publication.ts';
 import { markDownload } from './map-import/saved-data.ts';
 import { UpdateFailure } from './map-import/source-check.ts';
 import type { JobOutcome } from './map-import/supervisor.ts';
 import { buildTiles, openStorage, putTiles } from './map-import/tiles.ts';
 
 /** One publication, in a process of its own that `import-main.ts` starts and ends. */
-const [id = '', holder = ''] = process.argv.slice(2);
+const [id = '', holder = '', kind = ''] = process.argv.slice(2);
 // Without the parent nobody would watch the limits.
 process.on('disconnect', () => process.exit(1));
 
@@ -39,11 +40,18 @@ async function work(): Promise<JobOutcome> {
   try {
     await db.connect();
     const tool = publicationTool({ updateId: id, instance, uid: process.getuid?.() ?? 1_000 });
-    const { isPublished, isSaved } = await runPublication(db, {
-      ...{ update: { id, holder }, clock: systemClock, dataVersion: MAP_DATA_VERSION },
+    const options: OutsideOptions = {
+      ...{ update: { id, holder }, clock: systemClock },
       ready: () => checkOutside(instance).catch(unavailable),
       draw: (cityId, releaseId) => buildTiles(db, cityId, releaseId, `${folder}/tiles`, tool),
       upload: (files) => upload(files).catch(unavailable),
+    };
+    if (kind === 'borders') {
+      await runBoundaryPublication(db, options);
+      return { kind: 'done' };
+    }
+    const { isPublished, isSaved } = await runPublication(db, {
+      ...{ ...options, dataVersion: MAP_DATA_VERSION },
       saveMark: (mark) => markDownload(folder, mark),
     });
     return { kind: 'done', ...(isPublished && !isSaved && { isUnsaved: true }) };

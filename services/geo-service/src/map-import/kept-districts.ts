@@ -6,7 +6,8 @@ import { UpdateFailure } from './source-check.ts';
 
 /** The borders to ask for buildings in, as a value of a query that names the city. */
 export const keptBordersOf = (cityId: string) =>
-  `(SELECT COALESCE(jsonb_agg(jsonb_build_object('districtId', k.id, 'rings', (
+  `(SELECT COALESCE(jsonb_agg(jsonb_build_object('districtId', k.id, 'name', k.name,
+       'rings', (
        SELECT jsonb_agg(ST_AsGeoJSON(ST_ExteriorRing(part.geom), 7)::jsonb -> 'coordinates')
        FROM ST_Dump(k.boundary) part)) ORDER BY k.id), '[]')
      FROM district k WHERE k.city_id = ${cityId} AND ${isKept('k')})`;

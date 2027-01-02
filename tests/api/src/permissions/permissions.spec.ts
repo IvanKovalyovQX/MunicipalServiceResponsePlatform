@@ -103,6 +103,7 @@ const TARGETS: Record<
 function criterion(path: string, target: string, actor: Actor, verdict: unknown): string {
   if (/^\/admin\/cities(\/\{cityId\})?$/.test(path)) return 'stage3-cities AC-01 (this cell only) ';
   if (/\/(publish|effects)$/.test(path)) return 'stage3-map-publish AC-01 (this cell only) ';
+  if (path.endsWith('/publication')) return 'stage3-boundary-publish AC-03 (this cell only) ';
   if (path.endsWith('/changes')) return 'stage3-boundary-preview AC-08 (this cell only) ';
   if (path.includes('/map-update')) return 'stage3-map-prepare AC-NFR-01 (this cell only) ';
   if (/^\/admin\/.*departments/.test(path)) return 'stage1-admin-departments AC-01 ';

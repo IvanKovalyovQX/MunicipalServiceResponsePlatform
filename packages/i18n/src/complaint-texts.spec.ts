@@ -19,6 +19,14 @@ function texts(value: object): string[] {
   );
 }
 
+/** stage3-boundary-publish 8.2: one of the two texts after its table. */
+function borderText(key: string): string[] {
+  const url = new URL('../../../docs/specs/stage3-boundary-publish/spec.md', import.meta.url);
+  const text = readFileSync(url, 'utf8').split(`\`${key}\``)[1] ?? '';
+  const [, english = '', ukrainian = ''] = /^:? "(.+?)" \/ «(.+?)»/.exec(text) ?? [];
+  return [key, english, ukrainian];
+}
+
 /** A cell holds one text, or several with "; " between them. */
 const withoutTexts = (cell: string, known: readonly string[]) =>
   [...new Set(known)]
@@ -226,12 +234,14 @@ test.each([
       ...approvedTexts('stage3-edited-borders', '### 8.4', '### 8.5').filter(
         ([use]) => use !== 'Key',
       ),
+      // stage3-boundary-publish AC-06 (texts only)
+      borderText('admin.mapUpdate.bordersPublishing'),
     ]
       .filter(([use]) => use !== '---')
       .map((row) =>
         row.map((cell) => cell.replaceAll(' / ', '; ').replace('`common.cancel`; ', '')),
       ),
-    atLeast: 85,
+    atLeast: 86,
     used: ({ admin }: Translation) => texts(admin.mapUpdate),
   },
   {
@@ -244,8 +254,13 @@ test.each([
       ...approvedTexts('stage3-boundary-preview', '### 8.2', '### 8.3').filter(([use = '']) =>
         /^`(changes|problems|discard)\./.test(use),
       ),
+      // stage3-boundary-publish AC-NFR-01 (texts only)
+      ...approvedTexts('stage3-boundary-publish', '### 8.2', 'Also:').filter(
+        ([use = '']) => !use.startsWith('Key'),
+      ),
+      borderText('admin.boundary.changes.newHeading'),
     ],
-    atLeast: 62,
+    atLeast: 93,
     // stage3-boundary-move 4.12 approves `edit`; `scripts/help.spec.mjs` compares it key by key.
     used: ({ admin }: Translation) =>
       texts(Object.fromEntries(Object.entries(admin.boundary).filter(([name]) => name !== 'edit'))),

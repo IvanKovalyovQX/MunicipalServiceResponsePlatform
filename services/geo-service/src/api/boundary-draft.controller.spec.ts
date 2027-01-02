@@ -1,6 +1,10 @@
 import { expect, test, vi } from 'vitest';
 import type { BoundaryChanges, BoundaryChangesView } from '../application/boundary-changes.ts';
 import type { BoundaryDrafts, BoundaryDraftView } from '../application/boundary-draft.ts';
+import type {
+  BoundaryPublications,
+  BoundaryPublicationView,
+} from '../application/boundary-publications.ts';
 import type { OutlinedDistrict } from '../domain/outline.ts';
 import { BoundaryDraftController } from './boundary-draft.controller.ts';
 
@@ -34,17 +38,30 @@ const counted: BoundaryChangesView = {
     { ...item, toDistrictId: null, detail: null, openComplaints: 0 },
   ],
 };
+const publishing: BoundaryPublicationView = {
+  ...{ cityId: CITY, processAnswers: true, otherJob: null, reportWaits: false },
+  publication: {
+    ...{ id: CITY, state: 'PUBLISHING', confirmedBy: 'staff-2', confirmedAt: new Date(0) },
+    ...{ leaseUntil: null, failureCode: null, waitingForImport: true },
+    ...{ finishedAt: null, notDrawn: null },
+  },
+};
 function setUp(answer = view()) {
   const calls = {
     read: vi.fn(() => Promise.resolve(answer)),
     save: vi.fn(() => Promise.resolve(answer)),
   };
   const changes = vi.fn(() => Promise.resolve(counted));
+  const publications = {
+    read: vi.fn(() => Promise.resolve(publishing)),
+    confirm: vi.fn(() => Promise.resolve(publishing)),
+  };
   return {
-    ...{ calls, changes },
+    ...{ calls, changes, publications },
     controller: new BoundaryDraftController(
       calls as unknown as BoundaryDrafts,
       { read: changes } as unknown as BoundaryChanges,
+      publications as unknown as BoundaryPublications,
       'https://maps.test/t',
     ),
   };
@@ -142,4 +159,46 @@ test('stage3-boundary-preview AC-01 AC-03 AC-05 AC-08 (the answer only) ADM-11 G
   });
   const uncounted = await controller.readChanges(CITY, { version: '2', base });
   expect(JSON.stringify(uncounted)).not.toContain('openComplaints');
+});
+
+test('stage3-boundary-publish AC-03 (the request only) ADM-11 G-2: only what was seen is accepted, and the person is that of the session', async () => {
+  const { controller, publications } = setUp();
+  const id = CITY.toLowerCase();
+  const good = { version: 3, base, releaseId: id, newProblems: 1 };
+  for (const [body, field, reason] of [
+    ...Object.keys(good).map((name) => [{ ...good, [name]: undefined }, name, 'REQUIRED'] as const),
+    ...[[{ ...good, version: '3' }, 'version', 'INVALID'] as const],
+    ...[[{ ...good, base: 'x' }, 'base', 'INVALID'] as const],
+    ...[[{ ...good, releaseId: '1' }, 'releaseId', 'INVALID'] as const],
+    ...[-1, 1.5, '1', null].map(
+      (newProblems) => [{ ...good, newProblems }, 'newProblems', 'INVALID'] as const,
+    ),
+  ]) {
+    await expect(controller.publish(CITY, body, 'staff-1')).rejects.toMatchObject({
+      ...{ status: 400, code: 'VALIDATION_FAILED', errors: [{ field, reason }] },
+    });
+  }
+  for (const body of [undefined, [], { ...good, confirmedBy: 'staff-9' }]) {
+    await expect(controller.publish(CITY, body, 'staff-1')).rejects.toMatchObject({ status: 400 });
+  }
+  await expect(controller.publish('..', good, 'staff-1')).rejects.toMatchObject({ status: 400 });
+  await expect(controller.readPublication('1', 'staff-1')).rejects.toMatchObject({ status: 400 });
+  expect(publications.confirm).not.toHaveBeenCalled();
+
+  const answer = await controller.publish(CITY, { ...good, releaseId: CITY }, 'staff-1');
+  expect(publications.confirm).toHaveBeenCalledExactlyOnceWith(id, good, 'staff-1');
+  expect(answer).toEqual({
+    ...{ cityId: CITY, processAnswers: true, reportWaits: false },
+    publication: {
+      ...{ id: CITY, state: 'PUBLISHING', confirmedAt: new Date(0).toISOString() },
+      ...{ confirmedByMe: false, waitingForImport: true },
+    },
+  });
+  const own = await controller.readPublication(CITY, 'staff-2');
+  expect(own.publication?.confirmedByMe).toBe(true);
+  for (const name of ['readPublication', 'publish'] as const) {
+    const handler = Object.getOwnPropertyDescriptor(BoundaryDraftController.prototype, name);
+    const headers: unknown = Reflect.getMetadata('__headers__', handler!.value as object);
+    expect(headers).toEqual([{ name: 'Cache-Control', value: 'no-store' }]);
+  }
 });

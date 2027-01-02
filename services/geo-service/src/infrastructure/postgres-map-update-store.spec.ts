@@ -77,6 +77,7 @@ test('stage3-map-publish AC-04 AC-03 (statements only) ADM-01: a confirmation ho
   const order = [
     at(/pg_advisory_xact_lock/),
     at(/FROM osm_import\.map_update .*FOR UPDATE$/),
+    at(/^SELECT 1 FROM osm_import\.boundary_publication .*FOR UPDATE$/),
     at(/FROM city c/),
     at(
       /SET state = 'CONFIRMED', confirmed_by = \$2, confirmed_at = \$3 WHERE id = \$1 AND state = 'READY'$/,
@@ -85,7 +86,10 @@ test('stage3-map-publish AC-04 AC-03 (statements only) ADM-01: a confirmation ho
   expect(order).not.toContain(-1);
   expect(order).toEqual(order.toSorted((a, b) => a - b));
 
-  const find = asked[order[2]!];
+  // A job of borders holds the row of its city until its end, so this must not wait for one.
+  expect(asked.join()).not.toMatch(/FROM city WHERE .*FOR UPDATE/);
+
+  const find = asked[order[3]!];
   expect(find).toContain("u.state IN ('QUEUED', 'PREPARING', 'CONFIRMED', 'PUBLISHING')");
   // Both staged tables must belong to the update, and have rows.
   for (const part of [
@@ -113,4 +117,26 @@ test('stage3-new-city-versions AC-09 (what is found only) ADM-01 D-06: a map is 
   expect(await isOutdated(MAP_DATA_VERSION)).toBe(false);
   // A city without a map has nothing to be searched.
   expect(await isOutdated(null)).toBe(false);
+});
+
+test('stage3-boundary-publish AC-06 (what is found only) ADM-11 G-3: the borders of the city and those that run are read in the same statement', async () => {
+  const at = '2027-01-10T10:00:00.5+02:00';
+  const borders = (cityId: string, state: string) => ({
+    ...{ id: `borders of ${cityId}`, cityId, cityName: name(cityId), state, confirmedBy: 'admin' },
+    ...{ confirmedAt: at, leaseUntil: null, waitingForImport: false, failureCode: null },
+    ...{ finishedAt: at, notDrawn: 0 },
+  });
+  const rows = [borders(CITY, 'PUBLISHED'), borders(OTHER, 'PUBLISHING')];
+  const { asked, store } = database([{ ...city, id: null, borders: rows }]);
+  const found = await store.read(CITY);
+  expect(asked).toHaveLength(1);
+  expect(asked[0]).toContain(
+    "WHERE b.city_id = c.id OR b.state IN ('CONFIRMED', 'PUBLISHING')) AS borders",
+  );
+  expect(found?.borders.last).toMatchObject({
+    ...{ id: `borders of ${CITY}`, confirmedAt: new Date(at), finishedAt: new Date(at) },
+  });
+  expect(found?.borders.running).toMatchObject({ cityId: OTHER, cityName: name(OTHER) });
+  const none = await database([{ ...city, id: null, borders: null }]).store.read(CITY);
+  expect(none?.borders).toEqual({ last: null, running: null });
 });

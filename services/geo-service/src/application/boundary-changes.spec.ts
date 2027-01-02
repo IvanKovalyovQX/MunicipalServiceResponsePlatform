@@ -83,7 +83,8 @@ test('stage3-boundary-preview AC-NFR-02 (the order only) ADM-11 G-4 G-6: complai
   const { changes, count, store } = setUp();
   let give: () => void = () => undefined;
   const counted = new Promise<void>((resolve) => (give = resolve));
-  store.count.mockImplementation(async () => {
+  store.count.mockImplementation(async (_cityId, check) => {
+    check(facts);
     await counted;
     return { facts, changes: many };
   });
@@ -113,4 +114,13 @@ test('stage3-boundary-preview AC-07 AC-08 AC-NFR-02 (the cases only) ADM-11: why
   const slow = setUp();
   slow.store.count.mockRejectedValue(unavailable());
   await expect(slow.changes.read('city', wanted)).rejects.toMatchObject({ status: 503 });
+});
+
+test('stage3-boundary-publish (backlog 1 of stage3-boundary-preview) ADM-11: a refused question asks for no complaints', async () => {
+  const { changes, count } = setUp();
+  await expect(changes.read('city', { version: 3, base })).rejects.toMatchObject({ status: 409 });
+  await expect(changes.read('other', wanted)).rejects.toMatchObject({ status: 404 });
+  expect(count).not.toHaveBeenCalled();
+  await changes.read('city', wanted);
+  expect(count).toHaveBeenCalledOnce();
 });

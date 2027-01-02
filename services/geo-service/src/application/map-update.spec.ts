@@ -1,7 +1,12 @@
 import { expect, test } from 'vitest';
 import type { MapReport } from '../domain/map-report.ts';
 import { isRunning } from '../domain/map-update.ts';
-import { MapUpdates, type MapUpdateSnapshot, type StoredMapUpdate } from './map-update.ts';
+import {
+  MapUpdates,
+  type MapUpdateSnapshot,
+  type StoredMapUpdate,
+  type StoredPublication,
+} from './map-update.ts';
 
 const NOW = new Date('2027-01-10T10:00:00Z');
 const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
@@ -47,6 +52,7 @@ function setUp(
   };
   const found: MapUpdateSnapshot = {
     ...{ city: { ...city, hasSource }, facts, update: own, running, seenAt: NOW },
+    borders: { last: null, running: null },
     ...over,
   };
   const updates = new MapUpdates(
@@ -59,6 +65,8 @@ function setUp(
         const result = await work({
           found,
           fail: (updateId, code) => Promise.resolve(void pending.push(`fail ${updateId} ${code}`)),
+          failBorders: (id, code) =>
+            Promise.resolve(void pending.push(`fail borders ${id} ${code}`)),
           start: ({ startedBy }) => Promise.resolve(void pending.push(`start ${startedBy}`)),
           cancel: (updateId) => Promise.resolve(void pending.push(`cancel ${updateId}`)),
           confirm: (updateId, { actorId, at }) =>
@@ -284,3 +292,46 @@ test('stage3-map-publish AC-04 (rules only) ADM-01: no cancel and no start while
     expect(writes).toEqual([...first, 'start staff-2']);
   }
 });
+
+const bordersOf = (cityId: string, over: Partial<StoredPublication> = {}) => ({
+  ...{ id: 'borders-1', state: 'PUBLISHING' as const, confirmedBy: 'staff-2' },
+  ...{ confirmedAt: minutesAgo(5), leaseUntil: new Date(NOW.getTime() + 30_000) },
+  ...{ waitingForImport: false, failureCode: null, finishedAt: null, notDrawn: null },
+  ...{ cityId, cityName: name(cityId), ...over },
+});
+
+test('stage3-boundary-publish AC-06 (the cases only) ADM-11 D-11 G-3: no update starts or is published while borders are, in any city', async () => {
+  for (const cityId of ['city-a', 'city-b']) {
+    const living = { last: null, running: bordersOf(cityId) };
+    const idle = setUp(null, { borders: living });
+    await expect(idle.updates.start('city-a', 'staff-1')).rejects.toMatchObject({ status: 409 });
+    const waiting = setUp(ready(false), { borders: living });
+    const by = { actorId: 'staff-1', isReviewed: true };
+    await expect(waiting.updates.confirm('city-a', 'update-1', by)).rejects.toMatchObject({
+      status: 409,
+    });
+    expect([idle.writes, waiting.writes]).toEqual([[], []]);
+    const view = await idle.updates.read('city-a');
+    expect(view.bordersPublishing).toBe(cityId === 'city-a');
+    expect(view.runningElsewhere).toEqual(
+      cityId === 'city-a' ? null : { cityId, name: name(cityId) },
+    );
+  }
+});
+
+test.each([
+  ['its lease was lost', { leaseUntil: NOW }, 'INTERRUPTED'],
+  ['nobody took it', { state: 'CONFIRMED', confirmedAt: minutesAgo(5) }, 'INTERRUPTED'],
+  ['it took an hour', { confirmedAt: minutesAgo(60) }, 'TIMED_OUT'],
+] as const)(
+  'stage3-boundary-publish AC-06 (the cases only) ADM-11 G-3: a dead publication of borders stops no update: %s',
+  async (_case, over, code) => {
+    const borders = { last: null, running: bordersOf('city-b', over) };
+    const { updates, writes } = setUp(null, { borders });
+    expect(await updates.read('city-a')).toMatchObject({
+      ...{ runningElsewhere: null, bordersPublishing: false },
+    });
+    await updates.start('city-a', 'staff-1');
+    expect(writes).toEqual([`fail borders borders-1 ${code}`, 'start staff-1']);
+  },
+);

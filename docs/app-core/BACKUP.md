@@ -70,8 +70,10 @@ At the end `backup:check` prints one line for each proof:
 | Rows, Migrations | Every table has as many rows as when it was saved, with the same migrations |
 | Files, Map       | Every photo, video and map archive is there and undamaged                   |
 | Evidence         | Every closed complaint has its evidence                                     |
-| Append-only      | The logs are still protected against changes                                |
+| Append-only      | The logs, also that of published borders, are still protected               |
 | 2FA key          | Every 2FA secret opens with the key that you keep                           |
+
+The state of a map update or of a publication of borders is not in a backup: after a restore none is running, and a draft that was not published can be published again.
 
 `NOTHING TO CHECK` means that the system has no such data yet. Such a proof has proven nothing: with no staff in the system, for example, your 2FA key is not proven.
 

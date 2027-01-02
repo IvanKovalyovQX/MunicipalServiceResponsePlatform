@@ -4,6 +4,7 @@ import { focusManager, onlineManager, QueryClient, QueryObserver } from '@tansta
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { changesQuery, obstaclesOf, outlineOfBox } from './boundary-changes.ts';
 import { cityOf, savedCity } from './boundary-example.ts';
+import { TASK_LIMIT_MS } from './in-time.ts';
 import { queryClient } from './session.ts';
 
 const data = savedCity(4, {});
@@ -100,4 +101,22 @@ test('stage3-boundary-preview AC-01 (the rectangle only) ADM-11 D-05: an object 
       ],
     ],
   ]);
+});
+
+test('stage3-boundary-publish AC-09 (the request only) ADM-11 (12c-3b backlog 4): the reading is given up after 30 s', async () => {
+  const client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
+  let signal: AbortSignal | undefined;
+  const getBoundaryChanges = vi.fn((_id: string, _seen: unknown, given?: AbortSignal) => {
+    signal = given;
+    return new Promise<BoundaryChanges>(() => undefined);
+  });
+  const observer = new QueryObserver(client, changesQuery({ getBoundaryChanges }, data, 0));
+  const end = observer.subscribe(() => undefined);
+  await vi.advanceTimersByTimeAsync(TASK_LIMIT_MS - 1);
+  expect([observer.getCurrentResult().status, signal?.aborted]).toEqual(['pending', false]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect([observer.getCurrentResult().status, signal?.aborted]).toEqual(['error', true]);
+  expect(getBoundaryChanges).toHaveBeenCalledOnce();
+  end();
+  client.clear();
 });

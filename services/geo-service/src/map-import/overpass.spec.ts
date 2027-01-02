@@ -33,14 +33,15 @@ const TODAY = [
 test('stage3-edited-borders AC-NFR-01 AC-01 (the requests only) ADM-02 O-1: the buildings inside each kept border are asked for besides, within the boundary of the city', async () => {
   for (const none of [undefined, []]) expect((await askedFor(none)).asked).toEqual(TODAY);
 
+  const name = { uk: 'Район', en: 'District' };
   const ring = (lon: number) =>
     [
       ...[[lon, 50.1] as const, [lon + 1, 50.1] as const, [lon, 50.2] as const],
       [lon, 50.1] as const,
     ] as const;
   const { asked } = await askedFor([
-    { districtId: 'east', rings: [ring(30), ring(40)] },
-    { districtId: 'west', rings: [ring(20)] },
+    { districtId: 'east', name, rings: [ring(30), ring(40)] },
+    { districtId: 'west', name, rings: [ring(20)] },
   ]);
   expect(asked.slice(0, 4)).toEqual(TODAY);
   const inside = (lon: number) => {

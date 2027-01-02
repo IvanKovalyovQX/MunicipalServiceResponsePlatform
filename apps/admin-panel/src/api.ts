@@ -20,7 +20,9 @@ import type {
   BoundaryChanges,
   BoundaryDraft,
   BoundaryDraftChange,
+  CityBoundaryPublication,
   CityMapUpdate,
+  ConfirmBoundaryDraft,
   CitySettings,
   CreateCity,
   Locale,
@@ -124,6 +126,23 @@ export class AdminApi extends HttpClient {
     const query = new URLSearchParams({ version: String(version), base });
     return this.json('GET', `/admin/cities/${segment(cityId)}/boundary-draft/changes?${query}`, {
       signal,
+    });
+  }
+
+  getBoundaryPublication(cityId: string, signal?: AbortSignal): Promise<CityBoundaryPublication> {
+    return this.json('GET', `/admin/cities/${segment(cityId)}/boundary-draft/publication`, {
+      signal,
+    });
+  }
+
+  /** Nothing else than what the admin saw is published. It cannot be stopped. */
+  publishBoundaryDraft(
+    cityId: string,
+    seen: ConfirmBoundaryDraft,
+    signal?: AbortSignal,
+  ): Promise<CityBoundaryPublication> {
+    return this.json('POST', `/admin/cities/${segment(cityId)}/boundary-draft/publication`, {
+      ...{ body: seen, signal },
     });
   }
 
