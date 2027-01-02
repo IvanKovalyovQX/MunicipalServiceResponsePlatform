@@ -236,7 +236,9 @@ test.each([
       ([use]) => use !== 'Key',
     ),
     atLeast: 40,
-    used: ({ admin }: Translation) => texts(admin.boundary),
+    // stage3-boundary-move 4.12 approves `edit`; `scripts/help.spec.mjs` compares it key by key.
+    used: ({ admin }: Translation) =>
+      texts(Object.fromEntries(Object.entries(admin.boundary).filter(([name]) => name !== 'edit'))),
   },
   {
     name: 'stage3-new-city AC-09 AC-10, stage3-new-city-catalog AC-11 (texts only) ADM-01 NFR-01',

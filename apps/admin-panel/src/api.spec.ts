@@ -69,3 +69,35 @@ test('stage3-boundary-page AC-07 (the request only) ADM-11 G-2: a discard is one
   expect([url, init?.method]).toEqual(['/api/v1/admin/cities/a/boundary-draft', 'PUT']);
   expect(JSON.parse(init?.body as string)).toEqual({ version: 7, base: seen.base, districts: [] });
 });
+
+test('stage3-boundary-move AC-06 AC-07 (the request only) ADM-11 G-4: a save is one request with the whole draft, and is never sent again', async () => {
+  const outline = {
+    type: 'MultiPolygon' as const,
+    coordinates: [[[[30, 50] as [number, number]]]],
+  };
+  const body = { version: 7, base: 'b'.repeat(64), districts: [{ districtId: 'west', outline }] };
+  const ended = vi.fn();
+  const answers: [answer: () => Promise<Response>, what: object, isEnded: boolean][] = [
+    [() => Promise.reject(new TypeError('no network')), { message: 'no network' }, false],
+    ...(
+      [
+        [503, 'SERVICE_UNAVAILABLE'],
+        [401, 'UNAUTHENTICATED'],
+      ] as const
+    ).map(([status, code]): (typeof answers)[number] => [
+      () => Promise.resolve(Response.json({ code }, { status })),
+      ...([{ status }, status === 401] as const),
+    ]),
+  ];
+  for (const [answer, what, isEnded] of answers) {
+    const fetched = vi.fn<typeof fetch>(answer);
+    vi.stubGlobal('fetch', fetched);
+    ended.mockClear();
+    await expect(new AdminApi('', ended).saveBoundaryDraft('a', body)).rejects.toMatchObject(what);
+    expect(fetched).toHaveBeenCalledTimes(1);
+    const [url, init] = fetched.mock.calls[0]!;
+    expect([url, init?.method]).toEqual(['/api/v1/admin/cities/a/boundary-draft', 'PUT']);
+    expect(JSON.parse(init?.body as string)).toEqual(body);
+    expect(ended).toHaveBeenCalledTimes(isEnded ? 1 : 0);
+  }
+});

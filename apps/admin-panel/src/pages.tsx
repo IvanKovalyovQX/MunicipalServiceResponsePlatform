@@ -37,12 +37,15 @@ import {
 import { SessionWarning } from './session-warning.tsx';
 import { SettingsPage } from './settings.tsx';
 import { ThresholdsPage } from './thresholds.tsx';
+import { useUnsaved } from './use-unsaved.ts';
 
 /** For a platform admin. Everybody else who is signed in learns that this is not for them. */
 export function Protected({ children }: { children: (person: PersonActions) => ReactNode }) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const person: PersonActions = { onLanguage: saveLocale, onSignOut: useSignOut() };
+  const person: PersonActions = {
+    ...{ onLanguage: saveLocale, onSignOut: useSignOut(), unsaved: useUnsaved() },
+  };
   const me = useStaffMe();
   const isSignedIn = !!me.data;
   useEffect(() => {
@@ -119,6 +122,7 @@ export function SignInRoute() {
   return (
     <SignInScreen
       notice={toNotice(params.get('notice'))}
+      hasUnsaved={useUnsaved().length > 0}
       forgotUrl={toPortal('/forgot-password')}
       onSubmit={async (credentials) => {
         await navigate(await enterPassword(credentials, returnTo));
@@ -133,6 +137,7 @@ export function VerifyRoute() {
   const enter = useEnterPanel(returnTo);
   return (
     <VerifyScreen
+      hasUnsaved={useUnsaved().length > 0}
       onSubmit={async (factor) => {
         try {
           await enter(await api.verifyTwoFactor(factor));

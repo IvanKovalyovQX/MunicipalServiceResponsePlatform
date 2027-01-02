@@ -119,7 +119,11 @@ export class AdminApi extends HttpClient {
     cityId: string,
     { version, base }: Pick<BoundaryDraft, 'version' | 'base'>,
   ): Promise<BoundaryDraft> {
-    const body: BoundaryDraftChange = { version, base, districts: [] };
+    return this.saveBoundaryDraft(cityId, { version, base, districts: [] });
+  }
+
+  /** The whole draft: a district that is not in it is as published again. Never sent twice. */
+  saveBoundaryDraft(cityId: string, body: BoundaryDraftChange): Promise<BoundaryDraft> {
     return this.json('PUT', `/admin/cities/${segment(cityId)}/boundary-draft`, { body });
   }
 

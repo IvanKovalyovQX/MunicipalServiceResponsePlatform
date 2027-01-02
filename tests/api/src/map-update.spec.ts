@@ -46,6 +46,11 @@ const districtOf = (id: number, uk: string, en: string, x: number, width: number
 });
 const figures = (found: MapReport, type = 'BUILDING') =>
   found.objects.find((it) => it.type === type)!;
+/** Of the city of this file only: other files ask the same source meanwhile. */
+const ownRequests = async () =>
+  (await requests()).filter(({ relation }) =>
+    [city.relation, city.west, city.east].some((own) => own === relation),
+  );
 const marks = (found: MapReport) =>
   Object.fromEntries(found.districts.map((it) => [it.name.uk, it.marks]));
 
@@ -89,7 +94,7 @@ test('stage3-map-prepare AC-02 AC-06 (while it is prepared) AC-NFR-01 ADM-01: on
   const before = await liveRows(city.id);
   await inGeo(`UPDATE city SET status = 'DISABLED' WHERE id = $1`, [city.id]);
   await city.serve(city.first, { isHeld: true });
-  const asked = (await requests()).length;
+  const asked = (await ownRequests()).length;
   // Whatever an admin sends, the data comes from the source of the installation.
   const sent = Date.now();
   const first = await admin.post(pathOf(city.id), { url: 'http://127.0.0.1:1/', relation: 5 }, 202);
@@ -101,9 +106,12 @@ test('stage3-map-prepare AC-02 AC-06 (while it is prepared) AC-NFR-01 ADM-01: on
   expect(update).toMatchObject({ startedByMe: true, waitingForImport: false });
   expect(['QUEUED', 'PREPARING']).toContain(update!.state);
   // stage3-new-city 4.4: the name of the boundary is asked first, once.
-  await expect.poll(async () => (await requests()).length).toBe(asked + 2);
-  expect((await requests()).at(-2)).toMatchObject({ relation: city.relation, layer: 'tags' });
-  expect((await requests()).at(-1)).toMatchObject({ relation: city.relation, layer: 'districts' });
+  await expect.poll(async () => (await ownRequests()).length).toBe(asked + 2);
+  expect((await ownRequests()).at(-2)).toMatchObject({ relation: city.relation, layer: 'tags' });
+  expect((await ownRequests()).at(-1)).toMatchObject({
+    relation: city.relation,
+    layer: 'districts',
+  });
 
   for (const id of [city.id, second.id]) {
     expect(await (await admin.post(pathOf(id), {}, 409)).json()).toMatchObject({
@@ -127,12 +135,12 @@ test('stage3-map-prepare AC-02 AC-06 (while it is prepared) AC-NFR-01 ADM-01: on
   const cancelled = await cancel(admin, city.id, update!.id, 200);
   expect(await cancelled.json()).toMatchObject({ update: { state: 'CANCELLED' } });
   await expect
-    .poll(async () => (await requests()).at(-1)?.isCutOff, { timeout: 10_000 })
+    .poll(async () => (await ownRequests()).at(-1)?.isCutOff, { timeout: 10_000 })
     .toBe(true);
   await city.serve(city.first);
   const refused = await cancel(admin, city.id, update!.id, 409);
   expect(await refused.json()).toMatchObject({ code: 'CONFLICT' });
-  expect((await requests()).length).toBe(asked + 2);
+  expect((await ownRequests()).length).toBe(asked + 2);
 
   expect((await readUpdate(admin, city.id)).enabled).toBe(false);
   await inGeo(`UPDATE city SET status = 'ACTIVE' WHERE id = $1`, [city.id]);

@@ -160,10 +160,14 @@ test('stage3-map-prepare AC-10 stage3-map-publish AC-10 (the article only) ADM-0
 
 test('stage3-boundary-page AC-01 (the article only) ADM-02 DOC-05: its names in bold are interface texts', () => {
   for (const locale of LOCALES) {
-    const { admin, cities } = resources[locale].translation;
+    const { admin, auth, cities } = resources[locale].translation;
     const { link, show, problems, discard } = admin.boundary;
     const { blocks } = helpArticle(locale, 'district-boundaries');
-    const named = [cities, link, show, problems.again, discard.action];
+    const named: string[] = [cities, link, show, problems.again, discard.action];
+    // stage3-boundary-move 9.2: how points are moved and saved.
+    const { previous, next, nearest, onMap, undo, save, open, replace } = admin.boundary.edit;
+    named.push(previous, next, nearest, onMap, undo, save, open, replace);
+    if (locale === 'en') named.push(auth.signOut);
     expect(new Set(boldIn(blocks))).toEqual(new Set(named));
   }
 });

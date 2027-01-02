@@ -20,7 +20,15 @@ const NOTICES = {
   'step-expired': 'portal.signIn.stepExpired',
 } as const satisfies Record<SignInNotice, string>;
 
+/** ADM-11: what the person had not saved is still there after signing in again. */
+function KeptNotice() {
+  const { t } = useTranslation();
+  return <Alert kind="info">{t('admin.boundary.edit.kept')}</Alert>;
+}
+
 export interface SignInScreenProps {
+  /** In this tab, of the person whose session has ended. */
+  readonly hasUnsaved?: boolean;
   /** Why the person has to sign in again. */
   readonly notice?: SignInNotice;
   /** In the staff portal. */
@@ -28,11 +36,13 @@ export interface SignInScreenProps {
   readonly onSubmit: (credentials: Credentials) => Promise<void>;
 }
 
-export function SignInScreen({ notice, forgotUrl, onSubmit }: SignInScreenProps) {
+export function SignInScreen(props: SignInScreenProps) {
+  const { notice, hasUnsaved, forgotUrl, onSubmit } = props;
   const { t } = useTranslation();
   return (
     <PanelPage card title={t('auth.signInTitle')}>
       {notice && <Alert kind="info">{t(NOTICES[notice])}</Alert>}
+      {hasUnsaved && <KeptNotice />}
       <CredentialsForm submitLabel={t('auth.signIn')} onSubmit={onSubmit} />
       {forgotUrl && <a href={forgotUrl}>{t('auth.forgot')}</a>}
     </PanelPage>
@@ -40,14 +50,16 @@ export function SignInScreen({ notice, forgotUrl, onSubmit }: SignInScreenProps)
 }
 
 export interface VerifyScreenProps {
+  readonly hasUnsaved?: boolean;
   readonly onSubmit: (factor: SecondFactorRequest) => Promise<void>;
 }
 
-export function VerifyScreen({ onSubmit }: VerifyScreenProps) {
+export function VerifyScreen({ hasUnsaved, onSubmit }: VerifyScreenProps) {
   const { t } = useTranslation();
   const [recovery, setRecovery] = useState(false);
   return (
     <PanelPage card title={t('portal.verify.title')}>
+      {hasUnsaved && <KeptNotice />}
       {/* A new form for each kind of code: an error about one says nothing about the other. */}
       <VerifyForm key={String(recovery)} recovery={recovery} onSubmit={onSubmit} />
       <Button variant="secondary" onClick={() => setRecovery(!recovery)}>

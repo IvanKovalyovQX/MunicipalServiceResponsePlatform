@@ -1,7 +1,13 @@
-import type { BoundaryDraft, BoundaryProblem, LocalizedText, Outline } from '@msrp/contracts';
+import type {
+  BoundaryDraft,
+  BoundaryProblem,
+  LocalizedText,
+  Outline,
+  OutlinedDistrict,
+} from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import { Button, Stack } from '@msrp/ui';
-import type { ReactNode, Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { checkedOf } from '../boundary.ts';
 import styles from '../boundary.module.css';
 
@@ -55,10 +61,14 @@ function Entry({ place, more, onShow, children }: EntryProps) {
 }
 
 /** ADM-02: every shown district, and those of an old draft that are shown no more. */
-export function BoundaryDistricts({ data, onShow }: ListProps) {
+export function BoundaryDistricts({
+  data,
+  draft,
+  onShow,
+}: ListProps & { draft: readonly OutlinedDistrict[] }) {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
-  const drafted = new Map(data.draft?.districts.map((it) => [it.districtId, it]));
+  const drafted = new Map(draft.map((it) => [it.districtId, it]));
   const shown = new Set(data.districts.map(({ districtId }) => districtId));
   const byName = (a: { name: LocalizedText }, b: { name: LocalizedText }) =>
     a.name[locale].localeCompare(b.name[locale], locale);
@@ -94,12 +104,14 @@ export function BoundaryDistricts({ data, onShow }: ListProps) {
 
 interface ProblemsProps extends ListProps {
   readonly heading: Ref<HTMLHeadingElement>;
+  readonly isUnsaved: boolean;
   readonly checking: boolean;
   readonly onCheck: () => void;
 }
 
 /** ADM-03: places in two districts or in none. Never "none" when nobody has looked. */
-export function BoundaryProblems({ data, onShow, heading, checking, onCheck }: ProblemsProps) {
+export function BoundaryProblems(props: ProblemsProps) {
+  const { data, onShow, heading, isUnsaved, checking, onCheck } = props;
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
   const checked = checkedOf(data);
@@ -107,6 +119,11 @@ export function BoundaryProblems({ data, onShow, heading, checking, onCheck }: P
     [...(data.draft?.districts ?? []), ...data.districts].map((it) => [it.districtId, it.name]),
   );
   const items = data.problems?.items ?? [];
+  // An answer that says the same is not a new object, so the checks themselves are counted.
+  const [{ wasChecking, answers }, setAnswers] = useState({ wasChecking: checking, answers: 0 });
+  if (wasChecking !== checking) {
+    setAnswers({ wasChecking: checking, answers: checking ? answers : answers + 1 });
+  }
   const number = (value: number) => new Intl.NumberFormat(locale).format(value);
   const hasLooked = checked.kind === 'none' || checked.kind === 'some';
   return (
@@ -115,6 +132,7 @@ export function BoundaryProblems({ data, onShow, heading, checking, onCheck }: P
         <h2 ref={heading} tabIndex={-1}>
           {t('admin.boundary.problems.title')}
         </h2>
+        {isUnsaved && <p>{t('admin.boundary.edit.notIncluded')}</p>}
         {hasLooked && (
           <p>{t(`admin.boundary.problems.${data.state === 'NONE' ? 'ofPublished' : 'ofDraft'}`)}</p>
         )}
@@ -122,7 +140,10 @@ export function BoundaryProblems({ data, onShow, heading, checking, onCheck }: P
         {checked.kind === 'none' && <p>{t('admin.boundary.problems.none')}</p>}
         {checked.kind === 'not-checked' && (
           <>
-            <p>{t('admin.boundary.problems.unchecked')}</p>
+            {/* With every answer, so that one that changes nothing is heard too. */}
+            <div role="status">
+              <p key={answers}>{t('admin.boundary.problems.unchecked')}</p>
+            </div>
             <div>
               <Button variant="secondary" pending={checking} onClick={onCheck}>
                 {t('admin.boundary.problems.again')}
@@ -142,6 +163,14 @@ export function BoundaryProblems({ data, onShow, heading, checking, onCheck }: P
             {items.map(({ kind, districtIds, areaM2, published, outline }, index) => {
               const title = t(`admin.boundary.problems.${kind === 'OVERLAP' ? 'overlap' : 'gap'}`);
               const around = districtIds.flatMap((id) => names.get(id) ?? []);
+              // Their buttons need names that differ.
+              const same = items.flatMap((it, at) =>
+                it.kind === kind &&
+                it.areaM2 === areaM2 &&
+                it.districtIds.join() === districtIds.join()
+                  ? [at]
+                  : [],
+              );
               const area = t('admin.boundary.problems.area', { area: number(areaM2) });
               return (
                 <Entry
@@ -151,7 +180,7 @@ export function BoundaryProblems({ data, onShow, heading, checking, onCheck }: P
                     ...{ outlines: [outline], highlighted: true },
                     ...{ kind, names: around },
                   }}
-                  more={area}
+                  more={same.length > 1 ? `${area}, ${same.indexOf(index) + 1}` : area}
                   onShow={onShow}
                 >
                   <p className={styles.name}>{title}</p>

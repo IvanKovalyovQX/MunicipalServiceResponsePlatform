@@ -1,8 +1,9 @@
 import { fileURLToPath } from 'node:url';
-import type { ChangeCity, CreateCity } from '@msrp/contracts';
+import type { BoundaryDraftChange, ChangeCity, CreateCity } from '@msrp/contracts';
 import { MatchersV3, PactV3 } from '@pact-foundation/pact';
 import { expect, test } from 'vitest';
 import { AdminApi } from '../../src/api.ts';
+import { isConflict, refusalOf } from '../../src/boundary.ts';
 import { actAsBrowser } from './browser.ts';
 
 const { boolean, eachLike, integer, number, regex, string, uuid } = MatchersV3;
@@ -591,6 +592,110 @@ test.each([
       const answer = call.run(new AdminApi(url));
       if (result) expect(await answer).toMatchObject(result);
       else await expect(answer).rejects.toMatchObject({ status: 409, code: 'VERSION_CONFLICT' });
+    });
+  },
+);
+
+const moved: BoundaryDraftChange = {
+  ...SEEN,
+  districts: [
+    {
+      districtId: DISTRICT,
+      outline: {
+        type: 'MultiPolygon',
+        coordinates: [
+          [
+            [
+              [30.5, 50.5],
+              [30.6, 50.5],
+              [30.5, 50.6],
+              [30.5, 50.5],
+            ],
+          ],
+        ],
+      },
+    },
+  ],
+};
+const invalid = (...errors: object[]) => ({ code: 'VALIDATION_FAILED', errors });
+interface Save extends Pick<Call, 'what' | 'status' | 'answer'> {
+  readonly why: string;
+  readonly result?: object;
+  readonly refusal?: object;
+  readonly isConflict?: boolean;
+}
+const saves: readonly Save[] = [
+  {
+    ...{ what: 'a save of moved points', why: 'boundaries can be saved', status: 200 },
+    answer: {
+      ...{ ...boundaries, version: integer(3), state: 'CURRENT' },
+      draft: { savedAt: date, savedByMe: true, districts: eachLike(outlined) },
+      problems: { total: integer(0), items: [] },
+    },
+    result: { version: 3, state: 'CURRENT', draft: { savedByMe: true }, problems: { total: 0 } },
+  },
+  {
+    ...{ what: 'wrong borders', why: 'a border crosses itself and another is no area' },
+    status: 400,
+    answer: invalid(
+      {
+        ...{ field: string('districts.0.outline'), reason: 'SELF_INTERSECTION' },
+        ...{ districtId: uuid(DISTRICT), place: position },
+      },
+      {
+        ...{ field: string('districts.1.outline'), reason: 'INVALID' },
+        districtId: uuid(DISTRICT),
+      },
+    ),
+    refusal: {
+      kind: 'shapes',
+      shapes: [
+        { districtId: DISTRICT, kind: 'crosses', place: [30.5, 50.5] },
+        { districtId: DISTRICT, kind: 'notArea' },
+      ],
+    },
+  },
+  {
+    ...{ what: 'too many points', why: 'the boundaries have too many points', status: 400 },
+    answer: invalid({ field: 'districts.points', reason: 'TOO_LONG' }),
+    refusal: { kind: 'tooLarge' },
+  },
+  {
+    ...{ what: 'too large a body', why: 'the boundaries are too large', status: 413 },
+    ...{ answer: undefined, refusal: { kind: 'tooLarge' } },
+  },
+  {
+    ...{ what: 'an old save', why: 'the draft of boundaries has changed', status: 409 },
+    ...{ answer: { code: 'VERSION_CONFLICT' }, isConflict: true },
+  },
+  {
+    ...{ what: 'a save on other districts', why: 'the published districts have changed' },
+    ...{
+      status: 409,
+      answer: { code: 'CONFLICT', errors: [{ field: 'base', reason: 'INVALID' }] },
+    },
+    isConflict: true,
+  },
+];
+test.each(saves)(
+  'stage3-boundary-move AC-06 AC-07 AC-08 (the request and the answer) ADM-02 ADM-03 ADM-11: $what',
+  async ({ why, result, refusal, isConflict: hasConflict, ...call }) => {
+    browser.cookie = SESSION;
+    expectRequest({
+      ...{ ...call, method: 'PUT', path: `${inCity}/boundary-draft`, sent: moved },
+      ...{ state: `${admin} and ${why}`, cookie: SESSION },
+      run: (api: AdminApi) => api.saveBoundaryDraft(CITY, moved),
+    });
+    await pact.executeTest(async ({ url }) => {
+      const answer = new AdminApi(url).saveBoundaryDraft(CITY, moved);
+      if (result) {
+        expect(await answer).toMatchObject(result);
+        return;
+      }
+      const failure: unknown = await answer.catch((error: unknown) => error);
+      expect(failure).toMatchObject({ status: call.status });
+      if (refusal) expect(refusalOf(failure)).toEqual(refusal);
+      expect(isConflict(failure)).toBe(hasConflict ?? false);
     });
   },
 );

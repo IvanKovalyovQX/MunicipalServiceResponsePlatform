@@ -220,6 +220,36 @@ const BOUNDARY_STATES: Record<string, [status: number, body: unknown]> = {
   'the boundaries were not checked': [200, noDraft],
   'the draft of boundaries can be discarded': [200, noDraft],
   'the draft of boundaries has changed': [409, { code: 'VERSION_CONFLICT' }],
+  'boundaries can be saved': [
+    200,
+    {
+      ...{ ...noDraft, version: 3, state: 'CURRENT' },
+      draft: { savedAt: date, savedByMe: true, districts: [outlined] },
+      problems: { total: 0, items: [] },
+    } satisfies BoundaryDraft,
+  ],
+  'a border crosses itself and another is no area': [
+    400,
+    {
+      code: 'VALIDATION_FAILED',
+      errors: [
+        {
+          ...{ field: 'districts.0.outline', reason: 'SELF_INTERSECTION', districtId },
+          place: [30.5, 50.5],
+        },
+        { field: 'districts.1.outline', reason: 'INVALID', districtId },
+      ],
+    },
+  ],
+  'the boundaries have too many points': [
+    400,
+    { code: 'VALIDATION_FAILED', errors: [{ field: 'districts.points', reason: 'TOO_LONG' }] },
+  ],
+  'the boundaries are too large': [413, { code: 'VALIDATION_FAILED' }],
+  'the published districts have changed': [
+    409,
+    { code: 'CONFLICT', errors: [{ field: 'base', reason: 'INVALID' }] },
+  ],
 };
 let boundaryState = '';
 /** What geo-service answers to an admin. */

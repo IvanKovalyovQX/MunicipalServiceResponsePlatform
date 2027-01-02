@@ -3,10 +3,14 @@ import type { LayerSpecification } from 'maplibre-gl';
 import { expect, test } from 'vitest';
 import {
   BACKGROUND_ZOOM,
-  boundaryData,
   boundaryStyle,
+  dataOf,
   HIGHLIGHT_WIDTH,
   patternOf,
+  POINTS_ZOOM,
+  removedOf,
+  type BoundaryContent,
+  type DataSource,
 } from './boundary-layers.ts';
 import { contrast } from './contrast.ts';
 import { MAP_COLOURS } from './colours.ts';
@@ -30,8 +34,18 @@ const FILES = ['http://maps.test/west.pmtiles', 'http://maps.test/east.pmtiles']
 const style = boundaryStyle(FILES, 'uk');
 const layer = (id: string) => style.layers.find((it) => it.id === id) as LayerSpecification;
 const paint = (id: string) => layer(id).paint as Record<string, unknown>;
-const ids = ({ features }: ReturnType<typeof boundaryData>['published']) =>
-  features.map((it) => it.properties?.id);
+type Features = ReturnType<(typeof dataOf)[DataSource]>;
+const boundaryData = (content: Partial<BoundaryContent>) => {
+  const { published = [], draft = [] } = content;
+  const whole: BoundaryContent = {
+    ...{ published, draft, removed: removedOf(published, draft), problems: [], highlighted: null },
+    ...{ points: [], chosen: null, moving: [], ...content },
+  };
+  return Object.fromEntries(
+    Object.entries(dataOf).map(([source, of]) => [source, of(whole)]),
+  ) as Record<DataSource, Features>;
+};
+const ids = ({ features }: Features) => features.map((it) => it.properties?.id);
 
 test('stage3-boundary-page AC-02 AC-NFR-01 (layers only) ADM-02 G-3: a published border is solid, a draft one is dashed, and both are seen', () => {
   expect(layer('published')).toMatchObject({ type: 'line', source: 'published' });
@@ -124,4 +138,43 @@ test('stage3-boundary-page AC-03 (layers only) ADM-02 MAP-09 G-7: each district 
   const text = (it: typeof style) => it.layers.find(({ id }) => id === 'names')?.layout;
   expect(text(style)).toMatchObject({ 'text-field': ['get', 'name_uk'] });
   expect(text(without)).toMatchObject({ 'text-field': ['get', 'name_en'] });
+});
+
+test('stage3-boundary-move AC-01 (layers only) ADM-02: the points of a district are drawn from zoom 14, and the chosen one apart', () => {
+  const points: Position[] = [
+    [30, 50],
+    [31, 50],
+  ];
+  const { features } = boundaryData({ points, chosen: points[1]! }).points;
+  expect(
+    features.map(({ geometry, properties }) => [properties.kind, geometry.coordinates]),
+  ).toEqual([
+    ['point', points[0]],
+    ['point', points[1]],
+    ['chosen', points[1]],
+  ]);
+  expect(boundaryData({ points }).points.features).toHaveLength(2);
+  for (const [id, kind] of [
+    ['points', 'point'],
+    ['chosen', 'chosen'],
+  ] as const) {
+    expect(layer(id)).toMatchObject({
+      ...{ type: 'circle', source: 'points', minzoom: POINTS_ZOOM },
+      filter: ['==', ['get', 'kind'], kind],
+    });
+  }
+  expect(POINTS_ZOOM).toBe(14);
+  expect(paint('chosen')['circle-radius']).toBeGreaterThan(
+    Number(paint('points')['circle-radius']),
+  );
+  const moving = boundaryData({ moving: [points] }).moving.features;
+  expect(moving.map(({ geometry }) => geometry)).toEqual([
+    { type: 'LineString', coordinates: points },
+  ]);
+});
+
+test('stage3-boundary-move AC-NFR-01 (layers only) ADM-03 NFR-03: the edge of a gap is dashed and that of an overlap is not, so a thin one is told apart too', () => {
+  expect(paint('GAP-edge')['line-dasharray']).toBeDefined();
+  expect(paint('OVERLAP-edge')['line-dasharray']).toBeUndefined();
+  expect([paint('GAP-edge')['line-width'], paint('OVERLAP-edge')['line-width']]).toEqual([1.5, 3]);
 });

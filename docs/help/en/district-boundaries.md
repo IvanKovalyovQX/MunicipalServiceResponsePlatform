@@ -13,6 +13,24 @@ The page shows the published borders as solid lines and the borders of a draft a
 
 A draft holds changed borders apart from the map. Residents and staff do not see it. A city has one draft, shared by all platform administrators.
 
+## Moving points
+
+Choose a district, a part of its border and a point: by its number, with **Previous point** and **Next point**, with **Nearest to the middle of the map**, or on the map. Move it with the buttons by 1, 10 or 100 m, type its latitude and longitude, choose **Put it on the map** and click the new place, or drag the chosen point. A point that districts share moves for all of them. A point cannot be put onto another one. A move of more than 1 km asks first. **Undo** takes back one step, as far as the last save.
+
+If you move the edge of the city outwards, no buildings or streets appear there, also after a map update. The page does not tell which street a border follows: check it on the map.
+
+Points cannot yet be added or removed. A computer is easier than a phone for long borders.
+
+## Saving
+
+**Save draft** saves all changed borders. A border that crosses or touches itself is refused. Overlaps and gaps do not stop saving; the list shows them after the save.
+
+If someone saved first, choose **Open the saved draft** (your changes are lost) or **Replace it with mine** (theirs are lost). If the published districts have changed, your changes cannot be saved.
+
+## Unsaved changes
+
+They are kept only while this tab stays open, also on other pages of the panel and after a session ends, when you sign in again. Reloading or closing the tab loses them; **Sign out** asks first.
+
 ## Overlaps and gaps
 
 An overlap is a place in two districts. A gap is a place in no district that the published map covers, or that districts enclose. Places under 100 m² are not listed, and other cities are not compared. The list checks the saved draft, or the published map when there is no draft. It marks what is already on the published map. A gap can be correct, for example a place inside the city that does not belong to it.

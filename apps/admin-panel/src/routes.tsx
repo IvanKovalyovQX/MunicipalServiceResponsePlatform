@@ -1,4 +1,5 @@
 import { useHeadingFocus } from '@msrp/ui';
+import { useEffect } from 'react';
 import { Outlet, useLocation, type RouteObject } from 'react-router';
 import { HelpArticleRoute, HelpRoute } from './help-pages.tsx';
 import {
@@ -16,9 +17,18 @@ import {
   ThresholdsRoute,
   VerifyRoute,
 } from './pages.tsx';
+import { useUnsaved } from './use-unsaved.ts';
 
 function AppShell() {
   useHeadingFocus(useLocation().pathname);
+  const hasUnsaved = useUnsaved().length > 0;
+  useEffect(() => {
+    if (!hasUnsaved) return;
+    // The browser asks in its own words before the tab is closed or read again.
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasUnsaved]);
   return <Outlet />;
 }
 

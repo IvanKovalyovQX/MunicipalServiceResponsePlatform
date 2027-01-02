@@ -15,6 +15,7 @@ import {
   unchecked,
   westDrafted,
   westNow,
+  withoutWork,
 } from './boundary-story-kit.tsx';
 import { adminCityA, east, expectHelp, inPanel, person, SIZES, west } from './story-kit.tsx';
 
@@ -22,6 +23,7 @@ const meta: Meta<typeof BoundaryPage> = {
   title: 'Admin/District boundaries',
   component: BoundaryPage,
   decorators: [inPanel],
+  beforeEach: withoutWork,
   parameters: { help: 'district-boundaries', header: true, forced: true, windows: SIZES },
   afterEach: expectHelp,
   args: { person, cityId: adminCityA.id, api: fakeBoundaries(), map: StandInMap },
@@ -30,7 +32,7 @@ export default meta;
 type Story = StoryObj<typeof BoundaryPage>;
 type Page = ReturnType<typeof open>;
 
-/** Every button of the page, so that nothing edits, saves or resets. */
+/** Every button of the page: none adds, removes, resets or publishes. */
 const expectButtons = async ({ t, canvas }: Page, ...own: string[]) => {
   const show = t('admin.boundary.show');
   const texts = [...canvas.getByRole('main').querySelectorAll('button')].map(
@@ -51,7 +53,7 @@ export const NoDraft: Story = {
     await has(t('admin.boundary.problems.ofPublished'));
     await hasNot(t('admin.boundary.problems.ofDraft'));
     await hasNot(t('admin.boundary.inDraft'));
-    await expectButtons(page);
+    await expectButtons(page, t('admin.boundary.edit.undo'), t('admin.boundary.edit.save'));
     await waitFor(() => expect(onMap().published).toEqual([westNow, eastNow]));
     await expect([onMap().draft, onMap().place]).toEqual([[], null]);
     await expect(onMap().tilesUrls).toEqual([westNow.tilesUrl, eastNow.tilesUrl]);
@@ -74,7 +76,11 @@ const drafted = (isOwn: boolean): Story => ({
         canvas.getAllByText(t(`admin.boundary.legend.${kind}`)).some((it) => it.tagName === 'LI'),
       ).toBe(true);
     }
-    await expectButtons(page, t('admin.boundary.discard.action'));
+    await expectButtons(
+      page,
+      ...[t('admin.boundary.discard.action'), t('admin.boundary.edit.undo')],
+      t('admin.boundary.edit.save'),
+    );
     // Both borders of the changed district at once.
     await waitFor(() => expect(onMap().published).toEqual([westNow, eastNow]));
     await expect(onMap().draft).toEqual([westDrafted]);

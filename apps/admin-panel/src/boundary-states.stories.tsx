@@ -18,6 +18,7 @@ import {
   StandInMap,
   westDrafted,
   westNow,
+  withoutWork,
 } from './boundary-story-kit.tsx';
 import {
   adminCityA,
@@ -34,6 +35,7 @@ const meta: Meta<typeof BoundaryPage> = {
   title: 'Admin/District boundaries: states',
   component: BoundaryPage,
   decorators: [inPanel],
+  beforeEach: withoutWork,
   parameters: { help: 'district-boundaries', header: true, forced: true, windows: SIZES },
   afterEach: expectHelp,
   args: { person, cityId: adminCityA.id, api: fakeBoundaries(), map: StandInMap },
@@ -42,6 +44,15 @@ export default meta;
 type Story = StoryObj<typeof BoundaryPage>;
 type Page = ReturnType<typeof open>;
 
+/** stage3-boundary-move AC-01: nothing to choose, to move or to save. */
+async function expectNoEditing({ t, canvas }: Pick<Page, 't' | 'canvas'>) {
+  await expect(canvas.queryByText(t('admin.boundary.edit.title'))).toBeNull();
+  await expect(canvas.queryByRole('combobox')).toBeNull();
+  for (const key of ['undo', 'save'] as const) {
+    const name = t(`admin.boundary.edit.${key}`);
+    await expect(canvas.queryByRole('button', { name })).toBeNull();
+  }
+}
 /** Nothing of an answer: no outlines, no lists, and nothing about overlaps and gaps. */
 async function expectNothingShown({ t, canvas, hasNot }: Page) {
   await expect(document.querySelector('[data-stand-in]')).toBeNull();
@@ -52,6 +63,7 @@ async function expectNothingShown({ t, canvas, hasNot }: Page) {
   await expect(
     canvas.queryByRole('button', { name: t('admin.boundary.discard.action') }),
   ).toBeNull();
+  await expectNoEditing({ t, canvas });
 }
 
 /** stage3-boundary-page AC-05(a) ADM-03 */
@@ -98,6 +110,8 @@ export const OutOfDate: Story = {
     await title();
     await has(t('admin.boundary.outOfDate'));
     await has(t('admin.boundary.problems.uncheckedOld'));
+    await expectNoEditing(page);
+    await waitFor(() => expect(onMap().editing).toBeUndefined());
     await hasNot(t('admin.boundary.problems.none'));
     await hasNot(t('admin.boundary.problems.unchecked'));
     const again = t('admin.boundary.problems.again');

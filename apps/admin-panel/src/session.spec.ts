@@ -1,5 +1,7 @@
 import type { StaffMe } from '@msrp/contracts';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { at, cityOf, WEST } from './boundary-example.ts';
+import { begin, choosePoint, choose, move } from './boundary-work.ts';
 import { portalAddress, toPanelPath } from './paths.ts';
 import { phaseAt } from './session-clock.ts';
 
@@ -212,4 +214,73 @@ test('AC-01(c): signing in or out in another tab leaves nothing of the earlier p
   await vi.waitFor(() => expect(meOf(replaced)).toBeUndefined());
   expect(listOf(replaced)).toBeUndefined();
   other.close();
+});
+
+describe('unsaved boundaries', () => {
+  const { cityId } = cityOf();
+  /** The shared corner of the example is moved, in the tab of the person who is signed in. */
+  async function openWithWork() {
+    answer = () => Response.json(admin);
+    const tab = await openTab();
+    await tab.extendSession();
+    const chosen = choosePoint(choose(begin(cityOf()), WEST), at(400, 400));
+    const result = move(chosen, at(390, 400));
+    if (result.kind !== 'moved') throw new Error(result.kind);
+    tab.boundaryWorks.keep(result.work, { uk: 'Місто', en: 'City' });
+    expect(tab.boundaryWorks.unsaved()).toHaveLength(1);
+    return tab;
+  }
+
+  test('stage3-boundary-move AC-09(b)(d) (the session only) ADM-11 G-4 G-5: the end of a session keeps the work for the same person and for nobody else', async () => {
+    const tab = await openWithWork();
+    answer = () => Response.json({ code: 'UNAUTHENTICATED' }, { status: 401 });
+    await expect(tab.api.listCategories('a')).rejects.toMatchObject({ status: 401 });
+    expect(meOf(tab)).toBeNull();
+    expect(tab.boundaryWorks.unsaved()).toHaveLength(1);
+
+    answer = () => Response.json(admin);
+    await tab.extendSession();
+    expect(tab.boundaryWorks.read(cityId)?.steps).toHaveLength(1);
+
+    answer = () => Response.json({ ...admin, id: 'admin-b' });
+    await tab.extendSession();
+    expect([tab.boundaryWorks.read(cityId), tab.boundaryWorks.unsaved()]).toEqual([undefined, []]);
+  });
+
+  test('stage3-boundary-move AC-09(e)(f) (the session only) ADM-11 G-5: signing out drops the work, in another tab too, and a failed one keeps it', async () => {
+    const navigate = vi.fn(() => Promise.resolve());
+    vi.doMock('react-router', () => ({ useNavigate: () => navigate }));
+    const tab = await openWithWork();
+    const signOut = tab.useSignOut();
+    answer = () => Response.json({ code: 'SERVICE_UNAVAILABLE' }, { status: 503 });
+    await expect(signOut()).rejects.toMatchObject({ status: 503 });
+    expect(tab.boundaryWorks.unsaved()).toHaveLength(1);
+    expect(navigate).not.toHaveBeenCalled();
+
+    const other = await openWithWork();
+    answer = () => new Response(null, { status: 204 });
+    await signOut();
+    expect(tab.boundaryWorks.unsaved()).toEqual([]);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(other.boundaryWorks.unsaved()).toEqual([]));
+    vi.doUnmock('react-router');
+  });
+
+  test('stage3-boundary-move AC-09 (where it is kept) ADM-11 G-7: nothing of the work is stored in the browser or logged', async () => {
+    const stored = vi.fn();
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: stored, removeItem: stored });
+    const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation(() => undefined),
+    );
+    const tab = await openWithWork();
+    answer = () => Response.json({ code: 'UNAUTHENTICATED' }, { status: 401 });
+    await expect(tab.api.listCategories('a')).rejects.toMatchObject({ status: 401 });
+    expect(tab.boundaryWorks.read(cityId)).toBeDefined();
+    expect(stored).not.toHaveBeenCalled();
+    for (const log of logs) expect(log).not.toHaveBeenCalled();
+    // The clock of the session is the only thing there.
+    const text = JSON.stringify([...storage]);
+    expect(text).not.toContain(cityId);
+    expect(text).not.toContain('MultiPolygon');
+  });
 });

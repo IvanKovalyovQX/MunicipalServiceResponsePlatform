@@ -11,6 +11,7 @@ import {
   StandInMap,
   unchecked,
   westDrafted,
+  withoutWork,
 } from './boundary-story-kit.tsx';
 import {
   adminCityA,
@@ -27,6 +28,7 @@ const meta: Meta<typeof BoundaryPage> = {
   title: 'Admin/District boundaries: discard',
   component: BoundaryPage,
   decorators: [inPanel],
+  beforeEach: withoutWork,
   parameters: { help: 'district-boundaries', header: true, forced: true, windows: SIZES },
   afterEach: expectHelp,
   args: { person, cityId: adminCityA.id, map: StandInMap },
@@ -68,6 +70,7 @@ const asking = (isOwn: boolean) =>
       const dialog = await ask();
       const text = t(`admin.boundary.discard.${isOwn ? 'textMine' : 'textOther'}`, { city, time });
       await expect(dialog.getByText(text)).toBeVisible();
+      await expect(dialog.queryByText(t('admin.boundary.edit.alsoUnsaved'))).toBeNull();
       await expectSent(page, 0);
     },
     { window: true },
@@ -243,7 +246,12 @@ export const ByKeyboard = plays(
   async (page) => {
     const { t, canvas, entries, show, discard, dialog, closed, has } = page;
     const wanted = [
-      ...[await discard(), ...entries('districts').map(show)],
+      await discard(),
+      canvas.getByLabelText(t('admin.boundary.edit.district')),
+      ...(['undo', 'save'] as const).map((key) =>
+        canvas.getByRole('button', { name: t(`admin.boundary.edit.${key}`) }),
+      ),
+      ...entries('districts').map(show),
       ...entries('problems.title').map(show),
     ];
     wanted[0]!.focus();
@@ -251,7 +259,7 @@ export const ByKeyboard = plays(
       await userEvent.tab();
       await expect(button).toHaveFocus();
     }
-    await expect(wanted).toHaveLength(5);
+    await expect(wanted).toHaveLength(8);
     wanted[0]!.focus();
     await userEvent.keyboard('{Enter}');
     const confirming = (await dialog()).getByRole('button', {

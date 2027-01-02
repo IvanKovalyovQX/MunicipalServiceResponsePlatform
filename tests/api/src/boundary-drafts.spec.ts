@@ -244,6 +244,7 @@ test('stage3-boundary-drafts AC-05 (districts and one wrong form) ADM-03 D-01 D-
   expect(storedDraft(await readDraft(admin, own))).toEqual(storedDraft(before));
 });
 
+// stage3-boundary-move AC-08 (the refusals only): the same answers stop a save of moved points.
 test('stage3-boundary-drafts AC-08 ADM-11 D-04 D-10 G-1 G-10: an older version is refused, also after a reset and a discard', async () => {
   const own = await city();
   const { west, east } = idsOf(own);

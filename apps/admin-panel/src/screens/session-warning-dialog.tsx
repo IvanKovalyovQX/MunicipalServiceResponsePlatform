@@ -7,13 +7,15 @@ export interface SessionWarningDialogProps {
   /** `idle`: the session can be extended. `final`: it cannot. */
   readonly kind: 'idle' | 'final';
   readonly minutes: number;
+  /** They are kept when the session ends. */
+  readonly hasUnsaved?: boolean;
   /** Rejects if the session was not extended. */
   readonly onStay: () => Promise<void>;
   readonly onDismiss: () => void;
 }
 
 export function SessionWarningDialog(props: SessionWarningDialogProps) {
-  const { kind, minutes, onStay, onDismiss } = props;
+  const { kind, minutes, hasUnsaved, onStay, onDismiss } = props;
   const { t } = useTranslation();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>();
@@ -36,6 +38,7 @@ export function SessionWarningDialog(props: SessionWarningDialogProps) {
       warning={t(isIdle ? 'admin.idle' : 'portal.session.final', { minutes })}
       onClose={() => (isIdle ? void stay() : onDismiss())}
     >
+      {hasUnsaved && <p>{t('admin.boundary.edit.kept')}</p>}
       {failure !== undefined && <Alert kind="error">{problemText(t, failure)}</Alert>}
       <Actions>
         {isIdle ? (

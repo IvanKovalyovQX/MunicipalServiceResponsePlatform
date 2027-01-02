@@ -14,12 +14,16 @@ import { problemText } from '@msrp/ui/app';
 import { helpArticle, type HelpSlug } from '@msrp/ui/help';
 import { useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
+import type { UnsavedCity } from './boundary-work.ts';
+import { ConfirmDialog } from './screens/confirm-dialog.tsx';
 
 /** What a signed-in person can do on every page. */
 export interface PersonActions {
   /** Saves the language to the account. */
   readonly onLanguage: (locale: Locale) => void;
   readonly onSignOut: () => Promise<void>;
+  /** What signing out would lose. */
+  readonly unsaved?: readonly UnsavedCity[];
 }
 
 export interface PanelPageProps {
@@ -40,6 +44,9 @@ export interface PanelPageProps {
 export function PanelPage(props: PanelPageProps) {
   const { title, card, reading = false, person, hasHelp = !!person, help, children } = props;
   const { t, i18n } = useTranslation();
+  const locale = toLocale(i18n.language);
+  const unsaved = person?.unsaved ?? [];
+  const [asking, setAsking] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>();
   const signOut = async () => {
@@ -76,7 +83,11 @@ export function PanelPage(props: PanelPageProps) {
         }}
       />
       {person && (
-        <Button variant="secondary" pending={pending} onClick={() => void signOut()}>
+        <Button
+          variant="secondary"
+          pending={pending}
+          onClick={() => (unsaved.length > 0 ? setAsking(true) : void signOut())}
+        >
           {t('auth.signOut')}
         </Button>
       )}
@@ -101,6 +112,17 @@ export function PanelPage(props: PanelPageProps) {
         {failure !== undefined && <Alert kind="error">{problemText(t, failure)}</Alert>}
         {children}
       </Stack>
+      {person && asking && (
+        <ConfirmDialog
+          title={t('admin.boundary.edit.signOutTitle')}
+          text={t('admin.boundary.edit.signOutText', {
+            cities: unsaved.map(({ name }) => name[locale]).join(', '),
+          })}
+          confirm={t('auth.signOut')}
+          onClose={() => setAsking(false)}
+          onConfirm={person.onSignOut}
+        />
+      )}
     </PageLayout>
   );
 }

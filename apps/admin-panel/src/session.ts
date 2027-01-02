@@ -4,6 +4,7 @@ import { ApiError } from '@msrp/ui/http';
 import { QueryClient, useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { AdminApi, usesSession } from './api.ts';
+import { BoundaryWorks } from './boundary-work.ts';
 import { toPanelPath } from './paths.ts';
 import { phaseAt, SessionClock } from './session-clock.ts';
 
@@ -24,6 +25,8 @@ export const queryClient = new QueryClient({
 });
 
 export const sessionClock = new SessionClock();
+/** Unlike the query cache it outlives the session, for the person who signs in again. */
+export const boundaryWorks = new BoundaryWorks();
 
 /** An ended session is recorded as `null`; the open page then sends the person to sign in. */
 const recordEnd = () => queryClient.setQueryData(ME, null);
@@ -37,6 +40,7 @@ export const api = new AdminApi('', recordEnd, (method, path) => {
 
 async function loadMe(signal?: AbortSignal): Promise<StaffMe> {
   const me = await api.getMe(signal);
+  boundaryWorks.claim(me.id);
   sessionClock.start(me.session, Date.now());
   return me;
 }
@@ -81,6 +85,7 @@ channel.onmessage = ({ data }: MessageEvent<TabMessage>) => {
     void queryClient.resetQueries({ queryKey: ME });
     return;
   }
+  boundaryWorks.clear();
   sessionStorage.removeItem(SIGNED_IN_KEY);
   recordEnd();
 };
@@ -136,6 +141,7 @@ export function useEnterPanel(returnTo: string) {
   return async (me: StaffMe) => {
     await queryClient.cancelQueries({ queryKey: ME });
     queryClient.removeQueries({ queryKey: [ADMIN] });
+    boundaryWorks.claim(me.id);
     queryClient.setQueryData(ME, me);
     sessionClock.start(me.session, Date.now());
     markSignedIn();
@@ -151,6 +157,7 @@ export function useSignOut() {
     await api.signOut().catch((error: unknown) => {
       if (!(error instanceof ApiError && error.code === 'UNAUTHENTICATED')) throw error;
     });
+    boundaryWorks.clear();
     // First, so that the open page does not take it for the end of the session.
     sessionStorage.removeItem(SIGNED_IN_KEY);
     await navigate('/sign-in', { flushSync: true });

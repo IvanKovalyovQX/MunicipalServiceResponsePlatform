@@ -57,8 +57,13 @@
 }
 /* The names may be broken anywhere, the words on the buttons may not. */
 .entry button,
-.about button {
+.about button,
+.onMap button {
   overflow-wrap: normal;
+}
+.onMap {
+  display: grid;
+  gap: 0.5rem;
 }
 .name {
   font-weight: 600;
@@ -94,11 +99,11 @@
   height: 1.25rem;
 }
 .overlap {
-  border: 1.5px solid #b3261e;
+  border: 3px solid #b3261e;
   background: repeating-linear-gradient(135deg, #b3261e 0 3px, #b3261e32 3px 9px);
 }
 .gap {
-  border: 1.5px solid #1f4fa3;
+  border: 1.5px dashed #1f4fa3;
   background: repeating-linear-gradient(0deg, #1f4fa3 0 2px, #1f4fa332 2px 6px);
 }
 @media (forced-colors: active) {

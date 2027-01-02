@@ -1,7 +1,7 @@
 import type { AdminCity, StaffRole } from '@msrp/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, spyOn, userEvent, waitFor } from 'storybook/test';
-import { noDraft } from './boundary-story-kit.tsx';
+import { noDraft, withoutUnusedButton } from './boundary-story-kit.tsx';
 import { answers, listed, nameOf, nobody, Panel, pathNow, title } from './city-pages-story-kit.tsx';
 import { api } from './session.ts';
 import { admin, adminCityA, answerAs, cityA, failsWith, texts } from './story-kit.tsx';
@@ -12,6 +12,7 @@ const meta: Meta<typeof Panel> = {
   title: 'Admin/District boundaries: ways',
   component: Panel,
   args: { path: PAGE },
+  beforeEach: withoutUnusedButton,
   // The walk with the Tab key wants the frame around a control. The map draws its own inside, and
   // the stories of the page itself check the rest.
 };
@@ -43,20 +44,12 @@ const fromList = (over: Partial<AdminCity>): Story => ({
     await expect(await screen.findByText(t('admin.boundary.noDraft'))).toBeVisible();
     // The file of the map is not there.
     await expect(await screen.findByText(t('admin.boundary.noBackground'))).toBeVisible();
-    await withoutOtherLanguage();
   },
 });
 export const FromOpen = fromList(states[0]![1]);
 export const FromDisabled = fromList(states[1]![1]);
 export const FromNotOpen = fromList(states[2]![1]);
 
-/** A button of MapLibre that our maps never show. Its text would fail the check of languages. */
-async function withoutOtherLanguage() {
-  await waitFor(() =>
-    expect(document.querySelector('.maplibregl-ctrl-attrib-button')).not.toBeNull(),
-  );
-  document.querySelector('.maplibregl-ctrl-attrib-button')?.remove();
-}
 /** An older server does not say whether there is a map. */
 const unlinked = (over: Partial<AdminCity>): Story => ({
   args: { path: '/' },
@@ -133,6 +126,5 @@ export const ReturnAfterSignIn: Story = {
     await title(t('admin.boundary.title', { city: nameOf(globals) }));
     await expect(pathNow()).toBe(PAGE);
     await expect(await screen.findByText(t('admin.boundary.noBackground'))).toBeVisible();
-    await withoutOtherLanguage();
   },
 };

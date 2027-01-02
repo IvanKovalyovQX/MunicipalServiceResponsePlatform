@@ -317,3 +317,48 @@ test('stage3-boundary-page AC-04 (the mark of an overlap) ADM-03 D-12: an overla
   expect(listed(grown)).toEqual([{ ...pair, published: false }]);
   expectArea(grown[0]?.areaM2, 8_000);
 });
+
+test('stage3-boundary-move AC-02 AC-06 (what the server finds) ADM-02 ADM-03 G-1: a shared point that moves in both districts leaves no gap', async () => {
+  const corners = [[0, 0] as const, [400, 0] as const];
+  const far = [[800, 0] as const, [800, 400] as const];
+  const city = await boundaryCity(WEST, EAST);
+  const { west, east } = idsOf(city);
+  const westMoved = shape([ring(...corners, [390, 400], [0, 400])]);
+  const eastMoved = shape([ring([400, 0], ...far, [390, 400])]);
+  // The control: one of them alone leaves what the other one does not have.
+  const alone = itemsOf(await saveDraft(admin, city, { [west]: westMoved }));
+  expect(listed(alone)).toEqual([
+    { kind: 'GAP', published: false, districtIds: sorted(west, east) },
+  ]);
+  expectArea(alone[0]?.areaM2, 2_000);
+  const both = await saveDraft(admin, city, { [west]: westMoved, [east]: eastMoved });
+  expect(itemsOf(both)).toEqual([]);
+  expect(both.draft?.districts.map((it) => it.districtId)).toEqual(sorted(west, east));
+
+  // West has a point on the side of East, which has none there.
+  const withPoint = shape([ring(...corners, [400, 200], [400, 400], [0, 400])]);
+  const side = await boundaryCity(withPoint, EAST);
+  const ids = idsOf(side);
+  const read = await readDraft(admin, side);
+  const pointsOf = (id: string) =>
+    read.districts.find((it) => it.districtId === id)!.outline.coordinates[0]![0]!.length;
+  expect([pointsOf(ids.west), pointsOf(ids.east)]).toEqual([6, 5]);
+  const inwards = shape([ring(...corners, [390, 200], [400, 400], [0, 400])]);
+  const follows = shape([ring([400, 0], ...far, [400, 400], [390, 200])]);
+  const gap = itemsOf(await saveDraft(admin, side, { [ids.west]: inwards }));
+  expect(listed(gap)).toEqual([
+    { kind: 'GAP', published: false, districtIds: sorted(ids.west, ids.east) },
+  ]);
+  expectArea(gap[0]?.areaM2, 2_000);
+  const drafted = { [ids.west]: inwards, [ids.east]: follows };
+  expect(itemsOf(await saveDraft(admin, side, drafted))).toEqual([]);
+
+  // A later save of both, where only West is different, keeps East.
+  const later = {
+    ...drafted,
+    [ids.west]: shape([ring([0, 0], [400, 0], [390, 200], [400, 400], [0, 410])]),
+  };
+  const last = await saveDraft(admin, side, later);
+  expect(itemsOf(last)).toEqual([]);
+  expect(last.draft?.districts.map((it) => it.districtId)).toEqual(sorted(ids.west, ids.east));
+});

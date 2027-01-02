@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { enAdmin } from '../packages/i18n/src/locales/en-admin.ts';
+import { ukAdmin } from '../packages/i18n/src/locales/uk-admin.ts';
 
 const HELP = new URL('../docs/help/', import.meta.url);
 const read = (locale, file) => readFileSync(new URL(`${locale}/${file}`, HELP), 'utf8');
@@ -218,6 +220,19 @@ const outdatesDraft = (locale) => {
   return texts[locale === 'en' ? 0 : 1];
 };
 
+const moveSpec = readFileSync(
+  new URL('../docs/specs/stage3-boundary-move/spec.md', import.meta.url),
+  'utf8',
+);
+/** The sections about moving points, saving and unsaved changes. */
+const movingPoints = (locale) =>
+  moveSpec.match(
+    new RegExp(
+      `\`docs/help/${locale}/district-boundaries\\.md\`[^\n]*\n\n\`\`\`markdown\n(.+?)\`\`\``,
+      's',
+    ),
+  )[1];
+
 test('stage3-boundary-page AC-01 (the help only) ADM-02 DOC-04 DOC-05: the article about district boundaries is the approved text', () => {
   for (const locale of ['uk', 'en']) {
     const [, approved] = boundaryHelp.match(
@@ -226,7 +241,23 @@ test('stage3-boundary-page AC-01 (the help only) ADM-02 DOC-04 DOC-05: the artic
         's',
       ),
     );
-    assert.equal(read(locale, 'district-boundaries.md'), approved, locale);
+    // stage3-boundary-move 9.2 adds sections after the introduction.
+    const at = approved.indexOf('\n## ') + 1;
+    const text = `${approved.slice(0, at)}${movingPoints(locale)}\n${approved.slice(at)}`;
+    assert.equal(read(locale, 'district-boundaries.md'), text, locale);
+  }
+});
+
+test('stage3-boundary-move AC-01 (the texts only) ADM-02 NFR-04: the page says what was approved, in both languages', () => {
+  const table = moveSpec.slice(moveSpec.indexOf('### 4.12.'), moveSpec.indexOf('## 5.'));
+  const rows = [...table.matchAll(/^\| `(\w+)` \| (.+?) \| (.+?) \|$/gm)];
+  assert.equal(rows.length, 68);
+  for (const [name, texts, column] of [
+    ['en', enAdmin, 2],
+    ['uk', ukAdmin, 3],
+  ]) {
+    const approved = Object.fromEntries(rows.map((row) => [row[1], row[column]]));
+    assert.deepEqual(texts.boundary.edit, approved, name);
   }
 });
 

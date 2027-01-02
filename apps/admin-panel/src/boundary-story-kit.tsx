@@ -1,8 +1,16 @@
-import type { BoundaryDraft, BoundaryProblem, Locale, Outline, Position } from '@msrp/contracts';
+import type {
+  BoundaryDraft,
+  BoundaryDraftChange,
+  BoundaryProblem,
+  Locale,
+  Outline,
+  Position,
+} from '@msrp/contracts';
 import type { BoundaryMapProps } from '@msrp/map';
 import { useEffect } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { BoundaryApi } from './boundary-page.tsx';
+import { boundaryWorks } from './session.ts';
 import { adminCityA, east, failsWith, hidden, texts, west } from './story-kit.tsx';
 
 const square = (x: number, size = 1): Outline => {
@@ -65,6 +73,27 @@ export const outdated: BoundaryDraft = {
 /** A server that keeps what it is told. `store` is what happens there meanwhile. */
 export function fakeBoundaries(start: BoundaryDraft = ownDraft, over: Partial<BoundaryApi> = {}) {
   let now = start;
+  const save = ({ version, base, districts }: BoundaryDraftChange): Promise<BoundaryDraft> => {
+    if (version !== now.version) return failsWith(409, 'VERSION_CONFLICT')();
+    if (base !== now.base) {
+      return failsWith(409, 'CONFLICT', { errors: [{ field: 'base', reason: 'INVALID' }] })();
+    }
+    const rest = { ...now, version: version + 1 };
+    Reflect.deleteProperty(rest, 'draft');
+    now = districts.length
+      ? {
+          ...{ ...rest, state: 'CURRENT', problems: { total: 0, items: [] } },
+          draft: {
+            ...{ savedAt: '2027-01-01T23:30:00.000Z', savedByMe: true },
+            districts: districts.map(({ districtId, outline }) => ({
+              ...{ districtId, outline },
+              name: now.districts.find((it) => it.districtId === districtId)!.name,
+            })),
+          },
+        }
+      : { ...rest, state: 'NONE', problems: { total: 0, items: [] } };
+    return Promise.resolve(districts.length ? now : unchecked(now));
+  };
   return {
     listAdminCities: fn<BoundaryApi['listAdminCities']>(
       over.listAdminCities ?? (() => Promise.resolve([farCity])),
@@ -80,11 +109,22 @@ export function fakeBoundaries(start: BoundaryDraft = ownDraft, over: Partial<Bo
           return Promise.resolve(unchecked(now));
         }),
     ),
+    saveBoundaryDraft: fn<BoundaryApi['saveBoundaryDraft']>(
+      over.saveBoundaryDraft ?? ((_cityId, change) => save(change)),
+    ),
     store: (next: BoundaryDraft) => (now = next),
+    now: () => now,
+    /** As the server does it. */
+    save,
   };
 }
 
+/** The unsaved work outlives a story, as it outlives a page. For `beforeEach`. */
+export const withoutWork = () => boundaryWorks.clear();
+
 let given: BoundaryMapProps | undefined;
+/** Where the middle of the stand-in map is. */
+export const standIn: { middle: Position } = { middle: [30, 50] };
 /** In place of the real map. What it is given is asked with `onMap`. */
 export function StandInMap(props: BoundaryMapProps) {
   useEffect(() => {
@@ -93,6 +133,9 @@ export function StandInMap(props: BoundaryMapProps) {
       given = undefined;
     };
   });
+  useEffect(() => {
+    given?.editing?.onMiddle(() => standIn.middle);
+  }, []);
   return <div data-stand-in="" />;
 }
 /** What the map was given last. */
@@ -149,4 +192,16 @@ export function open({ canvasElement, globals }: Shown) {
     ...{ t, canvas, locale, city, title, time, has, hasNot, entries, show, announced },
     ...{ discard, dialog, ask, confirm, closed },
   };
+}
+
+/**
+ * A button of MapLibre that our maps never show. Its text would fail the check of languages, also
+ * on a map that the runner makes again in the other one. For `beforeEach`, where the real map is.
+ */
+export function withoutUnusedButton() {
+  const remove = () =>
+    document.querySelectorAll('.maplibregl-ctrl-attrib-button').forEach((it) => it.remove());
+  const watch = new MutationObserver(remove);
+  watch.observe(document.body, { childList: true, subtree: true });
+  return () => watch.disconnect();
 }

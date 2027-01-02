@@ -183,18 +183,24 @@ export function CitiesPage({ person, api }: CitiesPageProps) {
                 facts={[
                   {
                     ...{ label: t('admin.status'), width: STATE_WIDTH },
-                    of: ({ enabled, awaitsOpening, hasMap }) =>
-                      awaitsOpening ? (
-                        <>
-                          <StateBadge enabled={false} text={t('admin.newCity.state')} />
-                          {!hasMap && <p>{t('admin.newCity.noMap')}</p>}
-                        </>
-                      ) : (
-                        <StateBadge
-                          enabled={enabled}
-                          text={t(enabled ? 'admin.cityEdit.enabled' : 'admin.cityEdit.disabled')}
-                        />
-                      ),
+                    of: ({ id, enabled, awaitsOpening, hasMap }) => (
+                      <>
+                        {awaitsOpening ? (
+                          <>
+                            <StateBadge enabled={false} text={t('admin.newCity.state')} />
+                            {!hasMap && <p>{t('admin.newCity.noMap')}</p>}
+                          </>
+                        ) : (
+                          <StateBadge
+                            enabled={enabled}
+                            text={t(enabled ? 'admin.cityEdit.enabled' : 'admin.cityEdit.disabled')}
+                          />
+                        )}
+                        {person.unsaved?.some(({ cityId }) => cityId === id) && (
+                          <p>{t('admin.boundary.edit.marked')}</p>
+                        )}
+                      </>
+                    ),
                   },
                   {
                     ...{ label: t('admin.cityEdit.timezone'), width: '10rem' },

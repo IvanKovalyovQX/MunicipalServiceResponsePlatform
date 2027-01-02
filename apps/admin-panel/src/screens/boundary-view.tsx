@@ -1,6 +1,6 @@
-import type { BoundaryDraft } from '@msrp/contracts';
+import type { BoundaryDraft, OutlinedDistrict } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
-import type { BoundaryMapProps } from '@msrp/map';
+import type { BoundaryEditing, BoundaryMapProps } from '@msrp/map';
 import { Announcement, StatusPlace } from '@msrp/ui';
 import {
   Suspense,
@@ -22,6 +22,16 @@ import {
 
 export interface BoundaryViewProps {
   readonly data: BoundaryDraft;
+  /** The changed districts as they are on this page, saved or not. */
+  readonly draft: readonly OutlinedDistrict[];
+  /** The overlaps and gaps are those of the last save. */
+  readonly isUnsaved: boolean;
+  readonly editing: BoundaryEditing | undefined;
+  /** What changes the borders. Without a map it has to do without it. */
+  readonly controls: (canvas: {
+    readonly hasCanvas: boolean;
+    readonly onShow: ((place: WantedPlace) => void) | undefined;
+  }) => ReactNode;
   /** Replaced in stories by one that shows what it is given. */
   readonly map: ComponentType<BoundaryMapProps>;
   /** What is known about the draft, and what can be done with it. */
@@ -34,18 +44,19 @@ export interface BoundaryViewProps {
 const NONE: readonly never[] = [];
 
 /** The map with its legend, and everything that it shows in words. */
-export function BoundaryView({ data, map, children, checking, onCheck }: BoundaryViewProps) {
+export function BoundaryView(props: BoundaryViewProps) {
+  const { data, draft, isUnsaved, map, editing, controls, children, checking, onCheck } = props;
   const { t } = useTranslation();
   const nameOf = useNameOf();
   const [hasCanvas, setCanvas] = useState(true);
   const [shown, setShown] = useState<{ id: number; of: BoundaryDraft; place: WantedPlace }>();
-  const mapPlace = useRef<HTMLDivElement>(null);
+  const [mapPlace, setMapPlace] = useState<HTMLDivElement | null>(null);
   const problems = useRef<HTMLHeadingElement>(null);
   // A place belongs to the answer that it came with.
   const place = shown?.of === data ? shown.place : null;
   const show = (next: WantedPlace) => {
     setShown((last) => ({ id: (last?.id ?? 0) + 1, of: data, place: next }));
-    mapPlace.current?.scrollIntoView({ block: 'nearest' });
+    mapPlace?.scrollIntoView({ block: 'nearest' });
   };
   const hasAsked = useRef(false);
   const check = () => {
@@ -68,8 +79,8 @@ export function BoundaryView({ data, map, children, checking, onCheck }: Boundar
   return (
     <div className={styles.page}>
       <div className={styles.about}>{children}</div>
-      <div ref={mapPlace} className={styles.mapPlace}>
-        <BoundaryCanvas data={data} map={map} place={place} onError={noCanvas} />
+      <div ref={setMapPlace} className={styles.mapPlace}>
+        <BoundaryCanvas {...{ data, draft, isUnsaved, map, editing, place }} onError={noCanvas} />
         <Announcement>
           {place && (
             <span key={shown?.id}>{t('admin.boundary.shown', { what: nameOf(place) })}</span>
@@ -77,24 +88,38 @@ export function BoundaryView({ data, map, children, checking, onCheck }: Boundar
         </Announcement>
       </div>
       <div className={styles.lists}>
-        <BoundaryDistricts data={data} onShow={onShow} />
-        <BoundaryProblems {...{ data, onShow, checking }} heading={problems} onCheck={check} />
+        {controls({ hasCanvas, onShow })}
+        <BoundaryDistricts {...{ data, draft, onShow }} />
+        <BoundaryProblems
+          {...{ data, isUnsaved, onShow, checking }}
+          heading={problems}
+          onCheck={check}
+        />
       </div>
     </div>
   );
 }
 
-interface CanvasProps extends Pick<BoundaryViewProps, 'data' | 'map'> {
+interface CanvasProps extends Pick<
+  BoundaryViewProps,
+  'data' | 'draft' | 'isUnsaved' | 'map' | 'editing'
+> {
   readonly place: WantedPlace | null;
   readonly onError: () => void;
 }
-function BoundaryCanvas({ data, map: BoundaryMap, place, onError }: CanvasProps) {
+function BoundaryCanvas(props: CanvasProps) {
+  const { data, draft, isUnsaved, map: BoundaryMap, editing, place, onError } = props;
   const { t, i18n } = useTranslation();
   const [hasFailed, setFailed] = useState(false);
   const files = data.districts.flatMap(({ tilesUrl }) => tilesUrl ?? []);
   const key = files.join('\n');
   const [lost, setLost] = useState<string>();
   const isBare = lost === key || files.length < data.districts.length;
+  const textOf = (kind: 'published' | 'draft' | 'overlap' | 'gap') => {
+    if (isUnsaved && kind === 'overlap') return t('admin.boundary.edit.legendOverlap');
+    if (isUnsaved && kind === 'gap') return t('admin.boundary.edit.legendGap');
+    return t(`admin.boundary.legend.${kind}`);
+  };
   const notices = [
     ...(hasFailed ? [t('admin.boundary.noCanvas')] : []),
     ...(!hasFailed && isBare ? [t('admin.boundary.noBackground')] : []),
@@ -109,9 +134,10 @@ function BoundaryCanvas({ data, map: BoundaryMap, place, onError }: CanvasProps)
               <BoundaryMap
                 tilesUrls={files}
                 published={data.districts}
-                draft={data.draft?.districts ?? NONE}
+                draft={draft}
                 problems={data.problems?.items ?? NONE}
                 place={place}
+                editing={editing}
                 locale={toLocale(i18n.language)}
                 labels={{
                   map: t('admin.boundary.mapTitle'),
@@ -126,11 +152,11 @@ function BoundaryCanvas({ data, map: BoundaryMap, place, onError }: CanvasProps)
               />
             </Suspense>
           </div>
-          <ul role="list" className={styles.legend}>
+          <ul role="list" aria-label={t('district.legend')} className={styles.legend}>
             {(['published', 'draft', 'overlap', 'gap'] as const).map((kind) => (
               <li key={kind}>
                 <span className={`${styles.sign} ${styles[kind]}`} />
-                {t(`admin.boundary.legend.${kind}`)}
+                {textOf(kind)}
               </li>
             ))}
           </ul>

@@ -134,3 +134,56 @@ export const Drawn: Story = {
     }
   },
 };
+
+/** As a page that edits gives it, for the wide squares. */
+const points = westNow.outline.coordinates[0]![0]!.slice(0, -1);
+const editing: NonNullable<BoundaryMapProps['editing']> = {
+  ...{ points, chosen: points[2]!, sides: [], lookAt: null, armed: false, locked: false },
+  ...{ onChoose: fn(), onMove: fn(), onPointsShown: fn(), onMiddle: fn() },
+};
+/** stage3-boundary-move AC-01 AC-NFR-02 (points and files on an empty map) ADM-02 G-13 */
+export const Points: Story = {
+  beforeEach: keepPictures,
+  play: async ({ canvasElement, args, globals }) => {
+    await within(canvasElement).findByRole('region', {
+      name: texts(globals)('admin.boundary.mapTitle'),
+    });
+    const canvas = canvasElement.querySelector('canvas')!;
+    canvasElement.querySelector('.maplibregl-ctrl-attrib-button')?.remove();
+    const many = (colour: readonly [number, number, number], least = 20) =>
+      waitFor(() => expect(pointsOf(canvas, colour)).toBeGreaterThan(least), { timeout: 10_000 });
+    await many(PUBLISHED);
+    const shown = fn();
+    let middle: (() => readonly [number, number]) | null = null;
+    const given = {
+      ...editing,
+      ...{ onPointsShown: shown, onMiddle: (next: typeof middle) => void (middle = next) },
+    };
+    // The whole city is in sight, so its points are not.
+    change({ editing: given });
+    await waitFor(() => expect(shown).toHaveBeenLastCalledWith(false));
+    await expect(pointsOf(canvas, DRAFT)).toBe(0);
+
+    change({ editing: { ...given, chosen: null, lookAt: { at: points[2]! } } });
+    await waitFor(() => expect(shown).toHaveBeenLastCalledWith(true));
+    await many(DRAFT);
+    const there = middle as (() => readonly [number, number]) | null;
+    await expect(there?.()[0]).toBeCloseTo(points[2]![0], 5);
+    await expect(there?.()[1]).toBeCloseTo(points[2]![1], 5);
+    // The chosen one is larger, over the others.
+    const marked = pointsOf(canvas, MARK);
+    change({ editing: given });
+    await many(MARK, marked + 100);
+
+    const border = pointsOf(canvas, PUBLISHED);
+    const failures = () => (args.onBackgroundError as ReturnType<typeof fn>).mock.calls.length;
+    await waitFor(() => expect(failures()).toBeGreaterThan(0), { timeout: 10_000 });
+    const before = failures();
+    change({ tilesUrls: ['/no-such-release.pmtiles'] });
+    await waitFor(() => expect(failures()).toBeGreaterThan(before), { timeout: 10_000 });
+    await waitFor(() => expect(pointsOf(canvas, PUBLISHED)).toBe(border));
+    await expect(there?.()[0]).toBeCloseTo(points[2]![0], 5);
+    await expect(canvasElement.querySelector('canvas')).toBe(canvas);
+    await expect(args.onError).not.toHaveBeenCalled();
+  },
+};

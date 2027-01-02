@@ -2,10 +2,12 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { SessionWarningDialog } from './screens/session-warning-dialog.tsx';
 import { nextCheck, phaseAt } from './session-clock.ts';
 import { checkSessionEnd, extendSession, sessionClock } from './session.ts';
+import { useUnsaved } from './use-unsaved.ts';
 
 /** Warns before the session ends, and leaves the page when it has ended. */
 export function SessionWarning() {
   const times = useSyncExternalStore(sessionClock.subscribe, sessionClock.read);
+  const hasUnsaved = useUnsaved().length > 0;
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -28,6 +30,7 @@ export function SessionWarning() {
       key={phase.kind}
       kind={phase.kind}
       minutes={Math.max(1, Math.ceil((phase.endsAt - seenAt) / 60_000))}
+      hasUnsaved={hasUnsaved}
       onStay={extendSession}
       onDismiss={() => sessionClock.dismiss()}
     />

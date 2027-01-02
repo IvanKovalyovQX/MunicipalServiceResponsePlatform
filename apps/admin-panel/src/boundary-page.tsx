@@ -1,28 +1,29 @@
 import type { BoundaryDraft } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import type { BoundaryMapProps } from '@msrp/map';
-import { Button, LoneLink, NoticePlace, StatusPlace } from '@msrp/ui';
+import { LoneLink, NoticePlace } from '@msrp/ui';
 import { Loaded, toLoadable } from '@msrp/ui/app';
 import { formatTime } from '@msrp/ui/dates';
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
 import { Link } from 'react-router';
 import type { AdminApi } from './api.ts';
 import { LazyMap } from './boundary-map.tsx';
 import { hasNoMap, isChanged, resultOf, type DiscardResult } from './boundary.ts';
+import type { BoundaryWorks } from './boundary-work.ts';
+import { BoundaryWorkspace } from './boundary-workspace.tsx';
 import { goToHeading } from './go-to-heading.ts';
 import { ALL_CITIES } from './city-lists.ts';
 import { hasStatus, UnknownCity } from './city-page.tsx';
 import { PanelPage, type PersonActions } from './panel-page.tsx';
-import { BoundaryView } from './screens/boundary-view.tsx';
 import { ConfirmDialog } from './screens/confirm-dialog.tsx';
-import { ADMIN } from './session.ts';
+import { ADMIN, boundaryWorks } from './session.ts';
 import { useFocusBack } from './use-focus-back.ts';
 
 /** What the page needs from the server. Stories give their own. */
 export type BoundaryApi = Pick<
   AdminApi,
-  'listAdminCities' | 'getBoundaryDraft' | 'discardBoundaryDraft'
+  'listAdminCities' | 'getBoundaryDraft' | 'saveBoundaryDraft' | 'discardBoundaryDraft'
 >;
 export interface BoundaryPageProps {
   readonly person: PersonActions;
@@ -30,12 +31,19 @@ export interface BoundaryPageProps {
   readonly cityId: string;
   readonly api: BoundaryApi;
   readonly map?: ComponentType<BoundaryMapProps>;
+  /** The unsaved work of this person, of every city. */
+  readonly works?: BoundaryWorks;
 }
 
 const KIND = { done: 'success', gone: 'info', changed: 'error' } as const;
+interface Said {
+  readonly kind: 'success' | 'info' | 'error';
+  readonly text: `discard.${DiscardResult}` | 'edit.saved' | 'edit.samePublished';
+}
 
 /** ADM-02, ADM-03, ADM-11: the borders of the districts of a city, and the draft of them. */
-export function BoundaryPage({ person, cityId, api, map = LazyMap }: BoundaryPageProps) {
+export function BoundaryPage(props: BoundaryPageProps) {
+  const { person, cityId, api, map = LazyMap, works = boundaryWorks } = props;
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
   const cities = useQuery({
@@ -44,28 +52,40 @@ export function BoundaryPage({ person, cityId, api, map = LazyMap }: BoundaryPag
   });
   const city = cities.data?.find(({ id }) => id === cityId.toLowerCase());
   const isUnknown = cities.data !== undefined && !city;
+  const queryClient = useQueryClient();
+  const queryKey = [ADMIN, 'boundary-draft', cityId];
   const draft = useQuery({
-    ...{ queryKey: [ADMIN, 'boundary-draft', cityId], enabled: !isUnknown },
+    ...{ queryKey, enabled: !isUnknown },
     // Read when the page opens, when it is asked to, and at no other time: what stands in an open
     // dialog must stay what was seen.
     ...{ gcTime: 0, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false },
     queryFn: ({ signal }) => api.getBoundaryDraft(cityId, signal),
   });
-  const error = draft.error ?? (city ? undefined : cities.error);
+  const failure = draft.error ?? (city ? undefined : cities.error);
+  // While it is read again the page says that, also after an answer that it had before.
+  const error = draft.isFetching && draft.error ? undefined : failure;
   const shown = toLoadable({
     // An old answer is not shown after a failed reading: nobody knows whether it is still true.
-    data: !error && city ? draft.data : undefined,
+    data: !failure && city ? draft.data : undefined,
     error,
     refetch: () => Promise.all([draft.refetch(), ...(city ? [] : [cities.refetch()])]),
   });
   /** The answer that the open dialog is about. */
   const [asking, setAsking] = useState<BoundaryDraft>();
   const [checking, setChecking] = useState(false);
-  const [notice, setNotice] = useState<{ id: number; result?: DiscardResult }>({ id: 0 });
-  const say = (result?: DiscardResult) =>
-    setNotice(({ id }) => ({ id: id + 1, ...(result && { result }) }));
+  const [notice, setNotice] = useState<{ id: number; said?: Said }>({ id: 0 });
+  const say = (said?: Said) => setNotice(({ id }) => ({ id: id + 1, ...(said && { said }) }));
+  const sayNoMore = () => setNotice((last) => (last.said ? { id: last.id + 1 } : last));
+  const isUnsaved = useSyncExternalStore(works.subscribe, () =>
+    works.unsaved().some((it) => it.cityId === cityId.toLowerCase()),
+  );
   useFocusBack(asking && { label: t('admin.boundary.discard.action') });
 
+  const hasAsked = useRef(false);
+  const reread = () => {
+    hasAsked.current = true;
+    return draft.refetch();
+  };
   /** Rejects when the dialog can show what is wrong. Otherwise it closes over a new reading. */
   const discard = async (seen: BoundaryDraft) => {
     say();
@@ -77,25 +97,36 @@ export function BoundaryPage({ person, cityId, api, map = LazyMap }: BoundaryPag
       wasRefused = true;
     }
     // The answer of a discard says nothing about overlaps and gaps.
-    const again = await draft.refetch();
-    say(resultOf(wasRefused, again.error ? undefined : again.data));
+    if (!wasRefused) works.drop(seen.cityId);
+    const again = await reread();
+    const result = resultOf(wasRefused, again.error ? undefined : again.data);
+    say(result && { kind: KIND[result], text: `discard.${result}` });
     setAsking(undefined);
   };
-  const hasChecked = useRef(false);
   const check = async () => {
     say();
-    hasChecked.current = true;
     setChecking(true);
-    await draft.refetch();
+    await reread();
     setChecking(false);
+  };
+  /** Only while it is open: otherwise it would not be read when the page opens again. */
+  const keepAnswer = (answer: BoundaryDraft) => {
+    if (queryClient.getQueryState(queryKey)) queryClient.setQueryData(queryKey, answer);
   };
 
   useEffect(() => {
-    if (!draft.error || !hasChecked.current) return;
-    hasChecked.current = false;
+    if (!draft.error || !hasAsked.current) return;
+    hasAsked.current = false;
     // The button that asked has gone with everything else of the answer before.
     if (document.activeElement === document.body) goToHeading();
   }, [draft.error]);
+  const savedAs = notice.said?.text.startsWith('edit.') ? notice.id : undefined;
+  useEffect(() => {
+    if (savedAs === undefined) return;
+    // The button that saved is not possible any more, and the result stands at the top.
+    const { activeElement } = document;
+    if (activeElement === document.body || activeElement?.closest('[data-actions]')) goToHeading();
+  }, [savedAs]);
 
   if (isUnknown || hasStatus(draft.error, 404)) return <UnknownCity person={person} />;
   const cityName = city?.name[locale];
@@ -121,43 +152,33 @@ export function BoundaryPage({ person, cityId, api, map = LazyMap }: BoundaryPag
         <>
           <NoticePlace
             notice={
-              notice.result && {
-                ...{ id: notice.id, kind: KIND[notice.result] },
-                children: t(`admin.boundary.discard.${notice.result}`),
+              notice.said && {
+                ...{ id: notice.id, kind: notice.said.kind },
+                children: t(`admin.boundary.${notice.said.text}`),
               }
             }
           />
+          {error !== null && error !== undefined && isUnsaved && (
+            <p>{t('admin.boundary.edit.stillKept')}</p>
+          )}
           <Loaded value={shown}>
-            {(data) => (
-              <BoundaryView {...{ data, map, checking }} onCheck={() => void check()}>
-                <p>{t('admin.boundary.intro')}</p>
-                <StatusPlace
-                  notices={data.state === 'OUT_OF_DATE' ? [t('admin.boundary.outOfDate')] : []}
+            {(data) =>
+              city && (
+                <BoundaryWorkspace
+                  {...{ city, data, api, works, map, checking, reread }}
+                  onAct={sayNoMore}
+                  onAnswer={keepAnswer}
+                  onSaved={({ state }) =>
+                    say({
+                      kind: 'success',
+                      text: `edit.${state === 'NONE' ? 'samePublished' : 'saved'}`,
+                    })
+                  }
+                  onCheck={() => void check()}
+                  onDiscard={() => setAsking(data)}
                 />
-                {data.draft ? (
-                  <>
-                    <p>
-                      {t(`admin.boundary.${data.draft.savedByMe ? 'savedByMe' : 'savedByOther'}`, {
-                        time: timeOf(data.draft.savedAt),
-                      })}
-                    </p>
-                    <p>
-                      {t('admin.boundary.changed', {
-                        districts: data.draft.districts.map(({ name }) => name[locale]).join(', '),
-                      })}
-                    </p>
-                    {/* `useFocusBack` finds the button here. */}
-                    <div data-actions="">
-                      <Button variant="secondary" onClick={() => setAsking(data)}>
-                        {t('admin.boundary.discard.action')}
-                      </Button>
-                    </div>
-                  </>
-                ) : (
-                  <p>{t('admin.boundary.noDraft')}</p>
-                )}
-              </BoundaryView>
-            )}
+              )
+            }
           </Loaded>
         </>
       )}
@@ -167,6 +188,7 @@ export function BoundaryPage({ person, cityId, api, map = LazyMap }: BoundaryPag
           text={t(`admin.boundary.discard.${asking.draft.savedByMe ? 'textMine' : 'textOther'}`, {
             ...{ city: cityName, time: timeOf(asking.draft.savedAt) },
           })}
+          note={isUnsaved ? t('admin.boundary.edit.alsoUnsaved') : undefined}
           confirm={t('admin.boundary.discard.action')}
           onClose={() => setAsking(undefined)}
           onConfirm={() => discard(asking)}
