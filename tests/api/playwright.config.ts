@@ -13,6 +13,8 @@ const CHANGE_CATALOG = [
   'admin-settings.spec.ts',
   'admin-thresholds.spec.ts',
   'analytics-facts.spec.ts',
+  'boundary-drafts.spec.ts',
+  'boundary-problems.spec.ts',
   'catalog-sync.spec.ts',
   'disabled-city.spec.ts',
   'map-update.spec.ts',

@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { ProblemError } from '@msrp/service-kit';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
@@ -662,6 +663,113 @@ test('stage3-map-publish AC-01 AC-06 (gateway only) ADM-01: a confirmation is pa
   expect(res.status).toBe(200);
   // geo-service refuses a body with anything else.
   expect(calls[1]).toMatchObject({ to: 'geo', path: `/api/v1${path}`, body: '{"reviewed":true}' });
+});
+
+const BOUNDARIES = `/admin/cities/${MEDIA_ID}/boundary-draft`;
+const withJson = { ...SAFE, 'content-type': 'application/json' };
+const padded = (bytes: number) => '{"version":1}'.padEnd(bytes, ' ');
+
+test('stage3-boundary-drafts AC-01 (gateway only) ADM-11 D-07: the draft of boundaries needs a staff session', async () => {
+  for (const method of ['GET', 'PUT']) {
+    const body = method === 'PUT' ? padded(20) : undefined;
+    for (const cookie of ['', RESIDENT]) {
+      const res = await call(method, BOUNDARIES, { ...withJson, ...FORGED, cookie }, body);
+      expect(res.status, method).toBe(401);
+    }
+    calls = [];
+    for (const id of ['not-an-id', '..%2f..%2finternal']) {
+      const path = `/admin/cities/${id}/boundary-draft`;
+      expect((await call(method, path, { ...withJson, cookie: STAFF }, body)).status).toBe(400);
+    }
+    expect(calls).toEqual([]);
+
+    const res = await call(method, BOUNDARIES, { ...withJson, ...FORGED, cookie: STAFF }, body);
+    expect([res.status, res.headers.get('cache-control')]).toEqual([200, 'no-store']);
+    // The session is asked once.
+    expect(calls.map(({ to }) => to)).toEqual(['identity', 'geo']);
+    expect(calls[1]).toMatchObject({
+      ...{ method, path: `/api/v1${BOUNDARIES}`, ...(body && { body: '{"version":1}' }) },
+      headers: { 'x-msrp-service-token': 'geo-credential', 'x-msrp-assertion': 'signed' },
+    });
+    calls = [];
+  }
+});
+
+test('stage3-boundary-drafts AC-NFR-02 (gateway only) D-09 G-7: only a saved draft may be large', async () => {
+  const headers = { ...withJson, cookie: STAFF };
+  const zip = (bytes: number) => new Uint8Array(gzipSync(padded(bytes)));
+  const sendZipped = (bytes: number) =>
+    fetch(`${base}/api/v1${BOUNDARIES}`, {
+      ...{ method: 'PUT', headers: { ...headers, 'content-encoding': 'gzip' }, body: zip(bytes) },
+    });
+  for (const bytes of [150_000, 262_144]) {
+    expect((await call('PUT', BOUNDARIES, headers, padded(bytes))).status).toBe(200);
+    expect((await sendZipped(bytes)).status).toBe(200);
+  }
+  expect((await call('PUT', BOUNDARIES, headers, padded(262_145))).status).toBe(413);
+  expect((await sendZipped(262_145)).status).toBe(413);
+
+  const large = padded(20_000);
+  calls = [];
+  for (const [method, path] of [
+    ['POST', '/staff/auth/login'],
+    ['POST', '/auth/login'],
+    ['PUT', `/admin/cities/${MEDIA_ID}`],
+    ['POST', BOUNDARIES],
+    ['PUT', `${BOUNDARIES}/x`],
+    ['POST', `/admin/cities?next=/api/v1${BOUNDARIES}`],
+  ] as const) {
+    for (const cookie of ['', STAFF]) {
+      const res = await call(method, path, { ...withJson, cookie }, large);
+      expect(res.status, `${method} ${path}`).toBe(413);
+    }
+  }
+  expect(calls).toEqual([]);
+});
+
+/** The status that comes back before a byte of the body was sent. */
+const beforeBody = (headers: Record<string, string>) =>
+  new Promise<number | undefined>((resolve, reject) => {
+    const req = httpRequest(`${base}/api/v1${BOUNDARIES}`, {
+      ...{ method: 'PUT', headers: { ...headers, 'content-length': '200000' } },
+    });
+    req.on('response', (res) => {
+      resolve(res.statusCode);
+      req.destroy();
+    });
+    req.on('error', reject);
+    req.flushHeaders();
+  });
+
+test('stage3-boundary-drafts AC-NFR-02 (gateway only) D-09 G-7: a large body is read only after CSRF and the session', async () => {
+  const foreign = { 'content-type': 'application/json', cookie: STAFF };
+  const other = { ...withJson, origin: 'https://evil.example', cookie: STAFF };
+  for (const [headers, status] of [
+    ...[[foreign, 403] as const, [other, 403] as const, [withJson, 401] as const],
+    [{ ...withJson, cookie: RESIDENT }, 401] as const,
+  ]) {
+    expect(await beforeBody(headers)).toBe(status);
+    expect((await call('PUT', BOUNDARIES, headers, '{"broken')).status).toBe(status);
+    expect((await call('PUT', BOUNDARIES, headers, padded(262_145))).status).toBe(status);
+  }
+  expect(calls.filter(({ to }) => to === 'geo')).toEqual([]);
+});
+
+test('stage3-boundary-drafts AC-NFR-03 (gateway only) NFR-06 G-5: no body ends in a server error', async () => {
+  const headers = { ...withJson, cookie: STAFF };
+  const broken = await call('PUT', BOUNDARIES, headers, '{"broken');
+  expect([broken.status, await code(broken)]).toEqual([400, 'VALIDATION_FAILED']);
+  expect(calls.filter(({ to }) => to === 'geo')).toEqual([]);
+  // Refused here or passed on to geo-service, which refuses it: `pass-on.spec.ts`.
+  const deep = '['.repeat(100_000) + ']'.repeat(100_000);
+  for (const body of [deep, `{"districts":${deep}}`]) {
+    expect([200, 400]).toContain((await call('PUT', BOUNDARIES, headers, body)).status);
+  }
+  // geo-service refuses a request without a body.
+  const plain = { ...headers, 'content-type': 'text/plain' };
+  await call('PUT', BOUNDARIES, plain, padded(100));
+  expect(calls.at(-1)).toMatchObject({ to: 'geo' });
+  expect(calls.at(-1)).not.toHaveProperty('body');
 });
 
 test('stage3-cities AC-01 (gateway only) ROLE-02: no other way to change a city exists', async () => {

@@ -10,7 +10,7 @@ import { stageCity } from 'geo-service/map-import/stage';
 
 export const NOW = new Date('2026-12-24T12:00:00Z');
 const TABLES =
-  'city, district, geo_object, geo_object_source, map_release, osm_import.district, osm_import.object';
+  'city, district, geo_object, geo_object_source, map_release, boundary_draft, boundary_draft_district, osm_import.district, osm_import.object';
 
 /** The suites empty the tables, so they must never run against another database. */
 export const testDatabaseUrl = (): string => {

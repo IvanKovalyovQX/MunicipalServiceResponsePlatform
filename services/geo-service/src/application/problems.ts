@@ -22,3 +22,5 @@ export const notPossible = (detail: string) =>
   new ProblemError(409, 'CONFLICT', 'This is not possible now', detail);
 export const versionConflict = () =>
   new ProblemError(409, 'VERSION_CONFLICT', 'The city has changed');
+export const draftConflict = () =>
+  new ProblemError(409, 'VERSION_CONFLICT', 'The draft has changed');

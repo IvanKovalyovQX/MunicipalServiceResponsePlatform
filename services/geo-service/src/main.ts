@@ -2,11 +2,13 @@ import 'reflect-metadata';
 import { readPublicKey, requireEnv, requirePort, systemClock } from '@msrp/service-kit';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { createGeoApp } from './app.ts';
+import { BoundaryDrafts } from './application/boundary-draft.ts';
 import { CityAdmin } from './application/city-admin.ts';
 import { MapEffects } from './application/map-effects.ts';
 import { MapUpdates } from './application/map-update.ts';
 import { HttpComplaints } from './infrastructure/http-complaints.ts';
 import { openAdminPool, openLimitedPool, openPool } from './infrastructure/pools.ts';
+import { PostgresBoundaryStore } from './infrastructure/postgres-boundary-store.ts';
 import { PostgresCityStore } from './infrastructure/postgres-city-store.ts';
 import { PostgresMapCatalog } from './infrastructure/postgres-map-catalog.ts';
 import { PostgresMapUpdateStore } from './infrastructure/postgres-map-update-store.ts';
@@ -32,6 +34,7 @@ const app = await createGeoApp({
   cities: new CityAdmin(new PostgresCityStore(adminPool), systemClock),
   mapUpdates: new MapUpdates(mapUpdates, systemClock),
   mapEffects: new MapEffects(mapUpdates, complaints, systemClock),
+  boundaryDrafts: new BoundaryDrafts(new PostgresBoundaryStore(adminPool), systemClock),
   access: {
     ...readTokens(),
     assertionKey: readPublicKey(requireEnv('ASSERTION_PUBLIC_KEY')),

@@ -158,6 +158,8 @@ test('AC-45: `pnpm map:import` ends with an error status when it cannot publish'
 });
 
 test('DF-20: a first import that fails stops the start', async () => {
-  await db!.query('TRUNCATE city, district, geo_object, geo_object_source, map_release');
+  await db!.query(
+    'TRUNCATE city, district, geo_object, geo_object_source, map_release, boundary_draft, boundary_draft_district',
+  );
   await expect(seed({ S3_ENDPOINT: CLOSED_PORT })).rejects.toMatchObject({ code: 1 });
 });

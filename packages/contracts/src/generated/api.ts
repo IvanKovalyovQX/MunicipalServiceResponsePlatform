@@ -176,6 +176,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/cities/{cityId}/boundary-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The published outlines of the districts, the draft, overlaps and gaps. Platform admin only */
+        get: operations["getBoundaryDraft"];
+        /** Replace the whole draft, or discard it with an empty list. Nothing live changes. Platform admin only */
+        put: operations["saveBoundaryDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/cities/{cityId}/categories": {
         parameters: {
             query?: never;
@@ -1830,6 +1848,77 @@ export interface components {
             };
             update?: components["schemas"]["MapUpdate"];
         };
+        /** @description GeoJSON in WGS 84 with at most 7 decimals. Answers give exterior rings counter-clockwise and holes clockwise */
+        Outline: {
+            /** @enum {string} */
+            type: "MultiPolygon";
+            /** @description Areas, each with its exterior ring and then its holes */
+            coordinates: components["schemas"]["Position"][][][];
+        };
+        /** @description Longitude and latitude */
+        Position: [
+            number,
+            number
+        ];
+        OutlinedDistrict: {
+            /** Format: uuid */
+            districtId: string;
+            name: components["schemas"]["LocalizedText"];
+            outline: components["schemas"]["Outline"];
+        };
+        BoundaryDraft: {
+            /** Format: uuid */
+            cityId: string;
+            /** @description 0 when no draft was ever saved. It grows with every change, a discard included */
+            version: number;
+            /** @description A fingerprint of the published districts, to be sent back with a save */
+            base: string;
+            /**
+             * @description OUT_OF_DATE when the published districts are not those the draft was made on
+             * @enum {string}
+             */
+            state: "NONE" | "CURRENT" | "OUT_OF_DATE";
+            /** @description Every shown district with its published outline */
+            districts: components["schemas"]["OutlinedDistrict"][];
+            /** @description Absent when the state is NONE */
+            draft?: {
+                /** Format: date-time */
+                savedAt: string;
+                savedByMe: boolean;
+                /** @description The changed districts only. One of them can be hidden by now */
+                districts: components["schemas"]["OutlinedDistrict"][];
+            };
+            /** @description Absent when it was not checked, which does not mean that there are none */
+            problems?: {
+                total: number;
+                /** @description The 100 largest, the largest first */
+                items: components["schemas"]["BoundaryProblem"][];
+            };
+        };
+        /** @description A place of at least 100 square metres in two districts or in none */
+        BoundaryProblem: {
+            /** @enum {string} */
+            kind: "OVERLAP" | "GAP";
+            /** @description The two of an overlap, or those around a gap */
+            districtIds: string[];
+            areaM2: number;
+            /** @description The published map has it already */
+            published: boolean;
+            outline: components["schemas"]["Outline"];
+        };
+        /** @description The whole draft. An empty list discards it */
+        BoundaryDraftChange: {
+            /** @description The version that the admin saw */
+            version: number;
+            /** @description As in the answer that the admin saw */
+            base: string;
+            /** @description At most 100, with at most 10000 positions in all */
+            districts: {
+                /** Format: uuid */
+                districtId: string;
+                outline: components["schemas"]["Outline"];
+            }[];
+        };
         /** @description The last update of the city. Absent when there was none */
         MapUpdate: {
             /** Format: uuid */
@@ -2875,10 +2964,17 @@ export interface components {
             comment?: string;
         };
         /** @enum {string} */
-        FieldReason: "REQUIRED" | "INVALID" | "TOO_SHORT" | "TOO_LONG" | "COMMON_PASSWORD" | "FILE_UNAVAILABLE" | "FILE_UPLOADING" | "FILE_PROCESSING" | "FILE_FAILED" | "NO_DEPARTMENT" | "REUSED";
+        FieldReason: "REQUIRED" | "INVALID" | "TOO_SHORT" | "TOO_LONG" | "COMMON_PASSWORD" | "FILE_UNAVAILABLE" | "FILE_UPLOADING" | "FILE_PROCESSING" | "FILE_FAILED" | "NO_DEPARTMENT" | "REUSED" | "SELF_INTERSECTION";
         FieldError: {
             field: string;
             reason: components["schemas"]["FieldReason"];
+            /**
+             * Format: uuid
+             * @description Only for an outline of a district
+             */
+            districtId?: string;
+            /** @description Where the outline is wrong, when that is known */
+            place?: components["schemas"]["Position"];
         };
         /** @enum {string} */
         ProblemCode: "VALIDATION_FAILED" | "PASSWORD_REJECTED" | "TOKEN_INVALID" | "INVALID_CREDENTIALS" | "UNAUTHENTICATED" | "FORBIDDEN" | "REAUTH_REQUIRED" | "CSRF_REJECTED" | "NOT_FOUND" | "CONFLICT" | "RATE_LIMITED" | "MEDIA_LIMIT_EXCEEDED" | "CATEGORY_DISABLED" | "EVIDENCE_REQUIRED" | "INVALID_TRANSITION" | "REOPEN_WINDOW_EXPIRED" | "VERSION_CONFLICT" | "DAILY_LIMIT_REACHED" | "NOT_IMPLEMENTED" | "UPSTREAM_UNAVAILABLE" | "SERVICE_UNAVAILABLE" | "INTERNAL_ERROR";
@@ -3299,6 +3395,73 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getBoundaryDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state now, also without a draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoundaryDraft"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    saveBoundaryDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        /** @description At most 262144 bytes */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoundaryDraftChange"];
+            };
+        };
+        responses: {
+            /** @description The draft as it is now, also when nothing was different */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoundaryDraft"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

@@ -53,6 +53,7 @@ const ADMIN_PATHS = [
 /** The admin routes of geo-service, whose other routes are public. */
 const GEO_ADMIN_PATHS = [
   ...['/admin/cities', '/admin/cities/{cityId}', '/admin/cities/{cityId}/map-update'],
+  '/admin/cities/{cityId}/boundary-draft',
   ...['cancel', 'publish', 'effects'].map(
     (it) => `/admin/cities/{cityId}/map-update/{updateId}/${it}`,
   ),
@@ -170,7 +171,7 @@ test('stage1-admin-categories AC-02 stage1-admin-departments stage1-admin-routes
 test('stage3-cities AC-01 stage3-map-publish AC-01 stage3-new-city AC-01 (direct calls only) ADM-01 ROLE-02: geo-service changes nothing without a signed admin, and its public reads stay open', async () => {
   const env = stackEnv();
   const operations = MATRIX.filter(({ path }) => GEO_ADMIN_PATHS.includes(path));
-  expect(operations).toHaveLength(8);
+  expect(operations).toHaveLength(10);
   const own = { [TOKEN]: env.GEO_GATEWAY_TOKEN };
   for (const { method, path } of operations) {
     const target = `/api/v1${path.replace(/\{\w+\}/g, CITY_A)}`;
@@ -211,7 +212,7 @@ test('stage3-disabled-city AC-NFR-01 (direct calls only) ROLE-02 E-09: the list 
   }
   expect(await send(PORTS.geo, 'GET', path, INVENTED)).toBe(401);
   const admin = MATRIX.filter((operation) => GEO_ADMIN_PATHS.includes(operation.path));
-  expect(admin).toHaveLength(8);
+  expect(admin).toHaveLength(10);
   for (const token of services) {
     expect(await ask(PORTS.geo, path, token)).toBe(200);
     for (const { method, path: closed } of admin) {
@@ -240,7 +241,7 @@ test('stage3-new-city-catalog AC-01 (direct calls only) ADM-01 ROLE-02 D-01: onl
   expect(await send(PORTS.geo, 'GET', path, INVENTED)).toBe(401);
   expect(await ask(PORTS.geo, '/internal/cities', env.GEO_CATALOG_TOKEN)).toBe(401);
   const admin = MATRIX.filter((operation) => GEO_ADMIN_PATHS.includes(operation.path));
-  expect(admin).toHaveLength(8);
+  expect(admin).toHaveLength(10);
   for (const own of readers) {
     expect(await ask(PORTS.geo, path, own)).toBe(200);
     for (const { method, path: closed } of admin) {

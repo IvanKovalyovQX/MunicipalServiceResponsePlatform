@@ -1,13 +1,17 @@
 import { correlationMiddleware, ProblemFilter } from '@msrp/service-kit';
-import { Module, type INestApplication } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { CallerGuard, type AccessOptions } from './api/access.ts';
+import { BOUNDARY_DRAFTS, BoundaryDraftController } from './api/boundary-draft.controller.ts';
 import { CitiesController, TILES_PUBLIC_URL } from './api/cities.controller.ts';
 import { CITY_ADMIN, CityAdminController } from './api/city-admin.controller.ts';
 import { HealthController } from './api/health.controller.ts';
 import { InternalCitiesController } from './api/internal-cities.controller.ts';
+import { acceptBodies } from './api/large-body.ts';
 import { MAP_EFFECTS, MAP_UPDATES, MapUpdateController } from './api/map-update.controller.ts';
 import { ObjectsController, SEARCH_LIMITS_OPTION } from './api/objects.controller.ts';
+import type { BoundaryDrafts } from './application/boundary-draft.ts';
 import type { CityAdmin } from './application/city-admin.ts';
 import { MAP_CATALOG, type MapCatalog } from './application/map-catalog.ts';
 import type { MapEffects } from './application/map-effects.ts';
@@ -26,16 +30,17 @@ export interface GeoAppOptions {
   readonly cities: CityAdmin;
   readonly mapUpdates: MapUpdates;
   readonly mapEffects: MapEffects;
+  readonly boundaryDrafts: BoundaryDrafts;
   readonly access: AccessOptions;
 }
 
-export async function createGeoApp(options: GeoAppOptions): Promise<INestApplication> {
-  const app = await NestFactory.create(
+export async function createGeoApp(options: GeoAppOptions): Promise<NestExpressApplication> {
+  const app = await NestFactory.create<NestExpressApplication>(
     {
       module: GeoModule,
       controllers: [
         ...[CitiesController, ObjectsController, CityAdminController, InternalCitiesController],
-        ...[MapUpdateController, HealthController],
+        ...[MapUpdateController, BoundaryDraftController, HealthController],
       ],
       providers: [
         { provide: MAP_CATALOG, useValue: options.catalog },
@@ -45,11 +50,13 @@ export async function createGeoApp(options: GeoAppOptions): Promise<INestApplica
         { provide: CITY_ADMIN, useValue: options.cities },
         { provide: MAP_UPDATES, useValue: options.mapUpdates },
         { provide: MAP_EFFECTS, useValue: options.mapEffects },
+        { provide: BOUNDARY_DRAFTS, useValue: options.boundaryDrafts },
       ],
     },
     { logger: ['error', 'warn'] },
   );
   app.use(correlationMiddleware('geo-service'));
+  acceptBodies(app, options.access);
   app.useGlobalGuards(new CallerGuard(options.access));
   app.useGlobalFilters(new ProblemFilter());
   return app;

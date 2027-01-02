@@ -40,9 +40,9 @@ test('stage1-speed AC-NFR-02 a read that always fails counts as finished, so the
   expect(figures).toMatchObject({ requests: figures?.errors, firstError: 'no connection' });
 });
 
-test('stage1-speed AC-NFR-02 the 39 reads are in five groups with 30 workers', () => {
-  expect(READS).toHaveLength(39);
+test('stage1-speed AC-NFR-02 the 40 reads are in five groups with 30 workers', () => {
+  expect(READS).toHaveLength(40);
   expect(Object.values(WORKERS).reduce((sum, it) => sum + it)).toBe(30);
   const sizes = Object.keys(WORKERS).map((it) => READS.filter(({ group }) => group === it).length);
-  expect(sizes).toEqual([8, 10, 8, 6, 7]);
+  expect(sizes).toEqual([9, 10, 8, 6, 7]);
 });

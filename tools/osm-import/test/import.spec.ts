@@ -24,7 +24,7 @@ beforeAll(async () => {
 afterAll(() => db.end());
 beforeEach(() =>
   db.query(
-    'TRUNCATE city, district, geo_object, geo_object_source, map_release, osm_import.district, osm_import.object',
+    'TRUNCATE city, district, geo_object, geo_object_source, map_release, boundary_draft, boundary_draft_district, osm_import.district, osm_import.object',
   ),
 );
 

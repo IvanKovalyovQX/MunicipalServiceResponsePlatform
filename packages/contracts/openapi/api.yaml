@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.24.0
+  version: 0.25.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -256,6 +256,53 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities/{cityId}/boundary-draft:
+    get:
+      operationId: getBoundaryDraft
+      summary: The published outlines of the districts, the draft, overlaps and gaps. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The state now, also without a draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BoundaryDraft' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: saveBoundaryDraft
+      summary: Replace the whole draft, or discard it with an empty list. Nothing live changes. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        description: At most 262144 bytes
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BoundaryDraftChange' }
+      responses:
+        '200':
+          description: The draft as it is now, also when nothing was different
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BoundaryDraft' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
   /admin/cities/{cityId}/categories:
@@ -2703,6 +2750,114 @@ components:
             cityId: { type: string, format: uuid }
             name: { $ref: '#/components/schemas/LocalizedText' }
         update: { $ref: '#/components/schemas/MapUpdate' }
+    Outline:
+      description: >-
+        GeoJSON in WGS 84 with at most 7 decimals. Answers give exterior rings counter-clockwise and
+        holes clockwise
+      type: object
+      additionalProperties: false
+      required: [type, coordinates]
+      properties:
+        type: { type: string, enum: [MultiPolygon] }
+        coordinates:
+          description: Areas, each with its exterior ring and then its holes
+          type: array
+          items:
+            type: array
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/Position' }
+    Position:
+      description: Longitude and latitude
+      type: array
+      items: { type: number }
+      minItems: 2
+      maxItems: 2
+    OutlinedDistrict:
+      type: object
+      additionalProperties: false
+      required: [districtId, name, outline]
+      properties:
+        districtId: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        outline: { $ref: '#/components/schemas/Outline' }
+    BoundaryDraft:
+      type: object
+      additionalProperties: false
+      required: [cityId, version, base, state, districts]
+      properties:
+        cityId: { type: string, format: uuid }
+        version:
+          description: 0 when no draft was ever saved. It grows with every change, a discard included
+          type: integer
+          minimum: 0
+        base:
+          description: A fingerprint of the published districts, to be sent back with a save
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        state:
+          description: OUT_OF_DATE when the published districts are not those the draft was made on
+          type: string
+          enum: [NONE, CURRENT, OUT_OF_DATE]
+        districts:
+          description: Every shown district with its published outline
+          type: array
+          items: { $ref: '#/components/schemas/OutlinedDistrict' }
+        draft:
+          description: Absent when the state is NONE
+          type: object
+          additionalProperties: false
+          required: [savedAt, savedByMe, districts]
+          properties:
+            savedAt: { type: string, format: date-time }
+            savedByMe: { type: boolean }
+            districts:
+              description: The changed districts only. One of them can be hidden by now
+              type: array
+              items: { $ref: '#/components/schemas/OutlinedDistrict' }
+        problems:
+          description: Absent when it was not checked, which does not mean that there are none
+          type: object
+          additionalProperties: false
+          required: [total, items]
+          properties:
+            total: { type: integer, minimum: 0 }
+            items:
+              description: The 100 largest, the largest first
+              type: array
+              items: { $ref: '#/components/schemas/BoundaryProblem' }
+    BoundaryProblem:
+      description: A place of at least 100 square metres in two districts or in none
+      type: object
+      additionalProperties: false
+      required: [kind, districtIds, areaM2, published, outline]
+      properties:
+        kind: { type: string, enum: [OVERLAP, GAP] }
+        districtIds:
+          description: The two of an overlap, or those around a gap
+          type: array
+          items: { type: string, format: uuid }
+        areaM2: { type: integer, minimum: 100 }
+        published: { description: The published map has it already, type: boolean }
+        outline: { $ref: '#/components/schemas/Outline' }
+    BoundaryDraftChange:
+      description: The whole draft. An empty list discards it
+      type: object
+      additionalProperties: false
+      required: [version, base, districts]
+      properties:
+        version: { description: The version that the admin saw, type: integer, minimum: 0 }
+        base: { description: As in the answer that the admin saw, type: string }
+        districts:
+          description: At most 100, with at most 10000 positions in all
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [districtId, outline]
+            properties:
+              districtId: { type: string, format: uuid }
+              outline: { $ref: '#/components/schemas/Outline' }
     MapUpdate:
       description: The last update of the city. Absent when there was none
       type: object
@@ -4040,6 +4195,7 @@ components:
         - FILE_FAILED
         - NO_DEPARTMENT
         - REUSED
+        - SELF_INTERSECTION
     FieldError:
       type: object
       additionalProperties: false
@@ -4047,6 +4203,10 @@ components:
       properties:
         field: { type: string }
         reason: { $ref: '#/components/schemas/FieldReason' }
+        districtId: { description: Only for an outline of a district, type: string, format: uuid }
+        place:
+          description: Where the outline is wrong, when that is known
+          allOf: [{ $ref: '#/components/schemas/Position' }]
     ProblemCode:
       type: string
       enum:

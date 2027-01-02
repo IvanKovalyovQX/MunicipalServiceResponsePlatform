@@ -4,7 +4,7 @@ import { MatchersV3, PactV3 } from '@pact-foundation/pact';
 import { expect, test } from 'vitest';
 import { HttpUpstream } from '../../src/upstream.ts';
 
-const { boolean, eachLike, integer, regex, string, uuid } = MatchersV3;
+const { boolean, eachLike, integer, number, regex, string, uuid } = MatchersV3;
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
 const language = regex('^(uk|en)$', 'en');
 const correlationId = '3f0c8f1e-7d3c-4a51-8a43-0f7c2e1d9b10';
@@ -391,6 +391,93 @@ test.each([
           ...(body && { 'content-type': 'application/json' }),
         },
         ...(body && { body: JSON.stringify(body) }),
+      });
+      expect(res.status).toBe(status);
+    });
+  },
+);
+
+const DISTRICT = 'b3b8f6a2-0c57-4c36-8a53-9f6a1f0e2d11';
+const position = [number(30.5), number(50.5)];
+const outline = { type: 'MultiPolygon', coordinates: eachLike(eachLike(eachLike(position))) };
+const outlined = { districtId: uuid(DISTRICT), name: text, outline };
+const boundaries = (state: string, more: object = {}) => ({
+  ...{ cityId: uuid(CITY), version: integer(1), base: regex('^[0-9a-f]{64}$', 'a'.repeat(64)) },
+  ...{ state, districts: eachLike(outlined), ...more },
+});
+const draft = { savedAt: date, savedByMe: boolean(true), districts: eachLike(outlined) };
+const problems = {
+  total: integer(1),
+  items: eachLike({
+    ...{ kind: 'GAP', districtIds: eachLike(uuid(DISTRICT)), areaM2: integer(400) },
+    ...{ published: boolean(false), outline },
+  }),
+};
+const triangle = [
+  [
+    [30, 50],
+    [32, 50],
+    [30, 51],
+    [30, 50],
+  ],
+];
+const savedDraft = {
+  version: 0,
+  // The fingerprint of the one district of the provider test.
+  base: '08536281b835d7b82f5d23bf108b1d8b340030bff55ee79ccab27e007c178cc3',
+  districts: [{ districtId: DISTRICT, outline: { type: 'MultiPolygon', coordinates: [triangle] } }],
+};
+test.each([
+  [
+    ...(['a draft', 'the city has a draft of boundaries', 'GET', 200] as const),
+    boundaries('CURRENT', { draft, problems }),
+  ],
+  [
+    ...(['an old draft', 'the draft is out of date', 'GET', 200] as const),
+    boundaries('OUT_OF_DATE', { draft }),
+  ],
+  [
+    ...(['a saved draft', 'the city has no draft of boundaries', 'PUT', 200] as const),
+    boundaries('CURRENT', { draft, problems }),
+  ],
+  [
+    ...(['a wrong outline', 'the sent outline crosses itself', 'PUT', 400] as const),
+    {
+      code: 'VALIDATION_FAILED',
+      errors: eachLike({
+        ...{ field: 'districts.0.outline', reason: 'SELF_INTERSECTION' },
+        ...{ districtId: uuid(DISTRICT), place: position },
+      }),
+    },
+  ],
+  [
+    ...(['an older draft', 'the city has a draft of boundaries', 'PUT', 409] as const),
+    { code: 'VERSION_CONFLICT' },
+  ],
+] as const)(
+  'stage3-boundary-drafts AC-02 AC-03 AC-04 AC-08 AC-09 (answers only) ADM-03 ADM-11: %s',
+  async (what, state, method, status, answer) => {
+    const path = `/api/v1/admin/cities/${CITY}/boundary-draft`;
+    const isSaved = method === 'PUT';
+    pact
+      .given(state)
+      .uponReceiving(`a request about boundaries: ${what}`)
+      .withRequest({
+        ...{ method, path, ...(isSaved && { body: savedDraft }) },
+        headers: {
+          ...{ [SERVICE_TOKEN_HEADER]: string('contract-example') },
+          ...{ [ASSERTION_HEADER]: string('signed'), ...(isSaved && json) },
+        },
+      })
+      .willRespondWith({ status, headers: status === 200 ? json : problem, body: answer });
+    await pact.executeTest(async ({ url }) => {
+      const res = await new HttpUpstream(url).send({
+        ...{ method, path, query: '', correlationId },
+        headers: {
+          ...{ [SERVICE_TOKEN_HEADER]: 'contract-example', [ASSERTION_HEADER]: 'signed' },
+          ...(isSaved && { 'content-type': 'application/json' }),
+        },
+        ...(isSaved && { body: JSON.stringify(savedDraft) }),
       });
       expect(res.status).toBe(status);
     });

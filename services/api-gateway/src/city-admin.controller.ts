@@ -7,6 +7,7 @@ import {
 import { Controller, Get, Inject, Post, Put, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { IDENTITY_OPTIONS, type IdentityOptions } from './identity.controller.ts';
+import { knownAssertion } from './large-body.ts';
 import { passOn } from './pass-on.ts';
 import { SessionGate } from './session.ts';
 import type { Upstream } from './upstream.ts';
@@ -21,6 +22,8 @@ export const CITY_ADMIN_ROUTES: readonly string[] = [
   'POST /admin/cities/:cityId/map-update/:updateId/cancel',
   'POST /admin/cities/:cityId/map-update/:updateId/publish',
   'GET /admin/cities/:cityId/map-update/:updateId/effects',
+  'GET /admin/cities/:cityId/boundary-draft',
+  'PUT /admin/cities/:cityId/boundary-draft',
 ];
 
 export interface CityAdminOptions {
@@ -85,6 +88,18 @@ export class CityAdminController {
     return this.forwardUpdate(req, res);
   }
 
+  @Get(':cityId/boundary-draft')
+  boundaryDraft(@Req() req: Request, @Res() res: Response): Promise<void> {
+    parseUuid('cityId', String(req.params.cityId));
+    return this.forward(req, res);
+  }
+
+  @Put(':cityId/boundary-draft')
+  saveBoundaryDraft(@Req() req: Request, @Res() res: Response): Promise<void> {
+    parseUuid('cityId', String(req.params.cityId));
+    return this.forward(req, res);
+  }
+
   private forwardUpdate(req: Request, res: Response): Promise<void> {
     parseUuid('cityId', String(req.params.cityId));
     parseUuid('updateId', String(req.params.updateId));
@@ -92,12 +107,14 @@ export class CityAdminController {
   }
 
   private async forward(req: Request, res: Response): Promise<void> {
-    const assertion = await this.sessions.assertionFor(
-      'staff',
-      req.header('cookie'),
-      'geo-service',
-      req.header(CORRELATION_HEADER) ?? '',
-    );
+    const assertion =
+      knownAssertion(req) ??
+      (await this.sessions.assertionFor(
+        'staff',
+        req.header('cookie'),
+        'geo-service',
+        req.header(CORRELATION_HEADER) ?? '',
+      ));
     await passOn(req, res, this.options.upstream, {
       [SERVICE_TOKEN_HEADER]: this.options.serviceToken,
       [ASSERTION_HEADER]: assertion,

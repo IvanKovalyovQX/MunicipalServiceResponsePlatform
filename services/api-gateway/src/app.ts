@@ -28,7 +28,9 @@ import {
   IdentityController,
   type IdentityOptions,
 } from './identity.controller.ts';
+import { acceptDrafts } from './large-body.ts';
 import { MEDIA_OPTIONS, MediaController, type MediaOptions } from './media.controller.ts';
+import { SessionGate } from './session.ts';
 import type { ReadUpstream } from './upstream.ts';
 
 @Module({})
@@ -78,6 +80,10 @@ export async function createGatewayApp(
     res.setHeader('Referrer-Policy', 'no-referrer');
     next();
   });
+  if (identity && cityAdmin) {
+    const sessions = new SessionGate(identity.upstream, identity.serviceToken);
+    acceptDrafts(app, sessions, identity.allowedOrigins);
+  }
   // Small on purpose: oversized input is refused before any password is hashed.
   app.useBodyParser('json', { limit: '16kb' });
   app.useGlobalGuards(new CsrfGuard(identity?.allowedOrigins ?? []));

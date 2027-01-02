@@ -1,0 +1,215 @@
+import type { Outline } from '@msrp/contracts';
+import { describeError, ProblemError } from '@msrp/service-kit';
+import type pg from 'pg';
+import type { BoundarySaving, BoundaryStore } from '../application/boundary-draft.ts';
+import { unavailable } from '../application/problems.ts';
+import {
+  MIN_PROBLEM_M2,
+  type BoundaryFacts,
+  type ExaminedOutline,
+  type FoundProblem,
+} from '../domain/boundary-draft.ts';
+import type { SentOutline } from '../domain/boundary-request.ts';
+import type { OutlinedDistrict } from '../domain/outline.ts';
+import { inTransaction } from './admin-database.ts';
+
+/** As every answer gives it: 7 decimals, exterior rings counter-clockwise, holes clockwise. */
+const outlineOf = (shape: string) => `ST_AsGeoJSON(ST_ForcePolygonCCW(${shape}), 7)::json`;
+const districtsOf = (shape: string) => `COALESCE(json_agg(json_build_object(
+      'districtId', d.id,
+      'name', json_build_object('uk', d.name ->> 'uk', 'en', d.name ->> 'en'),
+      'outline', ${outlineOf(shape)}) ORDER BY d.id), '[]')`;
+
+/** One statement, so the published outlines and the draft are of one moment. */
+const FIND = `SELECT c.id AS "cityId",
+    EXISTS (SELECT 1 FROM map_release WHERE city_id = c.id) AS "hasMap",
+    COALESCE(b.version, 0) AS version, b.base, b.saved_by AS "savedBy", b.saved_at AS "savedAt",
+    (SELECT ${districtsOf('d.boundary')} FROM district d
+      WHERE d.city_id = c.id AND d.status = 'ACTIVE') AS districts,
+    (SELECT ${districtsOf('o.boundary')} FROM boundary_draft_district o
+      JOIN district d ON d.id = o.district_id WHERE o.city_id = c.id) AS draft
+  FROM city c LEFT JOIN boundary_draft b ON b.city_id = c.id
+  WHERE c.id = $1`;
+
+/** The first fault of each. Nothing is repaired: that could move a boundary unseen. */
+const EXAMINE = `SELECT v.valid AS "isValid", v.reason,
+    ST_X(v.location) AS longitude, ST_Y(v.location) AS latitude, ${outlineOf('s.shape')} AS outline
+  FROM unnest($1::text[]) WITH ORDINALITY AS t (sent, place)
+  CROSS JOIN LATERAL ST_GeomFromGeoJSON(t.sent) AS s (shape)
+  CROSS JOIN LATERAL ST_IsValidDetail(s.shape) AS v
+  ORDER BY t.place`;
+
+const SAME = `SELECT id FROM unnest($1::text[], $2::text[], $3::text[]) AS t (id, sent, published)
+  WHERE ST_Equals(ST_GeomFromGeoJSON(sent), ST_GeomFromGeoJSON(published))`;
+
+/**
+ * ADM-03. An overlap is a part of two districts. A gap is in no district, and either the published
+ * map covers it or districts enclose it. All that lies within the lines around the districts is
+ * enclosed, also between districts that only touch each other.
+ */
+const PROBLEMS = `WITH drawn AS MATERIALIZED (
+    SELECT map, id, ST_GeomFromGeoJSON(sent) AS shape
+    FROM unnest($1::text[], $2::uuid[], $3::text[]) AS t (map, id, sent)
+  ), overlap AS MATERIALIZED (
+    SELECT a.map, ARRAY[a.id, b.id] AS ids,
+      ST_CollectionExtract(ST_Intersection(a.shape, b.shape), 3) AS shape
+    FROM drawn a JOIN drawn b ON a.map = b.map AND a.id < b.id AND a.shape && b.shape
+  ), covered AS MATERIALIZED (
+    SELECT map, ST_Union(shape) AS shape FROM drawn GROUP BY map
+  ), within AS MATERIALIZED (
+    SELECT map, ST_UnaryUnion(ST_CollectionExtract(
+      ST_Polygonize(ARRAY[ST_UnaryUnion(ST_Boundary(shape))]), 3)) AS shape
+    FROM covered
+  ), gap AS MATERIALIZED (
+    SELECT w.map, ST_CollectionExtract(ST_Difference(
+      CASE w.map WHEN 'now' THEN ST_Union(w.shape, p.shape) ELSE w.shape END, c.shape), 3) AS shape
+    FROM within w JOIN covered c ON c.map = w.map JOIN covered p ON p.map = 'published'
+  ), part AS (
+    SELECT 'OVERLAP' AS kind, o.ids, d.geom AS shape,
+      (SELECT shape FROM overlap p WHERE p.map = 'published' AND p.ids = o.ids) AS known
+    FROM overlap o CROSS JOIN LATERAL ST_Dump(o.shape) d WHERE o.map = 'now'
+    UNION ALL
+    SELECT 'GAP', NULL, d.geom, (SELECT shape FROM gap WHERE map = 'published')
+    FROM gap g CROSS JOIN LATERAL ST_Dump(g.shape) d WHERE g.map = 'now'
+  ), sized AS MATERIALIZED (
+    SELECT *, ST_Area(shape::geography) AS area FROM part
+  )
+  SELECT kind, area, ${outlineOf('ST_Multi(s.shape)')} AS outline,
+    COALESCE(ids, (SELECT array_agg(DISTINCT d.id ORDER BY d.id) FROM drawn d
+      WHERE ST_DWithin(d.shape, s.shape, 0.0000001)))::text[] AS "districtIds",
+    -- It may have become smaller, but hardly larger.
+    COALESCE(ST_Area(ST_Difference(s.shape, s.known)::geography) < $4, false) AS published
+  FROM sized s WHERE area >= $4`;
+
+const lockCity = 'SELECT 1 FROM city WHERE id = $1 FOR UPDATE';
+const text = ({ outline }: { readonly outline: Outline }) => JSON.stringify(outline);
+
+const log = (error: unknown) =>
+  console.error(
+    JSON.stringify({ service: 'geo-service', level: 'error', error: describeError(error) }),
+  );
+
+/** PostGIS gives up on a few shapes with an error of its own. No input may end as a fault of ours. */
+async function shapes<Row extends pg.QueryResultRow>(
+  client: pg.PoolClient,
+  statement: string,
+  values: unknown[],
+): Promise<Row[]> {
+  try {
+    return (await client.query<Row>(statement, values)).rows;
+  } catch (error) {
+    if (!(error instanceof Error) || (error as { code?: unknown }).code !== 'XX000') throw error;
+    log(error);
+    throw unavailable();
+  }
+}
+
+/** Compiling takes longer than running here, because the planner takes every shape for costly. */
+const withoutCompiling = (client: pg.PoolClient) =>
+  client.query(`SELECT set_config('jit', 'off', true)`);
+
+async function find(client: pg.PoolClient, cityId: string): Promise<BoundaryFacts | null> {
+  const { rows } = await client.query<BoundaryFacts>(FIND, [cityId]);
+  return rows[0] ?? null;
+}
+
+function findProblems(
+  client: pg.PoolClient,
+  published: readonly OutlinedDistrict[],
+  shown: readonly OutlinedDistrict[],
+): Promise<FoundProblem[]> {
+  const all = [...shown, ...published];
+  return shapes<FoundProblem>(client, PROBLEMS, [
+    all.map((_it, index) => (index < shown.length ? 'now' : 'published')),
+    ...[all.map((it) => it.districtId), all.map(text), MIN_PROBLEM_M2],
+  ]);
+}
+
+async function examine(
+  client: pg.PoolClient,
+  outlines: readonly SentOutline[],
+): Promise<ExaminedOutline[]> {
+  if (outlines.length === 0) return [];
+  type Row = Omit<ExaminedOutline, 'place'> & { longitude: number | null; latitude: number | null };
+  const rows = await shapes<Row>(client, EXAMINE, [outlines.map(text)]);
+  return rows.map(({ longitude, latitude, ...row }) => ({
+    ...row,
+    place: longitude === null || latitude === null ? null : [longitude, latitude],
+  }));
+}
+
+export class PostgresBoundaryStore implements BoundaryStore {
+  constructor(private readonly pool: pg.Pool) {}
+
+  async read(
+    cityId: string,
+    mapOf: (facts: BoundaryFacts) => readonly OutlinedDistrict[] | null,
+  ): ReturnType<BoundaryStore['read']> {
+    let facts: BoundaryFacts | null = null;
+    try {
+      return await inTransaction(this.pool, async (client) => {
+        await withoutCompiling(client);
+        facts = await find(client, cityId);
+        if (!facts) return null;
+        const shown = mapOf(facts);
+        return { facts, problems: shown && (await findProblems(client, facts.districts, shown)) };
+      });
+    } catch (error) {
+      if (!facts) throw error;
+      // The rest is known. Without it a draft that takes too long could never be discarded.
+      if (!(error instanceof ProblemError)) log(error);
+      return { facts, problems: null };
+    }
+  }
+
+  saving<T>(
+    cityId: string,
+    outlines: readonly SentOutline[],
+    work: (saving: BoundarySaving) => Promise<T>,
+  ): Promise<T | null> {
+    return inTransaction(this.pool, async (client) => {
+      await withoutCompiling(client);
+      // Before the lock, so that a slow shape keeps nobody waiting.
+      const examined = await examine(client, outlines);
+      // A publication of the city holds this row too. What it saved is read by the next statement.
+      const { rowCount } = await client.query(lockCity, [cityId]);
+      const facts = rowCount ? await find(client, cityId) : null;
+      if (!facts) return null;
+      return work({
+        ...{ facts, examined },
+        sameAsPublished: async (sent) => {
+          const published = new Map(facts.districts.map((it) => [it.districtId, text(it)]));
+          const rows = await shapes<{ id: string }>(client, SAME, [
+            sent.map((it) => it.districtId),
+            sent.map(text),
+            sent.map((it) => published.get(it.districtId)),
+          ]);
+          return new Set(rows.map(({ id }) => id));
+        },
+        save: (after) => save(client, after),
+        problems: (shown) => findProblems(client, facts.districts, shown),
+      });
+    });
+  }
+}
+
+/** The row stays after a discard, so that a version is never used again. */
+async function save(
+  client: pg.PoolClient,
+  { cityId, version, base, savedBy, savedAt, draft }: BoundaryFacts,
+): Promise<void> {
+  await client.query(
+    `INSERT INTO boundary_draft (city_id, version, base, saved_by, saved_at)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (city_id) DO UPDATE SET version = excluded.version, base = excluded.base,
+       saved_by = excluded.saved_by, saved_at = excluded.saved_at`,
+    [cityId, version, base, savedBy, savedAt],
+  );
+  await client.query('DELETE FROM boundary_draft_district WHERE city_id = $1', [cityId]);
+  if (draft.length === 0) return;
+  await client.query(
+    `INSERT INTO boundary_draft_district (city_id, district_id, boundary)
+     SELECT $1, id, ST_GeomFromGeoJSON(sent) FROM unnest($2::uuid[], $3::text[]) AS t (id, sent)`,
+    [cityId, draft.map((it) => it.districtId), draft.map(text)],
+  );
+}

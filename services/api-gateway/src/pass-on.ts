@@ -1,6 +1,16 @@
-import { CORRELATION_HEADER } from '@msrp/service-kit';
+import { CORRELATION_HEADER, ProblemError } from '@msrp/service-kit';
 import type { Request, Response } from 'express';
 import type { Upstream } from './upstream.ts';
+
+/** Reading has no limit of depth, but writing has. */
+function written(body: unknown): string {
+  try {
+    return JSON.stringify(body);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    throw new ProblemError(400, 'VALIDATION_FAILED', 'Invalid request', 'Too many levels');
+  }
+}
 
 /** Sends a request on with headers chosen by the gateway, and its answer back uncached. */
 export async function passOn(
@@ -18,7 +28,7 @@ export async function passOn(
     query: queryStart === -1 ? '' : req.originalUrl.slice(queryStart),
     correlationId: req.header(CORRELATION_HEADER) ?? '',
     headers: { ...headers, ...(body !== undefined && { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(body === undefined ? {} : { body: written(body) }),
   });
 
   res.status(response.status).setHeader('Cache-Control', 'no-store');

@@ -128,7 +128,26 @@ test('stage3-new-city AC-02 (text only) ADM-01 NFR-07: 0006 lets a boundary be e
     'ALTER TABLE city ADD COLUMN awaits_opening boolean NOT NULL DEFAULT false, ' +
       "ADD CONSTRAINT city_awaits_opening CHECK (NOT awaits_opening OR status = 'DISABLED')",
   ]);
-  const last = entries.at(-1);
-  expect(last?.tag).toBe('0006_new_city');
-  expect(last?.when).toBeGreaterThan(entries.at(-2)?.when ?? Infinity);
+  const index = entries.findIndex(({ tag }) => tag === '0006_new_city');
+  expect(index).toBe(6);
+  expect(entries[index]?.when).toBeGreaterThan(entries[index - 1]?.when ?? Infinity);
+});
+
+test('stage3-boundary-drafts AC-03 (text only) ADM-11 NFR-07: 0007 only adds the two tables of drafts', () => {
+  const found = read('0007_boundary_draft.sql')
+    .replaceAll(/^\s*--.*$/gm, '')
+    .split(';')
+    .map((it) => it.replaceAll(/\s+/g, ' ').trim())
+    .filter((it) => it !== '');
+  // Exact, so a change of a present table or row cannot be here.
+  expect(found).toEqual([
+    'CREATE TABLE boundary_draft ( city_id uuid PRIMARY KEY REFERENCES city (id), ' +
+      'version integer NOT NULL CHECK (version > 0), base text, saved_by uuid NOT NULL, ' +
+      'saved_at timestamptz NOT NULL )',
+    'CREATE TABLE boundary_draft_district ( ' +
+      'city_id uuid NOT NULL REFERENCES boundary_draft (city_id), ' +
+      'district_id uuid NOT NULL REFERENCES district (id), ' +
+      'boundary geometry(MultiPolygon, 4326) NOT NULL, PRIMARY KEY (city_id, district_id) )',
+  ]);
+  expect(entries[7]).toMatchObject({ tag: '0007_boundary_draft', when: 1_798_675_200_000 });
 });

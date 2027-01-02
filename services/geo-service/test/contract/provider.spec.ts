@@ -11,6 +11,7 @@ import {
 } from '@msrp/service-kit';
 import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
+import { BoundaryDrafts } from '../../src/application/boundary-draft.ts';
 import { CityAdmin } from '../../src/application/city-admin.ts';
 import { MapEffects } from '../../src/application/map-effects.ts';
 import { MapUpdates, type MapUpdateSnapshot } from '../../src/application/map-update.ts';
@@ -20,8 +21,10 @@ import {
   type ObjectCatalog,
 } from '../../src/application/object-catalog.ts';
 import { createGeoApp } from '../../src/app.ts';
+import type { BoundaryFacts } from '../../src/domain/boundary-draft.ts';
 import type { ManagedCity } from '../../src/domain/city-change.ts';
 import { isRunning } from '../../src/domain/map-update.ts';
+import { fingerprintOf } from '../../src/domain/outline.ts';
 import type { MapObject } from '../../src/domain/map.ts';
 
 const CITY = '7c0e5a52-6a0b-4b53-9d0c-6b1f0f6f0a01';
@@ -288,6 +291,60 @@ const mapUpdates = new MapUpdates(
   systemClock,
 );
 
+const square = (size: number) => ({
+  type: 'MultiPolygon' as const,
+  coordinates: [
+    [
+      [
+        [30, 50],
+        [30 + size, 50],
+        [30, 51],
+        [30, 50],
+      ] as [number, number][],
+    ],
+  ],
+});
+const outlined = {
+  districtId: 'b3b8f6a2-0c57-4c36-8a53-9f6a1f0e2d11',
+  name: { uk: 'Подільський район', en: 'Podilskyi District' },
+  outline: square(1),
+};
+const gap = {
+  ...{ kind: 'GAP' as const, districtIds: [outlined.districtId], area: 400 },
+  ...{ published: false, outline: square(0.1) },
+};
+let boundary: BoundaryFacts;
+let isCrossing = false;
+/** The draft was made on the map that the consumer names in its request. */
+const setBoundary =
+  (version: number, draft: BoundaryFacts['draft'], isWrong = false) =>
+  () => {
+    isCrossing = isWrong;
+    boundary = {
+      ...{ cityId: CITY, hasMap: true, districts: [outlined], version, draft },
+      ...{ base: 'of another map', savedBy: RELEASE, savedAt: systemClock.now() },
+    };
+    if (version === 2) boundary = { ...boundary, base: fingerprintOf([outlined]) };
+    return Promise.resolve();
+  };
+const boundaryDrafts = new BoundaryDrafts(
+  {
+    read: (_cityId, mapOf) =>
+      Promise.resolve({ facts: boundary, problems: mapOf(boundary) && [gap] }),
+    saving: (_cityId, outlines, work) =>
+      work({
+        facts: boundary,
+        examined: outlines.map(({ outline }) => ({
+          ...{ isValid: !isCrossing, reason: 'Self-intersection', place: [30.5, 50.5], outline },
+        })),
+        sameAsPublished: () => Promise.resolve(new Set()),
+        save: () => Promise.resolve(),
+        problems: () => Promise.resolve([gap]),
+      }),
+  },
+  systemClock,
+);
+
 let app: Awaited<ReturnType<typeof createGeoApp>>;
 beforeAll(async () => {
   app = await createGeoApp({
@@ -297,6 +354,7 @@ beforeAll(async () => {
       cities,
       mapUpdates,
       mapEffects,
+      boundaryDrafts,
       tilesPublicUrl: 'http://localhost:9000/map-tiles',
     },
     access: {
@@ -366,6 +424,10 @@ test.each(CONSUMERS)(
             failureDistricts: [{ uk: 'Поділ', en: 'Podil' }],
           }),
         ),
+        'the city has a draft of boundaries': setBoundary(2, [{ ...outlined, outline: square(2) }]),
+        'the draft is out of date': setBoundary(1, [{ ...outlined, outline: square(2) }]),
+        'the city has no draft of boundaries': setBoundary(0, []),
+        'the sent outline crosses itself': setBoundary(0, [], true),
         'the city has objects': setSearchFails(false),
         'the object does not exist': () => Promise.resolve(),
         'the search is unavailable': setSearchFails(true),

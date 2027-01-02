@@ -378,6 +378,12 @@ export const READS: readonly Read[] = [
     variants: one('platformAdmin', inAdmin('/map-update'), () => has('processAnswers')),
   },
   {
+    path: '/admin/cities/{cityId}/boundary-draft',
+    group: 'A',
+    // An answer without problems is one whose search for them took too long.
+    variants: one('platformAdmin', inAdmin('/boundary-draft'), () => has('problems')),
+  },
+  {
     path: '/admin/cities/{cityId}/categories',
     group: 'A',
     variants: listOf('platformAdmin', inAdmin('/categories?limit=100')),
