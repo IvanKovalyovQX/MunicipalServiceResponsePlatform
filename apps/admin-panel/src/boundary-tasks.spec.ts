@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { at, cityOf, EAST, savedCity, shape, WEST } from './boundary-example.ts';
 import {
   discardSaved,
+  followOsm,
   openSaved,
   publishDraft,
   saveWork,
@@ -437,4 +438,90 @@ test('stage3-boundary-publish AC-09 ADM-11 (12c-3b backlog 14, 15): a discard wh
     expect(results).toEqual(says);
     expect(api.discardBoundaryDraft).toHaveBeenCalledOnce();
   }
+});
+
+describe('following OpenStreetMap', () => {
+  const name = { uk: 'Західний', en: 'West' };
+  const wanted = { districtId: WEST, name, follow: true, version: 5 };
+  function asking() {
+    const kit = setUp();
+    const answer = held<void>();
+    const api = { followOpenStreetMap: vi.fn(answer.ask) };
+    return { ...kit, answer, api, input: { ...kit.input, api, isOwn: kit.works.ownership() } };
+  }
+  const ended = (result: unknown) => ({ kind: 'followed', result, name });
+
+  test('stage3-district-follow AC-11 ADM-04: it is given 30 s and is never sent again', async () => {
+    for (const late of ['give', 'refuse'] as const) {
+      const { works, told, answer, api, input } = asking();
+      const task = followOsm(input, wanted);
+      await vi.advanceTimersByTimeAsync(TASK_LIMIT_MS - 1);
+      expect([works.isSaving(CITY), told]).toEqual([true, []]);
+      await vi.advanceTimersByTimeAsync(1);
+      await task;
+      if (late === 'give') answer.give();
+      else answer.refuse(conflict());
+      await settled();
+      expect([works.isSaving(CITY), told]).toEqual([false, [ended('noAnswer')]]);
+      expect(api.followOpenStreetMap.mock.calls).toEqual([
+        [CITY, WEST, { follow: true, version: 5 }],
+      ]);
+    }
+  });
+
+  test('stage3-district-follow AC-11 ADM-04: what the answer means', async () => {
+    for (const [follow, result] of [
+      [true, 'done'],
+      [false, 'withdrawn'],
+    ] as const) {
+      const { told, answer, input } = asking();
+      const task = followOsm(input, { ...wanted, follow });
+      answer.give();
+      await task;
+      expect(told).toEqual([ended(result)]);
+    }
+    const forbidden = new ApiError(403, 'FORBIDDEN');
+    for (const [failure, result] of [
+      [conflict(), 'refused'],
+      [new ApiError(503, 'SERVICE_UNAVAILABLE'), 'busy'],
+      [new ApiError(502, undefined), 'noAnswer'],
+      [new TypeError('no network'), 'noAnswer'],
+      [forbidden, { failure: forbidden }],
+    ] as const) {
+      const { told, answer, input } = asking();
+      const task = followOsm(input, wanted);
+      answer.refuse(failure);
+      await task;
+      expect(told).toEqual([ended(result)]);
+    }
+  });
+
+  test('stage3-district-follow AC-11 ADM-04: a page that was left tells it once, only to the same person', async () => {
+    for (const isSame of [true, false]) {
+      const { works, told, state, answer, page, input } = asking();
+      const task = followOsm(input, wanted);
+      state.isOpen = false;
+      if (!isSame) works.claim('b');
+      answer.give();
+      await task;
+      expect(told).toEqual([]);
+      const outcome = works.takeLeft(CITY);
+      expect(outcome).toEqual(isSame ? ended('done') : undefined);
+      expect(works.takeLeft(CITY)).toBeUndefined();
+      if (!outcome) continue;
+      state.isOpen = true;
+      page.reread.mockResolvedValue(readingOf(stored));
+      await takeOver({ ...input, page }, outcome);
+      expect(told).toEqual([ended('done')]);
+      expect(page.reread).toHaveBeenCalledOnce();
+    }
+  });
+
+  test('stage3-district-follow AC-11 ADM-04: what another person saw is not sent', async () => {
+    const { works, told, api, input } = asking();
+    works.claim('b');
+    await followOsm(input, wanted);
+    expect(api.followOpenStreetMap).not.toHaveBeenCalled();
+    expect(told).toEqual([]);
+  });
 });

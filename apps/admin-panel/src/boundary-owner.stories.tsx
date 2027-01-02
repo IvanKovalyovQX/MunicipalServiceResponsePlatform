@@ -488,6 +488,101 @@ export const DiscardFailedAfterLeaving = leftWhile(
 );
 export const ConfirmationRefusedAfterLeaving = leftWhile('publish', conflict);
 
+/** stage3-district-follow AC-11 ADM-04: the question and its answer are of one person. */
+const followed = fn<typeof api.followOpenStreetMap>();
+let stored = waiting<void>();
+const followable = (): BoundaryDraft => {
+  const data = small();
+  const edited = { version: 5, canFollow: true, neighbourIds: [] };
+  return {
+    ...data,
+    districts: data.districts.map((it) => (it.districtId === WEST ? { ...it, edited } : it)),
+  };
+};
+const beforeFollowing = () => {
+  stored = waiting<void>();
+  followed.mockReset().mockReturnValue(stored.promise);
+  spyOn(api, 'followOpenStreetMap').mockImplementation(followed);
+  read.mockImplementation(() => Promise.resolve(followable()));
+};
+const askToFollow = async (globals: Globals) => {
+  const name = new RegExp(`^${texts(globals)('admin.boundary.follow.action')}: `);
+  await userEvent.click(await screen.findByRole('button', { name }));
+  await waitFor(() => expect(document.querySelector('dialog')).not.toBeNull());
+};
+/** None of the ends of it is told. */
+const nothingFollowed = async (globals: Globals) => {
+  const t = texts(globals);
+  const { en, uk } = small().districts[0]!.name;
+  for (const text of [
+    ...[t('admin.boundary.follow.done', { district: nameIn(globals, { en, uk }) })],
+    ...(['refused', 'busy', 'noAnswer'] as const).map((key) => t(`admin.boundary.follow.${key}`)),
+  ]) {
+    await expect(screen.queryByText(text)).toBeNull();
+  }
+};
+const nameIn = (globals: Globals, name: { uk: string; en: string }) =>
+  globals.locale === 'en' ? name.en : name.uk;
+export const FollowDialogOnAPageTakenOver: Story = {
+  beforeEach: beforeFollowing,
+  play: async ({ globals }) => {
+    await pageOf(globals).opened();
+    boundaryWorks.claim(admin.id);
+    await askToFollow(globals);
+    boundaryWorks.claim(other.id);
+    await waitFor(() => expect(document.querySelector('dialog')).toBeNull());
+    await aWhile();
+    await expect(followed).not.toHaveBeenCalled();
+  },
+};
+export const FollowedForSomebodyElse: Story = {
+  beforeEach: beforeFollowing,
+  play: async ({ globals }) => {
+    const { t, opened, inDialog } = pageOf(globals);
+    const own = stored;
+    await opened();
+    boundaryWorks.claim(admin.id);
+    await askToFollow(globals);
+    await inDialog(t('admin.boundary.follow.confirm'));
+    await expect(followed).toHaveBeenCalledTimes(1);
+    boundaryWorks.claim(other.id);
+    await waitFor(() => expect(document.querySelector('dialog')).toBeNull());
+    const readings = read.mock.calls.length;
+    own.give();
+    await aWhile();
+    await nothingFollowed(globals);
+    await expect(read).toHaveBeenCalledTimes(readings);
+    await expect(boundaryWorks.left(adminCityA.id)).toBeUndefined();
+    await expect(followed).toHaveBeenCalledTimes(1);
+  },
+};
+export const FollowedAfterLeaving: Story = {
+  beforeEach: beforeFollowing,
+  play: async ({ globals }) => {
+    const { t, opened, inDialog } = pageOf(globals);
+    const own = stored;
+    const page = `/cities/${adminCityA.id}/district-boundaries`;
+    await opened();
+    boundaryWorks.claim(admin.id);
+    await askToFollow(globals);
+    await inDialog(t('admin.boundary.follow.confirm'));
+    await goTo('/help');
+    own.give();
+    await waitFor(() => expect(boundaryWorks.left(adminCityA.id)).toBeDefined());
+    await goTo(page);
+    const district = nameIn(globals, small().districts[0]!.name);
+    const text = t('admin.boundary.follow.done', { district });
+    await expect(await screen.findByText(text)).toBeVisible();
+    await expect(screen.getAllByText(text)).toHaveLength(1);
+    await goTo('/help');
+    await goTo(page);
+    await opened();
+    await aWhile();
+    await expect(screen.queryByText(text)).toBeNull();
+    await expect(followed).toHaveBeenCalledTimes(1);
+  },
+};
+
 endQuietly(
   SavedForSomebodyElse,
   RefusedWhileNobodyKnowsWho,
@@ -504,4 +599,7 @@ endQuietly(
   DialogOnAPageTakenOver,
   DiscardFailedAfterLeaving,
   ConfirmationRefusedAfterLeaving,
+  FollowDialogOnAPageTakenOver,
+  FollowedForSomebodyElse,
+  FollowedAfterLeaving,
 );

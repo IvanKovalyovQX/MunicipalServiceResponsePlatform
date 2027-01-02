@@ -839,3 +839,26 @@ test('stage3-boundary-page AC-NFR-03 (gateway only) D-12 G-9: no other spelling 
   expect(slash.status).toBe(413);
   expect(calls).toEqual([]);
 });
+
+test('stage3-district-follow AC-02 (gateway only) ADM-04: a district is given back with a staff session and from the application only', async () => {
+  const cityId = BOUNDARIES.split('/')[3]!;
+  const path = `/admin/cities/${cityId}/districts/${cityId}/follow-osm`;
+  const body = JSON.stringify({ follow: true, version: 1 });
+  for (const cookie of ['', RESIDENT]) {
+    expect((await call('PUT', path, { ...withJson, cookie }, body)).status).toBe(401);
+  }
+  calls = [];
+  const foreign = { 'content-type': 'application/json', cookie: STAFF };
+  expect((await call('PUT', path, foreign, body)).status).toBe(403);
+  for (const wrong of [
+    `/admin/cities/not-an-id/districts/${cityId}/follow-osm`,
+    `/admin/cities/${cityId}/districts/not-an-id/follow-osm`,
+  ]) {
+    expect((await call('PUT', wrong, { ...withJson, cookie: STAFF }, body)).status).toBe(400);
+  }
+  expect(calls).toEqual([]);
+  const res = await call('PUT', path, { ...withJson, ...FORGED, cookie: STAFF }, body);
+  expect([res.status, res.headers.get('cache-control')]).toEqual([200, 'no-store']);
+  expect(calls.map(({ to }) => to)).toEqual(['identity', 'geo']);
+  expect([calls[1]?.method, calls[1]?.path]).toEqual(['PUT', `/api/v1${path}`]);
+});

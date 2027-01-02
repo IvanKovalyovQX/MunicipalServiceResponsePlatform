@@ -23,6 +23,7 @@ import type {
   CityBoundaryPublication,
   CityMapUpdate,
   ConfirmBoundaryDraft,
+  FollowDistrict,
   CitySettings,
   CreateCity,
   Locale,
@@ -157,6 +158,12 @@ export class AdminApi extends HttpClient {
   /** The whole draft: a district that is not in it is as published again. Never sent twice. */
   saveBoundaryDraft(cityId: string, body: BoundaryDraftChange): Promise<BoundaryDraft> {
     return this.json('PUT', `/admin/cities/${segment(cityId)}/boundary-draft`, { body });
+  }
+
+  /** ADM-04. Nothing on the map changes before the next map update from the panel. */
+  followOpenStreetMap(cityId: string, districtId: string, wanted: FollowDistrict): Promise<void> {
+    const path = `/admin/cities/${segment(cityId)}/districts/${segment(districtId)}/follow-osm`;
+    return this.send('PUT', path, wanted);
   }
 
   listCategories(cityId: string, signal?: AbortSignal): Promise<AdminCategory[]> {

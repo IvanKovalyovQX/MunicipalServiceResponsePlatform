@@ -55,14 +55,20 @@ export function MapEffectsView({ effects, report }: MapEffectsViewProps) {
   );
 }
 
+/** Of every type, in the whole city. */
+export const hiddenIn = ({ objects }: MapReport): number =>
+  objects.reduce((sum, { hidden }) => sum + hidden, 0);
+
 export interface MapWarningsProps {
   readonly warnings: readonly MapWarning[];
+  /** All objects that publishing would hide in the city. */
+  readonly hidden: number;
   /** In a dialog, whose title is a heading of level 2. */
   readonly inDialog?: boolean;
 }
 
 /** D-05: what an admin has to check before publishing. */
-export function MapWarnings({ warnings, inDialog = false }: MapWarningsProps) {
+export function MapWarnings({ warnings, hidden, inDialog = false }: MapWarningsProps) {
   const { t, nameOf } = useNames();
   const Heading = inDialog ? 'h3' : 'h2';
   const textOf = ({ kind, type, district: place }: MapWarning) => {
@@ -70,6 +76,9 @@ export function MapWarnings({ warnings, inDialog = false }: MapWarningsProps) {
     const district = place && nameOf(place);
     if (kind === 'DISTRICT_DISAPPEARS')
       return t('admin.mapUpdate.warnings.disappears', { district });
+    if (kind === 'FOLLOWS_OSM') {
+      return t('admin.mapUpdate.warnings.followsOsm', { district, count: hidden });
+    }
     const many = { district, type: type && t(`admin.mapUpdate.warnings.types.${type}`) };
     return t(`admin.mapUpdate.warnings.${place ? 'manyInDistrict' : 'manyInCity'}`, many);
   };

@@ -48,6 +48,9 @@ export default defineConfig({
         'analytics-thresholds.spec.ts',
         'boundary-publish-jobs.spec.ts',
         'boundary-publish.spec.ts',
+        'district-follow-ends.spec.ts',
+        'district-follow-import.spec.ts',
+        'district-follow.spec.ts',
         'kept-districts.spec.ts',
         'kept-renewal.spec.ts',
         'log-scan.spec.ts',
@@ -160,7 +163,26 @@ export default defineConfig({
       testMatch: 'boundary-publish-jobs.spec.ts',
       fullyParallel: false,
     },
-    { name: 'log-scan', dependencies: ['boundary-publish-jobs'], testMatch: 'log-scan.spec.ts' },
+    // It cannot be asked that a district follows OpenStreetMap while any map job runs.
+    {
+      name: 'district-follow',
+      dependencies: ['boundary-publish-jobs'],
+      testMatch: 'district-follow.spec.ts',
+      fullyParallel: false,
+    },
+    {
+      name: 'district-follow-import',
+      dependencies: ['district-follow'],
+      testMatch: 'district-follow-import.spec.ts',
+      fullyParallel: false,
+    },
+    {
+      name: 'district-follow-ends',
+      dependencies: ['district-follow-import'],
+      testMatch: 'district-follow-ends.spec.ts',
+      fullyParallel: false,
+    },
+    { name: 'log-scan', dependencies: ['district-follow-ends'], testMatch: 'log-scan.spec.ts' },
   ],
   webServer: services(),
 });

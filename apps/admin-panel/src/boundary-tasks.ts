@@ -15,6 +15,7 @@ import {
   type DiscardResult,
   type Refusal,
 } from './boundary.ts';
+import type { WantedFollow } from './boundary-follow.ts';
 import { publishResultOf, type PublishResult } from './boundary-publication.ts';
 import { TASK_LIMIT_MS } from './in-time.ts';
 import {
@@ -42,8 +43,15 @@ export type Outcome =
   | { readonly kind: 'refused'; readonly refusal: Refusal }
   | { readonly kind: 'discarded'; readonly result: DiscardResult | 'noAnswer' | Failed }
   | { readonly kind: 'notPublished'; readonly result: PublishResult }
+  | {
+      readonly kind: 'followed';
+      readonly result: FollowResult;
+      readonly name: LocalizedText;
+    }
   /** Nobody has looked yet what is saved now. The page that reads it shows that. */
   | { readonly kind: 'notDiscarded' | 'notSaved' };
+/** What came of asking that a district follows OpenStreetMap, or of taking that back. */
+export type FollowResult = 'done' | 'withdrawn' | PublishResult;
 export interface Failed {
   readonly failure: unknown;
 }
@@ -265,5 +273,31 @@ export function publishDraft(input: PublishInput, wanted: ConfirmBoundaryDraft):
       }
     },
     { kind: 'notPublished', result: 'noAnswer' },
+  );
+}
+
+export interface FollowInput extends Omit<TaskInput, 'api'> {
+  readonly api: Pick<AdminApi, 'followOpenStreetMap'>;
+  /** Of the person who saw what is asked for. */
+  readonly isOwn: () => boolean;
+}
+
+/** ADM-04: one request. Without an answer nobody knows what is stored, so it is not sent again. */
+export function followOsm(input: FollowInput, wanted: WantedFollow): Promise<void> {
+  const { api, city, isOwn } = input;
+  const { districtId, name, follow, version } = wanted;
+  const followed = (result: FollowResult): Outcome => ({ kind: 'followed', result, name });
+  return run(
+    input,
+    async (isLive) => {
+      if (!isLive() || !isOwn()) return undefined;
+      try {
+        await api.followOpenStreetMap(city.id, districtId, { follow, version });
+        return followed(follow ? 'done' : 'withdrawn');
+      } catch (failure) {
+        return followed(publishResultOf(failure));
+      }
+    },
+    followed('noAnswer'),
   );
 }

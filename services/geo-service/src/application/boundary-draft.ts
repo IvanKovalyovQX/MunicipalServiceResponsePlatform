@@ -17,6 +17,20 @@ import type { SentOutline, WantedDraft } from '../domain/boundary-request.ts';
 import { fingerprintOf, type OutlinedDistrict } from '../domain/outline.ts';
 import { cityNotFound, conflict, draftConflict, invalidFields } from './problems.ts';
 
+/** A shown district that an admin edited, and its way back to OpenStreetMap (ADM-04). */
+export interface EditedDistrict {
+  readonly districtId: string;
+  readonly version: number;
+  /** It has an OSM ID, and its city has a map source. */
+  readonly canFollow: boolean;
+  /** Other edited ones close by that do not wait to follow. */
+  readonly neighbourIds: readonly string[];
+  /** Null when it does not wait. */
+  readonly followRequestedAt: Date | null;
+  /** The stored report of an update says that OpenStreetMap does not have it any more. */
+  readonly osmGone: { readonly dataDate: string | null } | null;
+}
+
 export interface BoundarySaving {
   /** Read after the city was locked. */
   readonly facts: BoundaryFacts;
@@ -27,6 +41,7 @@ export interface BoundarySaving {
   /** Writes the draft of these facts, or takes it away, and keeps the version. */
   save(facts: BoundaryFacts): Promise<void>;
   problems(shown: readonly OutlinedDistrict[]): Promise<FoundProblems>;
+  edited(): Promise<readonly EditedDistrict[]>;
 }
 
 export interface BoundaryStore {
@@ -37,7 +52,11 @@ export interface BoundaryStore {
   read(
     cityId: string,
     mapOf: (facts: BoundaryFacts) => readonly OutlinedDistrict[] | null,
-  ): Promise<{ facts: BoundaryFacts; problems: FoundProblems | null } | null>;
+  ): Promise<{
+    facts: BoundaryFacts;
+    problems: FoundProblems | null;
+    edited: readonly EditedDistrict[];
+  } | null>;
   /** All or nothing, one after another in a city. Null for an unknown one. */
   saving<T>(
     cityId: string,
@@ -53,11 +72,16 @@ export interface BoundaryDraftView {
   readonly state: DraftState;
   /** Null means that nobody looked, never that there are none. */
   readonly problems: Problems | null;
+  readonly edited: readonly EditedDistrict[];
 }
 
-const viewOf = (facts: BoundaryFacts, problems: FoundProblems | null): BoundaryDraftView => ({
+const viewOf = (
+  facts: BoundaryFacts,
+  problems: FoundProblems | null,
+  edited: readonly EditedDistrict[],
+): BoundaryDraftView => ({
   ...{ facts, base: fingerprintOf(facts.districts), state: stateOf(facts) },
-  problems: problems && problemsOf(problems),
+  ...{ problems: problems && problemsOf(problems), edited },
 });
 const noMap = () => conflict([{ field: 'map', reason: 'REQUIRED' }]);
 
@@ -90,9 +114,9 @@ export class BoundaryDrafts {
       facts.releaseId !== null && stateOf(facts) !== 'OUT_OF_DATE' ? withDraft(facts) : null,
     );
     if (!found) throw cityNotFound();
-    const { facts, problems } = found;
+    const { facts, problems, edited } = found;
     if (facts.releaseId === null) throw noMap();
-    return viewOf(facts, problems);
+    return viewOf(facts, problems, edited);
   }
 
   /** Takes the place of the whole draft. An empty list discards it, also one that is out of date. */
@@ -113,7 +137,8 @@ export class BoundaryDrafts {
         after = changedDraft(facts, outlines, { actorId, at: this.clock.now() });
         await saving.save(after);
       }
-      return viewOf(after, isDiscard ? null : await saving.problems(withDraft(after)));
+      const edited = await saving.edited();
+      return viewOf(after, isDiscard ? null : await saving.problems(withDraft(after)), edited);
     });
     if (!view) throw cityNotFound();
     return view;

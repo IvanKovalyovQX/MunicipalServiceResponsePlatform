@@ -11,6 +11,8 @@ export interface PublishDialogProps {
   /** The city was never open, so residents will see nothing. */
   readonly isNew: boolean;
   readonly warnings: readonly MapWarning[];
+  /** All objects that it hides in the city. */
+  readonly hidden: number;
   readonly onClose: () => void;
   readonly onConfirm: (confirmation: MapPublication) => Promise<void>;
 }
@@ -19,7 +21,7 @@ const FIELDS = ['reviewed'] as const;
 
 /** ADM-01: the last question before residents get another map. */
 export function PublishDialog(props: PublishDialogProps) {
-  const { cityName, enabled, isNew, warnings, onClose, onConfirm } = props;
+  const { cityName, enabled, isNew, warnings, hidden, onClose, onConfirm } = props;
   const { t } = useTranslation();
   const form = useForm(FIELDS);
   const [isReviewed, setReviewed] = useState(false);
@@ -40,7 +42,7 @@ export function PublishDialog(props: PublishDialogProps) {
       onClose={close}
     >
       {!enabled && !isNew && <p>{t('admin.mapUpdate.publishDisabled')}</p>}
-      <MapWarnings warnings={warnings} inDialog />
+      <MapWarnings {...{ warnings, hidden }} inDialog />
       <Form form={form} onSubmit={submit}>
         {mustReview && (
           <Checkbox

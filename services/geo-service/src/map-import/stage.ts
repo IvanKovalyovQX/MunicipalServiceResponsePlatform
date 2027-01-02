@@ -60,7 +60,8 @@ export async function stageCity(
      WHERE boundary IS NOT NULL AND NOT ST_IsEmpty(boundary)`,
     [cityId],
   );
-  const kept = await matchDistricts(db, cityId);
+  const isPanelUpdate = updateId !== undefined;
+  const kept = await matchDistricts(db, cityId, isPanelUpdate);
   await db.query(
     `INSERT INTO osm_import.object
        (city_id, type, osm_type, osm_id, address, geometry, street, house_number, name_en, old_names, anchor)
@@ -115,7 +116,7 @@ export async function stageCity(
            FROM osm_import.object s LEFT JOIN geo_object live ON live.id = s.object_id
            WHERE s.city_id = $1)`,
          `(SELECT s.district_id AS id, s.boundary AS outline, k.id IS NOT NULL AS kept
-           FROM osm_import.district s LEFT JOIN district k ON k.id = s.district_id AND ${isKept('k')}
+           FROM osm_import.district s LEFT JOIN district k ON k.id = s.district_id AND ${isKept('k', isPanelUpdate)}
            WHERE s.city_id = $1)`,
        )}
      ) best

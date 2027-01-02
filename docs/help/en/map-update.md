@@ -15,7 +15,7 @@ The report counts added, changed, hidden and returned objects, lists the distric
 
 ## Districts with edited borders
 
-A district whose borders were edited keeps its border and name in every map update and after a new version. The report names these districts and says when OpenStreetMap no longer has one, or has another name or border for it. Other districts still follow OpenStreetMap, so gaps and overlaps can appear beside an edited border: objects in a gap are hidden, and the report counts them but does not name the gap. Check **District boundaries** after publishing. If OpenStreetMap replaces such a district with one of a new name, both appear. An update fails if OpenStreetMap gives the name of such a district to another one, or if the district would have no buildings left.
+A district whose borders were edited keeps its border and name in every map update and after a new version. The report names these districts and says when OpenStreetMap no longer has one, or has another name or border for it. Other districts still follow OpenStreetMap, so gaps and overlaps can appear beside an edited border: objects in a gap are hidden, and the report counts them but does not name the gap. Check **District boundaries** after publishing. If OpenStreetMap replaces such a district with one of a new name, both appear. An update fails if OpenStreetMap gives the name of such a district to another one, or if the district would have no buildings left. To let a district follow OpenStreetMap again, use **District boundaries**; the next report then names it.
 
 ## Publishing
 

@@ -2,7 +2,7 @@ import type { Outline } from '@msrp/contracts';
 import { expect, test, vi } from 'vitest';
 import type { BoundaryFacts, ExaminedOutline, FoundProblem } from '../domain/boundary-draft.ts';
 import { fingerprintOf, type OutlinedDistrict } from '../domain/outline.ts';
-import { BoundaryDrafts, type BoundaryStore } from './boundary-draft.ts';
+import { BoundaryDrafts, type BoundaryStore, type EditedDistrict } from './boundary-draft.ts';
 import { unavailable } from './problems.ts';
 
 const WEST = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -27,6 +27,10 @@ const districts = [named(WEST, 1), named(EAST, 1)];
 const base = fingerprintOf(districts);
 const NOW = new Date('2027-01-10T10:00:00Z');
 const BEFORE = new Date('2027-01-09T10:00:00Z');
+const edited: EditedDistrict = {
+  ...{ districtId: EAST, version: 3, canFollow: true, neighbourIds: [WEST] },
+  ...{ followRequestedAt: null, osmGone: null },
+};
 const problem: FoundProblem = {
   ...{ kind: 'GAP', districtIds: [WEST], area: 400, published: false, outline: shape(1) },
 };
@@ -53,7 +57,7 @@ function setUp(over: Partial<BoundaryFacts> = {}) {
       if (cityId !== 'city') return null;
       const shown = mapOf(facts);
       const found = shown && (await problems(shown).catch(() => null));
-      return { facts, problems: found };
+      return { facts, problems: found, edited: [edited] };
     },
     saving: async (cityId, outlines, work) => {
       if (cityId !== 'city') return null;
@@ -72,7 +76,8 @@ function setUp(over: Partial<BoundaryFacts> = {}) {
           ),
         );
       try {
-        return await work({ facts, examined, sameAsPublished, save, problems });
+        const edits = () => Promise.resolve([edited]);
+        return await work({ facts, examined, sameAsPublished, save, problems, edited: edits });
       } catch (error) {
         facts = before;
         throw error;
@@ -195,4 +200,14 @@ test('stage3-boundary-drafts AC-NFR-03 AC-04 (the cases only) ADM-03: what was n
   });
   expect(now()).toMatchObject({ version: 0, draft: [] });
   expect(await drafts.read('city')).toMatchObject({ problems: null, facts: { version: 0 } });
+});
+
+test('stage3-district-follow AC-09 (the cases only) ADM-02 D-02: a reading, a save and a discard tell about edited districts', async () => {
+  const { drafts, control } = setUp();
+  expect((await drafts.read('city')).edited).toEqual([edited]);
+  expect((await drafts.save('city', wanted(0, { [WEST]: 2 }), 'staff-1')).edited).toEqual([edited]);
+  expect((await drafts.save('city', wanted(1, {}), 'staff-1')).edited).toEqual([edited]);
+  // Also when nobody could look for problems.
+  control.finds = false;
+  expect(await drafts.read('city')).toMatchObject({ problems: null, edited: [edited] });
 });

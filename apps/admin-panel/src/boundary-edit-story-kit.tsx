@@ -1,10 +1,11 @@
 import type { BoundaryDraft, Outline, Position } from '@msrp/contracts';
 import type { resources } from '@msrp/i18n';
 import { formatTime } from '@msrp/ui/dates';
-import { expect, userEvent, waitFor } from 'storybook/test';
+import { expect, spyOn, userEvent, waitFor } from 'storybook/test';
 import { cityOf, EAST, savedCity, WEST } from './boundary-example.ts';
 import { fakeBoundaries, onMap, open } from './boundary-story-kit.tsx';
 import { formatDegrees } from './boundary.ts';
+import { TASK_LIMIT_MS } from './in-time.ts';
 import { adminCityA } from './story-kit.tsx';
 
 /** The small city of `boundary-example`, as the city of the stories. */
@@ -112,3 +113,16 @@ export function held<T>() {
   const promise = new Promise<T>((resolve) => (give = resolve));
   return { promise, give };
 }
+
+/** What waits for the end of a request, so that a story need not wait for it. */
+export const clock: { end: () => void } = { end: () => undefined };
+/** For `beforeEach`. */
+export const withoutWaiting = () => {
+  const wait = window.setTimeout.bind(window);
+  clock.end = () => undefined;
+  spyOn(window, 'setTimeout').mockImplementation(((act: () => void, ms?: number) => {
+    if (ms !== TASK_LIMIT_MS) return wait(act, ms);
+    clock.end = act;
+    return 0;
+  }) as typeof setTimeout);
+};

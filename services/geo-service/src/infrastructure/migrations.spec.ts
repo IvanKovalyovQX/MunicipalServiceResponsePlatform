@@ -203,3 +203,13 @@ test('stage3-boundary-publish AC-06 AC-07 (text only) ADM-10 ADM-11 NFR-07: 0009
   // tools/backup knows the migration by this number.
   expect(entries[9]).toMatchObject({ tag: '0009_boundary_publication', when: 1_798_848_000_000 });
 });
+
+test('stage3-district-follow AC-08 (text only) ADM-04 NFR-07: 0010 only adds the empty column', () => {
+  const found = read('0010_district_follow.sql')
+    .replaceAll(/^\s*--.*$/gm, '')
+    .split(';')
+    .map((it) => it.replaceAll(/\s+/g, ' ').trim())
+    .filter((it) => it !== '');
+  expect(found).toEqual(['ALTER TABLE district ADD COLUMN follow_requested_at timestamptz']);
+  expect(entries[10]).toMatchObject({ tag: '0010_district_follow', when: 1_798_934_400_000 });
+});

@@ -88,10 +88,16 @@ export const withTags = (
   tags: Record<string, string>,
 ) => elements.map((it) => (it.id === id ? { ...it, tags: { ...it.tags, ...tags } } : it));
 /** In Tsentralna Street. */
-export const building = (id: number, number: string, x: number, y: number): OsmElement => ({
+export const building = (
+  id: number,
+  number: string,
+  x: number,
+  y: number,
+  width = 30,
+): OsmElement => ({
   ...{ type: 'way', id, nodes: [0, 1, 2, 3, 0].map((corner) => id * 1000 + corner) },
   tags: { building: 'yes', 'addr:street': 'вулиця Центральна', 'addr:housenumber': number },
-  geometry: box(x, y, 30, 18),
+  geometry: box(x, y, width, 18),
 });
 /** Without house 8 of West, with a house 10 and with another number of house 1. */
 export function secondEdition({ first, west, freeId }: MapCity): Edition {

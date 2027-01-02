@@ -200,6 +200,14 @@ const keptReport = {
     objects: eachLike({ type: 'BUILDING', now: integer(20), hidden: integer(1) }),
   }),
 };
+/** stage3-district-follow AC-05. */
+const followingReport = {
+  ...report,
+  districts: eachLike({
+    ...{ name: text, oldName: text, marks: eachLike('RENAMED'), follows: true },
+    objects: eachLike({ type: 'BUILDING', now: integer(20), hidden: integer(1) }),
+  }),
+};
 const taken = { code: 'DISTRICT_NAME_TAKEN', districts: eachLike(text) };
 const cancelPath = `/${UPDATE}/cancel`;
 const warnings = eachLike({ kind: 'MANY_HIDDEN', type: 'BUILDING', district: text });
@@ -212,6 +220,19 @@ test.each([
   [
     ...(['a report with a kept district', 'the city has a kept district', 'GET', '', 200] as const),
     mapUpdate('READY', { report: keptReport }),
+  ],
+  [
+    'a report with a district that follows again',
+    'a district of the city follows OpenStreetMap again',
+    ...(['GET', '', 200] as const),
+    mapUpdate('READY', {
+      report: followingReport,
+      // First the one of the district, then that of its objects.
+      warnings: [
+        { kind: 'FOLLOWS_OSM', district: text },
+        { kind: 'MANY_HIDDEN', type: 'BUILDING', district: text },
+      ],
+    }),
   ],
   [
     ...(['a taken name', 'the name of a kept district is taken', 'GET', '', 200] as const),
@@ -453,6 +474,21 @@ test.each([
     boundaries('CURRENT', { draft, problems }),
   ],
   [
+    'a district that waits to follow OpenStreetMap',
+    'an edited district waits and OpenStreetMap has it no more',
+    ...(['GET', 200] as const),
+    {
+      ...boundaries('NONE'),
+      districts: eachLike({
+        ...publishedDistrict,
+        edited: {
+          ...{ version: integer(3), canFollow: boolean(true), followRequestedAt: date },
+          ...{ neighbourIds: eachLike(uuid(DISTRICT)), osmGone: { dataDate: date } },
+        },
+      }),
+    },
+  ],
+  [
     ...(['an old draft', 'the draft is out of date', 'GET', 200] as const),
     boundaries('OUT_OF_DATE', { draft }),
   ],
@@ -628,6 +664,46 @@ test.each([
         ...{ method, path, query: '', correlationId },
         headers: { ...sent, ...(isSent && { 'content-type': 'application/json' }) },
         ...(isSent && { body: JSON.stringify(body) }),
+      });
+      expect(res.status).toBe(status);
+    });
+  },
+);
+
+const mapJob = { code: 'CONFLICT', errors: [{ field: 'mapJob', reason: 'INVALID' }] };
+const inDraft = { code: 'CONFLICT', errors: [{ field: 'draft', reason: 'INVALID' }] };
+test.each([
+  ['a request', 'a district of the city was edited', true, 204, undefined],
+  ['its end', 'the edited district waits to follow', false, 204, undefined],
+  ['an old one', 'the edited district has changed', true, 409, { code: 'VERSION_CONFLICT' }],
+  ['one in a draft', 'the edited district is in the draft', true, 409, inDraft],
+  ['during a job', 'a district was edited and a map update runs', true, 409, mapJob],
+  ['a hidden district', 'the district was hidden', true, 404, { code: 'NOT_FOUND' }],
+  [
+    ...(['a busy city', 'a district was edited and an import holds the city', true, 503] as const),
+    { code: 'SERVICE_UNAVAILABLE' },
+  ],
+] as const)(
+  'stage3-district-follow AC-01 AC-03 AC-08 (the answers only) ADM-04: %s',
+  async (what, state, follow, status, answer) => {
+    const path = `/api/v1/admin/cities/${CITY}/districts/${DISTRICT}/follow-osm`;
+    const body = { follow, version: 3 };
+    const sent = { [SERVICE_TOKEN_HEADER]: 'contract-example', [ASSERTION_HEADER]: 'signed' };
+    pact
+      .given(state)
+      .uponReceiving(`a request that a district follows OpenStreetMap: ${what}`)
+      .withRequest({
+        ...{ method: 'PUT', path, body },
+        headers: {
+          ...Object.fromEntries(Object.entries(sent).map(([name, value]) => [name, string(value)])),
+          ...json,
+        },
+      })
+      .willRespondWith({ status, ...(answer && { headers: problem, body: answer }) });
+    await pact.executeTest(async ({ url }) => {
+      const res = await new HttpUpstream(url).send({
+        ...{ method: 'PUT', path, query: '', correlationId, body: JSON.stringify(body) },
+        headers: { ...sent, 'content-type': 'application/json' },
       });
       expect(res.status).toBe(status);
     });

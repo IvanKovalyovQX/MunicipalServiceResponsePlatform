@@ -9,6 +9,8 @@ import { CityAdmin } from './application/city-admin.ts';
 import { MapEffects } from './application/map-effects.ts';
 import { MapUpdates } from './application/map-update.ts';
 import { PostgresBoundaryChanges } from './infrastructure/boundary-changes.ts';
+import { DistrictFollowing } from './application/district-following.ts';
+import { PostgresDistrictFollowing } from './infrastructure/district-following.ts';
 import { PostgresBoundaryPublications } from './infrastructure/boundary-publications.ts';
 import { HttpComplaints } from './infrastructure/http-complaints.ts';
 import {
@@ -52,6 +54,7 @@ const app = await createGeoApp({
     new PostgresBoundaryPublications(adminPool),
     systemClock,
   ),
+  districtFollowing: new DistrictFollowing(new PostgresDistrictFollowing(adminPool), systemClock),
   access: {
     ...readTokens(),
     assertionKey: readPublicKey(requireEnv('ASSERTION_PUBLIC_KEY')),

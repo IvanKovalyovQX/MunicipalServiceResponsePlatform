@@ -20,7 +20,13 @@ const view = (over: Partial<BoundaryDraftView> = {}): BoundaryDraftView => ({
     ...{ cityId: CITY, releaseId: 'release-1', districts: [district], version: 2, base: 'made-on' },
     ...{ savedBy: 'staff-1', savedAt: at, draft: [district] },
   },
-  ...{ base, state: 'CURRENT', problems: { total: 0, newTotal: 0, items: [] }, ...over },
+  ...{
+    base,
+    state: 'CURRENT',
+    problems: { total: 0, newTotal: 0, items: [] },
+    edited: [],
+    ...over,
+  },
 });
 const numbers = { buildings: 1, streetSegments: 2, areas: 0 };
 const item = {
@@ -201,4 +207,26 @@ test('stage3-boundary-publish AC-03 (the request only) ADM-11 G-2: only what was
     const headers: unknown = Reflect.getMetadata('__headers__', handler!.value as object);
     expect(headers).toEqual([{ name: 'Cache-Control', value: 'no-store' }]);
   }
+});
+
+test('stage3-district-follow AC-01 AC-09 (the answer only) ADM-02 D-02: only an edited district has more to tell', async () => {
+  const edited = {
+    ...{ districtId: 'd', version: 3, canFollow: true, neighbourIds: ['e'] },
+    ...{ followRequestedAt: null, osmGone: null },
+  };
+  const answer = async (...given: BoundaryDraftView['edited'][number][]) =>
+    (await setUp(view({ edited: given })).controller.read(CITY, 'staff-1')).districts[0]?.edited;
+  const shown = { version: 3, canFollow: true, neighbourIds: ['e'] };
+  expect(await answer()).toBeUndefined();
+  expect(await answer(edited)).toEqual(shown);
+  expect(await answer({ ...edited, followRequestedAt: at })).toEqual({
+    ...{ ...shown, followRequestedAt: at.toISOString() },
+  });
+  expect(await answer({ ...edited, osmGone: { dataDate: null } })).toEqual({
+    ...{ ...shown, osmGone: {} },
+  });
+  const dataDate = '2027-01-07T06:00:00.000Z';
+  expect(await answer({ ...edited, osmGone: { dataDate } })).toEqual({
+    ...{ ...shown, osmGone: { dataDate } },
+  });
 });

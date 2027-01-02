@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { isEdited } from '../infrastructure/district-assignment.ts';
 import { keepDistricts, type KeptDistricts } from './kept-districts.ts';
 
 const MIN_OVERLAP = 0.5;
@@ -8,7 +9,11 @@ const MIN_OVERLAP = 0.5;
  * name, then by boundary. Everything later uses the ID found here, because a name can change, and
  * units of staff are derived from the ID. Returns what OSM has for the districts that an admin edited.
  */
-export async function matchDistricts(db: pg.ClientBase, cityId: string): Promise<KeptDistricts> {
+export async function matchDistricts(
+  db: pg.ClientBase,
+  cityId: string,
+  isPanelUpdate: boolean,
+): Promise<KeptDistricts> {
   for (const same of ['live.osm_id = s.osm_id', `live.name ->> 'uk' = s.name ->> 'uk'`]) {
     await db.query(
       `UPDATE osm_import.district s SET district_id = found.id
@@ -32,7 +37,7 @@ export async function matchDistricts(db: pg.ClientBase, cityId: string): Promise
        FROM osm_import.district s
        JOIN district live ON live.city_id = s.city_id AND live.status = 'ACTIVE'
          -- A larger district over the same ground would be replaced by the edited border.
-         AND live.manually_edited_at IS NULL
+         AND NOT (${isEdited('live', isPanelUpdate)})
          AND ST_Intersects(live.boundary, s.boundary)
        CROSS JOIN LATERAL (SELECT ST_Area(ST_Intersection(live.boundary, s.boundary)) AS shared) i
        WHERE s.city_id = $1 AND s.district_id IS NULL AND NOT EXISTS (
@@ -51,5 +56,5 @@ export async function matchDistricts(db: pg.ClientBase, cityId: string): Promise
      WHERE city_id = $1 AND district_id IS NULL`,
     [cityId],
   );
-  return keepDistricts(db, cityId);
+  return keepDistricts(db, cityId, isPanelUpdate);
 }

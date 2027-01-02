@@ -15,7 +15,7 @@ const facts = {
   ...{ cityId: CITY, releaseId: null, districts: [], version: 0, base: null },
   ...{ savedBy: null, savedAt: null, draft: [] },
 };
-const view = { facts, base: 'ab'.repeat(32), state: 'NONE', problems: null };
+const view = { facts, base: 'ab'.repeat(32), state: 'NONE', problems: null, edited: [] };
 let saves = 0;
 
 let app: Awaited<ReturnType<typeof createGeoApp>>;

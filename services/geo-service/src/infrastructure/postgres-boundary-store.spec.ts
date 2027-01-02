@@ -87,18 +87,25 @@ test('stage3-boundary-drafts AC-03 AC-04 (statements only) ADM-11 G-8: a save lo
   expect(discard.statements.join()).not.toMatch(/ST_IsValidDetail|DELETE FROM boundary_draft /);
 });
 
-test('stage3-boundary-drafts AC-09 AC-NFR-03 (statements only) ADM-11 G-6 G-8: a reading is one statement and waits for nobody', async () => {
+test('stage3-boundary-drafts AC-09 AC-NFR-03 (statements only) ADM-11 G-6 G-8: a reading is of one moment and waits for nobody', async () => {
   const { store, statements } = database();
   const none = { total: 0, newTotal: 0, items: [] };
-  expect(await store.read(CITY, () => [district])).toEqual({ facts, problems: none });
+  expect(await store.read(CITY, () => [district])).toEqual({ facts, problems: none, edited: [] });
   expect(statements.join()).not.toMatch(/FOR UPDATE|pg_advisory/);
   expect(written(statements)).toEqual([]);
   const reads = statements.filter((it) => /\b(district|boundary_draft)\b/.test(it));
-  expect(reads).toHaveLength(1);
+  // The outlines and the draft in one statement, and the edited districts in another.
+  expect(reads).toHaveLength(2);
   expect(reads[0]).toMatch(/boundary_draft_district/);
+  expect(reads[1]).toMatch(/follow_requested_at/);
+  expect(statements[0]).toBe('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
 
   const unchecked = database();
-  expect(await unchecked.store.read(CITY, () => null)).toEqual({ facts, problems: null });
+  expect(await unchecked.store.read(CITY, () => null)).toEqual({
+    facts,
+    problems: null,
+    edited: [],
+  });
   expect(unchecked.statements.join()).not.toMatch(/ST_Union/);
   const unknown = database(undefined, false);
   expect(await unknown.store.read(CITY, () => [])).toBeNull();
@@ -109,7 +116,7 @@ test.each(['57014', '25P04', 'XX000', '42601'])(
   'stage3-boundary-drafts AC-NFR-03 (statements only) ADM-11 G-6: a reading whose check ends with %s keeps the rest',
   async (code) => {
     const { store, release } = database({ on: /ST_Union/, code });
-    expect(await store.read(CITY, () => [district])).toEqual({ facts, problems: null });
+    expect(await store.read(CITY, () => [district])).toEqual({ facts, problems: null, edited: [] });
     expect(release).toHaveBeenCalledOnce();
     expect(logged).toHaveLength(1);
     expect(logged.join()).not.toContain('30.7654321');

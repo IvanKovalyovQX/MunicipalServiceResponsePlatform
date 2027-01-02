@@ -104,6 +104,20 @@ export const publicationOf = (
 export function fakeBoundaries(start: BoundaryDraft = ownDraft, over: Partial<BoundaryApi> = {}) {
   let now = start;
   let publication = publicationOf();
+  const follow: BoundaryApi['followOpenStreetMap'] = (_cityId, districtId, wanted) => {
+    const edited = now.districts.find((it) => it.districtId === districtId)?.edited;
+    if (edited?.version !== wanted.version) return failsWith(409, 'VERSION_CONFLICT')();
+    const next = { ...edited, version: edited.version + 1 };
+    Reflect.deleteProperty(next, 'followRequestedAt');
+    if (wanted.follow) Object.assign(next, { followRequestedAt: '2027-01-01T23:30:00.000Z' });
+    now = {
+      ...now,
+      districts: now.districts.map((it) =>
+        it.districtId === districtId ? { ...it, edited: next } : it,
+      ),
+    };
+    return Promise.resolve();
+  };
   const save = ({ version, base, districts }: BoundaryDraftChange): Promise<BoundaryDraft> => {
     if (version !== now.version) return failsWith(409, 'VERSION_CONFLICT')();
     if (base !== now.base) {
@@ -160,6 +174,7 @@ export function fakeBoundaries(start: BoundaryDraft = ownDraft, over: Partial<Bo
           return Promise.resolve(publication);
         }),
     ),
+    followOpenStreetMap: fn<BoundaryApi['followOpenStreetMap']>(over.followOpenStreetMap ?? follow),
     /** What the import process does meanwhile. */
     setPublication: (next: CityBoundaryPublication) => (publication = next),
     store: (next: BoundaryDraft) => (now = next),

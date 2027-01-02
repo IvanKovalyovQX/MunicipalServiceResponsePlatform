@@ -39,6 +39,7 @@ export interface EditorInput {
   /** A publication that somebody else has confirmed may be the reason. */
   readonly onRefused: () => void;
   readonly onNotPublished: (result: PublishResult) => void;
+  readonly onFollowed: (outcome: Extract<Outcome, { kind: 'followed' }>) => void;
   readonly stopReading: TaskPage['stopReading'];
   /** Something new begins, so what was said about the last save is over. */
   readonly onAct: () => void;
@@ -58,7 +59,7 @@ export type Question =
 export function useBoundaryEditor(input: EditorInput) {
   const { city, data, api, works, reread, stopReading, onAnswer, onSaved, onDiscarded, onAct } =
     input;
-  const { isPublishing, onNotPublished, onRefused } = input;
+  const { isPublishing, onNotPublished, onFollowed, onRefused } = input;
   const id = data.cityId;
   const kept = useSyncExternalStore(works.subscribe, () => works.read(id));
   const { work, conflict, wasStored } = useMemo(() => settle(data, kept), [data, kept]);
@@ -104,6 +105,7 @@ export function useBoundaryEditor(input: EditorInput) {
     }
     if (outcome.kind === 'discarded') onDiscarded(outcome.result);
     if (outcome.kind === 'notPublished') onNotPublished(outcome.result);
+    if (outcome.kind === 'followed') onFollowed(outcome);
   };
   const task: TaskInput = {
     ...{ api, works, city: { id, name: city.name } },

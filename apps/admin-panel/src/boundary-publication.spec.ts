@@ -85,6 +85,7 @@ test('stage3-boundary-publish AC-09 (the numbers only) ADM-11 G-2: what is confi
   };
   expect(askedOf(city, data, answer, { ...state, reportWaits: true })).toEqual({
     ...{ city, draft: data.draft, moved: 7, openComplaints: 3, reportWaits: true },
+    noLongerFollow: [],
     wanted: { version: 4, base: data.base, releaseId: 'r', newProblems: 2 },
   });
   expect(askedOf(city, without(data, 'problems'), answer, state)).toBeUndefined();

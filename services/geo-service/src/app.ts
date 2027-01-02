@@ -19,6 +19,8 @@ import { ObjectsController, SEARCH_LIMITS_OPTION } from './api/objects.controlle
 import type { BoundaryChanges } from './application/boundary-changes.ts';
 import type { BoundaryDrafts } from './application/boundary-draft.ts';
 import type { BoundaryPublications } from './application/boundary-publications.ts';
+import type { DistrictFollowing } from './application/district-following.ts';
+import { DISTRICT_FOLLOWING, DistrictFollowController } from './api/district-follow.controller.ts';
 import type { CityAdmin } from './application/city-admin.ts';
 import { MAP_CATALOG, type MapCatalog } from './application/map-catalog.ts';
 import type { MapEffects } from './application/map-effects.ts';
@@ -40,6 +42,7 @@ export interface GeoAppOptions {
   readonly boundaryDrafts: BoundaryDrafts;
   readonly boundaryChanges: BoundaryChanges;
   readonly boundaryPublications: BoundaryPublications;
+  readonly districtFollowing: DistrictFollowing;
   readonly access: AccessOptions;
 }
 
@@ -49,7 +52,12 @@ export async function createGeoApp(options: GeoAppOptions): Promise<NestExpressA
       module: GeoModule,
       controllers: [
         ...[CitiesController, ObjectsController, CityAdminController, InternalCitiesController],
-        ...[MapUpdateController, BoundaryDraftController, HealthController],
+        ...[
+          MapUpdateController,
+          BoundaryDraftController,
+          DistrictFollowController,
+          HealthController,
+        ],
       ],
       providers: [
         { provide: MAP_CATALOG, useValue: options.catalog },
@@ -62,6 +70,7 @@ export async function createGeoApp(options: GeoAppOptions): Promise<NestExpressA
         { provide: BOUNDARY_DRAFTS, useValue: options.boundaryDrafts },
         { provide: BOUNDARY_CHANGES, useValue: options.boundaryChanges },
         { provide: BOUNDARY_PUBLICATIONS, useValue: options.boundaryPublications },
+        { provide: DISTRICT_FOLLOWING, useValue: options.districtFollowing },
       ],
     },
     { logger: ['error', 'warn'] },

@@ -4,12 +4,15 @@ import type {
   LocalizedText,
   Outline,
   OutlinedDistrict,
+  PublishedDistrict,
 } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import { Button, Stack } from '@msrp/ui';
 import { useState, type ReactNode, type Ref } from 'react';
+import type { FollowEntry } from '../boundary-follow.ts';
 import { checkedOf } from '../boundary.ts';
 import styles from '../boundary.module.css';
+import { FollowButton, FollowText } from './boundary-following.tsx';
 
 /** A place to show on the map, and what it is called, in both languages. */
 export interface WantedPlace {
@@ -38,15 +41,18 @@ interface EntryProps extends Pick<ListProps, 'onShow'> {
   readonly place: WantedPlace;
   /** Tells entries with the same name apart, for screen readers. */
   readonly more?: string;
+  /** Another button, before the one that shows it. */
+  readonly action?: ReactNode;
   readonly children: ReactNode;
 }
-export function Entry({ place, more, onShow, children }: EntryProps) {
+export function Entry({ place, more, action, onShow, children }: EntryProps) {
   const { t } = useTranslation();
   const nameOf = useNameOf();
   const show = t('admin.boundary.show');
   return (
     <li className={styles.entry}>
       <div className={styles.facts}>{children}</div>
+      {action}
       {onShow && (
         <Button
           variant="secondary"
@@ -60,12 +66,14 @@ export function Entry({ place, more, onShow, children }: EntryProps) {
   );
 }
 
+export interface DistrictsProps extends ListProps {
+  readonly draft: readonly OutlinedDistrict[];
+  readonly followOf: (district: PublishedDistrict) => FollowEntry | undefined;
+  readonly onFollow: (district: PublishedDistrict) => void;
+}
+
 /** ADM-02: every shown district, and those of an old draft that are shown no more. */
-export function BoundaryDistricts({
-  data,
-  draft,
-  onShow,
-}: ListProps & { draft: readonly OutlinedDistrict[] }) {
+export function BoundaryDistricts({ data, draft, followOf, onFollow, onShow }: DistrictsProps) {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
   const drafted = new Map(draft.map((it) => [it.districtId, it]));
@@ -84,15 +92,25 @@ export function BoundaryDistricts({
             const own = drafted.get(districtId);
             const outlines = own && own !== it ? [outline, own.outline] : [outline];
             const isRemoved = !shown.has(districtId);
+            const follow = isRemoved ? undefined : followOf(it);
             return (
               <Entry
                 key={districtId}
                 place={{ outlines, highlighted: false, names: [name] }}
+                action={
+                  follow && (
+                    <FollowButton
+                      {...{ districtId, name: name[locale], action: follow.action }}
+                      onPress={() => onFollow(it)}
+                    />
+                  )
+                }
                 onShow={onShow}
               >
                 <p className={styles.name}>{name[locale]}</p>
                 {own && <p>{t('admin.boundary.inDraft')}</p>}
                 {isRemoved && <p>{t('admin.boundary.removed')}</p>}
+                {follow && <FollowText {...follow} />}
               </Entry>
             );
           })}

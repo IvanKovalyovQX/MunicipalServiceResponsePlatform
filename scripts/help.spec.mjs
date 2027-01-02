@@ -278,6 +278,39 @@ const withPublishing = (locale, text) => {
   assert.equal(text.split(isBefore).length, 2);
   return text.replace(isBefore, () => `\n${section}${isBefore}`);
 };
+const followSpec = readFileSync(
+  new URL('../docs/specs/stage3-district-follow/spec.md', import.meta.url),
+  'utf8',
+);
+const followHelp = followSpec.slice(
+  followSpec.indexOf('### 8.3'),
+  followSpec.indexOf('\n## 9. As built'),
+);
+/** stage3-district-follow 8.3: how a sentence of "Publishing" ends, and a sentence for map updates. */
+const followSentences = (locale) => {
+  const changed = followHelp.slice(followHelp.indexOf('Changed sentences'));
+  const found = [...changed.matchAll(/"([^"]+\.)"/g)].map(([, it]) => it);
+  assert.equal(found.length, 5);
+  const [old, ending, endingUk, sentence, sentenceUk] = found;
+  return locale === 'en'
+    ? { old, ending, sentence }
+    : {
+        old: 'Змінений район зберігає свою межу й назву під час наступних оновлень мапи.',
+        ...{ ending: endingUk, sentence: sentenceUk },
+      };
+};
+/** stage3-district-follow 8.3: one section more, after the one about publishing. */
+const withFollowing = (locale, text) => {
+  const quotes = followHelp.match(/(?:^>.*\n)+/gm);
+  assert.equal(quotes.length, 2);
+  const section = quotes[locale === 'en' ? 0 : 1].replaceAll(/^> ?/gm, '');
+  const { old, ending } = followSentences(locale);
+  const isBefore = locale === 'en' ? '\n## Discarding a draft\n' : '\n## Відкидання чернетки\n';
+  for (const part of [old, isBefore]) assert.equal(text.split(part).length, 2, part);
+  return text
+    .replace(old, () => `${old.slice(0, -1)}${ending}`)
+    .replace(isBefore, () => `\n${section}${isBefore}`);
+};
 /** stage3-boundary-publish 8.3: what it adds to the map article and to the two about complaints. */
 const bordersSentence = (locale, isMap) => {
   const found = [...bordersHelp.matchAll(/["«]([^"»]+?\.)["»]/g)].map(([, it]) => it);
@@ -331,7 +364,7 @@ const withPreview = (locale, text) => {
   return result;
 };
 
-test('stage3-boundary-page AC-01 (the help only) ADM-02 DOC-04 DOC-05, stage3-boundary-preview AC-NFR-01 (the help only), stage3-boundary-publish AC-NFR-01 (the help only): the article about district boundaries is the approved text', () => {
+test('stage3-boundary-page AC-01 (the help only) ADM-02 DOC-04 DOC-05, stage3-boundary-preview AC-NFR-01 (the help only), stage3-boundary-publish AC-NFR-01 (the help only), stage3-district-follow AC-NFR-01 (the help only): the article about district boundaries is the approved text', () => {
   for (const locale of ['uk', 'en']) {
     const [, approved] = boundaryHelp.match(
       new RegExp(
@@ -343,7 +376,8 @@ test('stage3-boundary-page AC-01 (the help only) ADM-02 DOC-04 DOC-05, stage3-bo
     const at = approved.indexOf('\n## ') + 1;
     const moving = withPoints(locale, movingPoints(locale));
     const text = `${approved.slice(0, at)}${moving}\n${approved.slice(at)}`;
-    const wanted = withPublishing(locale, withPreview(locale, text));
+    const published = withPublishing(locale, withPreview(locale, text));
+    const wanted = withFollowing(locale, published);
     assert.equal(read(locale, 'district-boundaries.md'), wanted, locale);
   }
 });
@@ -416,6 +450,20 @@ test('stage3-boundary-publish AC-NFR-01 (the texts only) ADM-11 NFR-01: the page
   }
 });
 
+test('stage3-district-follow AC-NFR-01 (the texts only) ADM-04 NFR-01: the page and the report say what was approved, in both languages', () => {
+  const texts = followSpec.slice(followSpec.indexOf('### 8.2'), followSpec.indexOf('### 8.3'));
+  const rows = [...texts.matchAll(/^\| `(\w+)` \| (.+?) \| (.+?) \|$/gm)];
+  assert.equal(rows.length, 23);
+  for (const [locale, { boundary, mapUpdate }, column] of [
+    ['en', enAdmin, 2],
+    ['uk', ukAdmin, 3],
+  ]) {
+    const approved = Object.fromEntries(rows.map((row) => [row[1], row[column]]));
+    assert.deepEqual(boundary.follow, approved, locale);
+    const [, warning] = texts.match(new RegExp(`^- ${locale}: "(.+)"$`, 'm'));
+    assert.equal(mapUpdate.warnings.followsOsm, warning, locale);
+  }
+});
 test('stage3-new-city-catalog AC-11 (the help only) ADM-01 DOC-03 DOC-05: the other articles say what can be done before a city is opened', () => {
   const gone =
     /A city that is not published|only after it is opened|Для неопублікованого міста|налаштувати лише після відкриття/;
@@ -851,7 +899,8 @@ function editedSection(locale) {
   const texts = help.split('\n').flatMap((line) => line.match(/^> (.+)$/)?.[1] ?? []);
   assert.equal(texts.length, 4);
   const [heading, text] = locale === 'en' ? texts.slice(0, 2) : texts.slice(2);
-  return [`## ${heading.replaceAll('**', '')}`, text];
+  // stage3-district-follow 8.3 adds the last sentence.
+  return [`## ${heading.replaceAll('**', '')}`, `${text} ${followSentences(locale).sentence}`];
 }
 
 test('stage3-edited-borders AC-07 AC-05 AC-NFR-02 (texts only) ADM-02 ADM-04 DOC-05: the page and the article say what was approved', () => {

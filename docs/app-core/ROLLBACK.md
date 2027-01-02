@@ -159,6 +159,7 @@ All of this comes back with the way forward.
 - **Every release that changes a database repeats this trial** and adds a row below. Then section 2 and the names of the versions change too.
 - Drafts of boundaries stay in the database (`boundary_draft`, `boundary_draft_district`). The older version neither reads nor changes them. After going forward a draft can be out of date, if the older version published other districts.
 - Before going back, no publication of borders may run: wait until the page says how it ended. Borders that were published stay, and so do `osm_import.boundary_publication` and `boundary_log`, which an older version neither reads nor changes.
+- A district that waits to follow OpenStreetMap is an edited district for an older version: its map updates keep the border and the name, and they do not say that it waits. Its requests stay in `district.follow_requested_at`, and a new border published by either version ends them. After going forward the next map update from the panel applies those that are left, and its report names each.
 - A version older than slice 12c-3a must not update the map, or make it again for a new version, of a city whose district borders were edited: it does not know `map_release.data_release_id`, and it hides the buildings of a district that OpenStreetMap no longer has.
 - Going forward: the migration, both `geo-service` processes, the gateway, then the admin panel. A confirmation that an older import process does not take is ended as interrupted after 5 minutes, and nothing has changed then.
 

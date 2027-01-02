@@ -23,6 +23,8 @@ export interface DistrictRow {
     readonly name: LocalizedText;
     readonly isActive: boolean;
     readonly isEdited: boolean;
+    /** It was edited, and this update gives it back to OpenStreetMap. */
+    readonly follows?: boolean;
   } | null;
   readonly staged: { readonly name: LocalizedText; readonly isSameOutline: boolean } | null;
 }
@@ -41,6 +43,8 @@ export interface DistrictFigures {
   readonly marks: DistrictMark[];
   /** Absent in an older report. */
   readonly edited?: KeptFacts;
+  /** An admin asked that it follows OpenStreetMap again. */
+  readonly follows?: true;
   readonly objects: {
     readonly type: ReportType;
     readonly now: number;
@@ -82,12 +86,13 @@ export function districtMarks({ live, staged }: DistrictRow): DistrictMark[] {
 
 export const isUpToDate = (
   objects: readonly ObjectFigures[],
-  districts: readonly Pick<DistrictFigures, 'marks'>[],
+  districts: readonly Pick<DistrictFigures, 'marks' | 'follows'>[],
 ): boolean =>
   objects.every((it) => it.added + it.changed + it.hidden + it.returned === 0) &&
-  districts.every(({ marks }) => marks.length === 0);
+  // Also with the same border and name: only a publication ends the request.
+  districts.every(({ marks, follows }) => marks.length === 0 && !follows);
 
-export type WarningKind = 'FIRST_MAP' | 'DISTRICT_DISAPPEARS' | 'MANY_HIDDEN';
+export type WarningKind = 'FIRST_MAP' | 'FOLLOWS_OSM' | 'DISTRICT_DISAPPEARS' | 'MANY_HIDDEN';
 /** Without a district it is about the whole city. */
 export interface MapWarning {
   readonly kind: WarningKind;
@@ -112,6 +117,10 @@ export function warningsOf({ mapPublishedAt, objects, districts }: MapReport): M
   return [
     // It cannot be taken back, and its source is fixed from then on.
     ...(mapPublishedAt ? [] : [{ kind: 'FIRST_MAP' } as const]),
+    // By the name that it has now, which the admin chose it by.
+    ...districts.flatMap(({ name, oldName, follows }): MapWarning[] =>
+      follows ? [{ kind: 'FOLLOWS_OSM', district: oldName ?? name }] : [],
+    ),
     ...manyOf(objects, {}),
     ...districts.flatMap(({ name: district, marks, objects: own }): MapWarning[] =>
       marks.includes('DISAPPEARING')

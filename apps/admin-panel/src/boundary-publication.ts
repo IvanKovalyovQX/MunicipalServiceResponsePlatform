@@ -11,6 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import type { AdminApi } from './api.ts';
 import { obstaclesOf, type Changes } from './boundary-changes.ts';
+import { endedBy } from './boundary-follow.ts';
 import { ADMIN } from './session.ts';
 
 type Publication = NonNullable<CityBoundaryPublication['publication']>;
@@ -52,6 +53,8 @@ export interface Asked {
   readonly moved: number;
   readonly openComplaints: number;
   readonly reportWaits: boolean;
+  /** They wait to follow OpenStreetMap, which the publication ends. */
+  readonly noLongerFollow: readonly LocalizedText[];
   readonly wanted: ConfirmBoundaryDraft;
 }
 export function askedOf(
@@ -64,6 +67,7 @@ export function askedOf(
   if (!draft || !problems || openComplaints === undefined) return undefined;
   return {
     ...{ city, draft, openComplaints, moved: moved.total, reportWaits: state.reportWaits },
+    noLongerFollow: endedBy(data),
     wanted: { version, base, releaseId, newProblems: problems.newTotal },
   };
 }

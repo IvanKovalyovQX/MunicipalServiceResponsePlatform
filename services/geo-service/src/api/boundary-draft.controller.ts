@@ -2,6 +2,7 @@ import type {
   BoundaryChanges as ChangesAnswer,
   BoundaryDraft,
   CityBoundaryPublication,
+  EditedDistrict,
 } from '@msrp/contracts';
 import {
   Body,
@@ -16,7 +17,11 @@ import {
   Query,
 } from '@nestjs/common';
 import type { BoundaryChanges, BoundaryChangesView } from '../application/boundary-changes.ts';
-import type { BoundaryDrafts, BoundaryDraftView } from '../application/boundary-draft.ts';
+import type {
+  BoundaryDrafts,
+  BoundaryDraftView,
+  EditedDistrict as EditedFacts,
+} from '../application/boundary-draft.ts';
 import type {
   BoundaryPublications,
   BoundaryPublicationView,
@@ -33,15 +38,25 @@ export const BOUNDARY_DRAFTS = Symbol('BOUNDARY_DRAFTS');
 export const BOUNDARY_CHANGES = Symbol('BOUNDARY_CHANGES');
 export const BOUNDARY_PUBLICATIONS = Symbol('BOUNDARY_PUBLICATIONS');
 
+function toEdited({ version, canFollow, neighbourIds, ...it }: EditedFacts): EditedDistrict {
+  const dataDate = it.osmGone?.dataDate;
+  return {
+    ...{ version, canFollow, neighbourIds: [...neighbourIds] },
+    ...(it.followRequestedAt && { followRequestedAt: it.followRequestedAt.toISOString() }),
+    ...(it.osmGone && { osmGone: { ...(dataDate && { dataDate }) } }),
+  };
+}
+
 /** Who saved it is told only as "you or not": this service knows no names of staff. */
 function toAnswer(
-  { facts, base, state, problems }: BoundaryDraftView,
+  { facts, base, state, problems, edited }: BoundaryDraftView,
   actorId: string,
   tilesUrl: string,
 ): BoundaryDraft {
   const { cityId, releaseId, version, draft, savedAt, savedBy } = facts;
+  const editedOf = new Map(edited.map((it) => [it.districtId, toEdited(it)]));
   const districts = facts.districts.map((it) => ({
-    ...it,
+    ...{ ...it, edited: editedOf.get(it.districtId) },
     ...(releaseId !== null && {
       tilesUrl: `${tilesUrl}/${districtTilesKey(cityId, releaseId, it.districtId)}`,
     }),

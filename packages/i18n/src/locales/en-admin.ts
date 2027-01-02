@@ -329,6 +329,8 @@ export const enAdmin: typeof ukAdmin = {
       firstMap:
         'This is the first map of the city. Check the name and the districts: after publishing, the source cannot be changed and the map cannot be taken back.',
       disappears: 'District {{district}} disappears.',
+      followsOsm:
+        'District {{district}} follows OpenStreetMap again. Objects that will be hidden in the city: {{count}}.',
       manyInCity: 'More than 10% would be hidden in the city: {{type}}.',
       manyInDistrict: 'More than 10% would be hidden in district {{district}}: {{type}}.',
       types: {
@@ -502,6 +504,35 @@ export const enAdmin: typeof ukAdmin = {
       newHeading: 'New overlaps and gaps',
       newProblems:
         'New overlaps and gaps: {{count}}. They do not prevent publishing, but you will be asked to confirm them. In the list they are not marked "already on the published map".',
+    },
+    follow: {
+      edited: 'Edited: map updates keep this border and name.',
+      noOsm: 'It has no link to OpenStreetMap, so it cannot follow it again.',
+      noSource:
+        'The map of this city cannot be updated from the panel, so the district cannot follow OpenStreetMap again here.',
+      waiting: 'Waits to follow OpenStreetMap: the next map update from the panel changes it.',
+      action: 'Follow OpenStreetMap again',
+      withdraw: 'Keep the edited border',
+      inDraft: 'The draft changes this district. Publish or discard the draft first.',
+      unsaved: 'Your unsaved changes include this district. Save or undo them first.',
+      job: 'A map is being updated or published. Try when it has finished.',
+      title: 'Follow OpenStreetMap again?',
+      text: '{{district}}: nothing changes now. Start a map update of the city: its report shows what will change, and publishing it takes the border and name from OpenStreetMap.',
+      back: 'Until that publication you can take this back. Renewals from saved data keep the edited border. After it, the edited border is not shown any more.',
+      neighbours:
+        'Districts beside it are edited too: {{districts}}. They stay as they are, so buildings between them can be hidden from the map, and borders can overlap.',
+      gone: 'The last map update report says that OpenStreetMap no longer has this district (data of {{date}}). It can disappear, and its units become inactive.',
+      goneUndated:
+        'The last map update report says that OpenStreetMap no longer has this district. It can disappear, and its units become inactive.',
+      reportWaits: 'The map update report that waits will be out of date.',
+      endsRequest:
+        'These districts wait to follow OpenStreetMap: {{districts}}. Publishing ends that.',
+      confirm: 'Follow OpenStreetMap',
+      done: '{{district}} waits to follow OpenStreetMap. Nothing on the map has changed: start a map update to apply it.',
+      withdrawn: '{{district}} keeps its edited border and name.',
+      refused: 'Nothing was changed. Check what is shown and try again.',
+      busy: 'Nothing was changed. Try again later.',
+      noAnswer: 'No answer came. Check the district on this page.',
     },
     publish: {
       action: 'Publish draft',

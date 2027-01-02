@@ -229,6 +229,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/cities/{cityId}/districts/{districtId}/follow-osm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Ask that an edited district follows OpenStreetMap again, or take that back. Nothing on the map changes before the next map update from the panel is published. Platform admin only */
+        put: operations["followOpenStreetMap"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/cities/{cityId}/categories": {
         parameters: {
             query?: never;
@@ -1950,6 +1967,34 @@ export interface components {
             name: components["schemas"]["LocalizedText"];
             outline: components["schemas"]["Outline"];
         };
+        FollowDistrict: {
+            /** @description False takes the request back */
+            follow: boolean;
+            /** @description Of the district as it was seen */
+            version: number;
+        };
+        /** @description Map updates keep its border and name */
+        EditedDistrict: {
+            /** @description Of the district */
+            version: number;
+            /** @description False without an OpenStreetMap ID, or in a city without a map source */
+            canFollow: boolean;
+            /** @description Other edited districts within 100 m that do not wait to follow OpenStreetMap */
+            neighbourIds: string[];
+            /**
+             * Format: date-time
+             * @description Only when it waits to follow OpenStreetMap, which the next map update from the panel applies
+             */
+            followRequestedAt?: string;
+            /** @description The stored map update report says that OpenStreetMap no longer has it */
+            osmGone?: {
+                /**
+                 * Format: date-time
+                 * @description Of the data of the report
+                 */
+                dataDate?: string;
+            };
+        };
         PublishedDistrict: {
             /** Format: uuid */
             districtId: string;
@@ -1960,6 +2005,7 @@ export interface components {
              * @description PMTiles archive with the `buildings`, `streets` and `areas` layers, of the newest release, also in a city that is not open. Always sent; optional for an older service.
              */
             tilesUrl?: string;
+            edited?: components["schemas"]["EditedDistrict"];
         };
         BoundaryDraft: {
             /** Format: uuid */
@@ -2116,7 +2162,7 @@ export interface components {
         };
         MapWarning: {
             /** @enum {string} */
-            kind: "DISTRICT_DISAPPEARS" | "MANY_HIDDEN" | "FIRST_MAP";
+            kind: "DISTRICT_DISAPPEARS" | "MANY_HIDDEN" | "FIRST_MAP" | "FOLLOWS_OSM";
             type?: components["schemas"]["MapObjectType"];
             district?: components["schemas"]["LocalizedText"];
         };
@@ -2175,6 +2221,11 @@ export interface components {
                     otherName?: components["schemas"]["LocalizedText"];
                     otherBoundary: boolean;
                 };
+                /**
+                 * @description An admin asked that it follows OpenStreetMap again, so it is treated as never edited. Absent otherwise
+                 * @constant
+                 */
+                follows?: true;
                 objects: {
                     type: components["schemas"]["MapObjectType"];
                     now: number;
@@ -3725,6 +3776,41 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CityBoundaryPublication"];
                 };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    followOpenStreetMap: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every unsafe method, together with an allowed `Origin` */
+                "x-msrp-csrf": components["parameters"]["Csrf"];
+            };
+            path: {
+                cityId: string;
+                districtId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowDistrict"];
+            };
+        };
+        responses: {
+            /** @description Stored. A map update report of the city that waits is out of date */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];

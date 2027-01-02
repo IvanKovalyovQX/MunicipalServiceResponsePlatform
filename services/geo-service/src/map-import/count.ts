@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import type { EffectBasis } from '../application/map-effects.ts';
+import { isEdited, isWaiting } from '../infrastructure/district-assignment.ts';
 import { isEmptied } from '../domain/boundary-changes.ts';
 import {
   districtMarks,
@@ -40,7 +41,7 @@ interface DistrictCounts extends DistrictRow {
 const sum = (items: readonly number[]) => items.reduce((total, it) => total + it, 0);
 
 /** Every statement only reads. */
-async function readCounts(db: pg.ClientBase, cityId: string) {
+async function readCounts(db: pg.ClientBase, cityId: string, isPanelUpdate: boolean) {
   const ask = async <T extends pg.QueryResultRow>(text: string) =>
     (await db.query<T>(text, [cityId])).rows;
   return {
@@ -69,7 +70,8 @@ async function readCounts(db: pg.ClientBase, cityId: string) {
     districts: await ask<DistrictCounts>(
       `SELECT COALESCE(live.id, s.district_id) AS id,
          CASE WHEN live.id IS NOT NULL THEN jsonb_build_object('name', live.name,
-           'isActive', live.status = 'ACTIVE', 'isEdited', live.manually_edited_at IS NOT NULL) END AS live,
+           'isActive', live.status = 'ACTIVE', 'isEdited', ${isEdited('live', isPanelUpdate)},
+           'follows', ${isPanelUpdate ? `live.status = 'ACTIVE' AND ${isWaiting('live')}` : 'false'}) END AS live,
          CASE WHEN s.district_id IS NOT NULL THEN jsonb_build_object('name', s.name,
            'isSameOutline', COALESCE(ST_Equals(live.boundary, s.boundary), false)) END AS staged,
          (SELECT count(*)::int FROM osm_import.object b
@@ -106,9 +108,13 @@ export async function countChanges(
     readonly isMapOutdated: boolean;
     /** What OSM has for the districts that an admin edited. */
     readonly kept?: KeptDistricts;
+    /** Districts that wait to follow OSM do so. */
+    readonly isPanelUpdate?: boolean;
   },
 ): Promise<CountedCity> {
-  const { live, created, updated, hidden, districts, inside } = await readCounts(db, cityId);
+  const { live, created, updated, hidden, districts, inside } = await readCounts(
+    ...([db, cityId, basis.isPanelUpdate === true] as const),
+  );
 
   const objects = REPORT_TYPES.map((type): ObjectFigures => {
     const of = <T extends Counted>(items: readonly T[]) => items.filter((it) => it.type === type);
@@ -137,6 +143,7 @@ export async function countChanges(
       ...(marks.includes('RENAMED') && row.live && { oldName: row.live.name }),
       marks,
       ...(edited && { edited }),
+      ...(row.live?.follows && { follows: true as const }),
       objects: REPORT_TYPES.map((type) => ({ type, now: nowOf(type), hidden: hiddenOf(type) })),
     };
   });

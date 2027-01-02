@@ -1,5 +1,5 @@
 import type { CityBoundaryPublication } from '@msrp/contracts';
-import { useTranslation, type TFunction } from '@msrp/i18n';
+import { toLocale, useTranslation, type TFunction } from '@msrp/i18n';
 import { Actions, Button, Checkbox, Dialog, NoticePlace } from '@msrp/ui';
 import { Form, useForm } from '@msrp/ui/app';
 import { useState } from 'react';
@@ -60,10 +60,11 @@ export interface PublishBordersDialogProps {
 /** ADM-11: the last question before residents get other borders. */
 export function PublishBordersDialog(props: PublishBordersDialogProps) {
   const { asked, cityName, timeOf, onClose, onConfirm } = props;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = toLocale(i18n.language);
   const form = useForm(FIELDS);
   const [isTicked, setTicked] = useState(false);
-  const { city, draft, moved, openComplaints, reportWaits, wanted } = asked;
+  const { city, draft, moved, openComplaints, reportWaits, wanted, noLongerFollow } = asked;
   const mustTick = wanted.newProblems > 0;
   const close = () => {
     if (!form.pending) onClose();
@@ -84,6 +85,13 @@ export function PublishBordersDialog(props: PublishBordersDialogProps) {
         <p>{t(`admin.boundary.publish.${city.awaitsOpening ? 'notOpen' : 'disabled'}`)}</p>
       )}
       {reportWaits && <p>{t('admin.boundary.publish.reportWaits')}</p>}
+      {noLongerFollow.length > 0 && (
+        <p>
+          {t('admin.boundary.follow.endsRequest', {
+            districts: noLongerFollow.map((name) => name[locale]).join(', '),
+          })}
+        </p>
+      )}
       <Form form={form} onSubmit={submit}>
         {mustTick && (
           <Checkbox

@@ -167,7 +167,7 @@ It stores no address, link or text of an email. Account emails (`delivery`) and 
 
 ### geo-service
 - `city`: id, name (uk, en), timezone, default_language (`uk`, `en`), boundary? (empty until the first map, then the union of the district boundaries), status, awaits_opening, version, osm_relation_id?, osm_district_level?, osm_download_name?; the relation and level say where its map comes from, and the panel or the first import writes them; no two cities added or changed in the panel share a relation
-- `district`: id, city_id, osm_id?, name (uk, en), boundary, version, status, manually_edited_at?
+- `district`: id, city_id, osm_id?, name (uk, en), boundary, version, status, manually_edited_at?, follow_requested_at? (an edited district waits to follow OpenStreetMap when it is later than manually_edited_at; only a map update from the panel applies it, and its publication empties both)
 - `boundary_draft`: city_id, version, base?, saved_by, saved_at; one row for a city once a draft was saved, kept after a discard so that a version is not used again
 - `boundary_draft_district`: city_id, district_id, boundary; the changed outlines
 - `boundary_log`: one entry for each publication of borders, with the changed districts, their old and new outlines and the numbers of objects that changed district; append-only
@@ -414,6 +414,7 @@ Cities are for platform admins only and served by `geo-service`:
 | GET, PUT | `/admin/cities/{cityId}/boundary-draft` | Read the published outlines with the addresses of the district map files, the draft, overlaps and gaps; save or discard the draft |
 | GET, POST | `/admin/cities/{cityId}/boundary-draft/publication` | The last publication of borders and whether one is possible; confirm the saved draft that was seen |
 | GET | `/admin/cities/{cityId}/boundary-draft/changes` | What publishing the saved draft would change: objects by district, those in no district, emptied districts, open complaints |
+| PUT | `/admin/cities/{cityId}/districts/{districtId}/follow-osm` | Ask that an edited district follows OpenStreetMap again in the next map update from the panel, or take that back |
 
 `GET /internal/categories/{id}/complaints` of `complaint-service` answers `catalog-service` only: whether the category has complaints.
 

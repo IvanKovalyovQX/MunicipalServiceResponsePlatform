@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { MAP_UPDATES } from '../stack/env.ts';
 import { pathOf as draftPathOf } from './fixtures/boundary-city.ts';
 import { border, confirm, publicationEnded, seen } from './fixtures/boundary-publish.ts';
+import { expectWaits, follow, rowOf } from './fixtures/district-follow.ts';
 import { districtOf, districtsOf, keep, releaseOfBorders } from './fixtures/kept-district.ts';
 import {
   houseOf,
@@ -16,7 +17,7 @@ import {
   type Edition,
 } from './fixtures/map-update.ts';
 import { requestSearch } from './fixtures/map.ts';
-import { changed } from './fixtures/new-city.ts';
+import { changed, cityLog } from './fixtures/new-city.ts';
 import {
   age,
   filesOf,
@@ -186,4 +187,23 @@ test('stage3-boundary-publish AC-08 ADM-02 ADM-04 D-09 G-5: borders published fr
   await publishMap(admin, cityId);
   expect(await dataOf()).toBeNull();
   await unchanged();
+});
+
+test('stage3-district-follow AC-07 (the renewal) ADM-04 ADM-10 D-01 G-3: a renewal after a new version keeps a district that waits to follow OpenStreetMap', async () => {
+  // The import process moves the data of the map that was published last.
+  await untilSaved(cityId);
+  const { id } = await districtOf(cityId, EAST);
+  await follow(admin, cityId, id);
+  const [east, log] = [await rowOf(cityId, id), await cityLog(cityId)];
+  const old = await newestOf(cityId);
+  await age(cityId);
+  const asked = (await requests()).length;
+  const { code, output } = await renew();
+  expect(code, output).toBe(0);
+  expect(output).toContain('Cities added in the panel: 1 updated, 0 not updated');
+  expect((await requests()).length).toBe(asked);
+  expect((await newestOf(cityId)).id).not.toBe(old.id);
+  expect(await rowOf(cityId, id)).toEqual(east);
+  await expectWaits(admin, cityId, id, true);
+  expect(await cityLog(cityId)).toEqual(log);
 });

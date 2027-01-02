@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { expect, test } from 'vitest';
 import { MAP_DATA_VERSION } from '../domain/map.ts';
+import type { MapReport } from '../domain/map-report.ts';
 import { runJob } from './job.ts';
 import { mergeCity, WILL_CREATE, WILL_HIDE, WILL_UPDATE } from './publish.ts';
 import { saveSource } from './import-city.ts';
@@ -198,4 +199,21 @@ test('stage3-new-city-versions AC-06 (the rule only) ADM-01 D-05: a report witho
     ...{ upToDate: false, movedObjects: 0, districts: [{ marks: [] }] },
     objects: Array.from({ length: 3 }, () => ({ added: 0, changed: 0, hidden: 0, returned: 0 })),
   });
+});
+
+test('stage3-district-follow AC-05 AC-06 (the report only) ADM-04 G-1 G-7: a district that follows again is named, also without any change', async () => {
+  const follows = { ...row, live: { ...live, follows: true } };
+  const { statements, values, run } = setUp([follows], { mapVersion: MAP_DATA_VERSION });
+  expect(await run()).toBe(true);
+  const report = values[at(statements, /SET state = 'READY'/)]?.[3] as MapReport;
+  expect(report).toMatchObject({ upToDate: false, editedDistricts: 0 });
+  expect(report.districts[0]).toMatchObject({ follows: true, marks: [] });
+  // The borders to download by, and the districts to count, are those of this update.
+  for (const pattern of [/AS "keptBorders"/, /AS "stagedBuildings"/]) {
+    expect(statements[at(statements, pattern)]).toContain('follow_requested_at');
+  }
+  const gone = setUp([row, { ...follows, id: 'west', staged: null, stagedBuildings: 0 }]);
+  expect(await gone.run()).toBe(true);
+  const emptied = setUp([{ ...follows, stagedBuildings: 0 }]);
+  await expect(emptied.run()).rejects.toMatchObject({ code: 'DISTRICT_EMPTIED' });
 });

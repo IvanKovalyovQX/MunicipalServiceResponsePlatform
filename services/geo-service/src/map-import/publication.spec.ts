@@ -30,6 +30,7 @@ const STEPS: readonly (readonly [string, RegExp])[] = [
   ['city', /FROM city WHERE id = \$1 FOR UPDATE$/],
   ['facts', /AS "isStaged"/],
   ['live', /jsonb_object_agg/],
+  ['given back', /^UPDATE district d SET manually_edited_at = NULL/],
   ['updated', /^UPDATE geo_object o SET \(/],
   ['hidden', /^UPDATE geo_object o SET status = 'HIDDEN'/],
   ['created', /INSERT INTO geo_object \(/],
@@ -43,6 +44,7 @@ const STEPS: readonly (readonly [string, RegExp])[] = [
 
 interface Settings {
   readonly facts?: object;
+  readonly followed?: readonly object[];
   readonly counts?: Partial<Record<'updated' | 'hidden' | 'created' | 'published', number>>;
   readonly locks?: boolean[];
   /** The step that throws. */
@@ -65,6 +67,7 @@ function setUp({ failing, error = new Error('broken'), ...given }: Settings = {}
     'staging lock': () => [{ taken: locks.shift() }],
     city: () => [{ id: 'city-a', name: west, timezone: 'Europe/Kyiv' }],
     facts: () => [{ ...facts, ...given.facts }],
+    'given back': () => [...(given.followed ?? [])],
     live: () => [{ objects: { BUILDING: 20 }, districts: [west, east] }],
   };
   const query = async (text: string, values: unknown[] = []) => {
@@ -97,7 +100,7 @@ function setUp({ failing, error = new Error('broken'), ...given }: Settings = {}
   };
 }
 const ALL = [
-  ...['held', 'ready', 'staging lock', 'begin', 'city', 'facts', 'live'],
+  ...['held', 'ready', 'staging lock', 'begin', 'city', 'facts', 'live', 'given back'],
   ...['updated', 'hidden', 'created', 'analyze', 'live', 'draw', 'upload'],
   ...['release', 'entry', 'mark', 'published', 'commit'],
 ];
@@ -165,16 +168,24 @@ test('stage3-map-publish AC-03 ADM-01: each changed fact stops it', async () => 
   ]) {
     const other = setUp({ counts });
     await expect(other.run()).rejects.toMatchObject({ code: 'MAP_CHANGED' });
-    expect(other.steps).toEqual([...ALL.slice(0, 10), 'rollback']);
+    expect(other.steps).toEqual([...ALL.slice(0, 11), 'rollback']);
   }
 });
 
 test('stage3-map-publish AC-05 ADM-01: a failure at each step undoes everything', async () => {
   const unavailable = new UpdateFailure('PUBLISH_UNAVAILABLE');
   for (const [failing, error] of [
-    ...['city', 'facts', 'updated', 'hidden', 'created', 'analyze', 'release', 'entry'].map(
-      (name) => [name, new Error('database')] as const,
-    ),
+    ...[
+      'city',
+      'facts',
+      'given back',
+      'updated',
+      'hidden',
+      'created',
+      'analyze',
+      'release',
+      'entry',
+    ].map((name) => [name, new Error('database')] as const),
     // Mixed-up tiles.
     ['draw', new Error('mixed up')] as const,
     ...[['draw', unavailable] as const, ['upload', unavailable] as const],
@@ -246,4 +257,39 @@ test('stage3-new-city-versions AC-01 (statements only) ADM-01 D-02: every public
   const { steps: others, run: runWithout } = setUp({ hasData: false });
   expect(await runWithout()).toEqual({ isPublished: true, isSaved: false });
   expect(others.at(-1)).toBe('commit');
+});
+
+test('stage3-district-follow AC-05 AC-10 (statements only) ADM-04 ADM-10 G-9: the marks go before the merge, and the entry names them', async () => {
+  const entryOf = (them: readonly { text: string; values: unknown[] }[]) =>
+    them.find(({ text }) => text.startsWith('INSERT INTO geo_audit_log'))?.values[4];
+  const without = setUp();
+  await without.run();
+  expect(entryOf(without.statements)).not.toHaveProperty('followedDistricts');
+
+  const was = { name: east, manuallyEditedAt: CONFIRMED_AT };
+  const followed = ['b', 'a'].map((districtId) => ({ districtId, ...was }));
+  const reported = (...follows: readonly boolean[]) => ({
+    report: { ...report, districts: follows.map((it) => (it ? { follows: true } : {})) },
+  });
+  // A report that an older import process prepared does not name them, so nobody has confirmed it.
+  for (const given of [reported(), reported(true, false), reported(true, true, true)]) {
+    const other = setUp({ followed, facts: given });
+    await expect(other.run()).rejects.toMatchObject({ code: 'MAP_CHANGED' });
+    expect(other.steps.at(-1)).toBe('rollback');
+    expect(other.steps).not.toContain('updated');
+  }
+  const { steps, statements, run } = setUp({ followed, facts: reported(true, false, true) });
+  await run();
+  expect(steps.indexOf('given back')).toBeLessThan(steps.indexOf('updated'));
+  expect(steps.indexOf('given back')).toBeGreaterThan(steps.indexOf('begin'));
+  const giving = statements.find(({ text }) => text.startsWith('UPDATE district d SET manually'));
+  expect(giving?.text).toMatch(
+    /follow_requested_at = NULL, version = d\.version \+ 1 .* d\.status = 'ACTIVE' AND COALESCE\(d\.follow_requested_at > d\.manually_edited_at, false\)/,
+  );
+  expect(entryOf(statements)).toMatchObject({
+    followedDistricts: [
+      { districtId: 'a', ...was },
+      { districtId: 'b', ...was },
+    ],
+  });
 });

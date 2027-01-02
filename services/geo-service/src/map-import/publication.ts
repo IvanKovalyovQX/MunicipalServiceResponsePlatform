@@ -3,6 +3,7 @@ import type { Clock } from '@msrp/service-kit';
 import type pg from 'pg';
 import { REPORT_TYPES, type MapReport, type ObjectFigures } from '../domain/map-report.ts';
 import type { LocalizedText } from '../domain/map.ts';
+import { isWaiting } from '../infrastructure/district-assignment.ts';
 import { UPDATE_LIMIT_MS } from '../domain/map-update.ts';
 import type { CityIdentity } from './domain/city.ts';
 import { takeStaging, type HeldUpdate } from './job-session.ts';
@@ -87,6 +88,24 @@ async function readLive(db: pg.ClientBase, cityId: string) {
   return { objects: perType((type) => objects[type] ?? 0), districts };
 }
 
+interface FollowedDistrict {
+  readonly districtId: string;
+  readonly name: LocalizedText;
+  readonly manuallyEditedAt: Date;
+}
+/** ADM-04: from here on they are districts that nobody edited. Returns what they were. */
+async function giveBack(db: pg.ClientBase, cityId: string): Promise<readonly FollowedDistrict[]> {
+  const { rows } = await db.query<FollowedDistrict>(
+    `UPDATE district d
+     SET manually_edited_at = NULL, follow_requested_at = NULL, version = d.version + 1
+     FROM (SELECT id, name, manually_edited_at FROM district WHERE city_id = $1) before
+     WHERE before.id = d.id AND d.status = 'ACTIVE' AND ${isWaiting('d')}
+     RETURNING d.id AS "districtId", before.name, before.manually_edited_at AS "manuallyEditedAt"`,
+    [cityId],
+  );
+  return rows.toSorted((a, b) => (a.districtId < b.districtId ? -1 : 1));
+}
+
 /**
  * Publishes exactly what was reported: the staged rows that the report was counted from. Nothing
  * is downloaded or staged here. The live map, the release, the log entry and the state change in
@@ -142,6 +161,11 @@ export async function runPublication(
     }
 
     const before = await readLive(client, cityId);
+    const followed = await giveBack(client, cityId);
+    // An older import process knows no requests, so its report says that the borders are kept.
+    if (followed.length !== report.districts.filter((it) => it.follows).length) {
+      throw new UpdateFailure('MAP_CHANGED');
+    }
     const merged = await mergeCity(client, city, clock.now());
     const isAsReported =
       merged.created === sumOf(report, (it) => it.added) &&
@@ -180,7 +204,7 @@ export async function runPublication(
           ...{ updateId: update.id, confirmedAt: facts.confirmedAt },
           ...{ added: figures((it) => it.added), changed: figures((it) => it.changed) },
           ...{ hidden: figures((it) => it.hidden), returned: figures((it) => it.returned) },
-          notDrawn,
+          ...{ notDrawn, ...(followed.length > 0 && { followedDistricts: followed }) },
         },
         publishedAt,
       ],

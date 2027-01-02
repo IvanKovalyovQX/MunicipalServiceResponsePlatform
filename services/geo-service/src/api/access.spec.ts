@@ -13,6 +13,7 @@ import { CallerGuard } from './access.ts';
 import { BoundaryDraftController } from './boundary-draft.controller.ts';
 import { CitiesController } from './cities.controller.ts';
 import { CityAdminController } from './city-admin.controller.ts';
+import { DistrictFollowController } from './district-follow.controller.ts';
 import { HealthController } from './health.controller.ts';
 import { InternalCitiesController } from './internal-cities.controller.ts';
 import { ObjectsController } from './objects.controller.ts';
@@ -73,11 +74,14 @@ test('stage3-cities AC-01 (guard only) ADM-01 O-2: every present read and health
   }
 });
 
-test('stage3-cities AC-01 stage3-boundary-drafts AC-01 stage3-boundary-preview AC-08 stage3-boundary-publish AC-03 (guard only) ROLE-01 ROLE-02: only a platform admin through the gateway passes', () => {
+test('stage3-cities AC-01 stage3-boundary-drafts AC-01 stage3-boundary-preview AC-08 stage3-boundary-publish AC-03 stage3-district-follow AC-02 (guard only) ROLE-01 ROLE-02: only a platform admin through the gateway passes', () => {
   const admin = signed(staff('PLATFORM_ADMIN'));
-  const routes = [CityAdminController, BoundaryDraftController].flatMap(handlersOf);
+  const routes = [
+    ...[CityAdminController, BoundaryDraftController, DistrictFollowController],
+  ].flatMap(handlersOf);
   expect(routes.map(([name]) => name)).toEqual([
     ...['cities', 'add', 'change', 'read', 'readChanges', 'readPublication', 'publish', 'save'],
+    'change',
   ]);
   for (const [name, handler] of routes) {
     const withToken = (assertion?: string) =>

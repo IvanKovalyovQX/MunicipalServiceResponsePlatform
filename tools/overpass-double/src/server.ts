@@ -5,6 +5,11 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
  * map import with what a test has set, and it says which of them it got. It is not part of any
  * production start and never asks another server.
  */
+interface Failure {
+  readonly status: number;
+  readonly body: string;
+  readonly location?: string;
+}
 export interface CityData {
   /** `osm3s.timestamp_osm_base` of every answer. Without it the data has no date. */
   readonly date?: string;
@@ -16,7 +21,16 @@ export interface CityData {
   /** Of the boundary of the city. Without them it is not in the answer. */
   readonly tags?: Readonly<Record<string, string>>;
   /** What is answered instead. */
-  readonly failure?: { readonly status: number; readonly body: string; readonly location?: string };
+  readonly failure?: Failure;
+  /**
+   * For the buildings inside a border that reaches further east than `eastOf`, a longitude. The
+   * first that fits answers. Without one it is what `buildings` has for the city.
+   */
+  readonly borders?: readonly {
+    readonly eastOf: number;
+    readonly elements?: readonly unknown[];
+    readonly failure?: Failure;
+  }[];
   /** Layers wait until other data is set for the city. */
   readonly isHeld?: boolean;
 }
@@ -26,6 +40,8 @@ export interface SeenRequest {
   readonly path: string;
   readonly relation: number | null;
   readonly layer: Layer | null;
+  /** The largest longitude of a border, when buildings inside one are asked for. */
+  readonly eastmost?: number;
   /** The caller went away before it had an answer. */
   isCutOff: boolean;
 }
@@ -37,6 +53,14 @@ const LAYERS: readonly (readonly [Layer, string])[] = [
   ['areas', '[leisure~'],
   ['buildings', '[building]'],
 ];
+
+/** The places of `poly:"lat lon lat lon"`. */
+function eastmostOf(query: string): number | undefined {
+  const places = [...query.matchAll(/poly:"([^"]+)"/g)].flatMap(([, list]) => list!.split(' '));
+  const longitudes = places.filter((_, index) => index % 2 === 1).map(Number);
+  // A border can have more places than a call takes arguments.
+  return longitudes.length > 0 ? longitudes.reduce((a, b) => Math.max(a, b)) : undefined;
+}
 
 async function readBody(req: IncomingMessage): Promise<string> {
   let body = '';
@@ -64,7 +88,11 @@ export function createOverpassDouble(): Server {
     const layer = named ? 'tags' : (LAYERS.find(([, sign]) => query.includes(sign))?.[0] ?? null);
     const ofArea = area > AREA_OF_RELATION ? area - AREA_OF_RELATION : null;
     const relation = named ? Number(named) : ofArea;
-    const request: SeenRequest = { path: req.url ?? '', relation, layer, isCutOff: false };
+    const eastmost = eastmostOf(query);
+    const request: SeenRequest = {
+      ...{ path: req.url ?? '', relation, layer, isCutOff: false },
+      ...(eastmost !== undefined && { eastmost }),
+    };
     seen.push(request);
     res.on('close', () => {
       request.isCutOff = !res.writableFinished;
@@ -85,13 +113,16 @@ export function createOverpassDouble(): Server {
       sendJson(res, { error: 'unknown area' }, 400);
       return;
     }
-    if (city.failure) {
-      const { status, body, location } = city.failure;
+    const border =
+      eastmost === undefined ? undefined : city.borders?.find((it) => eastmost > it.eastOf);
+    const failure = city.failure ?? border?.failure;
+    if (failure) {
+      const { status, body, location } = failure;
       res.writeHead(status, { ...(location && { location }) }).end(body);
       return;
     }
     const ofLayer = () => {
-      if (layer === 'buildings') return city.buildings[String(relation)];
+      if (layer === 'buildings') return border?.elements ?? city.buildings[String(relation)];
       if (layer !== 'tags') return city[layer];
       // As the real server with `out tags`: no members and no outline.
       return city.tags && [{ type: 'relation', id: relation, tags: city.tags }];

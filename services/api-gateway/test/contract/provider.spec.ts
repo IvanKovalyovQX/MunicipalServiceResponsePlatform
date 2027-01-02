@@ -153,6 +153,10 @@ const keptReport: Update['report'] = {
     },
   ],
 };
+const followingReport: Update['report'] = {
+  ...report,
+  districts: [{ ...report.districts[0]!, follows: true }],
+};
 const taken: Update['failure'] = {
   ...{ code: 'DISTRICT_NAME_TAKEN', districts: [{ uk: 'Поділ', en: 'Podil' }] },
 };
@@ -184,6 +188,13 @@ const firstMap = (sourceName: NonNullable<Update['report']>['sourceName']): City
 const MAP_STATES: Record<string, [status: number, body: unknown]> = {
   'the city has a report': [200, mapUpdate('READY', { report, warnings })],
   'the city has a kept district': [200, mapUpdate('READY', { report: keptReport })],
+  'a district of the city follows OpenStreetMap again': [
+    200,
+    mapUpdate('READY', {
+      report: followingReport,
+      warnings: [{ kind: 'FOLLOWS_OSM', district: { uk: 'Поділ', en: 'Podil' } }],
+    }),
+  ],
   'the name of a kept district is taken': [200, mapUpdate('FAILED', { failure: taken })],
   'the map is being published': [200, mapUpdate('PUBLISHING', confirmed)],
   'the map was published': [
@@ -275,6 +286,19 @@ const BOUNDARY_STATES: Record<string, [status: number, body: unknown]> = {
       problems: { total: 1, newTotal: 0, items: [{ ...gap, outline: outlined.outline }] },
     } satisfies BoundaryDraft,
   ],
+  'an edited district waits and OpenStreetMap has it no more': [
+    200,
+    {
+      ...noDraft,
+      districts: noDraft.districts.map((it) => ({
+        ...it,
+        edited: {
+          ...{ version: 3, canFollow: true, neighbourIds: [districtId] },
+          ...{ followRequestedAt: date, osmGone: { dataDate: date } },
+        },
+      })),
+    } satisfies BoundaryDraft,
+  ],
   'no borders were published and another job runs': [
     200,
     { ...noPublication, reportWaits: true, otherJob: { cityId: CITY, name: districtName } },
@@ -331,17 +355,29 @@ const BOUNDARY_STATES: Record<string, [status: number, body: unknown]> = {
     { code: 'CONFLICT', errors: [{ field: 'base', reason: 'INVALID' }] },
   ],
 };
+/** What geo-service answers to a request that a district follows OpenStreetMap again. */
+const FOLLOW_STATES: Record<string, [status: number, body: unknown]> = {
+  'a district of the city was edited': [204, undefined],
+  'the edited district waits to follow': [204, undefined],
+  'the edited district has changed': [409, { code: 'VERSION_CONFLICT' }],
+  'a district was edited and a map update runs': [
+    409,
+    { code: 'CONFLICT', errors: [{ field: 'mapJob', reason: 'INVALID' }] },
+  ],
+  'a district was edited and the city is held': [503, { code: 'SERVICE_UNAVAILABLE' }],
+};
 let boundaryState = '';
 /** What geo-service answers to an admin. */
 function adminAnswer(method: string, path: string): [status: number, body: unknown] {
   if (/\/boundary-draft(\/(changes|publication))?$/.test(path))
     return BOUNDARY_STATES[boundaryState] ?? CONFLICT;
+  if (path.endsWith('/follow-osm')) return FOLLOW_STATES[boundaryState] ?? CONFLICT;
   return path.includes('/map-update') ? mapAnswer(path) : cityAdminAnswer(method);
 }
 
 const toResponse = ([status, body]: [status: number, body: unknown]) => {
   const contentType = status < 400 ? 'application/json' : 'application/problem+json';
-  return Promise.resolve({ status, contentType, body: JSON.stringify(body) });
+  return Promise.resolve({ status, contentType, body: JSON.stringify(body) ?? '' });
 };
 
 const identity = createIdentityStub();
@@ -401,7 +437,7 @@ const stateHandlers = {
     ]),
   ),
   ...Object.fromEntries(
-    Object.keys(BOUNDARY_STATES).map((name) => [
+    Object.keys({ ...BOUNDARY_STATES, ...FOLLOW_STATES }).map((name) => [
       `an admin is signed in and ${name}`,
       async () => {
         boundaryState = name;

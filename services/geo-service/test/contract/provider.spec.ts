@@ -12,9 +12,10 @@ import {
 import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
 import { BoundaryChanges } from '../../src/application/boundary-changes.ts';
-import { BoundaryDrafts } from '../../src/application/boundary-draft.ts';
+import { BoundaryDrafts, type EditedDistrict } from '../../src/application/boundary-draft.ts';
 import { BoundaryPublications } from '../../src/application/boundary-publications.ts';
 import { CityAdmin } from '../../src/application/city-admin.ts';
+import { DistrictFollowing } from '../../src/application/district-following.ts';
 import { MapEffects } from '../../src/application/map-effects.ts';
 import {
   MapUpdates,
@@ -32,6 +33,7 @@ import type { CountedChanges } from '../../src/domain/boundary-changes.ts';
 import type { BoundaryFacts } from '../../src/domain/boundary-draft.ts';
 import { isPublishing } from '../../src/domain/boundary-publication.ts';
 import type { ManagedCity } from '../../src/domain/city-change.ts';
+import type { FollowFacts } from '../../src/domain/district-follow.ts';
 import { isRunning } from '../../src/domain/map-update.ts';
 import { fingerprintOf } from '../../src/domain/outline.ts';
 import type { MapObject } from '../../src/domain/map.ts';
@@ -332,12 +334,14 @@ const gap = {
   ...{ published: false, outline: square(0.1) },
 };
 let boundary: BoundaryFacts;
+let edited: EditedDistrict[] = [];
 let isCrossing = false;
 /** The draft was made on the map that the consumer names in its request. */
 const setBoundary =
   (version: number, draft: BoundaryFacts['draft'], isWrong = false) =>
   () => {
     isCrossing = isWrong;
+    edited = [];
     boundary = {
       ...{ cityId: CITY, releaseId: RELEASE, districts: [outlined], version, draft },
       ...{ base: 'of another map', savedBy: RELEASE, savedAt: systemClock.now() },
@@ -351,6 +355,7 @@ const boundaryDrafts = new BoundaryDrafts(
       Promise.resolve({
         facts: boundary,
         problems: mapOf(boundary) && { total: 1, newTotal: 0, items: [gap] },
+        edited,
       }),
     saving: (_cityId, outlines, work) =>
       work({
@@ -361,6 +366,7 @@ const boundaryDrafts = new BoundaryDrafts(
         sameAsPublished: () => Promise.resolve(new Set()),
         save: () => Promise.resolve(),
         problems: () => Promise.resolve({ total: 1, newTotal: 0, items: [gap] }),
+        edited: () => Promise.resolve(edited),
       }),
   },
   systemClock,
@@ -452,6 +458,35 @@ const boundaryPublications = new BoundaryPublications(
   systemClock,
 );
 
+/** One district that an admin edited. */
+let follow: FollowFacts | null = null;
+const setFollow =
+  (over: Partial<FollowFacts> | null, other: () => Update | null = () => null) =>
+  async () => {
+    await setBorders(null, other)();
+    isCountUnavailable = false;
+    follow = over && {
+      ...{ districtId: outlined.districtId, name: outlined.name, version: 3, osmId: 7 },
+      ...{ editedAt: new Date('2027-01-01T06:00:00Z'), requestedAt: null, isInDraft: false },
+      ...over,
+    };
+  };
+const districtFollowing = new DistrictFollowing(
+  {
+    read: () => Promise.resolve(snapshot()),
+    following: (_cityId, _districtId, work) =>
+      isCountUnavailable
+        ? Promise.reject(unavailable())
+        : work({
+            ...{ facts: follow, found: snapshot() },
+            fail: () => Promise.resolve(),
+            failBorders: () => Promise.resolve(),
+            save: () => Promise.resolve(),
+          }),
+  },
+  systemClock,
+);
+
 let app: Awaited<ReturnType<typeof createGeoApp>>;
 beforeAll(async () => {
   app = await createGeoApp({
@@ -464,6 +499,7 @@ beforeAll(async () => {
       boundaryDrafts,
       boundaryChanges,
       boundaryPublications,
+      districtFollowing,
       tilesPublicUrl: 'http://localhost:9000/map-tiles',
     },
     access: {
@@ -544,6 +580,31 @@ test.each(CONSUMERS)(
           const districts = [{ ...district, marks: [], edited }];
           return { ...ready, report: { ...ready.report!, editedDistricts: 1, districts } };
         }),
+        'a district of the city follows OpenStreetMap again': setMap(() => {
+          const ready = withReport();
+          const districts = [{ ...ready.report!.districts[0]!, follows: true as const }];
+          return { ...ready, report: { ...ready.report!, districts } };
+        }),
+        'an edited district waits and OpenStreetMap has it no more': async () => {
+          await setBoundary(0, [])();
+          edited = [
+            {
+              ...{ districtId: outlined.districtId, version: 3, canFollow: true },
+              ...{ neighbourIds: [OTHER], followRequestedAt: systemClock.now() },
+              osmGone: { dataDate: '2027-01-01T06:00:00.000Z' },
+            },
+          ];
+        },
+        'a district of the city was edited': setFollow({}),
+        'the edited district waits to follow': setFollow({ requestedAt: systemClock.now() }),
+        'the edited district has changed': setFollow({ version: 4 }),
+        'the edited district is in the draft': setFollow({ isInDraft: true }),
+        'the district was hidden': setFollow(null),
+        'a district was edited and a map update runs': setFollow({}, () => mapUpdate({})),
+        'a district was edited and an import holds the city': async () => {
+          await setFollow({})();
+          isCountUnavailable = true;
+        },
         'the name of a kept district is taken': setUpdate(() =>
           mapUpdate({
             ...{ state: 'FAILED', finishedAt: systemClock.now() },

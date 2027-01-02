@@ -71,6 +71,13 @@
       "when": 1798848000000,
       "tag": "0009_boundary_publication",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798934400000,
+      "tag": "0010_district_follow",
+      "breakpoints": true
     }
   ]
 }

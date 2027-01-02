@@ -1,6 +1,6 @@
 import type { LocalizedText, MapReport, MapUpdate } from '@msrp/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { fakeMap, mapOf, open, report, upToDate } from './map-update-story-kit.tsx';
 import { MapUpdatePage } from './map-update.tsx';
 import { adminCityA, expectHelp, inPanel, person, SIZES } from './story-kit.tsx';
@@ -133,5 +133,37 @@ export const LongNamesOnAPhone: Story = {
     await expect(window.innerWidth).toBe(360);
     await expect(listOf(page, 1)!.querySelectorAll('li')).toHaveLength(2);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(360);
+  },
+};
+
+/** stage3-district-follow AC-05 AC-11 (the page only) ADM-04 G-1 */
+export const FollowsOpenStreetMap: Story = {
+  args: {
+    api: fakeMap(
+      mapOf({
+        ...{ state: 'READY', report },
+        warnings: [{ kind: 'FOLLOWS_OSM', district: KEPT[0]!.name }],
+      }),
+    ),
+  },
+  play: async (context) => {
+    const { t, canvas, button, counted, locale } = open(context);
+    // All objects that the update hides in the city, of every type.
+    const count = report.objects.reduce((sum, { hidden }) => sum + hidden, 0);
+    await expect(count).toBeGreaterThan(0);
+    const district = KEPT[0]!.name[locale];
+    const text = t('admin.mapUpdate.warnings.followsOsm', { district, count });
+    await expect(await canvas.findByText(text)).toBeVisible();
+    await counted();
+    await userEvent.click(await button('publish'));
+    const dialog = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('dialog[open]');
+      if (!found) throw new Error('No dialog is open');
+      return within(found);
+    });
+    await expect(dialog.getByText(text)).toBeVisible();
+    await expect(
+      dialog.getByRole('checkbox', { name: t('admin.mapUpdate.reviewed') }),
+    ).not.toBeChecked();
   },
 };

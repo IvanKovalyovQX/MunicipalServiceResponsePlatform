@@ -502,6 +502,14 @@ const keptReport = {
     objects: eachLike({ type: 'BUILDING', now: integer(20), hidden: integer(1) }),
   }),
 };
+/** stage3-district-follow AC-05. */
+const followingReport = {
+  ...report,
+  districts: eachLike({
+    ...{ name, oldName: name, marks: eachLike('RENAMED'), follows: true },
+    objects: eachLike({ type: 'BUILDING', now: integer(20), hidden: integer(1) }),
+  }),
+};
 const taken = { code: 'DISTRICT_NAME_TAKEN', districts: eachLike(name) };
 test.each([
   {
@@ -517,6 +525,14 @@ test.each([
     ...{ ...reading, what: 'a report with a kept district', why: 'the city has a kept district' },
     ...{ status: 200, answer: mapUpdate('READY', { report: keptReport }) },
     result: { update: { report: { districts: [{ edited: { isGone: false } }] } } },
+  },
+  {
+    ...{ ...reading, what: 'a report with a district that follows again', status: 200 },
+    why: 'a district of the city follows OpenStreetMap again',
+    answer: mapUpdate('READY', {
+      ...{ report: followingReport, warnings: eachLike({ kind: 'FOLLOWS_OSM', district: name }) },
+    }),
+    result: { update: { warnings: [{ kind: 'FOLLOWS_OSM' }] } },
   },
   {
     ...{ ...reading, what: 'a name that is taken', why: 'the name of a kept district is taken' },
@@ -589,6 +605,21 @@ test.each([
       ...{ state: 'CURRENT', draft: { savedByMe: false }, problems: { total: 1 } },
       districts: [{ tilesUrl: 'https://maps.example.test/d.pmtiles' }],
     },
+  },
+  {
+    ...{ ...readingDraft, what: 'a district that waits to follow OpenStreetMap' },
+    why: 'an edited district waits and OpenStreetMap has it no more',
+    answer: {
+      ...{ ...boundaries, state: 'NONE' },
+      districts: eachLike({
+        ...outlined,
+        edited: {
+          ...{ version: integer(3), canFollow: boolean(true), followRequestedAt: date },
+          ...{ neighbourIds: eachLike(uuid(DISTRICT)), osmGone: { dataDate: date } },
+        },
+      }),
+    },
+    result: { districts: [{ edited: { version: 3, neighbourIds: [DISTRICT] } }] },
   },
   {
     ...{ ...readingDraft, what: 'unchecked boundaries', why: 'the boundaries were not checked' },
@@ -1036,6 +1067,37 @@ test.each([
       const answer = call.run(new AdminApi(url));
       if (result) expect(await answer).toMatchObject(result);
       else await expect(answer).rejects.toMatchObject({ status: call.status, ...refused });
+    });
+  },
+);
+
+test.each([
+  ['asking', 'a district of the city was edited', true, 204, undefined],
+  ['taking it back', 'the edited district waits to follow', false, 204, undefined],
+  ['too late', 'the edited district has changed', true, 409, 'VERSION_CONFLICT'],
+  ['during a job', 'a district was edited and a map update runs', true, 409, 'CONFLICT'],
+  [
+    'in a busy city',
+    'a district was edited and the city is held',
+    true,
+    503,
+    'SERVICE_UNAVAILABLE',
+  ],
+] as const)(
+  'stage3-district-follow AC-01 AC-03 AC-08 (the request and the answer) ADM-04: %s',
+  async (what, why, follow, status, code) => {
+    browser.cookie = SESSION;
+    const sent = { follow, version: 3 };
+    const run = (api: AdminApi) => api.followOpenStreetMap(CITY, DISTRICT, sent);
+    expectRequest({
+      ...{ what: `a district follows OpenStreetMap, ${what}`, state: `${admin} and ${why}` },
+      ...{ method: 'PUT', path: `${inCity}/districts/${DISTRICT}/follow-osm`, sent, status, run },
+      ...{ cookie: SESSION, answer: code && { code } },
+    });
+    await pact.executeTest(async ({ url }) => {
+      const answer = run(new AdminApi(url));
+      if (code) await expect(answer).rejects.toMatchObject({ status, code });
+      else expect(await answer).toBeUndefined();
     });
   },
 );

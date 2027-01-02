@@ -91,3 +91,28 @@ test('stage3-new-city AC-06 (the rule only) ADM-01 D-06: a first map always need
   expect(warningsOf(report)).toEqual([{ kind: 'FIRST_MAP' }]);
   expect(warningsOf({ ...report, mapPublishedAt: '2027-01-01T00:00:00Z' })).toEqual([]);
 });
+
+test('stage3-district-follow AC-05 (the rules only) ADM-04 G-1: a district that follows again has a warning by its present name, and is never up to date', () => {
+  const quiet: ObjectFigures = {
+    ...{ type: 'BUILDING', now: 5, added: 0, changed: 0, hidden: 0, returned: 0, after: 5 },
+    keptAsEdited: 0,
+  };
+  const follows = { name, marks: [], follows: true as const, objects: [quiet] };
+  expect(isUpToDate([quiet], [{ marks: [] }])).toBe(true);
+  expect(isUpToDate([quiet], [follows])).toBe(false);
+  const warnings = (district: DistrictFigures) =>
+    warningsOf({
+      ...{ objects: [quiet], districts: [district], mapPublishedAt: '2027-01-01T00:00:00Z' },
+    } as unknown as MapReport);
+  expect(warnings(follows)).toEqual([{ kind: 'FOLLOWS_OSM', district: name }]);
+  const oldName = { uk: 'Захід', en: 'West' };
+  expect(warnings({ ...follows, oldName, marks: ['RENAMED'] })).toEqual([
+    { kind: 'FOLLOWS_OSM', district: oldName },
+  ]);
+  expect(warnings({ ...follows, marks: ['DISAPPEARING'] })).toEqual([
+    ...[
+      { kind: 'FOLLOWS_OSM', district: name },
+      { kind: 'DISTRICT_DISAPPEARS', district: name },
+    ],
+  ]);
+});

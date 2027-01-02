@@ -12,7 +12,7 @@ import { hasStatus, UnknownCity } from './city-page.tsx';
 import { Leaving } from './leaving.tsx';
 import { PanelPage, type PersonActions } from './panel-page.tsx';
 import { ConfirmDialog } from './screens/confirm-dialog.tsx';
-import { MapEffectsView, MapWarnings, NewDistricts } from './screens/map-effects.tsx';
+import { hiddenIn, MapEffectsView, MapWarnings, NewDistricts } from './screens/map-effects.tsx';
 import { MapReportView } from './screens/map-report.tsx';
 import { MapSourceLine } from './screens/map-source-line.tsx';
 import { PublishDialog } from './screens/publish-dialog.tsx';
@@ -293,7 +293,7 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
                   effects={effects}
                   report={isNew ? undefined : update.report}
                 />
-                <MapWarnings warnings={update.warnings ?? []} />
+                <MapWarnings warnings={update.warnings ?? []} hidden={hiddenIn(update.report)} />
               </>
             )}
             {update?.report && <MapReportView report={update.report} timeZone={timezone} />}
@@ -315,6 +315,7 @@ export function MapUpdatePage({ person, cityId, api, everyMs = 5_000 }: MapUpdat
           enabled={data?.enabled !== false}
           isNew={isNew}
           warnings={asking.update.warnings ?? []}
+          hidden={asking.update.report ? hiddenIn(asking.update.report) : 0}
           onClose={() => setAsking(undefined)}
           onConfirm={(confirmation) => publish(asking.update, confirmation)}
         />

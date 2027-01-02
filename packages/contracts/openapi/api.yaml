@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.29.0
+  version: 0.30.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -372,6 +372,29 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CityBoundaryPublication' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities/{cityId}/districts/{districtId}/follow-osm:
+    put:
+      operationId: followOpenStreetMap
+      summary: Ask that an edited district follows OpenStreetMap again, or take that back. Nothing on the map changes before the next map update from the panel is published. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: districtId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FollowDistrict' }
+      responses:
+        '204': { description: Stored. A map update report of the city that waits is out of date }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -2920,6 +2943,40 @@ components:
         districtId: { type: string, format: uuid }
         name: { $ref: '#/components/schemas/LocalizedText' }
         outline: { $ref: '#/components/schemas/Outline' }
+    FollowDistrict:
+      type: object
+      additionalProperties: false
+      required: [follow, version]
+      properties:
+        follow: { description: False takes the request back, type: boolean }
+        version: { description: Of the district as it was seen, type: integer, minimum: 1 }
+    EditedDistrict:
+      description: Map updates keep its border and name
+      type: object
+      additionalProperties: false
+      required: [version, canFollow, neighbourIds]
+      properties:
+        version: { description: Of the district, type: integer, minimum: 1 }
+        canFollow:
+          description: False without an OpenStreetMap ID, or in a city without a map source
+          type: boolean
+        neighbourIds:
+          description: >-
+            Other edited districts within 100 m that do not wait to follow OpenStreetMap
+          type: array
+          items: { type: string, format: uuid }
+        followRequestedAt:
+          description: >-
+            Only when it waits to follow OpenStreetMap, which the next map update from the panel
+            applies
+          type: string
+          format: date-time
+        osmGone:
+          description: The stored map update report says that OpenStreetMap no longer has it
+          type: object
+          additionalProperties: false
+          properties:
+            dataDate: { description: Of the data of the report, type: string, format: date-time }
     PublishedDistrict:
       type: object
       additionalProperties: false
@@ -2934,6 +2991,7 @@ components:
             release, also in a city that is not open. Always sent; optional for an older service.
           type: string
           format: uri
+        edited: { $ref: '#/components/schemas/EditedDistrict' }
     BoundaryDraft:
       type: object
       additionalProperties: false
@@ -3170,7 +3228,7 @@ components:
       additionalProperties: false
       required: [kind]
       properties:
-        kind: { type: string, enum: [DISTRICT_DISAPPEARS, MANY_HIDDEN, FIRST_MAP] }
+        kind: { type: string, enum: [DISTRICT_DISAPPEARS, MANY_HIDDEN, FIRST_MAP, FOLLOWS_OSM] }
         type: { $ref: '#/components/schemas/MapObjectType' }
         district: { $ref: '#/components/schemas/LocalizedText' }
     MapPublication:
@@ -3258,6 +3316,12 @@ components:
                   isGone: { description: OpenStreetMap does not have it any more, type: boolean }
                   otherName: { $ref: '#/components/schemas/LocalizedText' }
                   otherBoundary: { type: boolean }
+              follows:
+                description: >-
+                  An admin asked that it follows OpenStreetMap again, so it is treated as never
+                  edited. Absent otherwise
+                type: boolean
+                const: true
               objects:
                 type: array
                 items:

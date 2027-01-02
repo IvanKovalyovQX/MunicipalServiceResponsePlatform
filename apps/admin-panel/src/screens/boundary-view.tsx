@@ -20,10 +20,11 @@ import {
   BoundaryDistricts,
   BoundaryProblems,
   useNameOf,
+  type DistrictsProps,
   type WantedPlace,
 } from './boundary-lists.tsx';
 
-export interface BoundaryViewProps {
+export interface BoundaryViewProps extends Pick<DistrictsProps, 'followOf' | 'onFollow'> {
   readonly data: BoundaryDraft;
   /** The changed districts as they are on this page, saved or not. */
   readonly draft: readonly OutlinedDistrict[];
@@ -54,7 +55,7 @@ const NONE: readonly never[] = [];
 export function BoundaryView(props: BoundaryViewProps) {
   const { data, draft, isUnsaved, map, editing, controls, children, changes, checking, onCheck } =
     props;
-  const { mayPublish, onPublish } = props;
+  const { mayPublish, onPublish, followOf, onFollow } = props;
   const { t } = useTranslation();
   const nameOf = useNameOf();
   const [hasCanvas, setCanvas] = useState(true);
@@ -100,7 +101,7 @@ export function BoundaryView(props: BoundaryViewProps) {
       </div>
       <div className={styles.lists}>
         {controls({ hasCanvas, onShow })}
-        <BoundaryDistricts {...{ data, draft, onShow }} />
+        <BoundaryDistricts {...{ data, draft, followOf, onFollow, onShow }} />
         <BoundaryProblems
           {...{ data, isUnsaved, onShow, checking }}
           heading={problems}

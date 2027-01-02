@@ -1,10 +1,16 @@
-import type { BoundaryChanges, CityBoundaryPublication, Position } from '@msrp/contracts';
+import type {
+  BoundaryChanges,
+  CityBoundaryPublication,
+  Position,
+  PublishedDistrict,
+} from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import type { BoundaryEditing, BoundaryMapProps } from '@msrp/map';
 import { Button, StatusPlace } from '@msrp/ui';
 import { formatTime } from '@msrp/ui/dates';
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { useBoundaryChanges, type ChangesInput } from './boundary-changes.ts';
+import { followOf } from './boundary-follow.ts';
 import { mayPublish } from './boundary-publication.ts';
 import { keyOf, sidesAt } from './boundary-shape.ts';
 import { choosePoint, draftOf, pointsIn, type Work } from './boundary-work.ts';
@@ -26,6 +32,8 @@ export interface BoundaryWorkspaceProps extends EditorInput {
   /** Nothing when it is not known. */
   readonly publication: CityBoundaryPublication | undefined;
   readonly onPublish: (answer: BoundaryChanges) => void;
+  /** Asks that a district follows OpenStreetMap again, or takes that back. */
+  readonly onFollow: (district: PublishedDistrict) => void;
 }
 
 /** The button that opened each window. */
@@ -47,7 +55,7 @@ export function BoundaryWorkspace(props: BoundaryWorkspaceProps) {
   const editor = useBoundaryEditor(props);
   const { work, unsaved, conflict, isLocked, isBusy, question, choose, moveTo } = editor;
   const isUnsaved = unsaved.length > 0;
-  const { api, reading, reread, publication, onPublish } = props;
+  const { api, reading, reread, publication, onPublish, onFollow } = props;
   const changes = useBoundaryChanges({ api, data, saving: isBusy, reading, reread });
   const now = changes?.now ?? { kind: 'waiting' };
   // On other districts nothing can be saved any more, so nothing is changed either.
@@ -117,6 +125,16 @@ export function BoundaryWorkspace(props: BoundaryWorkspaceProps) {
         mayPublish={mayPublish({
           ...{ data, now, isUnsaved, isBusy: isBusy || reading, state: publication },
         })}
+        followOf={(district) =>
+          followOf(district, {
+            ...{ data, unsaved, isBusy: isBusy || reading, state: publication },
+            hasSource: city.source !== undefined,
+          })
+        }
+        onFollow={(district) => {
+          editor.forget();
+          onFollow(district);
+        }}
         onPublish={() => {
           if (now.kind !== 'known') return;
           editor.forget();

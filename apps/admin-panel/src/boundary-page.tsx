@@ -1,4 +1,4 @@
-import type { BoundaryDraft } from '@msrp/contracts';
+import type { BoundaryDraft, LocalizedText } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import type { BoundaryMapProps } from '@msrp/map';
 import { Alert, LoneLink, NoticePlace } from '@msrp/ui';
@@ -10,14 +10,22 @@ import { Link } from 'react-router';
 import type { AdminApi } from './api.ts';
 import { LazyMap } from './boundary-map.tsx';
 import { hasNoMap, type DiscardResult } from './boundary.ts';
+import { askedFollowOf, type AskedFollow, type WantedFollow } from './boundary-follow.ts';
 import { askedOf, usePublication, type Asked, type PublishResult } from './boundary-publication.ts';
-import { discardSaved, publishDraft, type Failed } from './boundary-tasks.ts';
+import {
+  discardSaved,
+  followOsm,
+  publishDraft,
+  type Failed,
+  type FollowResult,
+} from './boundary-tasks.ts';
 import type { BoundaryWorks } from './boundary-work.ts';
 import { BoundaryWorkspace } from './boundary-workspace.tsx';
 import { goToHeading } from './go-to-heading.ts';
 import { ALL_CITIES } from './city-lists.ts';
 import { hasStatus, UnknownCity } from './city-page.tsx';
 import { PanelPage, type PersonActions } from './panel-page.tsx';
+import { FollowDialog } from './screens/boundary-following.tsx';
 import { PublicationState, PublishBordersDialog } from './screens/boundary-publishing.tsx';
 import { ConfirmDialog } from './screens/confirm-dialog.tsx';
 import { ADMIN, boundaryWorks } from './session.ts';
@@ -33,6 +41,7 @@ export type BoundaryApi = Pick<
   | 'discardBoundaryDraft'
   | 'getBoundaryPublication'
   | 'publishBoundaryDraft'
+  | 'followOpenStreetMap'
 >;
 export interface BoundaryPageProps {
   readonly person: PersonActions;
@@ -54,6 +63,7 @@ interface Said {
     | `publish.${Extract<PublishResult, string>}`
     | 'edit.saved'
     | 'edit.samePublished'
+    | { readonly follow: Extract<FollowResult, string>; readonly name: LocalizedText }
     | Failed;
 }
 
@@ -112,6 +122,12 @@ export function BoundaryPage(props: BoundaryPageProps) {
   if (publishing && !isAskedByOwn) setPublishing(undefined);
   useFocusBack(publishing && { label: t('admin.boundary.publish.action') });
 
+  /** The same for the window that gives a district back to OpenStreetMap. */
+  const [following, setFollowing] = useState<AskedFollow & { readonly isOwn: () => boolean }>();
+  const isFollowedByOwn = useSyncExternalStore(works.subscribe, () => following?.isOwn() ?? false);
+  if (following && !isFollowedByOwn) setFollowing(undefined);
+  useFocusBack(following && { id: following.districtId, label: t('admin.boundary.follow.action') });
+
   const hasAsked = useRef(false);
   const reread = () => {
     hasAsked.current = true;
@@ -164,6 +180,30 @@ export function BoundaryPage(props: BoundaryPageProps) {
     // Something is not as it was seen, or nobody knows how it is.
     if (isRefused) void reread();
   };
+  const tellFollowed = ({ result, name }: { result: FollowResult; name: LocalizedText }) =>
+    say({
+      kind: result === 'done' || result === 'withdrawn' ? 'success' : 'error',
+      text: typeof result === 'string' ? { follow: result, name } : result,
+    });
+  const follow = async (wanted: WantedFollow, isOwn: () => boolean) => {
+    say();
+    await followOsm(
+      {
+        ...{ api, works, isOwn, city: { id: city!.id, name: city!.name } },
+        page: {
+          ...{ isOpen: () => isOpen.current, reread, stopReading, onAnswer: keepAnswer },
+          tell: (outcome) => {
+            if (outcome.kind !== 'followed') return;
+            tellFollowed(outcome);
+            // Before the city is free: what is on the page is not true any more.
+            void reread();
+          },
+        },
+      },
+      wanted,
+    );
+    setFollowing(undefined);
+  };
   /** Rejects when the dialog can show what is wrong. Otherwise it closes over a new reading. */
   const discard = async (seen: BoundaryDraft) => {
     say();
@@ -206,6 +246,11 @@ export function BoundaryPage(props: BoundaryPageProps) {
   if (isUnknown || hasStatus(draft.error, 404)) return <UnknownCity person={person} />;
   const cityName = city?.name[locale];
   const isWithoutMap = city !== undefined && hasNoMap(draft.error);
+  const textOf = (text: Said['text']) => {
+    if (typeof text === 'string') return t(`admin.boundary.${text}`);
+    if ('failure' in text) return problemText(t, text.failure);
+    return t(`admin.boundary.follow.${text.follow}`, { district: text.name[locale] });
+  };
   const timeOf = (time: string) => formatTime(time, city?.timezone ?? 'UTC', locale);
   return (
     <PanelPage
@@ -229,10 +274,7 @@ export function BoundaryPage(props: BoundaryPageProps) {
             notice={
               notice.said && {
                 ...{ id: notice.id, kind: notice.said.kind },
-                children:
-                  typeof notice.said.text === 'string'
-                    ? t(`admin.boundary.${notice.said.text}`)
-                    : problemText(t, notice.said.text.failure),
+                children: textOf(notice.said.text),
               }
             }
           />
@@ -251,6 +293,13 @@ export function BoundaryPage(props: BoundaryPageProps) {
                   reading={draft.isFetching}
                   onDiscarded={tellDiscarded}
                   onNotPublished={tellNotPublished}
+                  onFollowed={tellFollowed}
+                  onFollow={(district) => {
+                    const asked = askedFollowOf(city, data, district, publication.state);
+                    const isOwn = works.ownership();
+                    if (asked?.follow) setFollowing({ ...asked, isOwn });
+                    else if (asked) void follow(asked, isOwn);
+                  }}
                   onRefused={publication.again}
                   isPublishing={publication.isLocked}
                   publication={publication.state}
@@ -280,6 +329,13 @@ export function BoundaryPage(props: BoundaryPageProps) {
           {...{ asked: publishing, timeOf, cityName: publishing.city.name[locale] }}
           onClose={() => setPublishing(undefined)}
           onConfirm={() => publish(publishing)}
+        />
+      )}
+      {following && (
+        <FollowDialog
+          asked={following}
+          onClose={() => setFollowing(undefined)}
+          onConfirm={() => follow(following, following.isOwn)}
         />
       )}
       {asking?.draft && (

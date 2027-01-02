@@ -27,6 +27,15 @@ function borderText(key: string): string[] {
   return [key, english, ukrainian];
 }
 
+/** stage3-district-follow 8.2: the warning after its table. */
+function followsText(): string[] {
+  const url = new URL('../../../docs/specs/stage3-district-follow/spec.md', import.meta.url);
+  const key = 'admin.mapUpdate.warnings.followsOsm';
+  const text = readFileSync(url, 'utf8').split(`\`${key}\`:`)[1] ?? '';
+  const [, english = '', ukrainian = ''] = /^- en: "(.+?)"\n- uk: "(.+?)"$/m.exec(text) ?? [];
+  return [key, english, ukrainian];
+}
+
 /** A cell holds one text, or several with "; " between them. */
 const withoutTexts = (cell: string, known: readonly string[]) =>
   [...new Set(known)]
@@ -236,12 +245,14 @@ test.each([
       ),
       // stage3-boundary-publish AC-06 (texts only)
       borderText('admin.mapUpdate.bordersPublishing'),
+      // stage3-district-follow AC-11 (texts only)
+      followsText(),
     ]
       .filter(([use]) => use !== '---')
       .map((row) =>
         row.map((cell) => cell.replaceAll(' / ', '; ').replace('`common.cancel`; ', '')),
       ),
-    atLeast: 86,
+    atLeast: 87,
     used: ({ admin }: Translation) => texts(admin.mapUpdate),
   },
   {
@@ -259,8 +270,12 @@ test.each([
         ([use = '']) => !use.startsWith('Key'),
       ),
       borderText('admin.boundary.changes.newHeading'),
+      // stage3-district-follow AC-11 AC-NFR-01 (texts only)
+      ...approvedTexts('stage3-district-follow', '### 8.2', '**Cancel** is').filter(
+        ([use]) => use !== 'Key',
+      ),
     ],
-    atLeast: 93,
+    atLeast: 116,
     // stage3-boundary-move 4.12 approves `edit`; `scripts/help.spec.mjs` compares it key by key.
     used: ({ admin }: Translation) =>
       texts(Object.fromEntries(Object.entries(admin.boundary).filter(([name]) => name !== 'edit'))),

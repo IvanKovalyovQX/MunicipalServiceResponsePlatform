@@ -51,7 +51,15 @@ After a move, two objects of one district can have the same name until the next 
 
 Save the draft, check what would change and choose **Publish draft**. Only what you saw is published: if the draft or the map has changed, nothing happens. If there are new overlaps or gaps, tick that you know. Publishing may take several minutes and you may close the page. It cannot be cancelled or undone. To correct a mistake, change the borders again and publish; the old borders are no longer shown, so note them before you publish. Any platform administrator can publish a draft, also one that another saved. No email is sent, so tell the units yourself.
 
-Complaints already sent keep their district and unit, and past statistics do not change. New complaints follow the new borders; where no unit handles the category in the new district, they arrive in "Unrouted". A changed district keeps its border and name in later map updates. While a map is updated or published in any city, borders cannot be published.
+Complaints already sent keep their district and unit, and past statistics do not change. New complaints follow the new borders; where no unit handles the category in the new district, they arrive in "Unrouted". A changed district keeps its border and name in later map updates, until you let it follow OpenStreetMap again. While a map is updated or published in any city, borders cannot be published.
+
+## Following OpenStreetMap again
+
+A district marked "Edited" keeps its border and name in map updates. To give them back to OpenStreetMap, choose **Follow OpenStreetMap again** under "Districts" and confirm. Nothing changes on the map. Then start a map update of the city: its report names the district and says how many objects will be hidden, and you tick that you have checked this. The district changes when you publish. Until then choose **Keep the edited border** to take it back. Renewals from saved data and imports on the server keep the edited border.
+
+If a district beside it is also edited and does not follow, buildings between them can be hidden and borders can overlap. Ask for both when they were changed together. If OpenStreetMap no longer has the district, it can disappear and its units become inactive, or another district can take its place. If the update fails because the district has no buildings or a name is taken, take the request back or let the other district follow too.
+
+After publishing you cannot go back: to get a border again, change it and publish. The old name does not return. The button is not there while the draft changes the district, while a map is updated or published, for a district without a link to OpenStreetMap, or for a city whose map cannot be updated from the panel. Publishing a draft that changes a waiting district ends the request.
 
 ## Discarding a draft
 

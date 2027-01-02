@@ -1,7 +1,11 @@
 import type { Outline } from '@msrp/contracts';
 import { describeError, ProblemError } from '@msrp/service-kit';
 import type pg from 'pg';
-import type { BoundarySaving, BoundaryStore } from '../application/boundary-draft.ts';
+import type {
+  BoundarySaving,
+  BoundaryStore,
+  EditedDistrict,
+} from '../application/boundary-draft.ts';
 import { unavailable } from '../application/problems.ts';
 import {
   MAX_PROBLEMS,
@@ -13,7 +17,8 @@ import {
 } from '../domain/boundary-draft.ts';
 import type { SentOutline } from '../domain/boundary-request.ts';
 import type { OutlinedDistrict } from '../domain/outline.ts';
-import { inTransaction, type TransactionOptions } from './admin-database.ts';
+import { ADMIN_LIMITS, inTransaction, type TransactionOptions } from './admin-database.ts';
+import { findEdited } from './edited-districts.ts';
 
 /** As every answer gives it: 7 decimals, exterior rings counter-clockwise, holes clockwise. */
 const outlineOf = (shape: string) => `ST_AsGeoJSON(ST_ForcePolygonCCW(${shape}), 7)::json`;
@@ -170,6 +175,12 @@ async function examine(
   }));
 }
 
+/** Every statement sees the same districts. */
+const ONE_MOMENT: TransactionOptions = {
+  begin: 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY',
+  limits: ADMIN_LIMITS,
+};
+
 export class PostgresBoundaryStore implements BoundaryStore {
   constructor(private readonly pool: pg.Pool) {}
 
@@ -178,19 +189,23 @@ export class PostgresBoundaryStore implements BoundaryStore {
     mapOf: (facts: BoundaryFacts) => readonly OutlinedDistrict[] | null,
   ): ReturnType<BoundaryStore['read']> {
     let facts: BoundaryFacts | null = null;
+    let edited: readonly EditedDistrict[] = [];
     try {
-      return await inLimits(this.pool, async (client) => {
+      const work = async (client: pg.PoolClient) => {
         await withoutCompiling(client);
         facts = await find(client, cityId);
         if (!facts) return null;
+        edited = await findEdited(client, cityId);
         const shown = mapOf(facts);
-        return { facts, problems: shown && (await findProblems(client, facts.districts, shown)) };
-      });
+        const problems = shown && (await findProblems(client, facts.districts, shown));
+        return { facts, problems, edited };
+      };
+      return await inLimits(this.pool, work, ONE_MOMENT);
     } catch (error) {
       if (!facts) throw error;
       // The rest is known. Without it a draft that takes too long could never be discarded.
       if (!(error instanceof ProblemError)) log(error);
-      return { facts, problems: null };
+      return { facts, problems: null, edited };
     }
   }
 
@@ -220,6 +235,7 @@ export class PostgresBoundaryStore implements BoundaryStore {
         },
         save: (after) => saveDraft(client, after),
         problems: (shown) => findProblems(client, facts.districts, shown),
+        edited: () => findEdited(client, cityId),
       });
     });
   }

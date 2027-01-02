@@ -1,7 +1,8 @@
 import type { BoundaryChanges, BoundaryDraft, CityBoundaryPublication } from '@msrp/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
+  clock,
   held,
   longNames,
   openEditor,
@@ -9,6 +10,7 @@ import {
   small,
   smallSaved,
   smallServer,
+  withoutWaiting,
   type EditorPage,
   type Server,
 } from './boundary-edit-story-kit.tsx';
@@ -22,7 +24,6 @@ import {
   StandInMap,
   withoutWork,
 } from './boundary-story-kit.tsx';
-import { TASK_LIMIT_MS } from './in-time.ts';
 import {
   adminCityA,
   adminCityB,
@@ -443,17 +444,6 @@ const notAccepted = (
 export const Refused = notAccepted(409, 'CONFLICT', 'refused');
 export const Busy = notAccepted(503, 'SERVICE_UNAVAILABLE', 'busy');
 
-/** What waits for the end of a request, so that a story need not wait for it. */
-let endOfTime: () => void = () => undefined;
-const withoutWaiting = () => {
-  const wait = window.setTimeout.bind(window);
-  endOfTime = () => undefined;
-  spyOn(window, 'setTimeout').mockImplementation(((act: () => void, ms?: number) => {
-    if (ms !== TASK_LIMIT_MS) return wait(act, ms);
-    endOfTime = act;
-    return 0;
-  }) as typeof setTimeout);
-};
 /** S5, AC-09 G-7: no answer comes, and the server has accepted it. */
 export const NoAnswer = plays(
   () => {
@@ -469,7 +459,7 @@ export const NoAnswer = plays(
     await ask();
     await confirm();
     await waitFor(() => expect(count(server)).toBe(1));
-    endOfTime();
+    clock.end();
     await closed();
     await once(t(`${key}.noAnswer`));
     await once(t(`${key}.running`));
@@ -492,7 +482,7 @@ export const NotCountedInTime = plays(
   async ({ t, canvas, server, alert, none, find }) => {
     await waitFor(() => expect(server.getBoundaryChanges).toHaveBeenCalledTimes(1));
     await none();
-    endOfTime();
+    clock.end();
     await alert(t('admin.boundary.changes.failed'));
     await none();
     await expect(server.getBoundaryChanges).toHaveBeenCalledTimes(1);
@@ -588,5 +578,39 @@ export const SaidWhenItChanges = plays(
     );
     await find();
     await expect(within(region as HTMLElement).getByText(ready)).toBeVisible();
+  },
+);
+
+/** stage3-district-follow AC-11 G-4: the draft lists a district that waits to follow OpenStreetMap. */
+const waitingIn = (ids: readonly string[], draft: BoundaryDraft): BoundaryDraft => ({
+  ...draft,
+  districts: draft.districts.map((it) =>
+    ids.includes(it.districtId)
+      ? {
+          ...it,
+          edited: {
+            ...{ version: 2, canFollow: true, neighbourIds: [] },
+            followRequestedAt: '2027-01-01T08:00:00.000Z',
+          },
+        }
+      : it,
+  ),
+});
+export const EndsARequest = plays(
+  () => publishing(waitingIn([WEST, EAST], saved(true, 0))),
+  async ({ t, names, ask }) => {
+    const inDialog = await ask();
+    // East waits too, and the draft does not change it.
+    const text = t('admin.boundary.follow.endsRequest', { districts: names[WEST] });
+    await expect(inDialog.getByText(text)).toBeVisible();
+  },
+);
+export const EndsNoRequest = plays(
+  () => publishing(waitingIn([EAST], saved(true, 0))),
+  async ({ t, ask }) => {
+    const inDialog = await ask();
+    await expect(inDialog.getByText(t(`${key}.final`))).toBeVisible();
+    const start = t('admin.boundary.follow.endsRequest', { districts: '|' }).split('|')[0]!;
+    await expect(inDialog.queryByText(new RegExp(start))).toBeNull();
   },
 );

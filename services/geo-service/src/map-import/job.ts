@@ -30,7 +30,7 @@ export async function runJob(db: pg.ClientBase, options: JobOptions): Promise<bo
   const { rows } = await db.query<CitySource & { cityId: string }>(
     `SELECT c.id AS "cityId", c.osm_relation_id::float8 AS "osmRelationId",
        c.osm_district_level AS "districtAdminLevel",
-       ${keptBordersOf('c.id')} AS "keptBorders"
+       ${keptBordersOf('c.id', true)} AS "keptBorders"
      FROM osm_import.map_update u JOIN city c ON c.id = u.city_id
      WHERE u.id = $1 AND u.holder = $2 AND c.osm_relation_id IS NOT NULL`,
     [update.id, update.holder],
@@ -62,7 +62,7 @@ export async function runJob(db: pg.ClientBase, options: JobOptions): Promise<bo
     const counted = await countChanges(db, cityId, {
       dataDate,
       mapPublishedAt: release?.published_at ?? null,
-      ...{ sourceName, kept },
+      ...{ sourceName, kept, isPanelUpdate: true },
       isMapOutdated: release !== undefined && release.data_version < MAP_DATA_VERSION,
     });
     if (!counted.hasDistricts) throw new UpdateFailure('NO_DISTRICTS');
