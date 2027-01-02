@@ -401,9 +401,11 @@ const DISTRICT = 'b3b8f6a2-0c57-4c36-8a53-9f6a1f0e2d11';
 const position = [number(30.5), number(50.5)];
 const outline = { type: 'MultiPolygon', coordinates: eachLike(eachLike(eachLike(position))) };
 const outlined = { districtId: uuid(DISTRICT), name: text, outline };
+// stage3-boundary-page AC-03 (the answer only) ADM-02
+const publishedDistrict = { ...outlined, tilesUrl: string('https://maps.example.test/d.pmtiles') };
 const boundaries = (state: string, more: object = {}) => ({
   ...{ cityId: uuid(CITY), version: integer(1), base: regex('^[0-9a-f]{64}$', 'a'.repeat(64)) },
-  ...{ state, districts: eachLike(outlined), ...more },
+  ...{ state, districts: eachLike(publishedDistrict), ...more },
 });
 const draft = { savedAt: date, savedByMe: boolean(true), districts: eachLike(outlined) };
 const problems = {

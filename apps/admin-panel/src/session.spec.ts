@@ -77,6 +77,9 @@ test.each([
   // stage3-map-prepare AC-10.
   [`${CITY}/map-update`, `${CITY}/map-update`],
   [`${CITY}/map-update/x`, '/'],
+  // stage3-boundary-page AC-01.
+  [`${CITY}/district-boundaries`, `${CITY}/district-boundaries`],
+  [`${CITY}/district-boundaries/x`, '/'],
   [`${CITY}/settings/x`, '/'],
   [`${CITY}/other`, '/'],
 ])('AC-01(c) D-06: after sign-in %s opens %s', (asked, opened) => {

@@ -61,6 +61,7 @@ export type MapEffects = Schemas['MapEffects'];
 export type Outline = Schemas['Outline'];
 export type Position = Schemas['Position'];
 export type OutlinedDistrict = Schemas['OutlinedDistrict'];
+export type PublishedDistrict = Schemas['PublishedDistrict'];
 export type BoundaryDraft = Schemas['BoundaryDraft'];
 export type BoundaryDraftChange = Schemas['BoundaryDraftChange'];
 export type BoundaryProblem = Schemas['BoundaryProblem'];

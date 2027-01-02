@@ -10,6 +10,9 @@ import {
   changeOf,
   closeBoundaryCities,
   EAST,
+  expectFiles,
+  filesOf,
+  newestRelease,
   pathOf,
   readDraft,
   release,
@@ -18,6 +21,7 @@ import {
   sendDraft,
   shape,
   WEST,
+  withoutFiles,
   type BoundaryCity,
 } from './fixtures/boundary-city.ts';
 import { building, inGeo, liveRows, mapCity, type MapCity } from './fixtures/map-update.ts';
@@ -81,6 +85,19 @@ test('stage3-boundary-drafts AC-01 ADM-11 ROLE-02 D-07 G-13: only a platform adm
   await inGeo('UPDATE city SET osm_relation_id = $2, osm_district_level = 7 WHERE id = $1', [
     ...[withSource!.id, 2_000_000_001],
   ]);
+  // stage3-boundary-page AC-03 (the newest release, in every state of a city) ADM-02 G-5
+  for (const one of [open!, disabled!, waitingToOpen!]) {
+    const older = filesOf(await readDraft(admin, one));
+    await release(one.id);
+    const found = await readDraft(admin, one);
+    const newest = await newestRelease(one.id);
+    expect(filesOf(found)).toEqual(
+      found.districts.map(({ districtId }) =>
+        expect.stringMatching(new RegExp(`/${one.id}/${newest}/${districtId}\\.pmtiles$`)),
+      ),
+    );
+    expect(filesOf(found)).not.toEqual(older);
+  }
   // The others have no source.
   for (const one of [open!, disabled!, waitingToOpen!, withSource!]) {
     expect((await saveDraft(admin, one, { [idsOf(one).west]: wide })).state).toBe('CURRENT');
@@ -319,13 +336,14 @@ for (const [what, prepare, change, undo] of [
     expect(old).not.toHaveProperty('problems');
     const shapesOf = (it: BoundaryDraft) => it.draft?.districts.map(({ outline }) => outline);
     expect([old.draft?.savedAt, shapesOf(old)]).toEqual([saved.draft?.savedAt, shapesOf(saved)]);
-    expect(old.districts).not.toEqual(saved.districts);
+    expect(withoutFiles(old).districts).not.toEqual(withoutFiles(saved).districts);
     const [hidden] = old.draft!.districts;
     expect(hidden?.districtId).toBe(east);
     await refused(own, changeOf(old, narrow), 409, conflictOn('draft'));
 
     await publish(undo);
-    expect(await readDraft(admin, own)).toEqual(saved);
+    // Every publication has files of its own, and the draft does not depend on them.
+    expect(withoutFiles(await readDraft(admin, own))).toEqual(withoutFiles(saved));
     await publish(change);
     const discarded = await saveDraft(admin, own, {});
     expect(discarded).toMatchObject({ state: 'NONE', version: 2 });
@@ -365,7 +383,16 @@ test('stage3-boundary-drafts AC-09 (only houses) ADM-11 D-06 G-2: a map with oth
     await (await sendDraft(admin, target, body, 200)).json(),
   );
   await publishWith('10', '12');
-  expect(await readDraft(admin, target)).toEqual(saved);
+  const now = await readDraft(admin, target);
+  expect(withoutFiles(now)).toEqual(withoutFiles(saved));
+  // stage3-boundary-page AC-03 (an open and a disabled city) ADM-02 G-5
+  await expectFiles(now, id);
+  expect(filesOf(now)).not.toEqual(filesOf(saved));
+  await inGeo(`UPDATE city SET status = 'DISABLED' WHERE id = $1`, [id]);
+  const disabled = await readDraft(admin, target);
+  await inGeo(`UPDATE city SET status = 'ACTIVE' WHERE id = $1`, [id]);
+  expect(filesOf(disabled)).toEqual(filesOf(now));
+  await expectFiles(disabled, id);
   const later = changeOf(saved, { [one!.districtId]: added(30) });
   const answer = await sendDraft(admin, target, later, 200);
   expect(await answer.json()).toMatchObject({ state: 'CURRENT', version: 2, base: before.base });

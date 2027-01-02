@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 import { AdminApi } from '../../src/api.ts';
 import { actAsBrowser } from './browser.ts';
 
-const { boolean, eachLike, integer, regex, string, uuid } = MatchersV3;
+const { boolean, eachLike, integer, number, regex, string, uuid } = MatchersV3;
 const ORIGIN = 'http://localhost:5175';
 const SESSION = '__Host-msrp_staff=staff-session';
 const CHALLENGE = '__Host-msrp_staff_challenge=staff-challenge';
@@ -528,6 +528,69 @@ test.each([
       const answer = call.run(new AdminApi(url));
       if (result) expect(await answer).toMatchObject(result);
       else await expect(answer).rejects.toMatchObject({ status: 409, code: 'CONFLICT' });
+    });
+  },
+);
+
+const position = [number(30.5), number(50.5)];
+const outlined = {
+  ...{ districtId: uuid(DISTRICT), name },
+  outline: { type: 'MultiPolygon', coordinates: eachLike(eachLike(eachLike(position))) },
+};
+const SEEN = { version: 2, base: 'a'.repeat(64) };
+const boundaries = {
+  ...{ cityId: uuid(CITY), version: integer(2), base: regex('^[0-9a-f]{64}$', SEEN.base) },
+  districts: eachLike({ ...outlined, tilesUrl: string('https://maps.example.test/d.pmtiles') }),
+};
+const gap = {
+  ...{ kind: 'GAP', districtIds: eachLike(uuid(DISTRICT)), areaM2: integer(900) },
+  ...{ published: boolean(true), outline: outlined.outline },
+};
+const readingDraft = {
+  ...{ method: 'GET', path: `${inCity}/boundary-draft`, status: 200 },
+  run: (api: AdminApi) => api.getBoundaryDraft(CITY),
+};
+// Only what the server needs of the answer that was seen.
+const seenDraft = { ...SEEN, cityId: CITY, state: 'CURRENT' as const, districts: [] };
+const discarding = {
+  ...{ method: 'PUT', path: `${inCity}/boundary-draft`, sent: { ...SEEN, districts: [] } },
+  run: (api: AdminApi) => api.discardBoundaryDraft(CITY, seenDraft),
+};
+test.each([
+  {
+    ...{ ...readingDraft, what: 'boundaries', why: 'the city has a draft of boundaries' },
+    answer: {
+      ...{ ...boundaries, state: 'CURRENT' },
+      draft: { savedAt: date, savedByMe: boolean(false), districts: eachLike(outlined) },
+      problems: { total: integer(1), items: eachLike(gap) },
+    },
+    result: {
+      ...{ state: 'CURRENT', draft: { savedByMe: false }, problems: { total: 1 } },
+      districts: [{ tilesUrl: 'https://maps.example.test/d.pmtiles' }],
+    },
+  },
+  {
+    ...{ ...readingDraft, what: 'unchecked boundaries', why: 'the boundaries were not checked' },
+    ...{ answer: { ...boundaries, state: 'NONE' }, result: { state: 'NONE' } },
+  },
+  {
+    ...{ ...discarding, what: 'a discard', why: 'the draft of boundaries can be discarded' },
+    ...{ status: 200, answer: { ...boundaries, state: 'NONE' }, result: { state: 'NONE' } },
+  },
+  {
+    ...{ ...discarding, what: 'an old discard', why: 'the draft of boundaries has changed' },
+    ...{ status: 409, answer: { code: 'VERSION_CONFLICT' } },
+  },
+])(
+  'stage3-boundary-page AC-03 AC-07 AC-08 (the request and the answer) ADM-02 ADM-03 ADM-11: $what',
+  async ({ why, ...call }) => {
+    const result = 'result' in call ? call.result : undefined;
+    browser.cookie = SESSION;
+    expectRequest({ ...call, state: `${admin} and ${why}`, cookie: SESSION });
+    await pact.executeTest(async ({ url }) => {
+      const answer = call.run(new AdminApi(url));
+      if (result) expect(await answer).toMatchObject(result);
+      else await expect(answer).rejects.toMatchObject({ status: 409, code: 'VERSION_CONFLICT' });
     });
   },
 );

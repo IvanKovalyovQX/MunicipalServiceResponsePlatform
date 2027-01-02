@@ -48,7 +48,7 @@ type Globals = Record<string, unknown>;
 
 const ARTICLES = [
   ...['complaints-view', 'statistics', 'staff-management', 'panel-first-steps'],
-  ...['new-city', 'map-update', 'categories', 'departments'],
+  ...['new-city', 'map-update', 'district-boundaries', 'categories', 'departments'],
   ...['routes', 'settings', 'rejection-reasons', 'overdue-thresholds', 'staff-access'],
   'platform-admin-setup',
 ].map((slug) => `/help/${slug}`);

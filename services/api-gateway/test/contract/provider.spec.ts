@@ -3,12 +3,14 @@ import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import type {
   AdminCity,
+  BoundaryDraft,
   CityMapUpdate,
   MapEffects,
   CityPage,
   DistrictPage,
   GeoObject,
   ObjectSearchPage,
+  OutlinedDistrict,
 } from '@msrp/contracts';
 import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
@@ -184,6 +186,48 @@ function mapAnswer(path: string): [status: number, body: unknown] {
 }
 const WAITING = 'a map update of the city waits';
 
+const outlined: OutlinedDistrict = {
+  ...{ districtId, name: districtName },
+  outline: {
+    type: 'MultiPolygon',
+    coordinates: [
+      [
+        [
+          [30, 50],
+          [31, 50],
+          [30, 51],
+          [30, 50],
+        ],
+      ],
+    ],
+  },
+};
+const noDraft: BoundaryDraft = {
+  ...{ cityId: CITY, version: 2, base: 'a'.repeat(64), state: 'NONE' },
+  districts: [{ ...outlined, tilesUrl: 'http://localhost:9000/map-tiles/d.pmtiles' }],
+};
+const gap = { kind: 'GAP' as const, districtIds: [districtId], areaM2: 900, published: true };
+/** What geo-service answers about boundaries. */
+const BOUNDARY_STATES: Record<string, [status: number, body: unknown]> = {
+  'the city has a draft of boundaries': [
+    200,
+    {
+      ...{ ...noDraft, state: 'CURRENT' },
+      draft: { savedAt: date, savedByMe: false, districts: [outlined] },
+      problems: { total: 1, items: [{ ...gap, outline: outlined.outline }] },
+    } satisfies BoundaryDraft,
+  ],
+  'the boundaries were not checked': [200, noDraft],
+  'the draft of boundaries can be discarded': [200, noDraft],
+  'the draft of boundaries has changed': [409, { code: 'VERSION_CONFLICT' }],
+};
+let boundaryState = '';
+/** What geo-service answers to an admin. */
+function adminAnswer(method: string, path: string): [status: number, body: unknown] {
+  if (path.endsWith('/boundary-draft')) return BOUNDARY_STATES[boundaryState] ?? CONFLICT;
+  return path.includes('/map-update') ? mapAnswer(path) : cityAdminAnswer(method);
+}
+
 const toResponse = ([status, body]: [status: number, body: unknown]) => {
   const contentType = status < 400 ? 'application/json' : 'application/problem+json';
   return Promise.resolve({ status, contentType, body: JSON.stringify(body) });
@@ -246,6 +290,15 @@ const stateHandlers = {
     ]),
   ),
   ...Object.fromEntries(
+    Object.keys(BOUNDARY_STATES).map((name) => [
+      `an admin is signed in and ${name}`,
+      async () => {
+        boundaryState = name;
+        await setAdminState('an admin is signed in')();
+      },
+    ]),
+  ),
+  ...Object.fromEntries(
     Object.keys(CITY_STATES).map((name) => [
       `an admin is signed in and ${name}`,
       async () => {
@@ -275,8 +328,7 @@ beforeAll(async () => {
       serviceToken: 'contract',
       upstream: {
         get: () => Promise.reject(new Error('not used')),
-        send: ({ method, path }) =>
-          toResponse(path.includes('/map-update') ? mapAnswer(path) : cityAdminAnswer(method)),
+        send: ({ method, path }) => toResponse(adminAnswer(method, path)),
       },
     },
   );

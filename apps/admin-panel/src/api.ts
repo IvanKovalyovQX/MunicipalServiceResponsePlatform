@@ -17,6 +17,8 @@ import type {
   ChangeRejectionReason,
   ChangeRoutingRule,
   City,
+  BoundaryDraft,
+  BoundaryDraftChange,
   CityMapUpdate,
   CitySettings,
   CreateCity,
@@ -106,6 +108,19 @@ export class AdminApi extends HttpClient {
   getMapEffects(cityId: string, updateId: string, signal?: AbortSignal): Promise<MapEffects> {
     const path = `/admin/cities/${segment(cityId)}/map-update/${segment(updateId)}/effects`;
     return this.json('GET', path, { signal });
+  }
+
+  getBoundaryDraft(cityId: string, signal?: AbortSignal): Promise<BoundaryDraft> {
+    return this.json('GET', `/admin/cities/${segment(cityId)}/boundary-draft`, { signal });
+  }
+
+  /** Of the answer that the admin saw: the server refuses when the draft has changed since. */
+  discardBoundaryDraft(
+    cityId: string,
+    { version, base }: Pick<BoundaryDraft, 'version' | 'base'>,
+  ): Promise<BoundaryDraft> {
+    const body: BoundaryDraftChange = { version, base, districts: [] };
+    return this.json('PUT', `/admin/cities/${segment(cityId)}/boundary-draft`, { body });
   }
 
   listCategories(cityId: string, signal?: AbortSignal): Promise<AdminCategory[]> {

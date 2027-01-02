@@ -10,7 +10,7 @@ import {
   type DraftRefusal,
   type DraftState,
   type ExaminedOutline,
-  type FoundProblem,
+  type FoundProblems,
   type Problems,
 } from '../domain/boundary-draft.ts';
 import type { SentOutline, WantedDraft } from '../domain/boundary-request.ts';
@@ -26,7 +26,7 @@ export interface BoundarySaving {
   sameAsPublished(outlines: readonly SentOutline[]): Promise<ReadonlySet<string>>;
   /** Writes the draft of these facts, or takes it away, and keeps the version. */
   save(facts: BoundaryFacts): Promise<void>;
-  problems(shown: readonly OutlinedDistrict[]): Promise<readonly FoundProblem[]>;
+  problems(shown: readonly OutlinedDistrict[]): Promise<FoundProblems>;
 }
 
 export interface BoundaryStore {
@@ -37,7 +37,7 @@ export interface BoundaryStore {
   read(
     cityId: string,
     mapOf: (facts: BoundaryFacts) => readonly OutlinedDistrict[] | null,
-  ): Promise<{ facts: BoundaryFacts; problems: readonly FoundProblem[] | null } | null>;
+  ): Promise<{ facts: BoundaryFacts; problems: FoundProblems | null } | null>;
   /** All or nothing, one after another in a city. Null for an unknown one. */
   saving<T>(
     cityId: string,
@@ -55,10 +55,7 @@ export interface BoundaryDraftView {
   readonly problems: Problems | null;
 }
 
-const viewOf = (
-  facts: BoundaryFacts,
-  problems: readonly FoundProblem[] | null,
-): BoundaryDraftView => ({
+const viewOf = (facts: BoundaryFacts, problems: FoundProblems | null): BoundaryDraftView => ({
   ...{ facts, base: fingerprintOf(facts.districts), state: stateOf(facts) },
   problems: problems && problemsOf(problems),
 });
@@ -88,11 +85,11 @@ export class BoundaryDrafts {
 
   async read(cityId: string): Promise<BoundaryDraftView> {
     const found = await this.store.read(cityId, (facts) =>
-      facts.hasMap && stateOf(facts) !== 'OUT_OF_DATE' ? withDraft(facts) : null,
+      facts.releaseId !== null && stateOf(facts) !== 'OUT_OF_DATE' ? withDraft(facts) : null,
     );
     if (!found) throw cityNotFound();
     const { facts, problems } = found;
-    if (!facts.hasMap) throw noMap();
+    if (facts.releaseId === null) throw noMap();
     return viewOf(facts, problems);
   }
 

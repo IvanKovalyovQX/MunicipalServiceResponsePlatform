@@ -98,7 +98,7 @@ const helpList = (parameters: object): Story => ({
     await heading(t('help.title'));
     const list = main().getByRole('navigation', { name: t('help.list') });
     await expect(boxOf(blockOf(list)).width).toBeLessThanOrEqual(COLUMN);
-    await expect(hrefs(list)).toHaveLength(14);
+    await expect(hrefs(list)).toHaveLength(15);
     for (const item of within(list).getAllByRole('link'))
       await expect(boxOf(item).height).toBeGreaterThanOrEqual(44);
     await userEvent.type(screen.getByLabelText(t('help.search')), 'zzz');

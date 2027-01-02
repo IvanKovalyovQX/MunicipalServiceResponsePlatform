@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.25.0
+  version: 0.26.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -2781,6 +2781,20 @@ components:
         districtId: { type: string, format: uuid }
         name: { $ref: '#/components/schemas/LocalizedText' }
         outline: { $ref: '#/components/schemas/Outline' }
+    PublishedDistrict:
+      type: object
+      additionalProperties: false
+      required: [districtId, name, outline]
+      properties:
+        districtId: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        outline: { $ref: '#/components/schemas/Outline' }
+        tilesUrl:
+          description: >-
+            PMTiles archive with the `buildings`, `streets` and `areas` layers, of the newest
+            release, also in a city that is not open. Always sent; optional for an older service.
+          type: string
+          format: uri
     BoundaryDraft:
       type: object
       additionalProperties: false
@@ -2802,7 +2816,7 @@ components:
         districts:
           description: Every shown district with its published outline
           type: array
-          items: { $ref: '#/components/schemas/OutlinedDistrict' }
+          items: { $ref: '#/components/schemas/PublishedDistrict' }
         draft:
           description: Absent when the state is NONE
           type: object

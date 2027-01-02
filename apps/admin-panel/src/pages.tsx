@@ -4,6 +4,7 @@ import { ApiError } from '@msrp/ui/http';
 import { useEffect, type ComponentType, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { AdminApi } from './api.ts';
+import { BoundaryPage } from './boundary-page.tsx';
 import { CategoriesPage } from './categories.tsx';
 import { CitiesPage } from './cities.tsx';
 import { useCities } from './city-lists.ts';
@@ -81,6 +82,15 @@ function WithMap({ person }: { person: PersonActions }) {
 /** Open for a disabled city too, unlike the pages of a city. */
 export const MapUpdateRoute = () => (
   <Protected>{(person) => <WithMap person={person} />}</Protected>
+);
+
+function WithBoundaries({ person }: { person: PersonActions }) {
+  const { cityId = '' } = useParams();
+  return <BoundaryPage key={cityId} person={person} cityId={cityId} api={api} />;
+}
+/** Open for every city with a map, as the page above. */
+export const BoundariesRoute = () => (
+  <Protected>{(person) => <WithBoundaries person={person} />}</Protected>
 );
 
 type AnyCityPage = ComponentType<CityPageProps & { readonly api: AdminApi }>;

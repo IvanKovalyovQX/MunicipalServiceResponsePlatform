@@ -2,7 +2,7 @@
 slug: map-update
 title: Updating the map of a city
 roles: [PLATFORM_ADMIN]
-see: [new-city]
+see: [new-city, district-boundaries]
 ---
 
 # Updating the map of a city
@@ -19,7 +19,7 @@ Choose **Publish map**. If a district disappears, or more than 10% of the buildi
 
 ## After publishing
 
-Give people to the units of new districts in the staff portal. A complaint sent from a new district in the first minute can arrive in "Unrouted". Units of a district that disappeared become inactive; their staff finish the open complaints. A disabled city stays disabled, and its new districts get units after it is enabled. Old map files are kept. In a city that is not open yet, new districts get units and routes within about a minute, and a platform administrator can give people to these units before the opening.
+Give people to the units of new districts in the staff portal. A complaint sent from a new district in the first minute can arrive in "Unrouted". Units of a district that disappeared become inactive; their staff finish the open complaints. A disabled city stays disabled, and its new districts get units after it is enabled. Old map files are kept. In a city that is not open yet, new districts get units and routes within about a minute, and a platform administrator can give people to these units before the opening. If the publication adds, hides, renames or redraws a district, a draft of district boundaries goes out of date: it can then only be viewed and discarded.
 
 ## After a new version of the application
 

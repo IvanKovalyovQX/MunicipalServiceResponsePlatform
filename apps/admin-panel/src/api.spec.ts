@@ -47,3 +47,25 @@ test('stage1-admin-reasons AC-02: reasons on the second page are in the list', a
   const all = await new AdminApi('').listReasons('a');
   expect(all.map(({ id }) => id)).toEqual(['first', 'second']);
 });
+
+test('stage3-boundary-page AC-07 (the request only) ADM-11 G-2: a discard is one request with what the admin saw, and is never sent again', async () => {
+  const fetched = vi.fn<typeof fetch>(() =>
+    Promise.resolve(Response.json({ code: 'SERVICE_UNAVAILABLE' }, { status: 503 })),
+  );
+  vi.stubGlobal('fetch', fetched);
+  const outline = { type: 'MultiPolygon' as const, coordinates: [] };
+  const seen = {
+    ...{ cityId: 'a', version: 7, base: 'b'.repeat(64), state: 'CURRENT' as const, districts: [] },
+    draft: {
+      ...{ savedAt: '2027-01-01T10:00:00.000Z', savedByMe: true },
+      districts: [{ districtId: 'west', name: NAME, outline }],
+    },
+  };
+  await expect(new AdminApi('').discardBoundaryDraft('a', seen)).rejects.toMatchObject({
+    status: 503,
+  });
+  expect(fetched).toHaveBeenCalledTimes(1);
+  const [url, init] = fetched.mock.calls[0]!;
+  expect([url, init?.method]).toEqual(['/api/v1/admin/cities/a/boundary-draft', 'PUT']);
+  expect(JSON.parse(init?.body as string)).toEqual({ version: 7, base: seen.base, districts: [] });
+});

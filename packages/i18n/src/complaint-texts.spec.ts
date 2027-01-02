@@ -122,7 +122,7 @@ test.each([
     used: ({ admin }: Translation) =>
       texts({
         ...{ ...admin, departments: {}, routes: {}, settings: {}, reasons: {}, thresholds: {} },
-        ...{ cityEdit: {}, cityLanguage: {}, newCity: {}, mapUpdate: {} },
+        ...{ cityEdit: {}, cityLanguage: {}, newCity: {}, mapUpdate: {}, boundary: {} },
       }),
   },
   {
@@ -231,6 +231,14 @@ test.each([
     used: ({ admin }: Translation) => texts(admin.mapUpdate),
   },
   {
+    name: 'stage3-boundary-page AC-NFR-01 (texts only) ADM-02 ADM-03 NFR-01',
+    rows: approvedTexts('stage3-boundary-page', '### 4.11', 'Loading, "Try again"').filter(
+      ([use]) => use !== 'Key',
+    ),
+    atLeast: 40,
+    used: ({ admin }: Translation) => texts(admin.boundary),
+  },
+  {
     name: 'stage3-new-city AC-09 AC-10, stage3-new-city-catalog AC-11 (texts only) ADM-01 NFR-01',
     rows: [
       ...NEW_CITY_TEXTS.filter(([use = '']) => ![...FIRST_MAP, NO_CITIES].includes(use)),
@@ -304,8 +312,12 @@ test('stage3-new-city-counts AC-09 (texts only) ADM-01 NFR-01: eight texts are a
 
 test('stage3-city-language AC-05 (texts only) ADM-01: nothing says any more that a city has no map yet', () => {
   for (const { translation } of Object.values(resources)) {
+    // stage3-boundary-page 4.11: its page says so about itself, and nothing else does.
+    const own = translation.admin.boundary.noMap;
     expect(
-      texts(translation).filter((text) => /no published map|опублікованої карти/.test(text)),
+      texts(translation)
+        .filter((text) => text !== own)
+        .filter((text) => /no published map|опублікованої карти/.test(text)),
     ).toEqual([]);
   }
 });

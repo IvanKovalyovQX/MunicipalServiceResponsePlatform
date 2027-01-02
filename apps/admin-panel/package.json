@@ -12,6 +12,7 @@
   "dependencies": {
     "@msrp/contracts": "workspace:*",
     "@msrp/i18n": "workspace:*",
+    "@msrp/map": "workspace:*",
     "@msrp/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.9",
     "react": "^19.3.1",

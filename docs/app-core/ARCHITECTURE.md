@@ -181,7 +181,7 @@ It stores no address, link or text of an email. Account emails (`delivery`) and 
 
 **Adding a city.** `POST /admin/cities` stores a city that is not open: disabled, without a map. Only the relation number is taken from a link that an admin pastes; no request goes to that address. The source can change until the first map, and a change deletes the stored update of the city. A city can be enabled only with a published map. The preparation of an update also asks for the name of the relation, which the report shows. The log has `created` and `opened` entries.
 
-**Boundary drafts.** A platform admin keeps changed district outlines of a city with a map apart from the live tables; nothing that residents see changes. A save replaces the whole draft and names the version and a fingerprint of the shown districts (IDs, names, outlines) that were seen; a draft made on other districts is out of date and can only be discarded. PostGIS refuses shapes that are not valid, and they are never repaired. Overlaps and gaps are computed when read. The body of this save alone may be 256 kB.
+**Boundary drafts.** A platform admin keeps changed district outlines of a city with a map apart from the live tables; nothing that residents see changes. A save replaces the whole draft and names the version and a fingerprint of the shown districts (IDs, names, outlines) that were seen; a draft made on other districts is out of date and can only be discarded. PostGIS refuses shapes that are not valid, and they are never repaired. Overlaps and gaps are computed when read. The body of this save alone may be 256 kB. The draft answer gives each shown district the address of its map file in the newest release, for every city with a map, also a disabled or not open one. The admin panel draws borders over these files with MapLibre; it loads the map code only on this page.
 
 `GET /internal/cities` answers `analytics-service`, `identity-service` and `complaint-service`, each with its own token: every city with `id`, `name`, `timezone`, `enabled` and `published` (on the public list). The three keep what they know when it fails. Decisions about new complaints and requests for access use the public list. A platform admin's decision about a role also accepts a city that is waiting to be opened.
 
@@ -408,7 +408,7 @@ Cities are for platform admins only and served by `geo-service`:
 | POST | `/admin/cities/{cityId}/map-update/{updateId}/cancel` | Cancel it |
 | POST | `/admin/cities/{cityId}/map-update/{updateId}/publish` | Confirm the report. Nobody can stop it afterwards |
 | GET | `/admin/cities/{cityId}/map-update/{updateId}/effects` | Open complaints that the report affects |
-| GET, PUT | `/admin/cities/{cityId}/boundary-draft` | Read the published outlines, the draft, overlaps and gaps; save or discard the draft |
+| GET, PUT | `/admin/cities/{cityId}/boundary-draft` | Read the published outlines with the addresses of the district map files, the draft, overlaps and gaps; save or discard the draft |
 
 `GET /internal/categories/{id}/complaints` of `complaint-service` answers `catalog-service` only: whether the category has complaints.
 

@@ -1866,6 +1866,17 @@ export interface components {
             name: components["schemas"]["LocalizedText"];
             outline: components["schemas"]["Outline"];
         };
+        PublishedDistrict: {
+            /** Format: uuid */
+            districtId: string;
+            name: components["schemas"]["LocalizedText"];
+            outline: components["schemas"]["Outline"];
+            /**
+             * Format: uri
+             * @description PMTiles archive with the `buildings`, `streets` and `areas` layers, of the newest release, also in a city that is not open. Always sent; optional for an older service.
+             */
+            tilesUrl?: string;
+        };
         BoundaryDraft: {
             /** Format: uuid */
             cityId: string;
@@ -1879,7 +1890,7 @@ export interface components {
              */
             state: "NONE" | "CURRENT" | "OUT_OF_DATE";
             /** @description Every shown district with its published outline */
-            districts: components["schemas"]["OutlinedDistrict"][];
+            districts: components["schemas"]["PublishedDistrict"][];
             /** @description Absent when the state is NONE */
             draft?: {
                 /** Format: date-time */

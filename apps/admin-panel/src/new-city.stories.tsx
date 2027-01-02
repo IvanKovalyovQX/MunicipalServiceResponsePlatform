@@ -89,6 +89,7 @@ export const List: Story = {
       await expect(links).toEqual([
         ...(city.enabled || city === mapped ? [`/cities/${city.id}`] : []),
         `/cities/${city.id}/map-update`,
+        ...(city === mapped ? [`/cities/${city.id}/district-boundaries`] : []),
       ]);
     }
   },

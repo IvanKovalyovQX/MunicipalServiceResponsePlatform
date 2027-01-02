@@ -12,6 +12,7 @@ export const HELP_ORDER = [
   'panel-first-steps',
   'new-city',
   'map-update',
+  'district-boundaries',
   'categories',
   'departments',
   'routes',

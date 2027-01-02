@@ -321,7 +321,7 @@ const setBoundary =
   () => {
     isCrossing = isWrong;
     boundary = {
-      ...{ cityId: CITY, hasMap: true, districts: [outlined], version, draft },
+      ...{ cityId: CITY, releaseId: RELEASE, districts: [outlined], version, draft },
       ...{ base: 'of another map', savedBy: RELEASE, savedAt: systemClock.now() },
     };
     if (version === 2) boundary = { ...boundary, base: fingerprintOf([outlined]) };
@@ -330,7 +330,7 @@ const setBoundary =
 const boundaryDrafts = new BoundaryDrafts(
   {
     read: (_cityId, mapOf) =>
-      Promise.resolve({ facts: boundary, problems: mapOf(boundary) && [gap] }),
+      Promise.resolve({ facts: boundary, problems: mapOf(boundary) && { total: 1, items: [gap] } }),
     saving: (_cityId, outlines, work) =>
       work({
         facts: boundary,
@@ -339,7 +339,7 @@ const boundaryDrafts = new BoundaryDrafts(
         })),
         sameAsPublished: () => Promise.resolve(new Set()),
         save: () => Promise.resolve(),
-        problems: () => Promise.resolve([gap]),
+        problems: () => Promise.resolve({ total: 1, items: [gap] }),
       }),
   },
   systemClock,

@@ -180,7 +180,9 @@ Decisions, approved by the human on 2026-12-30 with the plan:
 | 12b-2d | A new version keeps the map data of cities added in the panel | ADM-01 | done |
 | 12b-2e | The opening dialog counts missing executors, missing routes and disabled categories | ADM-01, ADM-06 | done |
 | 12c-1 | Boundary drafts; the server refuses self-intersecting ones and finds gaps and overlaps | ADM-03, ADM-11 | done |
-| 12c-2 | City and district boundaries are edited on the map, also without a mouse | ADM-01, ADM-02, ADM-03, NFR-03 | todo |
+| 12c-2a | The admin sees the borders, the draft, overlaps and gaps on the map, and discards a draft | ADM-02, ADM-03, ADM-11, NFR-03 | done |
+| 12c-2b | The admin moves points of district boundaries, also without a mouse, undoes and saves | ADM-02, ADM-03, ADM-11, NFR-03 | todo |
+| 12c-2c | Points of a boundary are added, removed and joined | ADM-02, ADM-03, NFR-03 | todo |
 | 12c-3 | The admin sees which objects change district, then publishes; old complaints keep their district | ADM-04, ADM-11 | todo |
 | 12c-4 | Districts are added, renamed and removed; a city without districts in OpenStreetMap can be added | ADM-01, ADM-02, ADM-04, ADM-06 | todo |
 | 12d-1 | Map objects are renamed and hidden | ADM-05 | todo |
@@ -194,7 +196,7 @@ Decisions, approved by the human on 2026-12-30 with the plan:
 | 12j-1 | Trials: a second city with the panel only, update, going back, recovery, speed | "Done when" of stage 3; NFR-04, NFR-05, NFR-07 | todo |
 | 12j-2 | Release page: every release rule of stage 3 is met or has a recorded exception | `TESTING.md` 9 | todo |
 
-12a-1 to 12d-2 are built in this order. 12a-1, 12a-2 and 12a-3 are released together, and so are 12b-1a and 12b-1b. 12c-1, 12c-2 and 12c-3 are released together; 12c-1 has no page and no help text. 12c-4 follows them and was added on 2027-01-01 (`reviews/reconcile.stage3-boundary-drafts.md`). Before launch, for 12b-1b: a storage key for the import process that may only put objects into the map bucket, and the decision that this process may use Docker, which is root on its host. 12e to 12i do not depend on the map and can move earlier. Each slice brings its own help texts (DOC-05), translations and log entries. The runs of 12j-1 go beyond the usual tests, so the human is asked before them.
+12a-1 to 12d-2 are built in this order. 12a-1, 12a-2 and 12a-3 are released together, and so are 12b-1a and 12b-1b. 12c-1, 12c-2a, 12c-2b, 12c-2c and 12c-3 are released together; 12c-1 has no page and no help text. 12c-2 was split in three on 2027-01-02. 12c-4 follows them and was added on 2027-01-01 (`reviews/reconcile.stage3-boundary-drafts.md`). Before launch, for 12b-1b: a storage key for the import process that may only put objects into the map bucket, and the decision that this process may use Docker, which is root on its host. 12e to 12i do not depend on the map and can move earlier. Each slice brings its own help texts (DOC-05), translations and log entries. The runs of 12j-1 go beyond the usual tests, so the human is asked before them.
 
 12b-2 was cut into four on 2027-01-01 with the agreement of the human (`reviews/reconcile.stage3-new-city.md`). A real second city opens only after 12b-2a to 12b-2c. 12b-2d is built before `MAP_DATA_VERSION` next grows. Before launch, for 12b-2a: `VITE_DEFAULT_CITY_ID` of `citizen-web` is set, so that a new city cannot become the first page.
 
@@ -208,7 +210,7 @@ Decisions, approved by the human on 2027-01-01 with the plan:
 | S3-4 | What of staff management moves to the panel (ADM-09)? | The panel gets the staff of all cities for the platform admin. The staff portal stays as it is for portal admins |
 | S3-5 | Which emails can a city change (ADM-08)? | Those about complaints, with a preview and a reset. Emails about accounts and alerts stay fixed |
 
-A library for drawing on the map, if one is needed, is decided in 12c-2.
+Boundaries are drawn with the present map library, MapLibre, without another one (approved by the human on 2027-01-02).
 
 9e-1 (`stage1-human-check-system`) was accepted by the human on 2026-12-28, after they had tried it in real Safari and Firefox with a real authenticator app. 9e-1b (`stage1-human-check-phone`) was approved and then cancelled by the human on the same day, before it was built. A check on a real iPhone (NFR-02) stays open, to be done before the first real resident uses the product; 9f lists it.
 

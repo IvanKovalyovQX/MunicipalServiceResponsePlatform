@@ -12,7 +12,7 @@ const DRAFT = `/api/v1/admin/cities/${CITY}/boundary-draft`;
 const clock = { now: () => new Date('2027-01-01T10:00:00Z') };
 const keys = generateKeyPairSync('ed25519');
 const facts = {
-  ...{ cityId: CITY, hasMap: true, districts: [], version: 0, base: null },
+  ...{ cityId: CITY, releaseId: null, districts: [], version: 0, base: null },
   ...{ savedBy: null, savedAt: null, draft: [] },
 };
 const view = { facts, base: 'ab'.repeat(32), state: 'NONE', problems: null };
@@ -86,9 +86,9 @@ test('stage3-boundary-drafts AC-NFR-02 (geo-service only) D-09: only a saved dra
 });
 
 /** The status that comes back before a byte of the body was sent. */
-const beforeBody = (headers: Record<string, string>) =>
+const beforeBody = (headers: Record<string, string>, path = DRAFT) =>
   new Promise<number | undefined>((resolve, reject) => {
-    const req = request(base + DRAFT, {
+    const req = request(base + path, {
       method: 'PUT',
       headers: { ...headers, 'content-length': '200000' },
     });
@@ -122,4 +122,28 @@ test('stage3-boundary-drafts AC-NFR-03 (geo-service only) NFR-06 G-5: no body en
   expect(await send(sized(200), { ...headersOf(), 'content-type': 'text/plain' })).toBe(400);
   expect(await send(sized(200), { ...headersOf(), 'content-encoding': 'x' })).toBe(415);
   expect(saves).toBe(0);
+});
+
+test('stage3-boundary-page AC-NFR-03 (geo-service only) D-12 NFR-06 G-9: no spelling of the address gets a body read before the role is known', async () => {
+  const spellings = [
+    ...[`${DRAFT}/`, DRAFT.replace('boundary-draft', 'Boundary-Draft'), DRAFT.toUpperCase()],
+  ].flatMap((path) => [path, `${path}?x=1`]);
+  const nameless = { ...headersOf(), [ASSERTION_HEADER]: '' };
+  for (const path of spellings) {
+    for (const [headers, status] of [
+      [nameless, 401],
+      [headersOf('EXECUTOR'), 403],
+    ] as const) {
+      expect(await beforeBody(headers, path), path).toBe(status);
+      expect(await send('{"broken', headers, { path }), path).toBe(status);
+    }
+    expect(saves).toBe(0);
+    expect(await send(sized(150_000), headersOf(), { path }), path).toBe(200);
+    expect(await send(sized(262_145), headersOf(), { path }), path).toBe(413);
+    expect(saves).toBe(1);
+    saves = 0;
+  }
+  for (const path of [`${DRAFT}//`, `${DRAFT}/x`, `${DRAFT}s`]) {
+    expect(await send(sized(110_000), headersOf(), { path }), path).toBe(413);
+  }
 });

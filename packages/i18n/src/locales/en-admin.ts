@@ -424,4 +424,57 @@ export const enAdmin: typeof ukAdmin = {
       distantLabels: 'Objects named by a distant address',
     },
   },
+  /** ADM-02, ADM-03 (stage3-boundary-page 4.11). */
+  boundary: {
+    link: 'District boundaries',
+    title: 'District boundaries: {{city}}',
+    intro:
+      'The edge of the city is the outer edge of its districts. Residents and staff do not see a draft.',
+    noMap: 'This city has no published map yet.',
+    noDraft: 'There is no draft.',
+    savedByMe: 'Draft saved: {{time}}, by you',
+    savedByOther: 'Draft saved: {{time}}, by another platform administrator',
+    changed: 'Changed districts: {{districts}}',
+    outOfDate:
+      'The districts have changed since this draft was saved. It can be viewed and discarded, not saved.',
+    mapTitle: 'Map of district boundaries',
+    legend: {
+      published: 'Published border: solid line',
+      draft: 'Draft border: dashed line',
+      overlap: 'Overlap',
+      gap: 'Gap',
+    },
+    noBackground: 'Streets and buildings could not be loaded.',
+    noCanvas: 'This browser cannot show the map.',
+    districts: 'Districts',
+    inDraft: 'changed in the draft',
+    removed: 'no longer on the map',
+    show: 'Show on the map',
+    shown: 'Shown on the map: {{what}}',
+    problems: {
+      title: 'Overlaps and gaps',
+      ofPublished: 'Checked: the published map.',
+      ofDraft: 'Checked: the map with the saved draft.',
+      overlap: 'Overlap',
+      gap: 'Gap',
+      area: '{{area}} m²',
+      published: 'already on the published map',
+      none: 'No overlaps or gaps.',
+      largest: 'The {{shown}} largest of {{total}} are shown.',
+      unchecked: 'Overlaps and gaps were not checked.',
+      uncheckedOld: 'Overlaps and gaps are not checked for an out-of-date draft.',
+      again: 'Check again',
+    },
+    discard: {
+      action: 'Discard draft',
+      title: 'Discard the draft?',
+      textMine:
+        '{{city}}: the draft that you saved ({{time}}) will be discarded. This cannot be undone.',
+      textOther:
+        '{{city}}: the draft that another platform administrator saved ({{time}}) will be discarded. This cannot be undone.',
+      done: 'The draft was discarded.',
+      gone: 'There is no draft any more: it was discarded.',
+      changed: 'The draft has changed in the meantime. Nothing was discarded.',
+    },
+  },
 };

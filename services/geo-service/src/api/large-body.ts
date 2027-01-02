@@ -4,7 +4,8 @@ import { staffWith, type AccessOptions } from './access.ts';
 
 /** All districts of a city as large as Kyiv with room to spare. The gateway has the same limit. */
 const DRAFT_BYTES = 262_144;
-const DRAFT = /^\/api\/v1\/admin\/cities\/[^/?]+\/boundary-draft(\?|$)/;
+/** As the router reads an address: in any case, and with a slash at the end. */
+const DRAFT = /^\/api\/v1\/admin\/cities\/[^/?]+\/boundary-draft\/?(\?|$)/i;
 const isDraftSave = ({ method, url = '' }: IncomingMessage) => method === 'PUT' && DRAFT.test(url);
 const isJson = ({ headers }: IncomingMessage) =>
   /^application\/json\s*(;|$)/i.test(headers['content-type'] ?? '');

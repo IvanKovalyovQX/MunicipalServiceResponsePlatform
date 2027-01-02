@@ -7,6 +7,7 @@ import type {
   Position,
 } from '@msrp/contracts';
 import { MAP_DATA_VERSION } from 'geo-service/tiles';
+import { expect } from './test.ts';
 import { expectSchema } from '../openapi.ts';
 import { inGeo, place } from './map-update.ts';
 import { mark } from './new-city.ts';
@@ -114,3 +115,33 @@ export async function saveDraft(
 /** Without the outlines, which have tests of their own. */
 export const listed = (problems: readonly BoundaryProblem[] | undefined) =>
   problems?.map(({ kind, districtIds, published }) => ({ kind, districtIds, published }));
+
+/** The addresses of the map files of the shown districts. */
+export const filesOf = ({ districts }: BoundaryDraft) => districts.map(({ tilesUrl }) => tilesUrl);
+/** What does not change with a publication that leaves the districts as they are. */
+export const withoutFiles = (draft: BoundaryDraft): BoundaryDraft => ({
+  ...draft,
+  districts: draft.districts.map(({ districtId, name, outline }) => ({
+    districtId,
+    name,
+    outline,
+  })),
+});
+export async function newestRelease(cityId: string): Promise<string> {
+  const [row] = await inGeo<{ id: string }>(
+    'SELECT id FROM map_release WHERE city_id = $1 ORDER BY published_at DESC LIMIT 1',
+    [cityId],
+  );
+  return row!.id;
+}
+/** Every shown district has a file of the newest map, and everybody can download it. */
+export async function expectFiles(draft: BoundaryDraft, cityId: string): Promise<void> {
+  const files = filesOf(draft);
+  const place = `/${cityId}/${await newestRelease(cityId)}/`;
+  expect(files.length).toBeGreaterThan(0);
+  expect(new Set(files).size).toBe(files.length);
+  for (const file of files) {
+    expect(file).toContain(place);
+    expect((await fetch(file!, { method: 'HEAD' })).status).toBe(200);
+  }
+}

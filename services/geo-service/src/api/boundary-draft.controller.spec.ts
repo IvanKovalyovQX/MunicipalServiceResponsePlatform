@@ -12,7 +12,7 @@ const district: OutlinedDistrict = {
 };
 const view = (over: Partial<BoundaryDraftView> = {}): BoundaryDraftView => ({
   facts: {
-    ...{ cityId: CITY, hasMap: true, districts: [district], version: 2, base: 'made-on' },
+    ...{ cityId: CITY, releaseId: 'release-1', districts: [district], version: 2, base: 'made-on' },
     ...{ savedBy: 'staff-1', savedAt: at, draft: [district] },
   },
   ...{ base, state: 'CURRENT', problems: { total: 0, items: [] }, ...over },
@@ -22,7 +22,13 @@ function setUp(answer = view()) {
     read: vi.fn(() => Promise.resolve(answer)),
     save: vi.fn(() => Promise.resolve(answer)),
   };
-  return { calls, controller: new BoundaryDraftController(calls as unknown as BoundaryDrafts) };
+  return {
+    calls,
+    controller: new BoundaryDraftController(
+      calls as unknown as BoundaryDrafts,
+      'https://maps.test/t',
+    ),
+  };
 }
 
 test('stage3-boundary-drafts AC-01 AC-05 (the request only) ADM-11: a wrong ID or body is refused before anything is read', async () => {
@@ -42,9 +48,12 @@ test('stage3-boundary-drafts AC-01 AC-05 (the request only) ADM-11: a wrong ID o
 });
 
 test('stage3-boundary-drafts AC-02 AC-03 AC-NFR-03 (the answer only) ADM-11 D-04: it names nobody, and leaves out what was not checked', async () => {
+  // Only what is published has a map file: an outline of a draft has none.
+  const tilesUrl = `https://maps.test/t/${CITY}/release-1/d.pmtiles`;
   const own = await setUp().controller.read(CITY, 'staff-1');
   expect(own).toEqual({
-    ...{ cityId: CITY, version: 2, base, state: 'CURRENT', districts: [district] },
+    ...{ cityId: CITY, version: 2, base, state: 'CURRENT' },
+    districts: [{ ...district, tilesUrl }],
     draft: { savedAt: at.toISOString(), savedByMe: true, districts: [district] },
     problems: { total: 0, items: [] },
   });
@@ -64,5 +73,19 @@ test('stage3-boundary-drafts AC-02 AC-03 AC-NFR-03 (the answer only) ADM-11 D-04
     expect(Reflect.getMetadata('__headers__', handler), name).toEqual([
       { name: 'Cache-Control', value: 'no-store' },
     ]);
+  }
+});
+
+test('stage3-boundary-page AC-03 (the answer only) ADM-02 G-5: every shown district has the address of its file, after a discard too', async () => {
+  const body = { version: 1, base, districts: [] };
+  const { controller } = setUp(view({ state: 'NONE', problems: null }));
+  for (const answer of [
+    await controller.read(CITY, 'staff-1'),
+    await controller.save(CITY, body, 'staff-1'),
+  ]) {
+    expect(answer.districts.map((it) => it.tilesUrl)).toEqual([
+      `https://maps.test/t/${CITY}/release-1/d.pmtiles`,
+    ]);
+    expect(JSON.stringify(answer)).not.toContain('releaseId');
   }
 });

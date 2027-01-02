@@ -206,6 +206,30 @@ test('stage3-new-city-staff AC-10 (the help only) ADM-01 DOC-03 DOC-05: staff re
   }
 });
 
+const boundarySpec = readFileSync(
+  new URL('../docs/specs/stage3-boundary-page/spec.md', import.meta.url),
+  'utf8',
+);
+const boundaryHelp = boundarySpec.slice(boundarySpec.indexOf('### 9.3'));
+/** What publishing a map does to a draft of boundaries. */
+const outdatesDraft = (locale) => {
+  const texts = [...boundaryHelp.matchAll(/^> (.+)$/gm)].map(([, text]) => text);
+  assert.equal(texts.length, 2);
+  return texts[locale === 'en' ? 0 : 1];
+};
+
+test('stage3-boundary-page AC-01 (the help only) ADM-02 DOC-04 DOC-05: the article about district boundaries is the approved text', () => {
+  for (const locale of ['uk', 'en']) {
+    const [, approved] = boundaryHelp.match(
+      new RegExp(
+        `\`docs/help/${locale}/district-boundaries\\.md\`:\n\n\`\`\`markdown\n(.+?)\`\`\``,
+        's',
+      ),
+    );
+    assert.equal(read(locale, 'district-boundaries.md'), approved, locale);
+  }
+});
+
 test('stage3-new-city-catalog AC-11 (the help only) ADM-01 DOC-03 DOC-05: the other articles say what can be done before a city is opened', () => {
   const gone =
     /A city that is not published|only after it is opened|Для неопублікованого міста|налаштувати лише після відкриття/;
@@ -225,7 +249,11 @@ test('stage3-new-city-catalog AC-11 (the help only) ADM-01 DOC-03 DOC-05: the ot
       ['settings.md', settings, /\n\n[^\n]+ $/, /^\n\n/],
       ['rejection-reasons.md', reasons, /\n\n[^\n]+ $/, /^\n\n/],
       ['departments.md', departments, /\n2\. [^\n]+\n\n$/, /^\n\n/],
-      ['map-update.md', map, /\n\n## [^\n]+\n\n[^\n]+ $/, /^\n\n## /],
+      // stage3-boundary-page 9.3 adds one sentence after it.
+      [
+        ...['map-update.md', `${map} ${outdatesDraft(locale)}`, /\n\n## [^\n]+\n\n[^\n]+ $/],
+        /^\n\n## /,
+      ],
     ]) {
       const parts = read(locale, file).split(text);
       assert.equal(parts.length, 2, `${locale}: ${text}`);
@@ -603,7 +631,8 @@ test('stage3-map-prepare AC-10 stage3-map-publish AC-10 (the help only) ADM-01 D
     );
     const [, name, rest] = report.match(/^\*\*(.+?)\*\*( .+)$/);
     // stage3-new-city-catalog 4.8 adds a sentence about a city that is not open.
-    const withNew = `${after} ${catalogTexts(locale)[5]}`;
+    // stage3-boundary-page 9.3 adds one about a draft of boundaries.
+    const withNew = `${after} ${catalogTexts(locale)[5]} ${outdatesDraft(locale)}`;
     const sections = [publishing, withNew, cancel].flatMap((text) => {
       const [, heading, body] = text.match(/^\*\*(.+?)\.\*\* (.+)$/);
       return [`## ${heading}`, body];
@@ -704,7 +733,7 @@ test('stage3-new-city AC-11, stage3-new-city-catalog AC-11 (the help only) ADM-0
     // stage3-new-city-staff 4.11 and stage3-new-city-counts 4.7 approve some of its parts again.
     const article = withCounts(locale, withStaff(locale, approved));
     assert.equal(text.slice(text.indexOf('\n---\n') + 6), article, locale);
-    assert.equal(headOf(read(locale, 'map-update.md')).see, '[new-city]');
+    assert.equal(headOf(read(locale, 'map-update.md')).see, '[new-city, district-boundaries]');
     const [paragraph] = newCityTexts(locale);
     const [, sentence] = catalogTexts(locale);
     const steps = read(locale, 'panel-first-steps.md');

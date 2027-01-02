@@ -1,3 +1,4 @@
+import type { AdminCity } from '@msrp/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { fakeCities, open } from './cities-story-kit.tsx';
@@ -28,8 +29,10 @@ const meta: Meta<typeof CitiesPage> = {
 export default meta;
 type Story = StoryObj<typeof CitiesPage>;
 
+const withMap = (city: AdminCity) => ({ ...city, hasMap: true });
 /** AC-02 ADM-01 */
 export const Several: Story = {
+  args: { api: fakeCities([adminCityA, adminCityB, fairTown].map(withMap)) },
   play: async (context) => {
     const { t, canvas, locale, names, row } = open(context);
     const ordered =
@@ -56,6 +59,11 @@ export const Several: Story = {
       });
       await expect(map).toHaveTextContent(t('admin.mapUpdate.link'));
       await expect(map).toHaveAttribute('href', `/cities/${city.id}/map-update`);
+      // stage3-boundary-page AC-01: a city with a map, enabled or not.
+      const borders = entry.getByRole('link', {
+        name: `${t('admin.boundary.link')}: ${city.name[locale]}`,
+      });
+      await expect(borders).toHaveTextContent(t('admin.boundary.link'));
       const buttons = entry.getAllByRole('button');
       await expect(buttons.map((it) => it.getAttribute('aria-label') ?? it.textContent)).toEqual(
         [t('admin.edit'), t(city.enabled ? 'admin.disable' : 'admin.enable')].map(
@@ -68,6 +76,7 @@ export const Several: Story = {
       ordered.flatMap(({ enabled, id }) => [
         ...(enabled ? [`/cities/${id}`] : []),
         `/cities/${id}/map-update`,
+        `/cities/${id}/district-boundaries`,
       ]),
     );
     for (const link of links) {
@@ -126,7 +135,7 @@ export const LongNames: Story = {
 };
 /** AC-NFR-01: every link and button is reached, in the order in which it stands. */
 export const Keyboard: Story = {
-  args: { api: fakeCities([adminCityB, adminCityA]) },
+  args: { api: fakeCities([adminCityB, adminCityA].map(withMap)) },
   parameters: {
     focusAt: [
       [360, 800],
@@ -143,6 +152,8 @@ export const Keyboard: Story = {
     await expect(await button('disable', adminCityB)).toHaveFocus();
     await userEvent.tab();
     await expect(first.getByText(t('admin.mapUpdate.link'))).toHaveFocus();
+    await userEvent.tab();
+    await expect(first.getByText(t('admin.boundary.link'))).toHaveFocus();
     await userEvent.tab();
     await expect(canvas.getByRole('link', { name: adminCityA.name[locale] })).toHaveFocus();
   },

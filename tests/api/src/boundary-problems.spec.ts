@@ -298,3 +298,22 @@ test('stage3-boundary-drafts AC-07 ADM-03 D-02 D-05 G-3: gaps are listed at the 
   expect(listed(shrunk)).toEqual([{ ...gap, districtIds: [holed], published: true }]);
   expectArea(shrunk[0]?.areaM2, 1_600);
 });
+
+test('stage3-boundary-page AC-04 (the mark of an overlap) ADM-03 D-12: an overlap of the published map is marked, and not when a draft enlarges it', async () => {
+  const city = await boundaryCity(shape([block(0, 0, 410, 400)]), EAST);
+  const { west, east } = idsOf(city);
+  const pair = { kind: 'OVERLAP', districtIds: sorted(west, east) };
+  const own = itemsOf(await readDraft(admin, city));
+  expect(listed(own)).toEqual([{ ...pair, published: true }]);
+  expectArea(own[0]?.areaM2, 4_000);
+
+  // A change elsewhere leaves the mark.
+  const elsewhere = { [east]: shape([block(400, 0, 420, 400)]) };
+  const same = itemsOf(await saveDraft(admin, city, elsewhere));
+  expect(listed(same)).toEqual([{ ...pair, published: true }]);
+
+  const larger = { [west]: shape([block(0, 0, 420, 400)]) };
+  const grown = itemsOf(await saveDraft(admin, city, larger));
+  expect(listed(grown)).toEqual([{ ...pair, published: false }]);
+  expectArea(grown[0]?.areaM2, 8_000);
+});

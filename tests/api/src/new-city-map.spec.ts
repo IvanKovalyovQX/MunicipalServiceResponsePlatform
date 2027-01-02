@@ -3,6 +3,7 @@ import type { AdminCity, City, StaffComplaint } from '@msrp/contracts';
 import { photo } from 'media-service/test-files';
 import pg from 'pg';
 import { stackEnv } from '../stack/env.ts';
+import { expectFiles, pathOf, readDraft } from './fixtures/boundary-city.ts';
 import { categoryIn, photoInCity, submitted } from './fixtures/complaints.ts';
 import { requestSearch } from './fixtures/map.ts';
 import {
@@ -251,6 +252,8 @@ test('stage3-new-city AC-06 AC-07 AC-05 (after the first map) ADM-01 D-05 D-06: 
   expect(await ended(admin, id)).toMatchObject({ id: updateId, state: 'PUBLISHED', notDrawn: 0 });
 
   await expectClosed(id);
+  // stage3-boundary-page AC-03 (a city that is not open) ADM-02
+  await expectFiles(await readDraft(admin, { path: pathOf(id) }), id);
   expect(await cityNow(admin, id)).toEqual({ ...before, hasMap: true });
   expect((await cityLog(id)).map(({ action }) => action)).toEqual(['created', 'MAP_PUBLISHED']);
   const other = { boundary: String(newRelation()), districtLevel: 10 };

@@ -7,7 +7,8 @@ export type DraftState = 'NONE' | 'CURRENT' | 'OUT_OF_DATE';
 /** One moment of a city: what is published, and the draft of its admins. */
 export interface BoundaryFacts {
   readonly cityId: string;
-  readonly hasMap: boolean;
+  /** The newest map, or null before the first one. */
+  readonly releaseId: string | null;
   /** The shown ones with their published outlines, by ID. */
   readonly districts: readonly OutlinedDistrict[];
   /** Of the last change of the draft, a discard included. 0 before the first one. */
@@ -83,7 +84,7 @@ export function refusalOf(
   wanted: WantedDraft,
   examined: readonly ExaminedOutline[],
 ): DraftRefusal | null {
-  if (!facts.hasMap) return { kind: 'no-map' };
+  if (facts.releaseId === null) return { kind: 'no-map' };
   if (wanted.version !== facts.version) return { kind: 'stale' };
   if (wanted.districts.length === 0) return null;
   if (stateOf(facts) === 'OUT_OF_DATE') return { kind: 'out-of-date' };
@@ -124,8 +125,13 @@ export function changedDraft(
 
 /** Smaller places are not worth a look: a shared side is hardly ever exactly the same. */
 export const MIN_PROBLEM_M2 = 100;
-const MAX_PROBLEMS = 100;
+export const MAX_PROBLEMS = 100;
 export type FoundProblem = Omit<BoundaryProblem, 'areaM2'> & { readonly area: number };
+/** At most the largest `MAX_PROBLEMS` of all that were found. */
+export interface FoundProblems {
+  readonly total: number;
+  readonly items: readonly FoundProblem[];
+}
 export interface Problems {
   readonly total: number;
   readonly items: readonly BoundaryProblem[];
@@ -134,15 +140,14 @@ export interface Problems {
 const order = (a: string, b: string) => (a < b ? -1 : Number(a > b));
 
 /** The largest first, and how many there are in all. */
-export function problemsOf(found: readonly FoundProblem[]): Problems {
-  const items = found
+export function problemsOf({ total, items }: FoundProblems): Problems {
+  const sorted = items
     .toSorted(
       (a, b) =>
         b.area - a.area ||
         order(a.kind, b.kind) ||
         order(a.districtIds.join(), b.districtIds.join()),
     )
-    .slice(0, MAX_PROBLEMS)
     .map(({ area, ...problem }) => ({ ...problem, areaM2: Math.round(area) }));
-  return { total: found.length, items };
+  return { total, items: sorted };
 }

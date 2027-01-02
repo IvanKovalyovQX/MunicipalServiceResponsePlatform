@@ -1,0 +1,135 @@
+/* One column on a phone: what is known, the map, the lists. */
+.page {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.about,
+.lists,
+.mapPlace {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+.about,
+.lists {
+  overflow-wrap: anywhere;
+}
+.about p,
+.lists p,
+.lists h2 {
+  margin: 0;
+}
+.lists {
+  gap: 1.5rem;
+}
+.lists h2 {
+  font-size: var(--text-heading);
+}
+/* Lower than the lowest window of a phone, so that the page can be scrolled beside it. */
+.map {
+  height: min(22rem, 70vh);
+  overflow: hidden;
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.facts {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+/* The names may be broken anywhere, the words on the buttons may not. */
+.entry button,
+.about button {
+  overflow-wrap: normal;
+}
+.name {
+  font-weight: 600;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+/* As the map draws them. Forced colours would take the signs away. */
+.sign {
+  flex: none;
+  width: 2rem;
+  forced-color-adjust: none;
+}
+.published {
+  border-top: 2px solid #4c6a70;
+}
+.draft {
+  border-top: 3px dashed #8a1463;
+}
+.overlap,
+.gap {
+  height: 1.25rem;
+}
+.overlap {
+  border: 1.5px solid #b3261e;
+  background: repeating-linear-gradient(135deg, #b3261e 0 3px, #b3261e32 3px 9px);
+}
+.gap {
+  border: 1.5px solid #1f4fa3;
+  background: repeating-linear-gradient(0deg, #1f4fa3 0 2px, #1f4fa332 2px 6px);
+}
+@media (forced-colors: active) {
+  .sign {
+    background-color: #fff;
+    outline: 2px solid #fff;
+  }
+}
+
+@media (min-width: 1024px) {
+  .page {
+    grid-template:
+      'about map' auto
+      'lists map' 1fr
+      / minmax(0, 2fr) minmax(0, 3fr);
+    gap: 1.5rem;
+  }
+  .about {
+    grid-area: about;
+  }
+  .lists {
+    grid-area: lists;
+  }
+  /* In sight beside a long list. */
+  .mapPlace {
+    grid-area: map;
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+  }
+  .map {
+    height: min(40rem, 70vh);
+  }
+}

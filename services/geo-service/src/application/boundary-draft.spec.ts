@@ -35,7 +35,7 @@ const problem: FoundProblem = {
 const SAME_AREA = 1.5;
 function setUp(over: Partial<BoundaryFacts> = {}) {
   let facts: BoundaryFacts = {
-    ...{ cityId: 'city', hasMap: true, districts, version: 0 },
+    ...{ cityId: 'city', releaseId: 'r', districts, version: 0 },
     ...{ base: null, savedBy: null, savedAt: null, draft: [], ...over },
   };
   const control = { finds: true, isValid: true };
@@ -44,7 +44,9 @@ function setUp(over: Partial<BoundaryFacts> = {}) {
     return Promise.resolve();
   });
   const problems = vi.fn((shown: readonly OutlinedDistrict[]) =>
-    control.finds && shown.length > 0 ? Promise.resolve([problem]) : Promise.reject(unavailable()),
+    control.finds && shown.length > 0
+      ? Promise.resolve({ total: 1, items: [problem] })
+      : Promise.reject(unavailable()),
   );
   const store: BoundaryStore = {
     read: async (cityId, mapOf) => {
@@ -101,7 +103,7 @@ test('stage3-boundary-drafts AC-01 AC-02 (the cases only) ADM-11: a city is read
   expect(save).not.toHaveBeenCalled();
   await expect(drafts.read('other')).rejects.toMatchObject({ status: 404 });
   await expect(drafts.save('other', wanted(0, {}), 'a')).rejects.toMatchObject({ status: 404 });
-  const empty = setUp({ hasMap: false });
+  const empty = setUp({ releaseId: null });
   const noMap = { status: 409, code: 'CONFLICT', errors: [{ field: 'map', reason: 'REQUIRED' }] };
   await expect(empty.drafts.read('city')).rejects.toMatchObject(noMap);
   await expect(empty.drafts.save('city', wanted(7, {}), 'a')).rejects.toMatchObject(noMap);

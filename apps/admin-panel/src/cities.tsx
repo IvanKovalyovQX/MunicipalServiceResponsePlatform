@@ -215,10 +215,17 @@ export function CitiesPage({ person, api }: CitiesPageProps) {
                 }
                 actions={actionsOf}
                 enabling={enabling}
-                page={{
-                  text: t('admin.mapUpdate.link'),
-                  to: ({ id }) => `/cities/${id}/map-update`,
-                }}
+                pages={[
+                  {
+                    text: t('admin.mapUpdate.link'),
+                    to: ({ id }) => `/cities/${id}/map-update`,
+                  },
+                  {
+                    text: t('admin.boundary.link'),
+                    to: ({ id, hasMap }) =>
+                      hasMap ? `/cities/${id}/district-boundaries` : undefined,
+                  },
+                ]}
                 onAction={(action, city) => {
                   if (action === 'enable') void enable(city);
                   else setDialog({ action, city });

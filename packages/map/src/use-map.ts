@@ -13,7 +13,7 @@ import type { BoundingBox } from '@msrp/contracts';
 import { Protocol } from 'pmtiles';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { framing } from './framing.ts';
-import { preventsOpening } from './map-error.ts';
+import { watchErrors, type LossHandlers } from './map-error.ts';
 
 setWorkerUrl(workerUrl);
 addProtocol('pmtiles', new Protocol().tile);
@@ -25,7 +25,7 @@ export interface MapLabels {
   readonly zoomOut: string;
 }
 
-export interface MapOptions {
+export interface MapOptions extends LossHandlers {
   /** Must be memoised: a new object recreates the map. */
   readonly style: StyleSpecification;
   /** Must be stable, for example data from the query cache. */
@@ -33,8 +33,6 @@ export interface MapOptions {
   readonly labels: MapLabels;
   /** Width of the column on the left that the page covers, asked for whenever it is needed. */
   readonly coveredLeft?: () => number;
-  /** The map cannot be opened at all. */
-  readonly onError: () => void;
   /** Called once for every created map. */
   readonly onCreate?: (map: MapLibreMap) => void;
 }
@@ -99,13 +97,7 @@ export function useMap(options: MapOptions): MapHandle {
     map.touchZoomRotate.disableRotation();
     map.addControl(new AttributionControl({ compact: false }));
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
-    let opened = false;
-    map.on('sourcedata', (event) => {
-      if (event.sourceDataType === 'metadata') opened = true;
-    });
-    map.on('error', (event) => {
-      if (preventsOpening({ ofTile: 'tile' in event, opened })) latest.current.onError();
-    });
+    watchErrors(map, () => latest.current);
     map.on('style.load', () => setReady(map));
     let covered = latest.current.coveredLeft?.() ?? 0;
     map.on('resize', () => {

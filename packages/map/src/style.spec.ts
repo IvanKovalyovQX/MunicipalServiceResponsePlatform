@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { MAP_COLOURS } from './colours.ts';
+import { contrast } from './contrast.ts';
 import { cityStyle, districtStyle } from './style.ts';
 
 const TILES = 'http://localhost:9000/map-tiles/a.pmtiles';
@@ -11,18 +12,6 @@ test('MAP-05: buildings are above areas, and areas are above streets', () => {
     ...['selected-streets', 'selected-areas', 'selected-buildings'],
   ]);
 });
-
-/** Contrast ratio of WCAG 2.2. */
-function contrast(first: string, second: string): number {
-  const luminance = (colour: string) => {
-    const [r = 0, g = 0, b = 0] = [1, 3, 5]
-      .map((start) => parseInt(colour.slice(start, start + 2), 16) / 255)
-      .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const [dark = 0, light = 0] = [luminance(first), luminance(second)].sort((a, b) => a - b);
-  return (light + 0.05) / (dark + 0.05);
-}
 
 test('AC-08 MAP-04: only the selected object has a wide dark outline', () => {
   const lines = districtStyle(TILES).layers.filter((layer) => layer.type === 'line');

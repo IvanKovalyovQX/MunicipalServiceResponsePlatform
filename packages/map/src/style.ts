@@ -2,15 +2,15 @@ import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl';
 import { MAP_COLOURS } from './colours.ts';
 import { OBJECT_LAYERS } from './pick-object.ts';
 
-const ATTRIBUTION =
+export const ATTRIBUTION =
   '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
 
-const source = (tilesUrl: string) => ({
+export const vectorSource = (tilesUrl: string) => ({
   type: 'vector' as const,
   url: `pmtiles://${tilesUrl}`,
   attribution: ATTRIBUTION,
 });
-const background = {
+export const land = {
   id: 'background',
   type: 'background' as const,
   paint: { 'background-color': MAP_COLOURS.land },
@@ -25,9 +25,9 @@ export const districtName = (locale: 'uk' | 'en'): ExpressionSpecification => [
 export function cityStyle(tilesUrl: string, locale: 'uk' | 'en'): StyleSpecification {
   return {
     version: 8,
-    sources: { city: { ...source(tilesUrl), promoteId: 'id' } },
+    sources: { city: { ...vectorSource(tilesUrl), promoteId: 'id' } },
     layers: [
-      background,
+      land,
       {
         id: 'districts',
         type: 'fill',
@@ -102,9 +102,9 @@ export function districtStyle(tilesUrl: string): StyleSpecification {
   });
   return {
     version: 8,
-    sources: { district: { ...source(tilesUrl), promoteId: 'id' } },
+    sources: { district: { ...vectorSource(tilesUrl), promoteId: 'id' } },
     layers: [
-      background,
+      land,
       layer('streets', MAP_COLOURS.street, MAP_COLOURS.streetOutline),
       layer('areas', MAP_COLOURS.area, MAP_COLOURS.areaOutline),
       layer('buildings', MAP_COLOURS.building, MAP_COLOURS.buildingOutline),

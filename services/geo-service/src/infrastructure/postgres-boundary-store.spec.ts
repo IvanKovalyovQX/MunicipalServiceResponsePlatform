@@ -10,12 +10,16 @@ const outline = {
 };
 const district = { districtId: WEST, name: { uk: 'Р', en: 'D' }, outline };
 const facts = {
-  ...{ cityId: CITY, hasMap: true, districts: [district], version: 0, base: null },
+  ...{ cityId: CITY, releaseId: 'release-1', districts: [district], version: 0, base: null },
   ...{ savedBy: null, savedAt: null, draft: [] },
 };
 const at = new Date('2027-01-10T10:00:00Z');
 
-function database(fault?: { readonly on: RegExp; readonly code: string }, isKnown = true) {
+function database(
+  fault?: { readonly on: RegExp; readonly code: string },
+  isKnown = true,
+  found: readonly object[] = [],
+) {
   const statements: string[] = [];
   const values: unknown[][] = [];
   const query = (sent: string, given: unknown[] = []) => {
@@ -32,7 +36,7 @@ function database(fault?: { readonly on: RegExp; readonly code: string }, isKnow
       return Promise.resolve({ rows: [row] });
     }
     if (/ST_Equals/.test(statement)) return Promise.resolve({ rows: [{ id: WEST }] });
-    return Promise.resolve({ rows: [] });
+    return Promise.resolve({ rows: /ST_Union/.test(statement) ? found : [] });
   };
   const release = vi.fn();
   const pool = { connect: () => Promise.resolve({ query, release }) } as unknown as pg.Pool;
@@ -85,7 +89,8 @@ test('stage3-boundary-drafts AC-03 AC-04 (statements only) ADM-11 G-8: a save lo
 
 test('stage3-boundary-drafts AC-09 AC-NFR-03 (statements only) ADM-11 G-6 G-8: a reading is one statement and waits for nobody', async () => {
   const { store, statements } = database();
-  expect(await store.read(CITY, () => [district])).toEqual({ facts, problems: [] });
+  const none = { total: 0, items: [] };
+  expect(await store.read(CITY, () => [district])).toEqual({ facts, problems: none });
   expect(statements.join()).not.toMatch(/FOR UPDATE|pg_advisory/);
   expect(written(statements)).toEqual([]);
   const reads = statements.filter((it) => /\b(district|boundary_draft)\b/.test(it));
@@ -138,3 +143,54 @@ test('stage3-boundary-drafts AC-NFR-03 (statements only) ADM-11: a reading that 
   const { store } = database({ on: /FROM city c/, code: '57014' });
   await expect(store.read(CITY, () => [])).rejects.toMatchObject({ status: 503 });
 });
+
+test('stage3-boundary-page AC-05 (statements only) ADM-03 G-4: all places are counted, and the 100 largest are given', async () => {
+  const row = { kind: 'GAP', districtIds: [WEST], area: 900.5, published: false, outline };
+  const { store, statements, values } = database(undefined, true, [{ total: 140, ...row }]);
+  const answer = await store.read(CITY, () => [district]);
+  expect(answer?.problems).toEqual({ total: 140, items: [row] });
+  const place = statements.findIndex((it) => it.includes('ST_Union'));
+  expect(values[place]?.slice(3)).toEqual([100, 100]);
+  // Counted before the limit, in an order that does not depend on the plan.
+  expect(statements[place]).toContain(
+    'SELECT *, (count(*) OVER ())::int AS total FROM sized WHERE area >= $4 ' +
+      'ORDER BY area DESC, kind, ids, shape LIMIT $5',
+  );
+  expect(statements[place]).toMatch(/FROM largest s$/);
+});
+
+test('stage3-boundary-page AC-03 (statements only) ADM-02 G-5: the newest map is read together with the outlines', async () => {
+  const { store, statements } = database();
+  await store.read(CITY, () => null);
+  const [read, ...more] = statements.filter((it) => it.includes('map_release'));
+  expect(more).toEqual([]);
+  expect(read).toContain('ORDER BY published_at DESC LIMIT 1) AS "releaseId"');
+  expect(read).toMatch(/boundary_draft_district/);
+});
+
+test.each([
+  ...([/ST_IsValidDetail/, /FROM city c/, /ST_Equals/, /^INSERT INTO boundary_draft \(/] as const),
+  /ST_Union/,
+])(
+  'stage3-boundary-page AC-NFR-03 (statements only) NFR-06 G-10: a limit of the database at %s is a 503, and nothing is saved',
+  async (on) => {
+    const sent = [{ districtId: WEST, outline }];
+    const savingWith = (code: string) => {
+      const { store, statements } = database({ on, code });
+      const result = store.saving(CITY, sent, async (it) => {
+        await it.sameAsPublished(sent);
+        await it.save({ ...facts, version: 1 });
+        return it.problems([district]);
+      });
+      return { result, statements };
+    };
+    for (const code of ['53200', '54000', '54001', '54023']) {
+      const { result, statements } = savingWith(code);
+      await expect(result).rejects.toMatchObject({ status: 503, code: 'SERVICE_UNAVAILABLE' });
+      expect(statements).not.toContain('COMMIT');
+    }
+    // A fault of ours stays one.
+    await expect(savingWith('42601').result).rejects.toMatchObject({ code: '42601' });
+    expect(logged.join()).not.toContain('30.7654321');
+  },
+);

@@ -784,3 +784,14 @@ test('stage3-cities AC-01 (gateway only) ROLE-02: no other way to change a city 
   }
   expect(calls).toEqual([]);
 });
+
+test('stage3-boundary-page AC-NFR-03 (gateway only) D-12 G-9: no other spelling of the address gets the larger limit without a session', async () => {
+  const capital = BOUNDARIES.replace('boundary-draft', 'Boundary-Draft');
+  const large = padded(150_000);
+  expect((await call('PUT', capital, { ...withJson, cookie: STAFF }, large)).status).toBe(200);
+  expect((await call('PUT', capital, withJson, large)).status).toBe(401);
+  calls = [];
+  const slash = await call('PUT', `${BOUNDARIES}/`, { ...withJson, cookie: STAFF }, large);
+  expect(slash.status).toBe(413);
+  expect(calls).toEqual([]);
+});

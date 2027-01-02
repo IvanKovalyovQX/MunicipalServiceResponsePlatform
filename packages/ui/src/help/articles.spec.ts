@@ -23,7 +23,7 @@ test.each([
     'PLATFORM_ADMIN',
     [
       ...['complaints-view', 'statistics', 'staff-management', 'panel-first-steps', 'new-city'],
-      ...['map-update', 'categories', 'departments', 'routes'],
+      ...['map-update', 'district-boundaries', 'categories', 'departments', 'routes'],
       ...['settings', 'rejection-reasons', 'overdue-thresholds', 'staff-access'],
       'platform-admin-setup',
     ],
@@ -60,7 +60,8 @@ test('stage1-help-portal AC-02 D-15, stage2-help-statistics AC-05 DOC-04: relate
     'new-city': [
       ...['staff-management', 'panel-first-steps', 'map-update', 'categories', 'departments'],
     ],
-    'map-update': ['new-city'],
+    'map-update': ['new-city', 'district-boundaries'],
+    'district-boundaries': ['map-update'],
     'overdue-thresholds': ['statistics'],
     'platform-admin-setup': ['staff-access'],
   } as Readonly<Record<string, string[]>>;
@@ -154,6 +155,16 @@ test('stage3-map-prepare AC-10 stage3-map-publish AC-10 (the article only) ADM-0
     const { link, start, publish, cancel } = admin.mapUpdate;
     const { blocks } = helpArticle(locale, 'map-update');
     expect(new Set(boldIn(blocks))).toEqual(new Set([cities, link, start, publish, cancel]));
+  }
+});
+
+test('stage3-boundary-page AC-01 (the article only) ADM-02 DOC-05: its names in bold are interface texts', () => {
+  for (const locale of LOCALES) {
+    const { admin, cities } = resources[locale].translation;
+    const { link, show, problems, discard } = admin.boundary;
+    const { blocks } = helpArticle(locale, 'district-boundaries');
+    const named = [cities, link, show, problems.again, discard.action];
+    expect(new Set(boldIn(blocks))).toEqual(new Set(named));
   }
 });
 

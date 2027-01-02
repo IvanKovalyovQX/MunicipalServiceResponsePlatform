@@ -2,6 +2,7 @@ import { useHeadingFocus } from '@msrp/ui';
 import { Outlet, useLocation, type RouteObject } from 'react-router';
 import { HelpArticleRoute, HelpRoute } from './help-pages.tsx';
 import {
+  BoundariesRoute,
   CategoriesRoute,
   CitiesRoute,
   DepartmentsRoute,
@@ -33,6 +34,7 @@ export const panelRoutes: RouteObject[] = [
       { path: '/cities/:cityId/rejection-reasons', element: <ReasonsRoute /> },
       { path: '/cities/:cityId/overdue-thresholds', element: <ThresholdsRoute /> },
       { path: '/cities/:cityId/map-update', element: <MapUpdateRoute /> },
+      { path: '/cities/:cityId/district-boundaries', element: <BoundariesRoute /> },
       { path: '/help', element: <HelpRoute /> },
       { path: '/help/:slug', element: <HelpArticleRoute /> },
       { path: '/sign-in', element: <SignInRoute /> },

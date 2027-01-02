@@ -12,4 +12,7 @@ export const MAP_COLOURS = {
   area: '#a8cc9c',
   areaOutline: '#6d9a62',
   selected: '#17303a',
+  draft: '#8a1463',
+  overlap: '#b3261e',
+  gap: '#1f4fa3',
 } as const;

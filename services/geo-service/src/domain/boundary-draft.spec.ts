@@ -35,7 +35,7 @@ const at = new Date('2027-01-10T10:00:00Z');
 const districts = [west, east];
 const base = fingerprintOf(districts);
 const facts = (over: Partial<BoundaryFacts> = {}): BoundaryFacts => ({
-  ...{ cityId: 'city', hasMap: true, districts, version: 3, base, savedBy: 'a', savedAt: at },
+  ...{ cityId: 'city', releaseId: 'r', districts, version: 3, base, savedBy: 'a', savedAt: at },
   ...{ draft: [{ ...west, outline: square(30, 2) }], ...over },
 });
 const good = (outline = square(30, 3)): ExaminedOutline => ({
@@ -74,11 +74,11 @@ test('stage3-boundary-drafts AC-09 (the rule only) ADM-11 D-06: what counts as a
 test('stage3-boundary-drafts AC-01 AC-04 AC-08 AC-09 (the rule only) ADM-11: the first reason to refuse is told', () => {
   const other = { base: 'f'.repeat(64) };
   // Each of them also has the faults of all that follow.
-  const broken = facts({ ...other, hasMap: false, version: 9 });
+  const broken = facts({ ...other, releaseId: null, version: 9 });
   const wrong = { ...wanted(WEST, 'unknown'), ...other };
   const shapes = [bad('Self-intersection'), good()];
   expect(refusalOf(broken, wrong, shapes)).toEqual({ kind: 'no-map' });
-  expect(refusalOf({ ...broken, hasMap: true }, wrong, shapes)).toEqual({ kind: 'stale' });
+  expect(refusalOf({ ...broken, releaseId: 'r' }, wrong, shapes)).toEqual({ kind: 'stale' });
   expect(refusalOf(facts(other), wrong, shapes)).toEqual({ kind: 'out-of-date' });
   expect(refusalOf(facts(), wrong, shapes)).toEqual({ kind: 'other-base' });
   // A first save is held to what was seen too.
@@ -141,8 +141,9 @@ test('stage3-boundary-drafts AC-06 (order and limit only) ADM-03 D-05: the 100 l
   const problem = (area: number, kind: FoundProblem['kind'] = 'GAP', ids = [WEST]) => ({
     ...{ area, kind, districtIds: ids, published: false, outline: square(30) },
   });
-  const found = Array.from({ length: 101 }, (_it, index) => problem(1_000.4 + index));
-  const { total, items } = problemsOf(found);
+  // The store gives the largest 100, and how many there are in all.
+  const found = Array.from({ length: 100 }, (_it, index) => problem(1_001.4 + index));
+  const { total, items } = problemsOf({ total: 101, items: found });
   expect([total, items.length, items[0]?.areaM2, items.at(-1)?.areaM2]).toEqual([
     ...[101, 100, 1_100, 1_001],
   ]);
@@ -153,7 +154,13 @@ test('stage3-boundary-drafts AC-06 (order and limit only) ADM-03 D-05: the 100 l
     problem(5),
     problem(6, 'OVERLAP'),
   ];
-  expect(problemsOf(even).items.map((it) => [it.areaM2, it.kind, ...it.districtIds])).toEqual([
+  expect(
+    problemsOf({ total: 4, items: even }).items.map((it) => [
+      it.areaM2,
+      it.kind,
+      ...it.districtIds,
+    ]),
+  ).toEqual([
     ...[
       [6, 'OVERLAP', WEST],
       [5, 'GAP', WEST],
@@ -161,5 +168,5 @@ test('stage3-boundary-drafts AC-06 (order and limit only) ADM-03 D-05: the 100 l
       [5, 'OVERLAP', WEST],
     ],
   ]);
-  expect(problemsOf([])).toEqual({ total: 0, items: [] });
+  expect(problemsOf({ total: 0, items: [] })).toEqual({ total: 0, items: [] });
 });
