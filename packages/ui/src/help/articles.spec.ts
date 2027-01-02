@@ -154,7 +154,9 @@ test('stage3-map-prepare AC-10 stage3-map-publish AC-10 (the article only) ADM-0
     const { admin, cities } = resources[locale].translation;
     const { link, start, publish, cancel } = admin.mapUpdate;
     const { blocks } = helpArticle(locale, 'map-update');
-    expect(new Set(boldIn(blocks))).toEqual(new Set([cities, link, start, publish, cancel]));
+    expect(new Set(boldIn(blocks))).toEqual(
+      new Set([cities, link, start, publish, cancel, admin.boundary.link]),
+    );
   }
 });
 

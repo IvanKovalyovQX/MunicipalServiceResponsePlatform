@@ -126,7 +126,9 @@ export function useBoundaryEditor(input: EditorInput) {
 
   /** What was refused may be what is stored already: an earlier answer may have been lost. */
   const compare = async (isLast: boolean): Promise<void> => {
+    const isOwn = works.ownership();
     const again = await reread();
+    if (!isOwn()) return;
     const now = works.read(id);
     // After a failed reading the page says so, and everything is compared when it is read again.
     if (!now || again.error || !again.data) return;
@@ -143,7 +145,8 @@ export function useBoundaryEditor(input: EditorInput) {
     const marked = withSent(asked);
     const sent = marked.unanswered.at(-1)!;
     keep(marked);
-    /** Nothing, when somebody else has signed in or a reading has found it stored. */
+    const isOwn = works.ownership();
+    /** Nothing, when a reading has found it stored. */
     const present = () => {
       const now = works.read(id);
       return now?.unanswered.includes(sent) ? now : undefined;
@@ -152,16 +155,18 @@ export function useBoundaryEditor(input: EditorInput) {
     try {
       answer = await api.saveBoundaryDraft(id, change);
     } catch (failure) {
+      if (!isOwn()) return;
       const now = present();
       if (now && !mayBeStored(failure)) keep(withoutSent(now, sent));
       return isConflict(failure) ? compare(isLast) : refuse(refusalOf(failure));
     }
-    const now = present();
+    const now = isOwn() ? present() : undefined;
     if (!now) return;
     onAnswer(answer);
     keep(afterSave(now, sent, answer));
     // The answer about no districts says nothing about overlaps and gaps.
     if (change.districts.length === 0) await reread();
+    if (!isOwn()) return;
     onSaved(answer);
   };
   const run = async (task: () => Promise<void>) => {
@@ -195,8 +200,9 @@ export function useBoundaryEditor(input: EditorInput) {
     replace: () => void run(() => send(work, data.version)),
     open: () =>
       void run(async () => {
+        const isOwn = works.ownership();
         const { data: now, error } = await reread();
-        if (now && !error) keep(begin(now, work.choice));
+        if (now && !error && isOwn()) keep(begin(now, work.choice));
       }),
     drop: () => {
       setQuestion(undefined);

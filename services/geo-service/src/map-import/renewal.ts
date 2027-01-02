@@ -10,15 +10,18 @@ import { writeMark } from './saved-data.ts';
 /** A city added in the panel, with the map that residents have now. */
 export interface PanelCity extends CityConfig {
   readonly releaseId: string;
+  /** Set when that release only changed borders: the one whose data it shows. */
+  readonly dataReleaseId?: string | null;
   readonly origin: MapOrigin;
 }
 
 const OUTDATED = `SELECT c.id, c.name, c.timezone, c.osm_relation_id::float8 AS "osmRelationId",
     c.osm_district_level AS "districtAdminLevel", r.id AS "releaseId",
-    jsonb_build_object('updateId', r.update_id) AS origin, r.data_date AS "dataDate"
+    jsonb_build_object('updateId', r.update_id) AS origin, r.data_date AS "dataDate",
+    r.data_release_id AS "dataReleaseId"
   FROM city c
   JOIN LATERAL (
-    SELECT id, data_version, update_id, data_date FROM map_release WHERE city_id = c.id
+    SELECT id, data_version, update_id, data_date, data_release_id FROM map_release WHERE city_id = c.id
     ORDER BY published_at DESC LIMIT 1
   ) r ON true
   WHERE c.osm_download_name IS NULL AND c.osm_relation_id IS NOT NULL
@@ -94,7 +97,7 @@ export async function renewPanelCities(options: RenewalOptions): Promise<void> {
     const city = await options.find(cityId);
     if (!city) return null;
     const folder = options.folderOf(cityId);
-    const elements = await readSaved(city, folder, city.releaseId);
+    const elements = await readSaved(city, folder, city.dataReleaseId ?? city.releaseId);
     if (!elements) {
       return (
         'was not updated. The data of its map is not saved here, or is not enough for this ' +

@@ -57,6 +57,13 @@
       "when": 1798675200000,
       "tag": "0007_boundary_draft",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798761600000,
+      "tag": "0008_data_release",
+      "breakpoints": true
     }
   ]
 }

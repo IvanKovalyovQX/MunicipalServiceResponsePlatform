@@ -151,3 +151,23 @@ test('stage3-boundary-drafts AC-03 (text only) ADM-11 NFR-07: 0007 only adds the
   ]);
   expect(entries[7]).toMatchObject({ tag: '0007_boundary_draft', when: 1_798_675_200_000 });
 });
+
+test('stage3-edited-borders AC-NFR-01 (text only) ADM-04 NFR-07: 0008 only adds the empty column', () => {
+  const found = read('0008_data_release.sql')
+    .replaceAll(/^\s*--.*$/gm, '')
+    .split(';')
+    .map((it) => it.replaceAll(/\s+/g, ' ').trim())
+    .filter((it) => it !== '');
+  expect(found).toEqual(['ALTER TABLE map_release ADD COLUMN data_release_id uuid']);
+  expect(entries[8]?.tag).toBe('0008_data_release');
+});
+
+test('stage3-edited-borders AC-06 (who reads the column only) ADM-04 G-3: only what is compared with the mark of a saved download', () => {
+  const source = new URL('../', import.meta.url);
+  const files = readdirSync(source, { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.ts') && !name.endsWith('.spec.ts'))
+    .filter((name) => readFileSync(new URL(name, source), 'utf8').includes('data_release_id'));
+  expect(files.toSorted()).toEqual([
+    ...['map-import/import-city.ts', 'map-import/renewal.ts', 'map-import/update-queue.ts'],
+  ]);
+});

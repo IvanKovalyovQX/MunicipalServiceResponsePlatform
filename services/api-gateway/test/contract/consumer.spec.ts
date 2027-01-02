@@ -191,6 +191,16 @@ const report = {
   },
 };
 const emptied = { code: 'DISTRICT_EMPTIED', districts: eachLike(text) };
+/** stage3-edited-borders AC-02 AC-05: what OpenStreetMap has for a district that stays. */
+const edited = { isGone: boolean(false), otherName: text, otherBoundary: boolean(true) };
+const keptReport = {
+  ...{ ...report, editedDistricts: integer(1) },
+  districts: eachLike({
+    ...{ name: text, marks: [], edited },
+    objects: eachLike({ type: 'BUILDING', now: integer(20), hidden: integer(1) }),
+  }),
+};
+const taken = { code: 'DISTRICT_NAME_TAKEN', districts: eachLike(text) };
 const cancelPath = `/${UPDATE}/cancel`;
 const warnings = eachLike({ kind: 'MANY_HIDDEN', type: 'BUILDING', district: text });
 test.each([
@@ -198,6 +208,14 @@ test.each([
   [
     ...(['a failed update', 'the map update failed', 'GET', '', 200] as const),
     mapUpdate('FAILED', { failure: emptied }),
+  ],
+  [
+    ...(['a report with a kept district', 'the city has a kept district', 'GET', '', 200] as const),
+    mapUpdate('READY', { report: keptReport }),
+  ],
+  [
+    ...(['a taken name', 'the name of a kept district is taken', 'GET', '', 200] as const),
+    mapUpdate('FAILED', { failure: taken }),
   ],
   ['a start', 'the city has no map update', 'POST', '', 202, mapUpdate('QUEUED')],
   [

@@ -82,6 +82,7 @@ channel.onmessage = ({ data }: MessageEvent<TabMessage>) => {
   sessionClock.stop();
   queryClient.removeQueries({ queryKey: [ADMIN] });
   if (data === 'signed-in') {
+    boundaryWorks.doubtOwner();
     void queryClient.resetQueries({ queryKey: ME });
     return;
   }
@@ -139,9 +140,10 @@ export const wasSignedIn = () => sessionStorage.getItem(SIGNED_IN_KEY) !== null;
 export function useEnterPanel(returnTo: string) {
   const navigate = useNavigate();
   return async (me: StaffMe) => {
+    // First: an answer to the person before may come at any wait.
+    boundaryWorks.claim(me.id);
     await queryClient.cancelQueries({ queryKey: ME });
     queryClient.removeQueries({ queryKey: [ADMIN] });
-    boundaryWorks.claim(me.id);
     queryClient.setQueryData(ME, me);
     sessionClock.start(me.session, Date.now());
     markSignedIn();

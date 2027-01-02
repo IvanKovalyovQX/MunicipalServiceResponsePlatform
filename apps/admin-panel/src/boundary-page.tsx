@@ -88,17 +88,21 @@ export function BoundaryPage(props: BoundaryPageProps) {
   };
   /** Rejects when the dialog can show what is wrong. Otherwise it closes over a new reading. */
   const discard = async (seen: BoundaryDraft) => {
+    const isOwn = works.ownership();
     say();
     let wasRefused = false;
     try {
       await api.discardBoundaryDraft(cityId, seen);
     } catch (failure) {
+      if (!isOwn()) return setAsking(undefined);
       if (!isChanged(failure)) throw failure;
       wasRefused = true;
     }
+    if (!isOwn()) return setAsking(undefined);
     // The answer of a discard says nothing about overlaps and gaps.
     if (!wasRefused) works.drop(seen.cityId);
     const again = await reread();
+    if (!isOwn()) return setAsking(undefined);
     const result = resultOf(wasRefused, again.error ? undefined : again.data);
     say(result && { kind: KIND[result], text: `discard.${result}` });
     setAsking(undefined);

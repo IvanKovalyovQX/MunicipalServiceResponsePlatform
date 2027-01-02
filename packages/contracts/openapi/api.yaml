@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.26.0
+  version: 0.27.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -2910,13 +2910,14 @@ components:
                 - NO_DISTRICTS
                 - NO_OBJECTS
                 - DISTRICT_EMPTIED
+                - DISTRICT_NAME_TAKEN
                 - MAP_CHANGED
                 - PUBLISH_UNAVAILABLE
                 - TIMED_OUT
                 - INTERRUPTED
                 - INTERNAL
             districts:
-              description: Those that would lose all their buildings
+              description: Those that would lose all their buildings, or whose name another one would get
               type: array
               items: { $ref: '#/components/schemas/LocalizedText' }
         report: { $ref: '#/components/schemas/MapReport' }
@@ -3012,6 +3013,17 @@ components:
                 items:
                   type: string
                   enum: [NEW, RENAMED, RETURNED, DISAPPEARING, BOUNDARY]
+              edited:
+                description: >-
+                  Only when an admin edited its borders, so it stays as it is. What OpenStreetMap
+                  has for it. Absent in an older report
+                type: object
+                additionalProperties: false
+                required: [isGone, otherBoundary]
+                properties:
+                  isGone: { description: OpenStreetMap does not have it any more, type: boolean }
+                  otherName: { $ref: '#/components/schemas/LocalizedText' }
+                  otherBoundary: { type: boolean }
               objects:
                 type: array
                 items:

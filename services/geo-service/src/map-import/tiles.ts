@@ -120,6 +120,21 @@ export async function buildTiles(
       }
       layers.push('-L', `${name}:${file}`);
     }
+    if (given.length === 0) {
+      // The tool refuses data without any geometry, and one such district would stop the whole map.
+      // No map draws this layer.
+      const file = `${id}-empty.ndjson`;
+      await writeFeatures(
+        db,
+        `${dir}/${file}`,
+        `SELECT json_build_object('type', 'Feature',
+           'geometry', ST_AsGeoJSON(ST_PointOnSurface(boundary), 7)::json,
+           'properties', json_build_object())::text AS feature
+         FROM district WHERE id = $1`,
+        [id],
+      );
+      layers.push('-L', `empty:${file}`);
+    }
     // The first zoom must be below the one a phone opens the largest district at.
     // Overview zooms may drop or merge small objects. The highest zoom must keep every one,
     // because residents select objects there.

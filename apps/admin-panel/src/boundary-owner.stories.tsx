@@ -1,0 +1,321 @@
+import type { BoundaryDraft, StaffMe } from '@msrp/contracts';
+import { ApiError } from '@msrp/ui/http';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, screen, spyOn, userEvent, waitFor, within } from 'storybook/test';
+import { held, small, smallSaved } from './boundary-edit-story-kit.tsx';
+import { at, EAST, shape, WEST } from './boundary-example.ts';
+import { withoutUnusedButton, withoutWork } from './boundary-story-kit.tsx';
+import { begin, choose, move, unsavedIn, type Work } from './boundary-work.ts';
+import { answers, nameOf, nobody, Panel, title, type Globals } from './city-pages-story-kit.tsx';
+import { api, boundaryWorks, queryClient, SESSION_CHANNEL } from './session.ts';
+import { admin, adminCityA, texts } from './story-kit.tsx';
+
+/**
+ * stage3-edited-borders AC-08 ADM-11 D-05 G-6: a late answer to one person, when somebody else may
+ * have signed in on the tab.
+ */
+const other: StaffMe = { ...admin, id: 'another' };
+const save = fn<typeof api.saveBoundaryDraft>();
+const discard = fn<typeof api.discardBoundaryDraft>();
+const read = fn<typeof api.getBoundaryDraft>();
+const conflict = () => new ApiError(409, 'VERSION_CONFLICT');
+/** West as A saved it before. */
+const savedWest = shape([0, 0], [400, 0], [400, 400], [0, 405]);
+const meta: Meta<typeof Panel> = {
+  title: 'Admin/District boundaries: late answers',
+  component: Panel,
+  args: { path: `/cities/${adminCityA.id}/district-boundaries` },
+  beforeEach: () => {
+    withoutWork();
+    const showButton = withoutUnusedButton();
+    const restore = answers({
+      all: () => Promise.resolve([{ ...adminCityA, hasMap: true }]),
+      open: nobody,
+    })();
+    read.mockReset().mockImplementation(() => Promise.resolve(small()));
+    save.mockReset().mockImplementation(() => Promise.resolve(smallSaved(2, {})));
+    discard.mockReset().mockImplementation(() => Promise.resolve({ ...small(), version: 2 }));
+    spyOn(api, 'getBoundaryDraft').mockImplementation(read);
+    spyOn(api, 'saveBoundaryDraft').mockImplementation(save);
+    spyOn(api, 'discardBoundaryDraft').mockImplementation(discard);
+    return () => {
+      withoutWork();
+      showButton();
+      restore();
+    };
+  },
+};
+export default meta;
+type Story = StoryObj<typeof Panel>;
+
+const workOf = (data: BoundaryDraft, north: number): Work => {
+  const result = move(choose(begin(data), WEST, 'all', 3), at(0, north));
+  if (result.kind !== 'moved') throw new Error('The point was not moved');
+  return result.work;
+};
+/** One corner of West, on the page that is open. */
+const work = (north = 410, data = small()) =>
+  boundaryWorks.keep(workOf(data, north), adminCityA.name);
+const keptNow = () => boundaryWorks.read(adminCityA.id);
+
+const pageOf = (globals: Globals) => {
+  const t = texts(globals);
+  const name = (key: 'save' | 'open') => t(`admin.boundary.edit.${key}`);
+  const press = async (key: 'save' | 'open') =>
+    userEvent.click(await screen.findByRole('button', { name: name(key) }));
+  const opened = () => title(t('admin.boundary.title', { city: nameOf(globals) }));
+  const inDialog = async (text: string) => {
+    const dialog = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('dialog[open]');
+      if (!found) throw new Error('No dialog is open');
+      return found;
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: text }));
+  };
+  /** Nothing about the result of a save or a discard. */
+  const silent = async () => {
+    const edit = ['saved', 'samePublished', 'failed'] as const;
+    const results = ['done', 'gone', 'changed'] as const;
+    for (const text of [
+      ...edit.map((key) => t(`admin.boundary.edit.${key}`)),
+      ...results.map((key) => t(`admin.boundary.discard.${key}`)),
+    ]) {
+      await expect(screen.queryByText(text)).toBeNull();
+    }
+  };
+  return { t, name, press, opened, inDialog, silent };
+};
+/** Long enough for a further request: `SamePersonAgain` sees one within it. */
+const aWhile = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+/** The session ends, and this person goes through the whole sign-in on the same tab. */
+async function signIn(me: StaffMe, globals: Globals, isOver: () => boolean) {
+  const { t, opened } = pageOf(globals);
+  spyOn(api, 'signIn').mockResolvedValue({ next: 'VERIFY' });
+  spyOn(api, 'verifyTwoFactor').mockImplementation(() => {
+    spyOn(api, 'getMe').mockResolvedValue(me);
+    return Promise.resolve(me);
+  });
+  queryClient.setQueryData(['staff', 'me'], null);
+  await title(t('auth.signInTitle'));
+  const fill = async (label: string, text: string) => {
+    await userEvent.click(await screen.findByLabelText(label));
+    // A play that the runner has ended must not go on typing into the next story.
+    if (!isOver()) await userEvent.paste(text);
+  };
+  await fill(t('field.email'), 'pl@example.test');
+  await fill(t('field.password'), 'some password');
+  if (isOver()) return;
+  await userEvent.keyboard('{Enter}');
+  await fill(t('portal.setup.code'), '123456');
+  if (isOver()) return;
+  await userEvent.keyboard('{Enter}');
+  await opened();
+  await screen.findByRole('button', { name: pageOf(globals).name('save') });
+}
+
+/** With an answer that the story gives, or refuses. */
+function waiting<T>() {
+  const { promise, give } = held<() => T>();
+  return {
+    promise: promise.then((answer) => answer()),
+    give: (value: T) => give(() => value),
+    refuse: (error: Error) =>
+      give(() => {
+        throw error;
+      }),
+  };
+}
+let answer = waiting<BoundaryDraft>();
+const renew = () => void (answer = waiting<BoundaryDraft>());
+
+/** W1: saved, while B, who has no work, is there. */
+export const SavedForSomebodyElse: Story = {
+  beforeEach: () => {
+    renew();
+    save.mockReturnValue(answer.promise);
+  },
+  play: async ({ globals, abortSignal }) => {
+    const { press, opened, silent } = pageOf(globals);
+    await opened();
+    boundaryWorks.claim(admin.id);
+    work();
+    await press('save');
+    await expect(save).toHaveBeenCalledTimes(1);
+    await signIn(other, globals, () => abortSignal.aborted);
+    if (abortSignal.aborted) return;
+    const [readings, before] = [read.mock.calls.length, keptNow()];
+    answer.give(smallSaved(2, { [WEST]: savedWest }));
+    await aWhile();
+    await expect(keptNow()).toBe(before);
+    await expect(boundaryWorks.unsaved()).toEqual([]);
+    await expect(read).toHaveBeenCalledTimes(readings);
+    await expect(save).toHaveBeenCalledTimes(1);
+    await silent();
+  },
+};
+
+/** W2: another tab says that somebody signed in, and the server has not said who. */
+let who = waiting<StaffMe>();
+const whileNobodyKnowsWho = (give: () => void): Story => ({
+  beforeEach: () => {
+    renew();
+    who = waiting<StaffMe>();
+    save.mockReturnValue(answer.promise);
+  },
+  play: async ({ globals }) => {
+    const { t, press, opened, silent } = pageOf(globals);
+    await opened();
+    boundaryWorks.claim(admin.id);
+    work();
+    await press('save');
+    await expect(save).toHaveBeenCalledTimes(1);
+    const before = keptNow();
+    const getMe = spyOn(api, 'getMe').mockReset().mockReturnValue(who.promise);
+    const tab = new BroadcastChannel(SESSION_CHANNEL);
+    tab.postMessage('signed-in');
+    await waitFor(() => expect(getMe).toHaveBeenCalled());
+    tab.close();
+    const readings = read.mock.calls.length;
+    give();
+    await aWhile();
+    await expect(read).toHaveBeenCalledTimes(readings);
+    await expect(save).toHaveBeenCalledTimes(1);
+    await expect(keptNow()).toBe(before);
+    await silent();
+    // It was the same person. The work is there, and is compared with a new reading.
+    who.give(admin);
+    await opened();
+    await expect(await screen.findByText(t('admin.boundary.edit.tabOnly'))).toBeVisible();
+    await expect(read.mock.calls.length).toBeGreaterThan(readings);
+    await expect(unsavedIn(keptNow()!)).toHaveLength(1);
+    await expect(save).toHaveBeenCalledTimes(1);
+  },
+});
+export const RefusedWhileNobodyKnowsWho = whileNobodyKnowsWho(() => answer.refuse(conflict()));
+export const SavedWhileNobodyKnowsWho = whileNobodyKnowsWho(() =>
+  answer.give(smallSaved(2, { [WEST]: savedWest })),
+);
+
+/**
+ * W3 to W5: B is there with own work while the page waits. The page stays open here, because a
+ * reading that a sign-in cancels may never deliver, and then the check would not be needed.
+ */
+const takenOver = () => {
+  boundaryWorks.claim(other.id);
+  work(420);
+  return keptNow();
+};
+export const TakenOverInAReading: Story = {
+  beforeEach: () => {
+    renew();
+    save.mockRejectedValue(conflict());
+  },
+  play: async ({ globals }) => {
+    const { press, opened, silent } = pageOf(globals);
+    await opened();
+    boundaryWorks.claim(admin.id);
+    work();
+    await screen.findByText(texts(globals)('admin.boundary.edit.tabOnly'));
+    const readings = read.mock.calls.length;
+    read.mockReturnValueOnce(answer.promise);
+    await press('save');
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(readings + 1));
+    const theirs = takenOver();
+    // The same version: for A it would be sent once more.
+    answer.give(small());
+    await aWhile();
+    await expect(save).toHaveBeenCalledTimes(1);
+    await expect(read).toHaveBeenCalledTimes(readings + 1);
+    await expect(keptNow()).toBe(theirs);
+    await silent();
+  },
+};
+
+export const TakenOverInOpening: Story = {
+  beforeEach: () => {
+    renew();
+    save.mockRejectedValue(conflict());
+  },
+  play: async ({ globals }) => {
+    const { name, press, opened, inDialog, silent } = pageOf(globals);
+    await opened();
+    boundaryWorks.claim(admin.id);
+    work();
+    await screen.findByText(texts(globals)('admin.boundary.edit.tabOnly'));
+    const theirDraft = smallSaved(
+      2,
+      { [EAST]: shape([400, 0], [800, 0], [820, 400], [400, 400]) },
+      false,
+    );
+    read.mockResolvedValue(theirDraft);
+    await press('save');
+    await screen.findByRole('button', { name: name('open') });
+    const readings = read.mock.calls.length;
+    read.mockReturnValueOnce(answer.promise);
+    await press('open');
+    await inDialog(name('open'));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(readings + 1));
+    const theirs = takenOver();
+    answer.give(theirDraft);
+    await aWhile();
+    await expect(keptNow()).toBe(theirs);
+    await expect(save).toHaveBeenCalledTimes(1);
+    await expect(read).toHaveBeenCalledTimes(readings + 1);
+    await silent();
+  },
+};
+
+const discarding = (isRefused: boolean): Story => ({
+  beforeEach: () => {
+    renew();
+    read.mockResolvedValue(smallSaved(1, { [WEST]: savedWest }));
+    discard.mockReturnValue(answer.promise);
+  },
+  play: async ({ globals }) => {
+    const { t, opened, inDialog, silent } = pageOf(globals);
+    await opened();
+    boundaryWorks.claim(admin.id);
+    const action = t('admin.boundary.discard.action');
+    await userEvent.click(await screen.findByRole('button', { name: action }));
+    await inDialog(action);
+    await expect(discard).toHaveBeenCalledTimes(1);
+    const theirs = takenOver();
+    const readings = read.mock.calls.length;
+    if (isRefused) answer.refuse(conflict());
+    else answer.give({ ...small(), version: 2 });
+    await waitFor(() => expect(document.querySelector('dialog')).toBeNull());
+    await aWhile();
+    await expect(keptNow()).toBe(theirs);
+    await expect(read).toHaveBeenCalledTimes(readings);
+    await expect(discard).toHaveBeenCalledTimes(1);
+    await silent();
+  },
+});
+export const DiscardedForSomebodyElse = discarding(false);
+export const DiscardRefusedForSomebodyElse = discarding(true);
+
+/** W6: A signs in again before the answer, and then everything goes on as it always did. */
+export const SamePersonAgain: Story = {
+  beforeEach: () => {
+    renew();
+    save.mockReturnValueOnce(answer.promise);
+  },
+  play: async ({ globals, abortSignal }) => {
+    const { press, opened } = pageOf(globals);
+    await opened();
+    boundaryWorks.claim(admin.id);
+    work();
+    await press('save');
+    await expect(save).toHaveBeenCalledTimes(1);
+    await signIn(admin, globals, () => abortSignal.aborted);
+    if (abortSignal.aborted) return;
+    await expect(unsavedIn(keptNow()!)).toHaveLength(1);
+    const readings = read.mock.calls.length;
+    answer.refuse(conflict());
+    await aWhile();
+    await expect(read).toHaveBeenCalledTimes(readings + 1);
+    await expect(save).toHaveBeenCalledTimes(2);
+    await expect(boundaryWorks.unsaved()).toEqual([]);
+  },
+};

@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { LocalizedText } from '../domain/map.ts';
 import { boundaryName } from '../domain/map-source.ts';
-import type { CityConfig } from './domain/city.ts';
+import type { CitySource } from './domain/city.ts';
 import {
   parseOverpassAnswer,
   parseRelationTags,
@@ -57,7 +57,7 @@ async function readBody(response: Response, limit: number): Promise<Buffer> {
  * limits, checks every value and uses nothing that was downloaded before.
  */
 export async function downloadForUpdate(
-  city: Pick<CityConfig, 'osmRelationId' | 'districtAdminLevel'>,
+  city: CitySource,
   options: UpdateDownloadOptions,
 ): Promise<UpdateData> {
   const { url, folder, limits = DOWNLOAD_LIMITS, wait = delay } = options;

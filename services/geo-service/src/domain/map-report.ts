@@ -27,10 +27,20 @@ export interface DistrictRow {
   readonly staged: { readonly name: LocalizedText; readonly isSameOutline: boolean } | null;
 }
 
+/** What OpenStreetMap has for a district that stays as an admin edited it. */
+export interface KeptFacts {
+  readonly isGone: boolean;
+  /** When it differs in either language. */
+  readonly otherName?: LocalizedText;
+  readonly otherBoundary: boolean;
+}
+
 export interface DistrictFigures {
   readonly name: LocalizedText;
   readonly oldName?: LocalizedText;
   readonly marks: DistrictMark[];
+  /** Absent in an older report. */
+  readonly edited?: KeptFacts;
   readonly objects: {
     readonly type: ReportType;
     readonly now: number;

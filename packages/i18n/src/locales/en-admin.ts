@@ -373,6 +373,8 @@ export const enAdmin: typeof ukAdmin = {
       NO_DISTRICTS: 'The data has no districts.',
       NO_OBJECTS: 'There are no buildings, streets or other areas inside the districts.',
       DISTRICT_EMPTIED: 'The data has no buildings in districts that have them now: {{districts}}.',
+      DISTRICT_NAME_TAKEN:
+        'OpenStreetMap gives the name of a district with edited borders to another district: {{districts}}.',
       MAP_CHANGED: 'The map, or the way it is built, has changed since the report.',
       PUBLISH_UNAVAILABLE: 'The server cannot publish maps now. Ask whoever runs the server.',
       TIMED_OUT: 'The update took more than 60 minutes.',
@@ -415,6 +417,12 @@ export const enAdmin: typeof ukAdmin = {
       none: 'No change',
     },
     editedDistricts: 'Districts kept as edited: {{count}}',
+    edited: {
+      same: '{{district}}: OpenStreetMap has the same name and border.',
+      gone: '{{district}}: OpenStreetMap no longer has this district.',
+      otherName: '{{district}}: in OpenStreetMap it is named {{name}}.',
+      otherBoundary: '{{district}}: in OpenStreetMap its border is different.',
+    },
     quality: {
       title: 'Data quality',
       buildingsWithoutAddress: 'Buildings without an address',

@@ -9,7 +9,13 @@ export type UpdateState = StoredState | 'EXPIRED' | 'OUT_OF_DATE';
 
 export const FAILURE_CODES = [
   ...(['SOURCE_UNAVAILABLE', 'SOURCE_INVALID', 'SOURCE_TOO_LARGE', 'NO_DISTRICTS'] as const),
-  ...(['NO_OBJECTS', 'DISTRICT_EMPTIED', 'MAP_CHANGED', 'PUBLISH_UNAVAILABLE'] as const),
+  ...([
+    'NO_OBJECTS',
+    'DISTRICT_EMPTIED',
+    'DISTRICT_NAME_TAKEN',
+    'MAP_CHANGED',
+    'PUBLISH_UNAVAILABLE',
+  ] as const),
   ...(['TIMED_OUT', 'INTERRUPTED', 'INTERNAL'] as const),
 ] as const;
 export type FailureCode = (typeof FAILURE_CODES)[number];

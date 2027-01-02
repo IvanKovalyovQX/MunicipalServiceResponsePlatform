@@ -364,6 +364,8 @@ export const ukAdmin = {
       NO_DISTRICTS: 'У даних немає районів.',
       NO_OBJECTS: 'У районах немає будівель, вулиць чи інших територій.',
       DISTRICT_EMPTIED: 'У даних немає жодної будівлі в районах, де вони є зараз: {{districts}}.',
+      DISTRICT_NAME_TAKEN:
+        'OpenStreetMap дає назву району зі зміненими вручну межами іншому району: {{districts}}.',
       MAP_CHANGED: 'Мапа або правила її побудови змінилися після звіту.',
       PUBLISH_UNAVAILABLE:
         'Сервер зараз не може опублікувати мапу. Зверніться до того, хто обслуговує сервер.',
@@ -407,6 +409,12 @@ export const ukAdmin = {
       none: 'Без змін',
     },
     editedDistricts: 'Районів, збережених вручну: {{count}}',
+    edited: {
+      same: '{{district}}: в OpenStreetMap та сама назва й межа.',
+      gone: '{{district}}: в OpenStreetMap цього району вже немає.',
+      otherName: '{{district}}: в OpenStreetMap він називається {{name}}.',
+      otherBoundary: '{{district}}: в OpenStreetMap його межа інша.',
+    },
     quality: {
       title: 'Якість даних',
       buildingsWithoutAddress: 'Будівлі без адреси',

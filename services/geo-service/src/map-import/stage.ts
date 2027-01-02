@@ -1,6 +1,8 @@
 import type pg from 'pg';
 import type { CityFeatures } from './domain/features.ts';
+import { isKept, type KeptDistricts } from './kept-districts.ts';
 import { matchDistricts } from './match-districts.ts';
+import { matchObjects } from './publish.ts';
 import { titleCity } from './title-objects.ts';
 
 const BATCH = 2_000;
@@ -35,12 +37,17 @@ async function loadRaw(db: pg.ClientBase, { districts, objects }: CityFeatures):
 const POLYGONS = (geometry: string) =>
   `ST_Multi(ST_CollectionExtract(ST_MakeValid(${geometry}), 3))`;
 
-/** Replaces the city's rows in the staging area. Live tables are not touched. */
+/**
+ * Replaces the city's rows in the staging area, each with the live row that it is. Live tables are
+ * not touched. Returns what OSM has for the districts that an admin edited.
+ */
 export async function stageCity(
   db: pg.ClientBase,
   cityId: string,
   features: CityFeatures,
-): Promise<void> {
+  /** The update from the panel that the rows belong to. */
+  updateId?: string,
+): Promise<KeptDistricts> {
   await loadRaw(db, features);
   await db.query('DELETE FROM osm_import.district WHERE city_id = $1', [cityId]);
   await db.query('DELETE FROM osm_import.object WHERE city_id = $1', [cityId]);
@@ -52,7 +59,7 @@ export async function stageCity(
      WHERE boundary IS NOT NULL AND NOT ST_IsEmpty(boundary)`,
     [cityId],
   );
-  await matchDistricts(db, cityId);
+  const kept = await matchDistricts(db, cityId);
   await db.query(
     `INSERT INTO osm_import.object
        (city_id, type, osm_type, osm_id, address, geometry, street, house_number, name_en, old_names, anchor)
@@ -90,18 +97,31 @@ export async function stageCity(
     [cityId],
   );
   await db.query('ANALYZE osm_import.object');
+  if (updateId !== undefined) {
+    for (const table of ['district', 'object']) {
+      await db.query(`UPDATE osm_import.${table} SET update_id = $2 WHERE city_id = $1`, [
+        ...[cityId, updateId],
+      ]);
+    }
+  }
+  // Before the districts, because an object that lies wholly in two districts stays where it is.
+  await matchObjects(db, cityId);
   await db.query(
     `UPDATE osm_import.object o SET district_id = best.district_id
      FROM (
        SELECT DISTINCT ON (o.id) o.id, d.district_id
        FROM osm_import.object o
        JOIN osm_import.district d ON d.city_id = o.city_id AND ST_Intersects(d.boundary, o.geometry)
+       LEFT JOIN geo_object live ON live.id = o.object_id
+       LEFT JOIN district k ON k.id = d.district_id AND ${isKept('k')}
        WHERE o.city_id = $1
        ORDER BY o.id, CASE WHEN ST_Covers(d.boundary, o.geometry) THEN ST_Area(o.geometry)
-         ELSE ST_Area(ST_Intersection(d.boundary, o.geometry)) END DESC, d.district_id
+         ELSE ST_Area(ST_Intersection(d.boundary, o.geometry)) END DESC,
+         (live.district_id IS NOT DISTINCT FROM d.district_id) DESC, (k.id IS NOT NULL) DESC, d.district_id
      ) best
      WHERE best.id = o.id`,
     [cityId],
   );
   await titleCity(db, cityId);
+  return kept;
 }

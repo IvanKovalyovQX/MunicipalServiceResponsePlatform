@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { requireEnv } from '@msrp/service-kit';
 import { readArguments, USAGE } from 'geo-service/map-import/arguments';
 import { checkBoundary } from 'geo-service/map-import/boundary';
+import { readKeptBorders } from 'geo-service/map-import/kept-districts';
 import { runCommand } from 'geo-service/map-import/command';
 import type { CityConfig } from 'geo-service/map-import/domain/city';
 import {
@@ -28,7 +29,11 @@ const database = requireEnv('GEO_DATABASE_URL');
 if (wanted.kind === 'panel-cities') {
   await renewPanelCities({
     list: () => withDatabase(database, outdatedPanelCities),
-    find: (cityId) => withDatabase(database, (db) => outdatedPanelCity(db, cityId)),
+    find: (cityId) =>
+      withDatabase(database, async (db) => {
+        const city = await outdatedPanelCity(db, cityId);
+        return city && { ...city, keptBorders: await readKeptBorders(db, cityId) };
+      }),
     folderOf: (cityId) => cacheDir(savedFolder(cityId, null)),
     importCity: (city, elements) =>
       withDatabase(database, async (db) => {
@@ -47,8 +52,16 @@ if (wanted.kind === 'panel-cities') {
   const city = JSON.parse(await readFile(`${cities}/${name}.json`, 'utf8')) as CityConfig;
   await withDatabase(database, async (db) => {
     const release = await newestRelease(db, city.id);
+    const keptBorders = await readKeptBorders(db, city.id);
     await runCommand({
-      ...{ city, name, flags, release, folder: cacheDir(name), url: requireEnv('OVERPASS_URL') },
+      ...{
+        city: { ...city, keptBorders },
+        name,
+        flags,
+        release,
+        folder: cacheDir(name),
+        url: requireEnv('OVERPASS_URL'),
+      },
       checkBoundary: () => checkBoundary(db, city),
       importCity: (elements, origin) =>
         importCity(db, city, elements, {

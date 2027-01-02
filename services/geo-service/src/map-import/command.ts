@@ -3,7 +3,7 @@ import type { CityConfig } from './domain/city.ts';
 import { parseOverpassResponse, type OsmElement } from './domain/osm.ts';
 import type { MapOrigin } from './import-city.ts';
 import { ensureImported, stateOfRelease, type KnownRelease } from './import-state.ts';
-import { cityLayers, downloadCity } from './overpass.ts';
+import { cityLayers, downloadCity, isKeptLayer } from './overpass.ts';
 import { readMark, removeMark, writeMark } from './saved-data.ts';
 import { readFile } from 'node:fs/promises';
 
@@ -37,9 +37,13 @@ export async function readSaved(
   const mark = await readMark(folder);
   if (mark?.cityId !== city.id || mark.releaseId !== releaseId) return null;
   try {
-    return await cityLayers(city, async (layer) =>
-      parseOverpassResponse(await readFile(`${folder}/${layer}.json`, 'utf8')),
-    );
+    return await cityLayers(city, async (layer) => {
+      const text = await readFile(`${folder}/${layer}.json`, 'utf8').catch((error: unknown) => {
+        if (isKeptLayer(layer) && (error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+        throw error;
+      });
+      return text === null ? [] : parseOverpassResponse(text);
+    });
   } catch {
     return null;
   }
@@ -71,7 +75,7 @@ async function importOrUpdate(options: CommandOptions): Promise<void> {
   const ofPanel = release?.updateId ? { ...release, updateId: release.updateId } : null;
   const isAutomatic = flags.ifMissing && stateOfRelease(release) !== 'CURRENT';
   if (ofPanel && !flags.refresh && (isAutomatic || (flags.publish && !flags.ifMissing))) {
-    const saved = await readSaved(city, folder, ofPanel.id);
+    const saved = await readSaved(city, folder, ofPanel.dataReleaseId ?? ofPanel.id);
     const reason =
       'The published map comes from the admin panel and its data is not saved here. ' +
       `Update the map in the admin panel, or run pnpm map:import ${name} --publish --refresh.`;

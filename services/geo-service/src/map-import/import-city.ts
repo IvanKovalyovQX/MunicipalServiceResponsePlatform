@@ -8,9 +8,11 @@ import { holdBoundary } from './boundary.ts';
 import { countChanges } from './count.ts';
 import { extractFeatures } from './domain/features.ts';
 import type { OsmElement } from './domain/osm.ts';
+import type { KeptDistricts } from './kept-districts.ts';
 import { matchObjects, mergeCity } from './publish.ts';
 import { stateOfRelease, type KnownRelease, type PublishedState } from './import-state.ts';
 import { buildReport, districtChanges } from './report.ts';
+import { UpdateFailure } from './source-check.ts';
 import { stageCity } from './stage.ts';
 import { buildTiles, uploadTiles } from './tiles.ts';
 
@@ -49,7 +51,8 @@ export async function inTransaction<T>(db: pg.Client, work: () => Promise<T>): P
 /** The newest one of a city. */
 export async function newestRelease(db: pg.Client, cityId: string): Promise<KnownRelease | null> {
   const { rows } = await db.query<KnownRelease>(
-    `SELECT id, data_version AS "dataVersion", update_id AS "updateId", data_date AS "dataDate"
+    `SELECT id, data_version AS "dataVersion", update_id AS "updateId", data_date AS "dataDate",
+       data_release_id AS "dataReleaseId"
      FROM map_release WHERE city_id = $1 ORDER BY published_at DESC LIMIT 1`,
     [cityId],
   );
@@ -107,6 +110,52 @@ async function checkDistricts(db: pg.ClientBase, cityId: string): Promise<void> 
   if (!hasObjects) throw new Error('The data has no objects');
 }
 
+/** What a job says by a code, a person reads here. */
+async function stage(
+  db: pg.Client,
+  cityId: string,
+  features: ReturnType<typeof extractFeatures>,
+): Promise<KeptDistricts> {
+  try {
+    return await inTransaction(db, async () => {
+      const kept = await stageCity(db, cityId, features);
+      const { rows } = await db.query<{ isEmpty: boolean }>(
+        `SELECT NOT EXISTS (SELECT 1 FROM osm_import.district WHERE city_id = $1) AS "isEmpty"`,
+        [cityId],
+      );
+      if (rows[0]?.isEmpty) throw new Error('The data has no districts');
+      return kept;
+    });
+  } catch (error) {
+    if (!(error instanceof UpdateFailure) || error.code !== 'DISTRICT_NAME_TAKEN') throw error;
+    throw new Error(
+      'OpenStreetMap gives the name of a district with edited borders to another district: ' +
+        error.districts.map(({ en }) => en).join(', '),
+      { cause: error },
+    );
+  }
+}
+
+/** Districts with edited borders stay, so a person should know where OSM differs. */
+async function printKept(db: pg.Client, kept: KeptDistricts): Promise<void> {
+  if (kept.size === 0) return;
+  const { rows } = await db.query<{ id: string; name: string }>(
+    `SELECT id, name ->> 'uk' AS name FROM district WHERE id = ANY($1) ORDER BY 2`,
+    [[...kept.keys()]],
+  );
+  console.log('Districts with edited borders are kept:');
+  console.table(
+    rows.map(({ id, name }) => {
+      const { isGone, otherName, otherBoundary } = kept.get(id)!;
+      const isSame = !otherName && !otherBoundary;
+      return {
+        district: name,
+        osm: isGone ? 'not in OpenStreetMap' : isSame ? 'same' : 'different',
+      };
+    }),
+  );
+}
+
 /**
  * Stages the data and prints the report. With `publish`, also merges it and releases new tiles.
  * If any publishing step fails, the live map stays as it was. Returns the new release, if any.
@@ -128,13 +177,14 @@ export async function importCity(
   }
   const features = extractFeatures(elements);
   if (features.districts.length === 0) throw new Error('The data has no districts');
-  await inTransaction(db, () => stageCity(db, city.id, features));
+  const kept = await stage(db, city.id, features);
   console.table(await buildReport(db, city.id));
   const changes = await districtChanges(db, city.id);
   if (changes.length > 0) {
     console.log('Changes of districts. Units of staff belong to districts:');
     console.table(changes);
   }
+  await printKept(db, kept);
   if (!publish) {
     console.log('Nothing is published yet. Check the report and run again with --publish.');
     return null;

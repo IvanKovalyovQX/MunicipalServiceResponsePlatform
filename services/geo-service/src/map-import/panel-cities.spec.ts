@@ -249,3 +249,20 @@ test('stage3-new-city-versions AC-03 (the choice and the words) ADM-01: nothing 
   }
   expect(statements[1]?.values).toEqual([MAP_DATA_VERSION, ALPHA]);
 });
+
+test('stage3-edited-borders AC-06 (the renewal only) ADM-04 G-3: a release of borders is renewed from the data that it names, and decided on by itself', async () => {
+  await save(alpha);
+  const ofBorders = { ...alpha, releaseId: 'borders', dataReleaseId: alpha.releaseId };
+  const { imported, run } = setUp([ofBorders]);
+  await run();
+  expect(imported.map(({ city }) => city.releaseId)).toEqual(['borders']);
+  expect(await readMark(folderOf(ALPHA))).toEqual({
+    ...{ cityId: ALPHA, releaseId: 'new release of Alpha' },
+  });
+  expect(asked).not.toHaveBeenCalled();
+
+  await save(alpha);
+  const unnamed = setUp([{ ...alpha, releaseId: 'borders' }]);
+  await unnamed.run();
+  expect(unnamed.imported).toEqual([]);
+});

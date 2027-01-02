@@ -1944,8 +1944,8 @@ export interface components {
             /** @description Only when FAILED */
             failure?: {
                 /** @enum {string} */
-                code: "SOURCE_UNAVAILABLE" | "SOURCE_INVALID" | "SOURCE_TOO_LARGE" | "NO_DISTRICTS" | "NO_OBJECTS" | "DISTRICT_EMPTIED" | "MAP_CHANGED" | "PUBLISH_UNAVAILABLE" | "TIMED_OUT" | "INTERRUPTED" | "INTERNAL";
-                /** @description Those that would lose all their buildings */
+                code: "SOURCE_UNAVAILABLE" | "SOURCE_INVALID" | "SOURCE_TOO_LARGE" | "NO_DISTRICTS" | "NO_OBJECTS" | "DISTRICT_EMPTIED" | "DISTRICT_NAME_TAKEN" | "MAP_CHANGED" | "PUBLISH_UNAVAILABLE" | "TIMED_OUT" | "INTERRUPTED" | "INTERNAL";
+                /** @description Those that would lose all their buildings, or whose name another one would get */
                 districts?: components["schemas"]["LocalizedText"][];
             };
             report?: components["schemas"]["MapReport"];
@@ -2015,6 +2015,13 @@ export interface components {
                 name: components["schemas"]["LocalizedText"];
                 oldName?: components["schemas"]["LocalizedText"];
                 marks: ("NEW" | "RENAMED" | "RETURNED" | "DISAPPEARING" | "BOUNDARY")[];
+                /** @description Only when an admin edited its borders, so it stays as it is. What OpenStreetMap has for it. Absent in an older report */
+                edited?: {
+                    /** @description OpenStreetMap does not have it any more */
+                    isGone: boolean;
+                    otherName?: components["schemas"]["LocalizedText"];
+                    otherBoundary: boolean;
+                };
                 objects: {
                     type: components["schemas"]["MapObjectType"];
                     now: number;

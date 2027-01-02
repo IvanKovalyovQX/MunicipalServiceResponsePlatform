@@ -138,6 +138,22 @@ const report: Update['report'] = {
 const emptied: Update['failure'] = {
   ...{ code: 'DISTRICT_EMPTIED', districts: [{ uk: 'Поділ', en: 'Podil' }] },
 };
+const keptReport: Update['report'] = {
+  ...{ ...report, editedDistricts: 1 },
+  districts: [
+    {
+      ...{ name: { uk: 'Поділ', en: 'Podil' }, marks: [] },
+      edited: {
+        ...{ isGone: false, otherBoundary: true },
+        otherName: { uk: 'Інший', en: 'Other' },
+      },
+      objects: [{ type: 'BUILDING', now: 20, hidden: 1 }],
+    },
+  ],
+};
+const taken: Update['failure'] = {
+  ...{ code: 'DISTRICT_NAME_TAKEN', districts: [{ uk: 'Поділ', en: 'Podil' }] },
+};
 const CONFLICT: [number, unknown] = [409, { code: 'CONFLICT' }];
 /** What the map routes answer in each state. Nobody reads and writes in the same one. */
 const warnings: Update['warnings'] = [
@@ -165,6 +181,8 @@ const firstMap = (sourceName: NonNullable<Update['report']>['sourceName']): City
 };
 const MAP_STATES: Record<string, [status: number, body: unknown]> = {
   'the city has a report': [200, mapUpdate('READY', { report, warnings })],
+  'the city has a kept district': [200, mapUpdate('READY', { report: keptReport })],
+  'the name of a kept district is taken': [200, mapUpdate('FAILED', { failure: taken })],
   'the map is being published': [200, mapUpdate('PUBLISHING', confirmed)],
   'the map was published': [
     200,

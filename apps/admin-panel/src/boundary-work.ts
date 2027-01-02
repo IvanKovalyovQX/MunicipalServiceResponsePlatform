@@ -367,6 +367,9 @@ export interface UnsavedCity {
  */
 export class BoundaryWorks {
   #owner: string | undefined;
+  /** One for all the time that the works belong to one person. */
+  #session = Symbol('owner');
+  #isOwnerKnown = true;
   #works = new Map<string, { readonly work: Work; readonly name: LocalizedText }>();
   #unsaved: readonly UnsavedCity[] = [];
   #saving = new Map<string, symbol>();
@@ -376,9 +379,23 @@ export class BoundaryWorks {
   claim(ownerId: string): void {
     if (this.#owner !== undefined && this.#owner !== ownerId) this.clear();
     this.#owner = ownerId;
+    this.#isOwnerKnown = true;
+  }
+  /** Somebody signed in from another tab. Until `claim` nobody knows whose the works are. */
+  doubtOwner(): void {
+    this.#isOwnerKnown = false;
+  }
+  /**
+   * For work that waits for an answer: returns whether the person who began it is still the one
+   * who is signed in. Ask after every wait, before anything is sent, kept or said.
+   */
+  ownership(): () => boolean {
+    const own = this.#session;
+    return () => this.#isOwnerKnown && this.#session === own;
   }
   clear(): void {
     this.#owner = undefined;
+    this.#session = Symbol('owner');
     this.#works.clear();
     this.#saving.clear();
     this.#changed();

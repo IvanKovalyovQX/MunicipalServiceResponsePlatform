@@ -698,8 +698,45 @@ test('stage3-map-prepare AC-10 stage3-map-publish AC-10 (the help only) ADM-01 D
     sections.splice(4, 0, ...version);
     assert.deepEqual(blocks, [
       ...[intro.replace(/^\*\*.+?\*\* /, ''), `## ${name}`, `${name}${rest}`],
-      ...[...sections, last],
+      // stage3-edited-borders 8.5 adds a section after the one about the report.
+      ...[...editedSection(locale), ...sections, last],
     ]);
+  }
+});
+
+const editedSpec = readFileSync(
+  new URL('../docs/specs/stage3-edited-borders/spec.md', import.meta.url),
+  'utf8',
+);
+/** Its heading and paragraph, in this language. */
+function editedSection(locale) {
+  const help = editedSpec.slice(
+    editedSpec.indexOf('### 8.5'),
+    editedSpec.indexOf('\n## 9. As built'),
+  );
+  const texts = help.split('\n').flatMap((line) => line.match(/^> (.+)$/)?.[1] ?? []);
+  assert.equal(texts.length, 4);
+  const [heading, text] = locale === 'en' ? texts.slice(0, 2) : texts.slice(2);
+  return [`## ${heading.replaceAll('**', '')}`, text];
+}
+
+test('stage3-edited-borders AC-07 AC-05 AC-NFR-02 (texts only) ADM-02 ADM-04 DOC-05: the page and the article say what was approved', () => {
+  const table = editedSpec.slice(editedSpec.indexOf('### 8.4'), editedSpec.indexOf('### 8.5'));
+  const rows = [...table.matchAll(/^\| (?:failure )?`([\w.]+)` +\| (.+?) +\| (.+?) +\|$/gm)];
+  assert.equal(rows.length, 5);
+  for (const [, key, ...wanted] of rows) {
+    for (const [index, locale] of ['en', 'uk'].entries()) {
+      const { edited, failure } = { en: enAdmin, uk: ukAdmin }[locale].mapUpdate;
+      const name = key.split('.').at(-1);
+      assert.equal(edited[name] ?? failure[name], wanted[index], `${locale} ${key}`);
+    }
+  }
+  for (const [locale, next] of [
+    ['en', '## Publishing'],
+    ['uk', '## Публікація'],
+  ]) {
+    const section = editedSection(locale).join('\n\n');
+    assert.ok(read(locale, 'map-update.md').includes(`\n\n${section}\n\n${next}\n\n`), locale);
   }
 });
 

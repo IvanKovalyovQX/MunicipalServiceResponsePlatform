@@ -493,6 +493,16 @@ const starting = { method: 'POST', path: mapOfCity, run: startMap };
 const reading = { method: 'GET', path: mapOfCity, run: readMap };
 const emptied = { code: 'DISTRICT_EMPTIED', districts: eachLike(name) };
 const warnings = eachLike({ kind: 'MANY_HIDDEN', type: 'BUILDING', district: name });
+/** stage3-edited-borders AC-02 AC-05 AC-07: what OpenStreetMap has for a district that stays. */
+const edited = { isGone: boolean(false), otherName: name, otherBoundary: boolean(true) };
+const keptReport = {
+  ...{ ...report, editedDistricts: integer(1) },
+  districts: eachLike({
+    ...{ name, marks: [], edited },
+    objects: eachLike({ type: 'BUILDING', now: integer(20), hidden: integer(1) }),
+  }),
+};
+const taken = { code: 'DISTRICT_NAME_TAKEN', districts: eachLike(name) };
 test.each([
   {
     ...{ ...reading, what: 'the report of a map', why: 'the city has a report', status: 200 },
@@ -502,6 +512,16 @@ test.each([
     ...{ ...reading, what: 'a failed map update', why: 'the map update failed', status: 200 },
     answer: mapUpdate('FAILED', { failure: emptied }),
     result: { update: { failure: { code: 'DISTRICT_EMPTIED' } } },
+  },
+  {
+    ...{ ...reading, what: 'a report with a kept district', why: 'the city has a kept district' },
+    ...{ status: 200, answer: mapUpdate('READY', { report: keptReport }) },
+    result: { update: { report: { districts: [{ edited: { isGone: false } }] } } },
+  },
+  {
+    ...{ ...reading, what: 'a name that is taken', why: 'the name of a kept district is taken' },
+    ...{ status: 200, answer: mapUpdate('FAILED', { failure: taken }) },
+    result: { update: { failure: { code: 'DISTRICT_NAME_TAKEN' } } },
   },
   {
     ...{ ...starting, what: 'starting a map update', why: 'the city has no map update' },

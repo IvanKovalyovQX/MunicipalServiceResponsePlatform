@@ -6,20 +6,17 @@ import { countChanges } from './count.ts';
 import { extractFeatures } from './domain/features.ts';
 import type { UpdateData } from './download.ts';
 import { takeStaging, type HeldUpdate } from './job-session.ts';
-import { matchObjects } from './publish.ts';
+import type { CitySource } from './domain/city.ts';
+import { keptBordersOf } from './kept-districts.ts';
 import { UpdateFailure } from './source-check.ts';
 import { stageCity } from './stage.ts';
 
 export { JOB_DATABASE_LIMITS, jobName } from './job-session.ts';
 
-export interface JobSource {
-  readonly osmRelationId: number;
-  readonly districtAdminLevel: number;
-}
 export interface JobOptions {
   readonly update: HeldUpdate;
   readonly clock: Clock;
-  readonly download: (city: JobSource) => Promise<UpdateData>;
+  readonly download: (city: CitySource) => Promise<UpdateData>;
   readonly wait?: (ms: number) => Promise<unknown>;
 }
 
@@ -30,9 +27,10 @@ export interface JobOptions {
  */
 export async function runJob(db: pg.ClientBase, options: JobOptions): Promise<boolean> {
   const { update, clock } = options;
-  const { rows } = await db.query<JobSource & { cityId: string }>(
+  const { rows } = await db.query<CitySource & { cityId: string }>(
     `SELECT c.id AS "cityId", c.osm_relation_id::float8 AS "osmRelationId",
-       c.osm_district_level AS "districtAdminLevel"
+       c.osm_district_level AS "districtAdminLevel",
+       ${keptBordersOf('c.id')} AS "keptBorders"
      FROM osm_import.map_update u JOIN city c ON c.id = u.city_id
      WHERE u.id = $1 AND u.holder = $2 AND c.osm_relation_id IS NOT NULL`,
     [update.id, update.holder],
@@ -48,13 +46,7 @@ export async function runJob(db: pg.ClientBase, options: JobOptions): Promise<bo
   await takeStaging(db, update, options.wait);
   await db.query('BEGIN');
   try {
-    await stageCity(db, cityId, features);
-    for (const table of ['district', 'object']) {
-      await db.query(`UPDATE osm_import.${table} SET update_id = $2 WHERE city_id = $1`, [
-        ...[cityId, update.id],
-      ]);
-    }
-    await matchObjects(db, cityId);
+    const kept = await stageCity(db, cityId, features, update.id);
     // As before a publication: without it the planner compares every pair of rows.
     await db.query('ANALYZE osm_import.object');
     const { rows: releases } = await db.query<{
@@ -70,7 +62,7 @@ export async function runJob(db: pg.ClientBase, options: JobOptions): Promise<bo
     const counted = await countChanges(db, cityId, {
       dataDate,
       mapPublishedAt: release?.published_at ?? null,
-      sourceName,
+      ...{ sourceName, kept },
       isMapOutdated: release !== undefined && release.data_version < MAP_DATA_VERSION,
     });
     if (!counted.hasDistricts) throw new UpdateFailure('NO_DISTRICTS');

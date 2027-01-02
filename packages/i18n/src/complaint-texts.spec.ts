@@ -222,12 +222,16 @@ test.each([
       ...adminTexts('stage3-new-city-versions', '### 4.5', '### 4.6').filter(([use]) =>
         use?.startsWith('`admin.'),
       ),
+      // stage3-edited-borders AC-05 AC-07 (texts only)
+      ...approvedTexts('stage3-edited-borders', '### 8.4', '### 8.5').filter(
+        ([use]) => use !== 'Key',
+      ),
     ]
       .filter(([use]) => use !== '---')
       .map((row) =>
         row.map((cell) => cell.replaceAll(' / ', '; ').replace('`common.cancel`; ', '')),
       ),
-    atLeast: 80,
+    atLeast: 85,
     used: ({ admin }: Translation) => texts(admin.mapUpdate),
   },
   {

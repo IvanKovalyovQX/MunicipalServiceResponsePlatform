@@ -43,6 +43,8 @@ export default defineConfig({
         'analytics-outage.spec.ts',
         'analytics-statistics.spec.ts',
         'analytics-thresholds.spec.ts',
+        'kept-districts.spec.ts',
+        'kept-renewal.spec.ts',
         'log-scan.spec.ts',
         'map-publish.spec.ts',
         'new-city-catalog.spec.ts',
@@ -127,7 +129,20 @@ export default defineConfig({
       testMatch: 'new-city-versions.spec.ts',
       fullyParallel: false,
     },
-    { name: 'log-scan', dependencies: ['new-city-versions'], testMatch: 'log-scan.spec.ts' },
+    {
+      name: 'kept-districts',
+      dependencies: ['new-city-versions'],
+      testMatch: 'kept-districts.spec.ts',
+      fullyParallel: false,
+    },
+    // Its command renews every outdated city too.
+    {
+      name: 'kept-renewal',
+      dependencies: ['kept-districts'],
+      testMatch: 'kept-renewal.spec.ts',
+      fullyParallel: false,
+    },
+    { name: 'log-scan', dependencies: ['kept-renewal'], testMatch: 'log-scan.spec.ts' },
   ],
   webServer: services(),
 });

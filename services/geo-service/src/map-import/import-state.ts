@@ -10,6 +10,8 @@ export interface KnownRelease {
   /** Set when its data came from an update in the panel. */
   readonly updateId: string | null;
   readonly dataDate: Date | null;
+  /** Set when it only changed borders: the release whose data it shows. */
+  readonly dataReleaseId?: string | null;
 }
 
 /** Outdated means published by an importer that did not write everything the services now need. */

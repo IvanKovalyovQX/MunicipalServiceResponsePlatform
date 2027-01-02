@@ -72,11 +72,11 @@ export class PostgresUpdateQueue implements UpdateQueue {
     return rows.map(({ id }) => id);
   }
 
-  /** For the saved download. */
+  /** For the saved download, so it names the release whose data the newest one shows. */
   async newestRelease(cityId: string): Promise<NewestRelease | null> {
     const { rows } = await this.pool.query<NewestRelease>(
       `SELECT c.osm_download_name AS "downloadName", (
-         SELECT id FROM map_release WHERE city_id = c.id ORDER BY published_at DESC LIMIT 1
+         SELECT COALESCE(data_release_id, id) FROM map_release WHERE city_id = c.id ORDER BY published_at DESC LIMIT 1
        ) AS "releaseId"
        FROM city c WHERE c.id = $1`,
       [cityId],

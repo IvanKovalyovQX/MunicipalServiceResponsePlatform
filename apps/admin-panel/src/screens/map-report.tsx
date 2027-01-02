@@ -2,7 +2,7 @@ import type { LocalizedText, MapReport } from '@msrp/contracts';
 import { toLocale, useTranslation } from '@msrp/i18n';
 import { DataList, Details, Stack } from '@msrp/ui';
 import { formatDay } from '@msrp/ui/dates';
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import styles from '../panel.module.css';
 
 type District = MapReport['districts'][number];
@@ -27,6 +27,7 @@ export function MapReportView({ report, timeZone }: MapReportViewProps) {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
   const number = (value: number) => new Intl.NumberFormat(locale).format(value);
+  const keptCount = useId();
   const objects = useRef<HTMLDivElement>(null);
   const districts = useRef<HTMLDivElement>(null);
   const figures = FIGURES.map((name) => t(`admin.mapUpdate.objects.${name}`));
@@ -52,6 +53,19 @@ export function MapReportView({ report, timeZone }: MapReportViewProps) {
       const { now, hidden } = counted.find((it) => it.type === type) ?? { now: 0, hidden: 0 };
       return t('admin.mapUpdate.districtCell', { now: number(now), hidden: number(hidden) });
     });
+  const edited = report.districts.flatMap(({ name, edited: found }) => {
+    if (!found) return [];
+    const say = (fact: 'same' | 'gone' | 'otherName' | 'otherBoundary', other?: LocalizedText) =>
+      t(`admin.mapUpdate.edited.${fact}`, {
+        ...{ district: name[locale], name: other && inBoth(other) },
+      });
+    if (found.isGone) return [say('gone')];
+    const differences = [
+      ...(found.otherName ? [say('otherName', found.otherName)] : []),
+      ...(found.otherBoundary ? [say('otherBoundary')] : []),
+    ];
+    return differences.length > 0 ? differences : [say('same')];
+  });
   const typeNames = types.map((type) => t(`admin.mapUpdate.types.${type}`));
   return (
     <Stack>
@@ -114,7 +128,17 @@ export function MapReportView({ report, timeZone }: MapReportViewProps) {
           </div>
         )}
       />
-      <p>{t('admin.mapUpdate.editedDistricts', { count: report.editedDistricts })}</p>
+      <p id={keptCount}>
+        {t('admin.mapUpdate.editedDistricts', { count: report.editedDistricts })}
+      </p>
+      {edited.length > 0 && (
+        <ul role="list" aria-labelledby={keptCount} className={styles.names}>
+          {/* Two districts can have one name. */}
+          {edited.map((text, index) => (
+            <li key={index}>{text}</li>
+          ))}
+        </ul>
+      )}
       <h2>{t('admin.mapUpdate.quality.title')}</h2>
       <Details
         items={QUALITY.map((name) => ({

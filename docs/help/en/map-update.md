@@ -13,6 +13,10 @@ On **Cities** choose **Map update** beside a city. Choose **Start update**. Fres
 
 The report counts added, changed, hidden and returned objects, lists the districts and shows the quality of the data. A hidden object is not deleted: complaints about it keep their history. The page also counts the open complaints on objects that will be hidden and in districts that disappear.
 
+## Districts with edited borders
+
+A district whose borders were edited keeps its border and name in every map update and after a new version. The report names these districts and says when OpenStreetMap no longer has one, or has another name or border for it. Other districts still follow OpenStreetMap, so gaps and overlaps can appear beside an edited border: objects in a gap are hidden, and the report counts them but does not name the gap. Check **District boundaries** after publishing. If OpenStreetMap replaces such a district with one of a new name, both appear. An update fails if OpenStreetMap gives the name of such a district to another one, or if the district would have no buildings left.
+
 ## Publishing
 
 Choose **Publish map**. If a district disappears, or more than 10% of the buildings, street sections or other areas of the city or of a district would be hidden, tick that you have checked the changes. Once confirmed, publishing cannot be cancelled, and it cannot be undone in the panel. Residents see the old map until it has finished, then the new one; a page that is already open can show the old map for up to 5 minutes. While it runs, changes of this city are not saved.

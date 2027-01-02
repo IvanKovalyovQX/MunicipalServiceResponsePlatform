@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { CityConfig } from './domain/city.ts';
+import type { CityConfig, CitySource, KeptBorder } from './domain/city.ts';
 import { AREA_LEISURE, ROAD_WIDTH_METRES } from './domain/features.ts';
 import { parseOverpassResponse, type OsmElement } from './domain/osm.ts';
 
@@ -75,9 +75,19 @@ export async function downloadCity(
 /** Only the tags of the boundary of a city, for its name. */
 export const boundaryQuery = (relationId: number) => `rel(${relationId});out tags;`;
 
+/** A saved download can be older than the edit of the borders. Then it has no such layer. */
+export const isKeptLayer = (name: string) => name.startsWith('kept-');
+const insideOf = ({ rings }: KeptBorder) => {
+  const parts = rings.map((ring) => {
+    const places = ring.map(([lon, lat]) => `${lat} ${lon}`).join(' ');
+    return `way(area.k)[building](poly:"${places}");rel(area.k)[building][type=multipolygon](poly:"${places}");`;
+  });
+  return `(${parts.join('')});out body geom;`;
+};
+
 /** Asks for the layers of a city one after another. The districts come first. */
 export async function cityLayers(
-  city: Pick<CityConfig, 'osmRelationId' | 'districtAdminLevel'>,
+  city: CitySource,
   layer: (name: string, query: string) => Promise<OsmElement[]>,
 ): Promise<OsmElement[]> {
   const area = areaOf(city.osmRelationId);
@@ -104,6 +114,9 @@ export async function cityLayers(
       `buildings-${id}`,
       `${areaOf(id)}(way(area.k)[building];rel(area.k)[building][type=multipolygon];);out body geom;`,
     );
+  }
+  for (const border of city.keptBorders ?? []) {
+    await add(`kept-${border.districtId}`, `${area}${insideOf(border)}`);
   }
   return elements;
 }

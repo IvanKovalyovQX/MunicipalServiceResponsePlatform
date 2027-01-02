@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { MAP_DATA_VERSION } from '../domain/map.ts';
 import { BoundaryTaken } from './boundary.ts';
-import { runCommand, type CommandOptions } from './command.ts';
+import { readSaved, runCommand, type CommandOptions } from './command.ts';
 import type { OsmElement } from './domain/osm.ts';
 import type { MapOrigin } from './import-city.ts';
 import type { KnownRelease } from './import-state.ts';
@@ -220,4 +220,37 @@ test('stage3-new-city-versions AC-07 AC-08 (the command) ADM-01 D-07 O-2: a pers
   );
   // Anything else still stops the start: there would be no map at all.
   await expect(late(all, new Error('no storage'))).rejects.toThrow('no storage');
+});
+
+test('stage3-edited-borders AC-06 AC-NFR-01 (the command only) ADM-04 G-3: a release of borders uses the data of the release that it names', async () => {
+  const automatic = { publish: true, ifMissing: true };
+  await save(LAYERS, 'release-1');
+  const ofBorders = panel({ id: 'release-borders', dataReleaseId: 'release-1' });
+  const { result, imported } = await run(automatic, ofBorders);
+  expect([result, imported[0]?.ids, asked.mock.calls]).toEqual(['ended', SAVED, []]);
+  // The data belongs to the new release from now on.
+  expect(await readMark(folder)).toEqual({ cityId: 'city-a', releaseId: 'release-2' });
+
+  // The same release that names none has no data here.
+  await save(LAYERS, 'release-1');
+  expect((await run(automatic, panel({ id: 'release-borders' }))).imported).toEqual([]);
+  await save(LAYERS, 'release-borders');
+  expect((await run(automatic, ofBorders)).imported).toEqual([]);
+});
+
+test('stage3-edited-borders AC-01 AC-NFR-01 (saved data only) ADM-02 O-1: the buildings of a kept border are read when they were saved', async () => {
+  const ring = [[30, 50] as const, [31, 50] as const, [30, 51] as const, [30, 50] as const];
+  const kept = { ...city, keptBorders: [{ districtId: 'east', rings: [ring] }] };
+  const idsOf = async () => (await readSaved(kept, folder, 'release-1'))?.map(({ id }) => id);
+  await save();
+  // Saved before the border was edited.
+  expect(await idsOf()).toEqual([5, ...SAVED]);
+  await writeFile(join(folder, 'kept-east.json'), layer('kept', 8));
+  expect(await idsOf()).toEqual([5, ...SAVED, 8]);
+  // What cannot be read is not the same as what was never saved.
+  await writeFile(join(folder, 'kept-east.json'), '{');
+  expect(await idsOf()).toBeUndefined();
+  await rm(join(folder, 'kept-east.json'));
+  await rm(join(folder, 'streets.json'));
+  expect(await idsOf()).toBeUndefined();
 });

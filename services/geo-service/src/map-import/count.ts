@@ -11,6 +11,7 @@ import {
   type ReportType,
 } from '../domain/map-report.ts';
 import type { LocalizedText } from '../domain/map.ts';
+import type { KeptDistricts } from './kept-districts.ts';
 import { WILL_CREATE, WILL_HIDE, WILL_UPDATE } from './publish.ts';
 import { buildReport } from './report.ts';
 
@@ -102,6 +103,8 @@ export async function countChanges(
     readonly sourceName: LocalizedText | null;
     /** Made for an older version, so that the search needs a new release in any case. */
     readonly isMapOutdated: boolean;
+    /** What OSM has for the districts that an admin edited. */
+    readonly kept?: KeptDistricts;
   },
 ): Promise<CountedCity> {
   const { live, created, updated, hidden, districts, inside } = await readCounts(db, cityId);
@@ -126,11 +129,13 @@ export async function countChanges(
   const figures = districts.map((row): DistrictFigures => {
     const marks = districtMarks(row);
     const name = (row.staged ?? row.live)!.name;
+    const edited = row.live?.isActive && row.live.isEdited && basis.kept?.get(row.id);
     const [nowOf, hiddenOf] = [countIn(live, row.id), countIn(hidden, row.id)];
     return {
       name,
       ...(marks.includes('RENAMED') && row.live && { oldName: row.live.name }),
       marks,
+      ...(edited && { edited }),
       objects: REPORT_TYPES.map((type) => ({ type, now: nowOf(type), hidden: hiddenOf(type) })),
     };
   });

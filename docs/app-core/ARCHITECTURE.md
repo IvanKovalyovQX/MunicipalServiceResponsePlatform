@@ -171,7 +171,7 @@ It stores no address, link or text of an email. Account emails (`delivery`) and 
 - `boundary_draft`: city_id, version, base?, saved_by, saved_at; one row for a city once a draft was saved, kept after a discard so that a version is not used again
 - `boundary_draft_district`: city_id, district_id, boundary; the changed outlines
 - `geo_object`: id, city_id, district_id, type (`BUILDING`, `STREET_SEGMENT`, `AREA`), address?, geometry, status, title? (uk, en), title_kind? (`OWN`, `GENERATED`), detail? (uk, en), street_key?, search_vector?, sort keys, manually_edited_at?
-- `map_release`: id, city_id, published_at, data_version, update_id?, data_date?; the newest one is live. `update_id` is set when its data came from an update in the panel
+- `map_release`: id, city_id, published_at, data_version, update_id?, data_date?, data_release_id?; the newest one is live. `update_id` is set when its data came from an update in the panel; a release that only changes borders names in `data_release_id` the release whose data it shows; only the marks of saved downloads are compared with it
 - `geo_object_source`: object_id, osm_type, osm_id, imported_at
 - `geo_object_lineage`: old_object_id, new_object_id, reason
 - `geo_audit_log`: id, actor_id, city_id, entity_type (`CITY`), entity_id, action, old_value, new_value, created_at; append-only
@@ -191,7 +191,7 @@ It stores no address, link or text of an email. Account emails (`delivery`) and 
 
 **Publishing a report.** An admin confirms a report; with warnings (a district disappears, or more than 10% of a type would be hidden in the city or a district) the request must say that they were reviewed. The import process then runs a second kind of child. In one transaction it locks the staging area and the city, checks that the staged rows, the newest release and the data version are those of the report, merges, compares the counts with the report, draws and uploads the tiles, and writes the release, one `MAP_PUBLISHED` entry of `geo_audit_log` and the state `PUBLISHED`. The commit is the only moment at which anything changes for residents; every failure before it changes nothing. Uploaded files of a failed publication stay in the bucket and nobody refers to them. While it runs, a change of that city answers 503. After the commit the import process replaces the saved download of the city with that of the update (see "Repeated import").
 
-The import process needs the database and `OVERPASS_URL`, and for publishing Docker with the `msrp-tippecanoe` image and a storage key (`MAP_S3_ACCESS_KEY`, `MAP_S3_SECRET_KEY`) that may only put objects into `TILES_BUCKET`. The containers have no network, mount the work folder only and are removed by their label after a kill. Without Docker or the key, preparation works and a publication ends as `PUBLISH_UNAVAILABLE`.
+A district without objects gets an archive with one point in a layer `empty`, which no map draws: the tile tool refuses data without geometry. The import process needs the database and `OVERPASS_URL`, and for publishing Docker with the `msrp-tippecanoe` image and a storage key (`MAP_S3_ACCESS_KEY`, `MAP_S3_SECRET_KEY`) that may only put objects into `TILES_BUCKET`. The containers have no network, mount the work folder only and are removed by their label after a kill. Without Docker or the key, preparation works and a publication ends as `PUBLISH_UNAVAILABLE`.
 
 The page also shows how many open complaints a report affects. The HTTP process asks `complaint-service` for them (`GET /internal/cities/{id}/open-complaints`, 2 seconds). Without an answer the page offers no confirmation; the confirmation itself does not ask.
 
@@ -269,7 +269,7 @@ Facts hold no resident, member of staff, text, number, category or object (ANL-0
    - turn lines into polygons using the width of the road class;
    - subtract building outlines.
 5. Import parks, courtyards and transport stops. Turn stops that are points into circles.
-6. Assign each object to the district that contains the largest share of its area.
+6. Assign each object to the district that contains the largest share of its area; of equal ones, to the district it is in now.
 7. Give every object a title in both languages. An object without an address or a name is named by the nearest address. English comes from OSM, otherwise from the official transliteration.
 8. Show the admin a report: buildings without an address, objects outside districts, overlaps, names taken from a distant address, new, renamed and hidden districts.
 9. After confirmation, build the tiles, check their objects and publish them. Tiles in which objects are mixed up are refused; a missing object is only a warning.
@@ -280,7 +280,7 @@ Facts hold no resident, member of staff, text, number, category or object (ANL-0
 - Objects are matched by OSM ID first, then by geometry overlap.
 - An object that has disappeared is hidden, not deleted. Its history is preserved.
 - Districts are matched once, before anything else: by OSM ID, then by name, then by boundary overlap of at least 50%. A renamed district keeps its ID, and so do the units that belong to it.
-- The import does not overwrite manual edits by an admin.
+- The import does not overwrite manual edits by an admin. A district with edited borders keeps its name and border, is matched by OSM ID or name only, and stays when OpenStreetMap drops it; the buildings inside its border are asked for too. An import whose data gives its name to another district publishes nothing.
 - The saved download of a city has a mark (`release.json`) that names the release made from it. It is in `.cache/osm/<download name>`, and for a city added in the panel in `.cache/osm/city-<cityId>`, on the computer of the import process. A map published from the panel is only ever replaced by its own saved data or by a download that was asked for: without the mark, `--publish` refuses, and an automatic update prints a warning and keeps the map.
 - `MAP_DATA_VERSION` grows when an application version needs data that older imports lack. Until a city is imported again, its old map works and search answers `503`. `env:start` repeats the import of Kyiv and the seeded cities, then runs `pnpm map:import --panel-cities`, which renews every panel city with an outdated map, only from its saved data. A report of a map update is not "up to date" while the published map is outdated.
 - The command gives no city its first map when another city has the same boundary; it checks before the download and again under the `city-admin` lock.

@@ -158,6 +158,7 @@ All of this comes back with the way forward.
 - Only the way back to `e28fb1a` applies now. The way back to `176750b` was tried in December 2026, before stage 2. Not tried: going back over the earlier changes of the admin panel, slices 8a-1, 8a-2 and 8b-1 (`catalog-service` `0001` to `0003`, `complaint-service` `0004`). Slices 7a (only the notification service) and 7b were tried when they were built.
 - **Every release that changes a database repeats this trial** and adds a row below. Then section 2 and the names of the versions change too.
 - Drafts of boundaries stay in the database (`boundary_draft`, `boundary_draft_district`). The older version neither reads nor changes them. After going forward a draft can be out of date, if the older version published other districts.
+- A version older than slice 12c-3 must not update the map of a city whose district borders were edited: it hides the buildings of a district that OpenStreetMap no longer has.
 
 ## 7. Record
 

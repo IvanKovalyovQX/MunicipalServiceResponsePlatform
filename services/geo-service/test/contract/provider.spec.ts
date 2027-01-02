@@ -424,6 +424,24 @@ test.each(CONSUMERS)(
             failureDistricts: [{ uk: 'Поділ', en: 'Podil' }],
           }),
         ),
+        'the city has a kept district': setMap(() => {
+          const ready = withReport();
+          const edited = {
+            ...{ isGone: false, otherBoundary: true },
+            otherName: { uk: 'Інший', en: 'Other' },
+          };
+          const district = { ...ready.report!.districts[0]! };
+          Reflect.deleteProperty(district, 'oldName');
+          const districts = [{ ...district, marks: [], edited }];
+          return { ...ready, report: { ...ready.report!, editedDistricts: 1, districts } };
+        }),
+        'the name of a kept district is taken': setUpdate(() =>
+          mapUpdate({
+            ...{ state: 'FAILED', finishedAt: systemClock.now() },
+            ...{ failureCode: 'DISTRICT_NAME_TAKEN' },
+            failureDistricts: [{ uk: 'Поділ', en: 'Podil' }],
+          }),
+        ),
         'the city has a draft of boundaries': setBoundary(2, [{ ...outlined, outline: square(2) }]),
         'the draft is out of date': setBoundary(1, [{ ...outlined, outline: square(2) }]),
         'the city has no draft of boundaries': setBoundary(0, []),

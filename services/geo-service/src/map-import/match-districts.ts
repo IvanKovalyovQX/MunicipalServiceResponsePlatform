@@ -1,22 +1,26 @@
 import type pg from 'pg';
+import { keepDistricts, type KeptDistricts } from './kept-districts.ts';
 
 const MIN_OVERLAP = 0.5;
 
 /**
  * Finds the live district of every staged one, before anything else is joined: by OSM ID, then by
  * name, then by boundary. Everything later uses the ID found here, because a name can change, and
- * units of staff are derived from the ID.
+ * units of staff are derived from the ID. Returns what OSM has for the districts that an admin edited.
  */
-export async function matchDistricts(db: pg.ClientBase, cityId: string): Promise<void> {
+export async function matchDistricts(db: pg.ClientBase, cityId: string): Promise<KeptDistricts> {
   for (const same of ['live.osm_id = s.osm_id', `live.name ->> 'uk' = s.name ->> 'uk'`]) {
     await db.query(
       `UPDATE osm_import.district s SET district_id = found.id
        FROM (
+         -- Two staged districts can have one name, and only one of them can be the live one.
+         SELECT DISTINCT ON (id) id, osm_id FROM (
          SELECT DISTINCT ON (s.osm_id) s.osm_id, live.id
          FROM osm_import.district s JOIN district live ON live.city_id = s.city_id AND ${same}
          WHERE s.city_id = $1 AND s.district_id IS NULL AND NOT EXISTS (
            SELECT 1 FROM osm_import.district m WHERE m.city_id = $1 AND m.district_id = live.id)
          ORDER BY s.osm_id, live.status, live.id
+         ) pair ORDER BY id, osm_id
        ) found
        WHERE s.city_id = $1 AND s.osm_id = found.osm_id`,
       [cityId],
@@ -27,6 +31,8 @@ export async function matchDistricts(db: pg.ClientBase, cityId: string): Promise
        SELECT s.osm_id, live.id, shared / (ST_Area(s.boundary) + ST_Area(live.boundary) - shared) AS overlap
        FROM osm_import.district s
        JOIN district live ON live.city_id = s.city_id AND live.status = 'ACTIVE'
+         -- A larger district over the same ground would be replaced by the edited border.
+         AND live.manually_edited_at IS NULL
          AND ST_Intersects(live.boundary, s.boundary)
        CROSS JOIN LATERAL (SELECT ST_Area(ST_Intersection(live.boundary, s.boundary)) AS shared) i
        WHERE s.city_id = $1 AND s.district_id IS NULL AND NOT EXISTS (
@@ -45,11 +51,5 @@ export async function matchDistricts(db: pg.ClientBase, cityId: string): Promise
      WHERE city_id = $1 AND district_id IS NULL`,
     [cityId],
   );
-  // What an admin edited wins over OSM.
-  await db.query(
-    `UPDATE osm_import.district s SET name = live.name, boundary = live.boundary
-     FROM district live
-     WHERE s.city_id = $1 AND live.id = s.district_id AND live.manually_edited_at IS NOT NULL`,
-    [cityId],
-  );
+  return keepDistricts(db, cityId);
 }

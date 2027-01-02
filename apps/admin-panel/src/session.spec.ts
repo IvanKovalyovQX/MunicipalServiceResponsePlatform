@@ -266,6 +266,40 @@ describe('unsaved boundaries', () => {
     vi.doUnmock('react-router');
   });
 
+  test('stage3-edited-borders AC-08 (whose the work is, only) ADM-11 D-05 G-6: an answer that comes late knows whether its person is still there', async () => {
+    const tab = await openWithWork();
+    const isOwn = tab.boundaryWorks.ownership();
+    expect(isOwn()).toBe(true);
+    // The same person signs in again.
+    await tab.extendSession();
+    expect(isOwn()).toBe(true);
+
+    // Another tab says that somebody signed in, and the server has not said who.
+    let tell = () => undefined as void;
+    const waits = new Promise<void>((resolve) => (tell = resolve));
+    vi.stubGlobal('fetch', () => waits.then(() => answer('')));
+    const other = new BroadcastChannel(tab.SESSION_CHANNEL);
+    other.postMessage('signed-in');
+    await vi.waitFor(() => expect(isOwn()).toBe(false));
+    expect(tab.boundaryWorks.unsaved()).toHaveLength(1);
+    tell();
+    await tab.extendSession();
+    expect(isOwn()).toBe(true);
+
+    answer = () => Response.json({ ...admin, id: 'admin-b' });
+    await tab.extendSession();
+    expect(isOwn()).toBe(false);
+    const ofNext = tab.boundaryWorks.ownership();
+    expect(ofNext()).toBe(true);
+    other.postMessage('signed-out');
+    await vi.waitFor(() => expect(ofNext()).toBe(false));
+    other.close();
+    // Nobody gets an old answer back by signing in again.
+    answer = () => Response.json(admin);
+    await tab.extendSession();
+    expect([isOwn(), ofNext()]).toEqual([false, false]);
+  });
+
   test('stage3-boundary-move AC-09 (where it is kept) ADM-11 G-7: nothing of the work is stored in the browser or logged', async () => {
     const stored = vi.fn();
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: stored, removeItem: stored });
