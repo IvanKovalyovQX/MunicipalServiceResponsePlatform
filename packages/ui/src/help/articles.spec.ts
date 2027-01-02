@@ -172,6 +172,8 @@ test('stage3-boundary-page AC-01 (the article only) ADM-02 DOC-05: its names in 
     // stage3-boundary-points 8.2
     const { add, remove, join } = admin.boundary.edit;
     named.push(add, remove, join);
+    // stage3-boundary-preview 8.3
+    named.push(admin.boundary.changes.again);
     if (locale === 'en') named.push(auth.signOut);
     expect(new Set(boldIn(blocks))).toEqual(new Set(named));
   }

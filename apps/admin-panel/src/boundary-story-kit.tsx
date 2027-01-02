@@ -1,4 +1,5 @@
 import type {
+  BoundaryChanges,
   BoundaryDraft,
   BoundaryDraftChange,
   BoundaryProblem,
@@ -43,12 +44,12 @@ export const gap: BoundaryProblem = {
 
 export const noDraft: BoundaryDraft = {
   ...{ cityId: adminCityA.id, version: 3, base: 'b'.repeat(64), state: 'NONE' },
-  ...{ districts: [westNow, eastNow], problems: { total: 1, items: [gap] } },
+  ...{ districts: [westNow, eastNow], problems: { total: 1, newTotal: 0, items: [gap] } },
 };
 export const ownDraft: BoundaryDraft = {
   ...{ ...noDraft, state: 'CURRENT', version: 4, base: 'a'.repeat(64) },
   draft: { savedAt: '2027-01-01T23:30:00.000Z', savedByMe: true, districts: [westDrafted] },
-  problems: { total: 2, items: [overlap, gap] },
+  problems: { total: 2, newTotal: 1, items: [overlap, gap] },
 };
 export const othersDraft: BoundaryDraft = {
   ...ownDraft,
@@ -70,6 +71,17 @@ export const outdated: BoundaryDraft = {
   draft: { ...othersDraft.draft!, districts: [westDrafted, hiddenDrafted] },
 };
 
+/** What publishing this draft would change. Nothing, unless it is given. */
+export const changesOf = (
+  { version, base }: Pick<BoundaryDraft, 'version' | 'base'>,
+  over: Partial<BoundaryChanges> = {},
+): BoundaryChanges => ({
+  ...{ version, base, releaseId: '5a0c9e52-7f1d-4d0c-8a53-1c2d3e4f5a01' },
+  moved: { total: 0, groups: [], items: [] },
+  outside: { total: 0, groups: [], items: [] },
+  ...{ emptiedDistrictIds: [], openComplaints: 0, ...over },
+});
+
 /** A server that keeps what it is told. `store` is what happens there meanwhile. */
 export function fakeBoundaries(start: BoundaryDraft = ownDraft, over: Partial<BoundaryApi> = {}) {
   let now = start;
@@ -82,7 +94,7 @@ export function fakeBoundaries(start: BoundaryDraft = ownDraft, over: Partial<Bo
     Reflect.deleteProperty(rest, 'draft');
     now = districts.length
       ? {
-          ...{ ...rest, state: 'CURRENT', problems: { total: 0, items: [] } },
+          ...{ ...rest, state: 'CURRENT', problems: { total: 0, newTotal: 0, items: [] } },
           draft: {
             ...{ savedAt: '2027-01-01T23:30:00.000Z', savedByMe: true },
             districts: districts.map(({ districtId, outline }) => ({
@@ -91,7 +103,7 @@ export function fakeBoundaries(start: BoundaryDraft = ownDraft, over: Partial<Bo
             })),
           },
         }
-      : { ...rest, state: 'NONE', problems: { total: 0, items: [] } };
+      : { ...rest, state: 'NONE', problems: { total: 0, newTotal: 0, items: [] } };
     return Promise.resolve(districts.length ? now : unchecked(now));
   };
   return {
@@ -111,6 +123,13 @@ export function fakeBoundaries(start: BoundaryDraft = ownDraft, over: Partial<Bo
     ),
     saveBoundaryDraft: fn<BoundaryApi['saveBoundaryDraft']>(
       over.saveBoundaryDraft ?? ((_cityId, change) => save(change)),
+    ),
+    getBoundaryChanges: fn<BoundaryApi['getBoundaryChanges']>(
+      over.getBoundaryChanges ??
+        ((_cityId, { version, base }) =>
+          version === now.version && base === now.base
+            ? Promise.resolve(changesOf(now))
+            : failsWith(409, 'VERSION_CONFLICT')()),
     ),
     store: (next: BoundaryDraft) => (now = next),
     now: () => now,

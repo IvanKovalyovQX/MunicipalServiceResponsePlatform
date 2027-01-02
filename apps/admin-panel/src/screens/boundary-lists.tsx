@@ -40,7 +40,7 @@ interface EntryProps extends Pick<ListProps, 'onShow'> {
   readonly more?: string;
   readonly children: ReactNode;
 }
-function Entry({ place, more, onShow, children }: EntryProps) {
+export function Entry({ place, more, onShow, children }: EntryProps) {
   const { t } = useTranslation();
   const nameOf = useNameOf();
   const show = t('admin.boundary.show');

@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest';
+import type { BoundaryChanges, BoundaryChangesView } from '../application/boundary-changes.ts';
 import type { BoundaryDrafts, BoundaryDraftView } from '../application/boundary-draft.ts';
 import type { OutlinedDistrict } from '../domain/outline.ts';
 import { BoundaryDraftController } from './boundary-draft.controller.ts';
@@ -15,17 +16,35 @@ const view = (over: Partial<BoundaryDraftView> = {}): BoundaryDraftView => ({
     ...{ cityId: CITY, releaseId: 'release-1', districts: [district], version: 2, base: 'made-on' },
     ...{ savedBy: 'staff-1', savedAt: at, draft: [district] },
   },
-  ...{ base, state: 'CURRENT', problems: { total: 0, items: [] }, ...over },
+  ...{ base, state: 'CURRENT', problems: { total: 0, newTotal: 0, items: [] }, ...over },
 });
+const numbers = { buildings: 1, streetSegments: 2, areas: 0 };
+const item = {
+  ...{ objectId: 'o', type: 'BUILDING' as const, title: { uk: 'Дім', en: 'House' } },
+  ...{ fromDistrictId: 'e', bbox: [30, 50, 31, 51] as [number, number, number, number] },
+};
+const counted: BoundaryChangesView = {
+  ...{ version: 2, base, releaseId: 'release-1', emptiedDistrictIds: ['e'], openComplaints: 3 },
+  groups: [
+    { fromDistrictId: 'e', toDistrictId: 'w', ...numbers },
+    { fromDistrictId: 'w', toDistrictId: null, ...numbers, areas: 4 },
+  ],
+  items: [
+    { ...item, toDistrictId: 'w', detail: { uk: 'біля', en: 'near' }, openComplaints: 3 },
+    { ...item, toDistrictId: null, detail: null, openComplaints: 0 },
+  ],
+};
 function setUp(answer = view()) {
   const calls = {
     read: vi.fn(() => Promise.resolve(answer)),
     save: vi.fn(() => Promise.resolve(answer)),
   };
+  const changes = vi.fn(() => Promise.resolve(counted));
   return {
-    calls,
+    ...{ calls, changes },
     controller: new BoundaryDraftController(
       calls as unknown as BoundaryDrafts,
+      { read: changes } as unknown as BoundaryChanges,
       'https://maps.test/t',
     ),
   };
@@ -55,7 +74,7 @@ test('stage3-boundary-drafts AC-02 AC-03 AC-NFR-03 (the answer only) ADM-11 D-04
     ...{ cityId: CITY, version: 2, base, state: 'CURRENT' },
     districts: [{ ...district, tilesUrl }],
     draft: { savedAt: at.toISOString(), savedByMe: true, districts: [district] },
-    problems: { total: 0, items: [] },
+    problems: { total: 0, newTotal: 0, items: [] },
   });
   const foreign = await setUp(view({ problems: null })).controller.read(CITY, 'staff-2');
   expect(foreign.draft?.savedByMe).toBe(false);
@@ -67,7 +86,7 @@ test('stage3-boundary-drafts AC-02 AC-03 AC-NFR-03 (the answer only) ADM-11 D-04
   );
   expect(none).not.toHaveProperty('draft');
 
-  for (const name of ['read', 'save'] as const) {
+  for (const name of ['read', 'save', 'readChanges'] as const) {
     const handler = Object.getOwnPropertyDescriptor(BoundaryDraftController.prototype, name)!
       .value as object;
     expect(Reflect.getMetadata('__headers__', handler), name).toEqual([
@@ -88,4 +107,39 @@ test('stage3-boundary-page AC-03 (the answer only) ADM-02 G-5: every shown distr
     ]);
     expect(JSON.stringify(answer)).not.toContain('releaseId');
   }
+});
+
+test('stage3-boundary-preview AC-01 AC-03 AC-05 AC-08 (the answer only) ADM-11 G-7: moved objects, those in no district, and only numbers of complaints', async () => {
+  const { controller, changes } = setUp();
+  await expect(controller.readChanges('1', { version: '2', base })).rejects.toMatchObject({
+    status: 400,
+  });
+  await expect(controller.readChanges(CITY, { version: 'x' })).rejects.toMatchObject({
+    status: 400,
+    errors: [
+      { field: 'version', reason: 'INVALID' },
+      { field: 'base', reason: 'REQUIRED' },
+    ],
+  });
+  expect(changes).not.toHaveBeenCalled();
+  const answer = await controller.readChanges(CITY, { version: '2', base });
+  expect(changes).toHaveBeenCalledExactlyOnceWith(CITY.toLowerCase(), { version: 2, base });
+  expect(answer).toEqual({
+    ...{ version: 2, base, releaseId: 'release-1', emptiedDistrictIds: ['e'], openComplaints: 3 },
+    moved: {
+      ...{ total: 3, groups: [{ fromDistrictId: 'e', toDistrictId: 'w', ...numbers }] },
+      items: [
+        { ...item, toDistrictId: 'w', detail: { uk: 'біля', en: 'near' }, openComplaints: 3 },
+      ],
+    },
+    outside: {
+      ...{ total: 7, groups: [{ fromDistrictId: 'w', ...numbers, areas: 4 }], items: [item] },
+    },
+  });
+  changes.mockResolvedValue({
+    ...{ ...counted, openComplaints: null },
+    items: counted.items.map((it) => ({ ...it, openComplaints: null })),
+  });
+  const uncounted = await controller.readChanges(CITY, { version: '2', base });
+  expect(JSON.stringify(uncounted)).not.toContain('openComplaints');
 });

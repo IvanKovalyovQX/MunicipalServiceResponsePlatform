@@ -1,6 +1,7 @@
 import type pg from 'pg';
+import { assignedDistricts, isKept } from '../infrastructure/district-assignment.ts';
 import type { CityFeatures } from './domain/features.ts';
-import { isKept, type KeptDistricts } from './kept-districts.ts';
+import type { KeptDistricts } from './kept-districts.ts';
 import { matchDistricts } from './match-districts.ts';
 import { matchObjects } from './publish.ts';
 import { titleCity } from './title-objects.ts';
@@ -109,15 +110,14 @@ export async function stageCity(
   await db.query(
     `UPDATE osm_import.object o SET district_id = best.district_id
      FROM (
-       SELECT DISTINCT ON (o.id) o.id, d.district_id
-       FROM osm_import.object o
-       JOIN osm_import.district d ON d.city_id = o.city_id AND ST_Intersects(d.boundary, o.geometry)
-       LEFT JOIN geo_object live ON live.id = o.object_id
-       LEFT JOIN district k ON k.id = d.district_id AND ${isKept('k')}
-       WHERE o.city_id = $1
-       ORDER BY o.id, CASE WHEN ST_Covers(d.boundary, o.geometry) THEN ST_Area(o.geometry)
-         ELSE ST_Area(ST_Intersection(d.boundary, o.geometry)) END DESC,
-         (live.district_id IS NOT DISTINCT FROM d.district_id) DESC, (k.id IS NOT NULL) DESC, d.district_id
+       ${assignedDistricts(
+         `(SELECT s.id, s.geometry AS shape, live.district_id AS present
+           FROM osm_import.object s LEFT JOIN geo_object live ON live.id = s.object_id
+           WHERE s.city_id = $1)`,
+         `(SELECT s.district_id AS id, s.boundary AS outline, k.id IS NOT NULL AS kept
+           FROM osm_import.district s LEFT JOIN district k ON k.id = s.district_id AND ${isKept('k')}
+           WHERE s.city_id = $1)`,
+       )}
      ) best
      WHERE best.id = o.id`,
     [cityId],

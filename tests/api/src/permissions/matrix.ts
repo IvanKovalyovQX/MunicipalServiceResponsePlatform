@@ -230,6 +230,11 @@ export const MATRIX: readonly Operation[] = [
     404,
   ),
   op('GET /admin/cities/{cityId}/boundary-draft', { any: PLATFORM_ONLY }, undefined, 200),
+  // Without a version and a base.
+  op(
+    ...(['GET /admin/cities/{cityId}/boundary-draft/changes', { any: PLATFORM_ONLY }] as const),
+    ...([undefined, 400] as const),
+  ),
   op('PUT /admin/cities/{cityId}/boundary-draft', { any: PLATFORM_ONLY }, {}, 400),
   op('GET /admin/cities/{cityId}/categories', { any: PLATFORM_ONLY }, undefined, 200),
   op('POST /admin/cities/{cityId}/categories', { any: PLATFORM_ONLY }, {}, 400),

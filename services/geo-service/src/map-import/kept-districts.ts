@@ -1,11 +1,8 @@
 import type pg from 'pg';
 import type { KeptBorder } from './domain/city.ts';
 import type { KeptFacts } from '../domain/map-report.ts';
+import { isKept } from '../infrastructure/district-assignment.ts';
 import { UpdateFailure } from './source-check.ts';
-
-/** A shown district whose borders an admin edited. It stays as it is, whatever OSM says. */
-export const isKept = (district: string) =>
-  `${district}.status = 'ACTIVE' AND ${district}.manually_edited_at IS NOT NULL`;
 
 /** The borders to ask for buildings in, as a value of a query that names the city. */
 export const keptBordersOf = (cityId: string) =>

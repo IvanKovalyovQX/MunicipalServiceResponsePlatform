@@ -2,7 +2,7 @@ import type { BoundaryDraft } from '@msrp/contracts';
 import { problemText } from '@msrp/ui/app';
 import { ApiError } from '@msrp/ui/http';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, userEvent, waitFor } from 'storybook/test';
+import { expect, fireEvent, spyOn, userEvent, waitFor } from 'storybook/test';
 import {
   held,
   openEditor,
@@ -15,7 +15,15 @@ import {
 } from './boundary-edit-story-kit.tsx';
 import { at, EAST, shape, WEST } from './boundary-example.ts';
 import { BoundaryPage } from './boundary-page.tsx';
-import { onMap, SAVED, StandInMap, unchecked, withoutWork } from './boundary-story-kit.tsx';
+import {
+  changesOf,
+  onMap,
+  SAVED,
+  StandInMap,
+  unchecked,
+  withoutWork,
+} from './boundary-story-kit.tsx';
+import { TASK_LIMIT_MS } from './boundary-tasks.ts';
 import { adminCityA, expectHelp, failsWith, inPanel, person, SIZES } from './story-kit.tsx';
 
 const meta: Meta<typeof BoundaryPage> = {
@@ -121,6 +129,7 @@ export const SavedUnchecked = plays(
     const server = smallServer();
     return smallServer(small(), {
       saveBoundaryDraft: async (_id, change) => unchecked(await server.save(change)),
+      getBoundaryChanges: (_id, seen) => Promise.resolve(changesOf(seen)),
     });
   },
   async (page) => {
@@ -648,3 +657,92 @@ export const ReadingFails = plays(
     await expect(sentTo(server)[0]).toMatchObject({ version: 4, base: small().base });
   },
 );
+
+/** What waits for the end of a task, so that a story need not wait for it. */
+let endOfTask: () => void = () => undefined;
+const withoutWaiting = () => {
+  const wait = window.setTimeout.bind(window);
+  endOfTask = () => undefined;
+  spyOn(window, 'setTimeout').mockImplementation(((act: () => void, ms?: number) => {
+    if (ms !== TASK_LIMIT_MS) return wait(act, ms);
+    endOfTask = act;
+    return 0;
+  }) as typeof setTimeout);
+};
+/** stage3-boundary-preview AC-09(a) ADM-11 NFR-03 O-5 G-8: no answer comes, and it was stored. */
+export const NoAnswer: Story = {
+  ...plays(
+    () => {
+      let tries = 0;
+      const server = smallServer(small(), {
+        saveBoundaryDraft: async (_id, change) => {
+          tries += 1;
+          const answer = await server.save(change);
+          return tries === 1 ? held<BoundaryDraft>().promise : answer;
+        },
+      });
+      return server;
+    },
+    async (page) => {
+      const { text, press, server, t } = page;
+      await moveWest(page);
+      await press('save');
+      await isLocked(page);
+      endOfTask();
+      await page.alert(text('noAnswer'));
+      await page.unsaved(WEST);
+      await page.isOff('save', false);
+      await page.isOff('west', false);
+      await expect(sentTo(server)).toHaveLength(1);
+      // It is found stored: nobody else is blamed, and nothing is sent over it.
+      await press('save');
+      await page.said(text('saved'));
+      await page.unsaved();
+      await page.hasNot(text('noAnswer'));
+      await expect(document.querySelector('dialog')).toBeNull();
+      const time = page.timeOf(server.now().draft!.savedAt);
+      await page.hasNot(t('admin.boundary.edit.theirs', { time }));
+      await page.hasNot(t('admin.boundary.edit.mineElsewhere', { time }));
+      await expect(server.now().version).toBe(2);
+      await expect(westOf(sentTo(server)[0]!)).toEqual(westMoved);
+    },
+  ),
+};
+export const DiscardWithoutAnswer = plays(
+  () => {
+    const server = smallServer(theirs(), {
+      discardBoundaryDraft: async (_id, { version, base }) => {
+        await server.save({ version, base, districts: [] });
+        return held<BoundaryDraft>().promise;
+      },
+    });
+    return server;
+  },
+  async (page) => {
+    const { t, ask, confirm, closed, server } = page;
+    await ask();
+    await confirm();
+    await waitFor(() => expect(server.discardBoundaryDraft).toHaveBeenCalledTimes(1));
+    // The one of the page, behind the window that waits.
+    const name = t('admin.boundary.discard.action');
+    const behind = page.canvas
+      .getAllByRole('button', { name, hidden: true })
+      .find((it) => !it.closest('dialog'));
+    await waitFor(() => expect(behind).toHaveAttribute('aria-disabled', 'true'));
+    await page.dialog();
+    endOfTask();
+    await closed();
+    await page.said(t('admin.boundary.discard.noAnswer'));
+    // The changes are asked for again, and so the draft is found gone. Nothing more is sent.
+    await page.has(t('admin.boundary.noDraft'));
+    await expect(server.discardBoundaryDraft).toHaveBeenCalledTimes(1);
+    await expect(server.now().draft).toBeUndefined();
+  },
+);
+for (const story of [NoAnswer, DiscardWithoutAnswer]) {
+  const before = story.beforeEach as () => void;
+  story.beforeEach = () => {
+    before();
+    withoutWaiting();
+  };
+}

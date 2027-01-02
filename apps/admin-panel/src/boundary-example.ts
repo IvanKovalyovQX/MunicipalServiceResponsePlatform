@@ -20,7 +20,7 @@ export const westWithMiddle = shape([0, 0], [400, 0], [400, 200], [400, 400], [0
 /** Two squares with one side in common, as the server gives them. */
 export const cityOf = (west = westShape, east = eastShape): BoundaryDraft => ({
   ...{ cityId: '33333333-3333-4333-8333-333333333333', version: 1, base: 'b'.repeat(64) },
-  ...{ state: 'NONE', problems: { total: 0, items: [] } },
+  ...{ state: 'NONE', problems: { total: 0, newTotal: 0, items: [] } },
   districts: [
     { districtId: WEST, name: { uk: 'Західний', en: 'West' }, outline: west },
     { districtId: EAST, name: { uk: 'Східний', en: 'East' }, outline: east },

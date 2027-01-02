@@ -17,6 +17,7 @@ import type {
   ChangeRejectionReason,
   ChangeRoutingRule,
   City,
+  BoundaryChanges,
   BoundaryDraft,
   BoundaryDraftChange,
   CityMapUpdate,
@@ -112,6 +113,18 @@ export class AdminApi extends HttpClient {
 
   getBoundaryDraft(cityId: string, signal?: AbortSignal): Promise<BoundaryDraft> {
     return this.json('GET', `/admin/cities/${segment(cityId)}/boundary-draft`, { signal });
+  }
+
+  /** Of exactly the draft that the admin sees: the server refuses any other one. */
+  getBoundaryChanges(
+    cityId: string,
+    { version, base }: Pick<BoundaryDraft, 'version' | 'base'>,
+    signal?: AbortSignal,
+  ): Promise<BoundaryChanges> {
+    const query = new URLSearchParams({ version: String(version), base });
+    return this.json('GET', `/admin/cities/${segment(cityId)}/boundary-draft/changes?${query}`, {
+      signal,
+    });
   }
 
   /** Of the answer that the admin saw: the server refuses when the draft has changed since. */

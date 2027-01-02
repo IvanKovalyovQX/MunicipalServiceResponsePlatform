@@ -14,6 +14,7 @@ test('stage1-speed AC-04 the list has every public GET of the contract', async (
   expect(NOT_READS).toEqual([
     ...['/auth/google', '/auth/google/callback'],
     '/admin/cities/{cityId}/map-update/{updateId}/effects',
+    '/admin/cities/{cityId}/boundary-draft/changes',
   ]);
 });
 

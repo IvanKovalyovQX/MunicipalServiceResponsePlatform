@@ -194,6 +194,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/cities/{cityId}/boundary-draft/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What publishing the saved draft would change. It is counted now and not kept. Platform admin only */
+        get: operations["getBoundaryChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/cities/{cityId}/categories": {
         parameters: {
             query?: never;
@@ -1902,7 +1919,9 @@ export interface components {
             /** @description Absent when it was not checked, which does not mean that there are none */
             problems?: {
                 total: number;
-                /** @description The 100 largest, the largest first */
+                /** @description How many of all of them are not on the published map */
+                newTotal: number;
+                /** @description At most 100, chosen new ones first and then by area. The largest first */
                 items: components["schemas"]["BoundaryProblem"][];
             };
         };
@@ -1916,6 +1935,73 @@ export interface components {
             /** @description The published map has it already */
             published: boolean;
             outline: components["schemas"]["Outline"];
+        };
+        /** @description What publishing a draft would change, and what prevents it */
+        BoundaryChanges: {
+            /** @description Of the draft */
+            version: number;
+            base: string;
+            /**
+             * Format: uuid
+             * @description The published map of that moment
+             */
+            releaseId: string;
+            /** @description Objects that would belong to another district */
+            moved: {
+                total: number;
+                /** @description One for each pair of districts */
+                groups: {
+                    /** Format: uuid */
+                    fromDistrictId: string;
+                    /** Format: uuid */
+                    toDistrictId: string;
+                    buildings: number;
+                    streetSegments: number;
+                    areas: number;
+                }[];
+                /** @description At most 100, the first by their Ukrainian names */
+                items: {
+                    /** Format: uuid */
+                    objectId: string;
+                    type: components["schemas"]["ObjectType"];
+                    title: components["schemas"]["LocalizedText"];
+                    detail?: components["schemas"]["LocalizedText"];
+                    /** Format: uuid */
+                    fromDistrictId: string;
+                    /** Format: uuid */
+                    toDistrictId: string;
+                    bbox: components["schemas"]["BoundingBox"];
+                    /** @description Absent when they could not be counted */
+                    openComplaints?: number;
+                }[];
+            };
+            /** @description Objects that would be in no district. They prevent publishing */
+            outside: {
+                total: number;
+                /** @description One for each district in which they are now */
+                groups: {
+                    /** Format: uuid */
+                    fromDistrictId: string;
+                    buildings: number;
+                    streetSegments: number;
+                    areas: number;
+                }[];
+                /** @description At most 100, the first by their Ukrainian names */
+                items: {
+                    /** Format: uuid */
+                    objectId: string;
+                    type: components["schemas"]["ObjectType"];
+                    title: components["schemas"]["LocalizedText"];
+                    detail?: components["schemas"]["LocalizedText"];
+                    /** Format: uuid */
+                    fromDistrictId: string;
+                    bbox: components["schemas"]["BoundingBox"];
+                }[];
+            };
+            /** @description Districts that would have no building left. They prevent publishing */
+            emptiedDistrictIds: string[];
+            /** @description On all objects that would belong to another district, as counted now. Absent when they could not be counted, which does not mean that there are none */
+            openComplaints?: number;
         };
         /** @description The whole draft. An empty list discards it */
         BoundaryDraftChange: {
@@ -3480,6 +3566,40 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             413: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getBoundaryChanges: {
+        parameters: {
+            query: {
+                /** @description Of the draft that the admin sees. Any other one is refused */
+                version: number;
+                /** @description As in the answer that the admin sees */
+                base: string;
+            };
+            header?: never;
+            path: {
+                cityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All of it is of one moment, except the open complaints */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoundaryChanges"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

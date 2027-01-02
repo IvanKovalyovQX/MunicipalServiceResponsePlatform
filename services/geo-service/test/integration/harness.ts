@@ -5,6 +5,7 @@ import { requireEnv, systemClock } from '@msrp/service-kit';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { createGeoApp } from '../../src/app.ts';
+import { BoundaryChanges } from '../../src/application/boundary-changes.ts';
 import { BoundaryDrafts } from '../../src/application/boundary-draft.ts';
 import { CityAdmin } from '../../src/application/city-admin.ts';
 import { MapEffects } from '../../src/application/map-effects.ts';
@@ -13,6 +14,7 @@ import { searchTerms, houseNumberKeys, nameKey, sortKey } from '../../src/domain
 import { MAP_DATA_VERSION, type ObjectType } from '../../src/domain/map.ts';
 import { migrateGeoDatabase } from '../../src/infrastructure/migrate.ts';
 import { openAdminPool, openLimitedPool, openPool } from '../../src/infrastructure/pools.ts';
+import { PostgresBoundaryChanges } from '../../src/infrastructure/boundary-changes.ts';
 import { PostgresBoundaryStore } from '../../src/infrastructure/postgres-boundary-store.ts';
 import { PostgresCityStore } from '../../src/infrastructure/postgres-city-store.ts';
 import { PostgresMapCatalog } from '../../src/infrastructure/postgres-map-catalog.ts';
@@ -60,6 +62,9 @@ export async function startGeo(databaseUrl: string, through = databaseUrl) {
       systemClock,
     ),
     boundaryDrafts: new BoundaryDrafts(new PostgresBoundaryStore(adminPool), systemClock),
+    boundaryChanges: new BoundaryChanges(new PostgresBoundaryChanges(adminPool), {
+      count: () => Promise.reject(new Error('not here')),
+    }),
     access: {
       ...{ gatewayToken: 'test', clock: systemClock },
       callerTokens: {

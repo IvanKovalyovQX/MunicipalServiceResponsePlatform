@@ -11,6 +11,7 @@ import {
 } from '@msrp/service-kit';
 import { Verifier } from '@pact-foundation/pact';
 import { afterAll, beforeAll, test } from 'vitest';
+import { BoundaryChanges } from '../../src/application/boundary-changes.ts';
 import { BoundaryDrafts } from '../../src/application/boundary-draft.ts';
 import { CityAdmin } from '../../src/application/city-admin.ts';
 import { MapEffects } from '../../src/application/map-effects.ts';
@@ -20,7 +21,9 @@ import {
   SearchUnavailableError,
   type ObjectCatalog,
 } from '../../src/application/object-catalog.ts';
+import { unavailable } from '../../src/application/problems.ts';
 import { createGeoApp } from '../../src/app.ts';
+import type { CountedChanges } from '../../src/domain/boundary-changes.ts';
 import type { BoundaryFacts } from '../../src/domain/boundary-draft.ts';
 import type { ManagedCity } from '../../src/domain/city-change.ts';
 import { isRunning } from '../../src/domain/map-update.ts';
@@ -330,7 +333,10 @@ const setBoundary =
 const boundaryDrafts = new BoundaryDrafts(
   {
     read: (_cityId, mapOf) =>
-      Promise.resolve({ facts: boundary, problems: mapOf(boundary) && { total: 1, items: [gap] } }),
+      Promise.resolve({
+        facts: boundary,
+        problems: mapOf(boundary) && { total: 1, newTotal: 0, items: [gap] },
+      }),
     saving: (_cityId, outlines, work) =>
       work({
         facts: boundary,
@@ -339,10 +345,56 @@ const boundaryDrafts = new BoundaryDrafts(
         })),
         sameAsPublished: () => Promise.resolve(new Set()),
         save: () => Promise.resolve(),
-        problems: () => Promise.resolve({ total: 1, items: [gap] }),
+        problems: () => Promise.resolve({ total: 1, newTotal: 0, items: [gap] }),
       }),
   },
   systemClock,
+);
+
+const OTHER = 'c4c9f7b3-1d68-4d47-9b64-a07b2f1f3e22';
+const numbers = { buildings: 1, streetSegments: 0, areas: 0 };
+const changedObject = {
+  ...{ objectId: '9a4f1e1c-3f86-4b57-8f29-0b6a0f4b6c11', type: 'BUILDING' as const },
+  title: { uk: 'вулиця Центральна, 1', en: 'Tsentralna Street, 1' },
+  ...{ detail: { uk: 'Поділ', en: 'Podil' }, fromDistrictId: outlined.districtId },
+  bbox: [30.1, 50.1, 30.2, 50.2] as [number, number, number, number],
+};
+const counted: CountedChanges = {
+  groups: [OTHER, null].map((toDistrictId) => ({
+    ...{ fromDistrictId: outlined.districtId, toDistrictId, ...numbers },
+  })),
+  items: [OTHER, null].map((toDistrictId) => ({ ...changedObject, toDistrictId })),
+  movedIds: [changedObject.objectId],
+  buildings: [{ districtId: outlined.districtId, now: 2, after: 0 }],
+};
+let isCountUnavailable = false;
+let areComplaintsUnknown = false;
+const setChanges = (version: number, fault?: 'count' | 'complaints') => async () => {
+  await setBoundary(version, [{ ...outlined, outline: square(2) }])();
+  isCountUnavailable = fault === 'count';
+  areComplaintsUnknown = fault === 'complaints';
+};
+const boundaryChanges = new BoundaryChanges(
+  {
+    count: (_cityId, check) => {
+      if (isCountUnavailable) return Promise.reject(unavailable());
+      try {
+        check(boundary);
+      } catch (error) {
+        return Promise.reject(error as Error);
+      }
+      return Promise.resolve({ facts: boundary, changes: counted });
+    },
+  },
+  {
+    count: () =>
+      areComplaintsUnknown
+        ? Promise.reject(new Error('No clear answer'))
+        : Promise.resolve({
+            objects: new Map([[changedObject.objectId, 2]]),
+            districts: new Map(),
+          }),
+  },
 );
 
 let app: Awaited<ReturnType<typeof createGeoApp>>;
@@ -355,6 +407,7 @@ beforeAll(async () => {
       mapUpdates,
       mapEffects,
       boundaryDrafts,
+      boundaryChanges,
       tilesPublicUrl: 'http://localhost:9000/map-tiles',
     },
     access: {
@@ -445,6 +498,10 @@ test.each(CONSUMERS)(
         'the city has a draft of boundaries': setBoundary(2, [{ ...outlined, outline: square(2) }]),
         'the draft is out of date': setBoundary(1, [{ ...outlined, outline: square(2) }]),
         'the city has no draft of boundaries': setBoundary(0, []),
+        'the draft of boundaries moves objects': setChanges(2),
+        'the draft moves objects and complaints cannot be counted': setChanges(2, 'complaints'),
+        'the draft of boundaries was saved again': setChanges(3),
+        'the changes cannot be counted now': setChanges(2, 'count'),
         'the sent outline crosses itself': setBoundary(0, [], true),
         'the city has objects': setSearchFails(false),
         'the object does not exist': () => Promise.resolve(),

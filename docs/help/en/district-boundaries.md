@@ -15,11 +15,11 @@ A draft holds changed borders apart from the map. Residents and staff do not see
 
 ## Changing points
 
-Choose a district, a part of its border and a point: by its number, with **Previous point** and **Next point**, with **Nearest to the middle of the map**, or on the map. Move it with the buttons by 1, 10 or 100 m, type its latitude and longitude, choose **Put it on the map** and click the new place, or drag the chosen point. A point that districts share moves for all of them. A point cannot be put onto another one. A move of more than 1 km asks first. **Undo** takes back one step, as far as the last save.
+Choose a district, a part of its border and a point: by its number, with **Previous point** and **Next point**, with **Nearest to the middle of the map**, or on the map. Move it with the buttons by 1, 10 or 100 m, type its latitude and longitude, choose **Put it on the map** and click the new place, or drag the chosen point. A point that districts share moves for all of them. A move of more than 1 km asks first. **Undo** takes back one step, as far as the last save.
 
 If you move the edge of the city outwards, no buildings or streets appear there, also after a map update. The page does not tell which street a border follows: check it on the map.
 
-**Add a point after this one** puts a point in the middle of the side to the next point, for every district that shares the side. Move it: until then the border is the same and the point is not saved. **Remove this point** takes it out of every district that has it. A point where borders meet or split cannot be removed, and a border keeps at least three points. **Join to the nearest point of another district** moves the chosen point onto that point, if it is within 100 m, after asking you. After a save they stay one point. **Undo** takes back these steps too.
+**Add a point after this one** puts a point in the middle of the side to the next point, for every district that shares the side. Move it: until then the border is the same and the point is not saved. **Remove this point** takes it out of every district that has it. A point where borders meet or split cannot be removed, and a border keeps at least three points. **Join to the nearest point of another district** moves the chosen point onto that point, if it is within 100 m, after asking you. After a save they stay one point. Moving a point onto another one is refused: use joining. **Undo** takes back these steps too.
 
 A computer is easier than a phone for long borders.
 
@@ -37,7 +37,15 @@ They are kept only while this tab stays open, also on other pages of the panel a
 
 An overlap is a place in two districts. A gap is a place in no district that the published map covers, or that districts enclose. Places under 100 m² are not listed, and other cities are not compared. The list checks the saved draft, or the published map when there is no draft. It marks what is already on the published map. A gap can be correct, for example a place inside the city that does not belong to it.
 
-Choose **Show on the map** beside an entry. Of more than 100 entries the 100 largest are shown. "Not checked" does not mean that there are none: choose **Check again**.
+Choose **Show on the map** beside an entry. Of more than 100 entries, 100 are shown: the new ones first, then the largest. "Not checked" does not mean that there are none: choose **Check again**.
+
+## What publishing would change
+
+With a saved draft the page counts the objects that would belong to another district: by district and type, and the first 100 by name. An object goes to the district that holds the larger part of it; one wholly in two districts stays where it is. Open complaints on these objects keep their district and unit. Unsaved changes are not counted, and the numbers do not change by themselves: choose **Count again**.
+
+A draft cannot be published while an object would be in no district, while a district would have no buildings left, or while overlaps and gaps are not checked. Other overlaps and gaps do not prevent it.
+
+After a move, two objects of one district can have the same name until the next map update.
 
 ## Discarding a draft
 

@@ -4,6 +4,7 @@ import type { BoundaryEditing, BoundaryMapProps } from '@msrp/map';
 import { Button, StatusPlace } from '@msrp/ui';
 import { formatTime } from '@msrp/ui/dates';
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { useBoundaryChanges, type ChangesInput } from './boundary-changes.ts';
 import { keyOf, sidesAt } from './boundary-shape.ts';
 import { choosePoint, draftOf, pointsIn, type Work } from './boundary-work.ts';
 import { goToHeading } from './go-to-heading.ts';
@@ -14,8 +15,11 @@ import { useBoundaryEditor, type EditorInput, type Question } from './use-bounda
 import { useFocusBack } from './use-focus-back.ts';
 
 export interface BoundaryWorkspaceProps extends EditorInput {
+  readonly api: EditorInput['api'] & ChangesInput['api'];
   readonly map: ComponentType<BoundaryMapProps>;
   readonly checking: boolean;
+  /** The draft is being read. */
+  readonly reading: boolean;
   readonly onCheck: () => void;
   readonly onDiscard: () => void;
 }
@@ -39,6 +43,8 @@ export function BoundaryWorkspace(props: BoundaryWorkspaceProps) {
   const editor = useBoundaryEditor(props);
   const { work, unsaved, conflict, isLocked, saving, question, choose, moveTo } = editor;
   const isUnsaved = unsaved.length > 0;
+  const { api, reading, reread } = props;
+  const changes = useBoundaryChanges({ api, data, saving, reading, reread });
   // On other districts nothing can be saved any more, so nothing is changed either.
   const canEdit = data.state !== 'OUT_OF_DATE' && conflict?.kind !== 'map-changed';
   const timeOf = (time: string) => formatTime(time, city.timezone, locale);
@@ -62,15 +68,20 @@ export function BoundaryWorkspace(props: BoundaryWorkspaceProps) {
   };
 
   useFocusBack(question && { label: t(`admin.boundary.edit.${OPENERS[question.kind]}`) });
-  const before = useRef({ hasConflict: false, canEdit });
+  const before = useRef({ hasConflict: false, canEdit, hasChanges: false });
   const hasConflict = conflict !== undefined;
+  const hasChanges = changes !== undefined;
   useEffect(() => {
-    // The buttons of a conflict go together with it, and all controls when the map is out of date.
+    // The buttons of a conflict go together with it, all controls when the map is out of date, and
+    // those of the changes with the draft.
     const last = before.current;
-    const hasGone = (last.hasConflict && !hasConflict) || (last.canEdit && !canEdit);
-    before.current = { hasConflict, canEdit };
+    const hasGone =
+      (last.hasConflict && !hasConflict) ||
+      (last.canEdit && !canEdit) ||
+      (last.hasChanges && !hasChanges);
+    before.current = { hasConflict, canEdit, hasChanges };
     if (hasGone && document.activeElement === document.body) goToHeading();
-  }, [hasConflict, canEdit]);
+  }, [hasConflict, canEdit, hasChanges]);
 
   const { districts, choice } = work;
   const chosenIn = choice?.districtId;
@@ -97,7 +108,7 @@ export function BoundaryWorkspace(props: BoundaryWorkspaceProps) {
   return (
     <>
       <BoundaryView
-        {...{ data, map, checking, onCheck, editing, isUnsaved }}
+        {...{ data, map, checking, onCheck, editing, isUnsaved, changes }}
         draft={isUnsaved ? draftOf(work) : (data.draft?.districts ?? NONE)}
         controls={({ hasCanvas, onShow }) => (
           <>
@@ -137,7 +148,14 @@ export function BoundaryWorkspace(props: BoundaryWorkspaceProps) {
             <p>{t('admin.boundary.changed', { districts: namesOf(data.draft.districts) })}</p>
             {/* `useFocusBack` finds the button here. */}
             <div data-actions="">
-              <Button variant="secondary" unavailable={saving} onClick={onDiscard}>
+              <Button
+                variant="secondary"
+                unavailable={saving}
+                onClick={() => {
+                  editor.forget();
+                  onDiscard();
+                }}
+              >
                 {t('admin.boundary.discard.action')}
               </Button>
             </div>

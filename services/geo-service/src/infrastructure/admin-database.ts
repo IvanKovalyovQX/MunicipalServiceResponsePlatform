@@ -34,23 +34,34 @@ export async function answered<T>(work: Promise<T>): Promise<T> {
   }
 }
 
+export interface TransactionOptions {
+  readonly begin: string;
+  readonly limits: Readonly<Record<keyof typeof ADMIN_LIMITS, number>>;
+}
+const CHANGE: TransactionOptions = { begin: 'BEGIN', limits: ADMIN_LIMITS };
+
 /** All or nothing, within the limits. */
 export function inTransaction<T>(
   pool: pg.Pool,
   work: (client: pg.PoolClient) => Promise<T>,
+  options = CHANGE,
 ): Promise<T> {
-  return answered(run(pool, work));
+  return answered(run(pool, work, options));
 }
 
-async function run<T>(pool: pg.Pool, work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+async function run<T>(
+  pool: pg.Pool,
+  work: (client: pg.PoolClient) => Promise<T>,
+  { begin, limits }: TransactionOptions,
+): Promise<T> {
   const client = await pool.connect();
   let isBroken = false;
   try {
-    await client.query('BEGIN');
+    await client.query(begin);
     await client.query(
       `SELECT set_config('lock_timeout', $1, true), set_config('statement_timeout', $2, true),
          set_config('transaction_timeout', $3, true)`,
-      Object.values(ADMIN_LIMITS).map(String),
+      [limits.lockMs, limits.statementMs, limits.transactionMs].map(String),
     );
     const result = await work(client);
     await client.query('COMMIT');

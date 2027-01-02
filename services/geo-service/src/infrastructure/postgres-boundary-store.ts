@@ -13,7 +13,7 @@ import {
 } from '../domain/boundary-draft.ts';
 import type { SentOutline } from '../domain/boundary-request.ts';
 import type { OutlinedDistrict } from '../domain/outline.ts';
-import { inTransaction } from './admin-database.ts';
+import { inTransaction, type TransactionOptions } from './admin-database.ts';
 
 /** As every answer gives it: 7 decimals, exterior rings counter-clockwise, holes clockwise. */
 const outlineOf = (shape: string) => `ST_AsGeoJSON(ST_ForcePolygonCCW(${shape}), 7)::json`;
@@ -76,16 +76,19 @@ const PROBLEMS = `WITH drawn AS MATERIALIZED (
     FROM gap g CROSS JOIN LATERAL ST_Dump(g.shape) d WHERE g.map = 'now'
   ), sized AS MATERIALIZED (
     SELECT *, ST_Area(shape::geography) AS area FROM part
-  ), largest AS MATERIALIZED (
-    SELECT *, (count(*) OVER ())::int AS total FROM sized WHERE area >= $4
-    ORDER BY area DESC, kind, ids, shape LIMIT $5
-  )
-  SELECT total, kind, area, ${outlineOf('ST_Multi(s.shape)')} AS outline,
-    COALESCE(ids, (SELECT array_agg(DISTINCT d.id ORDER BY d.id) FROM drawn d
-      WHERE ST_DWithin(d.shape, s.shape, 0.0000001)))::text[] AS "districtIds",
+  ), judged AS MATERIALIZED (
     -- It may have become smaller, but hardly larger.
-    COALESCE(ST_Area(ST_Difference(s.shape, s.known)::geography) < $4, false) AS published
-  FROM largest s`;
+    SELECT *, COALESCE(ST_Area(ST_Difference(shape, known)::geography) < $4, false) AS published
+    FROM sized WHERE area >= $4
+  ), chosen AS MATERIALIZED (
+    SELECT *, (count(*) OVER ())::int AS total,
+      (count(*) FILTER (WHERE NOT published) OVER ())::int AS "newTotal"
+    FROM judged ORDER BY published, area DESC, kind, ids, shape LIMIT $5
+  )
+  SELECT total, "newTotal", kind, area, published, ${outlineOf('ST_Multi(s.shape)')} AS outline,
+    COALESCE(ids, (SELECT array_agg(DISTINCT d.id ORDER BY d.id) FROM drawn d
+      WHERE ST_DWithin(d.shape, s.shape, 0.0000001)))::text[] AS "districtIds"
+  FROM chosen s`;
 
 const lockCity = 'SELECT 1 FROM city WHERE id = $1 FOR UPDATE';
 const text = ({ outline }: { readonly outline: Outline }) => JSON.stringify(outline);
@@ -96,7 +99,7 @@ const log = (error: unknown) =>
   );
 
 /** PostGIS gives up on a few shapes with an error of its own. No input may end as a fault of ours. */
-async function shapes<Row extends pg.QueryResultRow>(
+export async function shapes<Row extends pg.QueryResultRow>(
   client: pg.PoolClient,
   statement: string,
   values: unknown[],
@@ -115,9 +118,13 @@ const isTooMuch = (error: unknown) =>
   /^(53200|54.{3})$/.test(String((error as { code?: unknown } | null)?.code));
 
 /** All or nothing. No draft, however costly, may end as a fault of ours. */
-async function inLimits<T>(pool: pg.Pool, work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+export async function inLimits<T>(
+  pool: pg.Pool,
+  work: (client: pg.PoolClient) => Promise<T>,
+  options?: TransactionOptions,
+): Promise<T> {
   try {
-    return await inTransaction(pool, work);
+    return await inTransaction(pool, work, options);
   } catch (error) {
     if (!isTooMuch(error)) throw error;
     log(error);
@@ -126,10 +133,10 @@ async function inLimits<T>(pool: pg.Pool, work: (client: pg.PoolClient) => Promi
 }
 
 /** Compiling takes longer than running here, because the planner takes every shape for costly. */
-const withoutCompiling = (client: pg.PoolClient) =>
+export const withoutCompiling = (client: pg.PoolClient) =>
   client.query(`SELECT set_config('jit', 'off', true)`);
 
-async function find(client: pg.PoolClient, cityId: string): Promise<BoundaryFacts | null> {
+export async function find(client: pg.PoolClient, cityId: string): Promise<BoundaryFacts | null> {
   const { rows } = await client.query<BoundaryFacts>(FIND, [cityId]);
   return rows[0] ?? null;
 }
@@ -140,14 +147,14 @@ async function findProblems(
   shown: readonly OutlinedDistrict[],
 ): Promise<FoundProblems> {
   const all = [...shown, ...published];
-  const rows = await shapes<FoundProblem & { total: number }>(client, PROBLEMS, [
+  const rows = await shapes<FoundProblem & { total: number; newTotal: number }>(client, PROBLEMS, [
     all.map((_it, index) => (index < shown.length ? 'now' : 'published')),
     ...[all.map((it) => it.districtId), all.map(text), MIN_PROBLEM_M2, MAX_PROBLEMS],
   ]);
   const items = rows.map(({ kind, districtIds, area, published: isOld, outline }) => ({
     ...{ kind, districtIds, area, published: isOld, outline },
   }));
-  return { total: rows[0]?.total ?? 0, items };
+  return { total: rows[0]?.total ?? 0, newTotal: rows[0]?.newTotal ?? 0, items };
 }
 
 async function examine(

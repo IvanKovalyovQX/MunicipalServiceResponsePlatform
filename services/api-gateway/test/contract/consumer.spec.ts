@@ -427,7 +427,7 @@ const boundaries = (state: string, more: object = {}) => ({
 });
 const draft = { savedAt: date, savedByMe: boolean(true), districts: eachLike(outlined) };
 const problems = {
-  total: integer(1),
+  ...{ total: integer(1), newTotal: integer(0) },
   items: eachLike({
     ...{ kind: 'GAP', districtIds: eachLike(uuid(DISTRICT)), areaM2: integer(400) },
     ...{ published: boolean(false), outline },
@@ -500,6 +500,67 @@ test.each([
         ...(isSaved && { body: JSON.stringify(savedDraft) }),
       });
       expect(res.status).toBe(status);
+    });
+  },
+);
+
+const numbers = { buildings: integer(1), streetSegments: integer(0), areas: integer(0) };
+const fromDistrictId = uuid(DISTRICT);
+const toDistrictId = uuid('c4c9f7b3-1d68-4d47-9b64-a07b2f1f3e22');
+const changedObject = {
+  ...{ objectId: uuid('9a4f1e1c-3f86-4b57-8f29-0b6a0f4b6c11'), type: 'BUILDING', fromDistrictId },
+  title: { uk: string('вулиця Центральна, 1'), en: string('Tsentralna Street, 1') },
+  bbox: [number(30.1), number(50.1), number(30.2), number(50.2)],
+};
+/** With numbers of complaints, or as it is when nobody could count them. */
+const changes = (openComplaints?: ReturnType<typeof integer>) => ({
+  ...{ version: 2, base: savedDraft.base, releaseId: uuid(DISTRICT) },
+  moved: {
+    ...{ total: integer(1), groups: eachLike({ fromDistrictId, toDistrictId, ...numbers }) },
+    items: eachLike({ ...changedObject, toDistrictId, ...(openComplaints && { openComplaints }) }),
+  },
+  outside: {
+    ...{ total: integer(1), groups: eachLike({ fromDistrictId, ...numbers }) },
+    items: eachLike(changedObject),
+  },
+  ...{ emptiedDistrictIds: eachLike(uuid(DISTRICT)), ...(openComplaints && { openComplaints }) },
+});
+const MOVES = 'the draft of boundaries moves objects';
+test.each([
+  ['changes', MOVES, 200, changes(integer(2))],
+  [
+    ...(['uncounted', 'the draft moves objects and complaints cannot be counted', 200] as const),
+    changes(),
+  ],
+  ['older', 'the draft of boundaries was saved again', 409, { code: 'VERSION_CONFLICT' }],
+  [
+    ...(['other base', MOVES, 409] as const),
+    { code: 'CONFLICT', errors: [{ field: 'base', reason: 'INVALID' }] },
+  ],
+  ['slow', 'the changes cannot be counted now', 503, { code: 'SERVICE_UNAVAILABLE' }],
+] as const)(
+  'stage3-boundary-preview AC-01 AC-03 AC-05 AC-07 AC-NFR-02 (the answers only) ADM-04 ADM-11: %s',
+  async (what, state, status, answer) => {
+    const path = `/api/v1/admin/cities/${CITY}/boundary-draft/changes`;
+    const base = what === 'other base' ? 'f'.repeat(64) : savedDraft.base;
+    const sent = { [SERVICE_TOKEN_HEADER]: 'contract-example', [ASSERTION_HEADER]: 'signed' };
+    pact
+      .given(state)
+      .uponReceiving(`a request about the changes of a draft: ${what}`)
+      .withRequest({
+        ...{ method: 'GET', path, query: { version: '2', base } },
+        headers: Object.fromEntries(
+          Object.entries(sent).map(([name, value]) => [name, string(value)]),
+        ),
+      })
+      .willRespondWith({ status, headers: status === 200 ? json : problem, body: answer });
+    await pact.executeTest(async ({ url }) => {
+      const res = await new HttpUpstream(url).send({
+        ...{ method: 'GET', path, query: `?version=2&base=${base}`, correlationId, headers: sent },
+      });
+      expect(res.status).toBe(status);
+      const text = JSON.stringify(res);
+      if (what === 'uncounted') expect(text).not.toContain('openComplaints');
     });
   },
 );

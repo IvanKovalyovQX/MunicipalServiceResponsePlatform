@@ -498,6 +498,13 @@ describe('steps and saves', () => {
         expect(outline.coordinates[0]![0]).not.toContainEqual(at(400, 400));
       }
     }
+    // Nothing else of East is different: without this point its border would be the published one.
+    const withTop = shape([400, 0], [800, 0], [800, 400], [600, 400], [400, 400]);
+    const empty = removed(pick(begin(cityOf(westWithMiddle, withTop)), WEST, at(400, 200)));
+    expect(empty.added.get(EAST)).toEqual(new Set([keyOf(at(400, 200))]));
+    expect(unsavedIn(empty)).toEqual([]);
+    const only = moved(pick(empty, EAST, at(600, 400)), at(400, 200));
+    expect([ids(unsavedIn(only)), ids(changeOf(only).districts)]).toEqual([[EAST], [EAST]]);
   });
   test('stage3-boundary-points AC-09(a) (the model) ADM-11 D-07 G-8: a lost answer is known after points were added and removed', () => {
     const bent = shape([0, 0], [400, 0], [400, 400], [0, 400], [-10, 200]);

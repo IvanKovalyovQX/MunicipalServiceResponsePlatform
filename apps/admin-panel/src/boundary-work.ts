@@ -18,6 +18,7 @@ import {
   withMoved,
   withoutAdded,
 } from './boundary-shape.ts';
+import type { Outcome } from './boundary-tasks.ts';
 
 /** All points, those of one neighbour (by its ID), or those of no neighbour. */
 export type Part = string;
@@ -356,6 +357,13 @@ export function settle(data: BoundaryDraft, work: Work | undefined): Settled {
   return { work, conflict: { kind: savedByMe ? 'mine' : 'theirs', savedAt } };
 }
 
+/**
+ * Whether the districts are still those that a work began from. What was asked about them before
+ * they changed is not done any more.
+ */
+export const isSameMap = (data: BoundaryDraft, base: string): boolean =>
+  data.state !== 'OUT_OF_DATE' && data.base === base;
+
 export interface UnsavedCity {
   readonly cityId: string;
   readonly name: LocalizedText;
@@ -373,6 +381,7 @@ export class BoundaryWorks {
   #works = new Map<string, { readonly work: Work; readonly name: LocalizedText }>();
   #unsaved: readonly UnsavedCity[] = [];
   #saving = new Map<string, symbol>();
+  #left = new Map<string, Outcome>();
   #listeners = new Set<() => void>();
 
   /** Called with everybody who signs in. The work of another person goes. */
@@ -398,6 +407,7 @@ export class BoundaryWorks {
     this.#session = Symbol('owner');
     this.#works.clear();
     this.#saving.clear();
+    this.#left.clear();
     this.#changed();
   }
   read = (cityId: string): Work | undefined => this.#works.get(cityId)?.work;
@@ -421,6 +431,21 @@ export class BoundaryWorks {
       this.#saving.delete(cityId);
       this.#changed();
     };
+  }
+  /** What came of a task whose page was left. Nothing while nobody knows who is signed in. */
+  left = (cityId: string): Outcome | undefined =>
+    this.#isOwnerKnown ? this.#left.get(cityId) : undefined;
+  leave(cityId: string, outcome: Outcome): void {
+    this.#left.set(cityId, outcome);
+    this.#changed();
+  }
+  /** For the page that says it. Nobody says it again. */
+  takeLeft(cityId: string): Outcome | undefined {
+    const outcome = this.left(cityId);
+    if (!outcome) return undefined;
+    this.#left.delete(cityId);
+    this.#changed();
+    return outcome;
   }
   /** The same list until something in it changes. */
   unsaved = (): readonly UnsavedCity[] => this.#unsaved;

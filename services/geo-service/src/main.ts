@@ -2,12 +2,19 @@ import 'reflect-metadata';
 import { readPublicKey, requireEnv, requirePort, systemClock } from '@msrp/service-kit';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { createGeoApp } from './app.ts';
+import { BoundaryChanges } from './application/boundary-changes.ts';
 import { BoundaryDrafts } from './application/boundary-draft.ts';
 import { CityAdmin } from './application/city-admin.ts';
 import { MapEffects } from './application/map-effects.ts';
 import { MapUpdates } from './application/map-update.ts';
+import { PostgresBoundaryChanges } from './infrastructure/boundary-changes.ts';
 import { HttpComplaints } from './infrastructure/http-complaints.ts';
-import { openAdminPool, openLimitedPool, openPool } from './infrastructure/pools.ts';
+import {
+  openAdminPool,
+  openChangesPool,
+  openLimitedPool,
+  openPool,
+} from './infrastructure/pools.ts';
 import { PostgresBoundaryStore } from './infrastructure/postgres-boundary-store.ts';
 import { PostgresCityStore } from './infrastructure/postgres-city-store.ts';
 import { PostgresMapCatalog } from './infrastructure/postgres-map-catalog.ts';
@@ -35,6 +42,10 @@ const app = await createGeoApp({
   mapUpdates: new MapUpdates(mapUpdates, systemClock),
   mapEffects: new MapEffects(mapUpdates, complaints, systemClock),
   boundaryDrafts: new BoundaryDrafts(new PostgresBoundaryStore(adminPool), systemClock),
+  boundaryChanges: new BoundaryChanges(
+    new PostgresBoundaryChanges(openChangesPool(database)),
+    complaints,
+  ),
   access: {
     ...readTokens(),
     assertionKey: readPublicKey(requireEnv('ASSERTION_PUBLIC_KEY')),

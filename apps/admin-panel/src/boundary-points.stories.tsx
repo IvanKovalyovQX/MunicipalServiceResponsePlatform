@@ -1,17 +1,20 @@
+import type { BoundaryDraft, Outline, Position } from '@msrp/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, userEvent, waitFor } from 'storybook/test';
 import {
+  held,
   longNames,
   openEditor,
   sentTo,
   small,
+  smallSaved,
   smallServer,
   type EditorPage,
   type Server,
 } from './boundary-edit-story-kit.tsx';
 import { at, EAST, shape, WEST, westWithMiddle } from './boundary-example.ts';
 import { BoundaryPage } from './boundary-page.tsx';
-import { onMap, StandInMap, withoutWork } from './boundary-story-kit.tsx';
+import { onMap, StandInMap, unchecked, withoutWork } from './boundary-story-kit.tsx';
 import { formatDegrees } from './boundary.ts';
 import { adminCityA, expectHelp, failsWith, inPanel, person, SIZES } from './story-kit.tsx';
 
@@ -396,3 +399,158 @@ const onAPhone = (hasMap: boolean) =>
   );
 export const OnAPhone = onAPhone(true);
 export const OnAPhoneWithoutMap = onAPhone(false);
+
+/** stage3-boundary-preview AC-10(a) ADM-11 NFR-03 D-14 G-11: asked about districts that have changed. */
+let later = held<BoundaryDraft>();
+const changedUnderAQuestion = (kind: 'join' | 'far', now: BoundaryDraft) =>
+  plays(
+    () => {
+      later = held<BoundaryDraft>();
+      let tries = 0;
+      return smallServer(unchecked(small(apartWest)), {
+        getBoundaryDraft: () => {
+          tries += 1;
+          return tries === 1 ? Promise.resolve(unchecked(small(apartWest))) : later.promise;
+        },
+      });
+    },
+    async (page) => {
+      const { t, canvas, text, press, answer, closed, server } = page;
+      await page.start(3);
+      const name = t('admin.boundary.problems.again');
+      await userEvent.click(canvas.getByRole('button', { name }));
+      if (kind === 'join') await press('join');
+      else onMap().editing?.onMove(at(370, 2_000));
+      await page.dialog();
+      const question = document.querySelector('dialog')!.textContent;
+      later.give(now);
+      const wasRead = () => expect(server.getBoundaryDraft).toHaveBeenCalledTimes(2);
+      await waitFor(wasRead);
+      await waitFor(() => expect(onMap().published).toEqual(now.districts));
+      await expect(document.querySelector('dialog')?.textContent).toBe(question);
+      await answer(text(kind === 'join' ? 'joinConfirm' : 'farConfirm'));
+      await closed();
+      if (now.state === 'OUT_OF_DATE') await page.has(t('admin.boundary.outOfDate'));
+      else {
+        await page.alert(text('mapChanged'));
+        await page.isOff('undo');
+      }
+      await expect(onMap().draft).toEqual(now.draft?.districts ?? []);
+      await page.unsaved();
+      await expect(sentTo(server)).toEqual([]);
+    },
+  );
+const otherMap = { ...small(apartWest), base: 'c'.repeat(64) };
+export const JoinOnOtherDistricts = changedUnderAQuestion('join', otherMap);
+export const FarOnOtherDistricts = changedUnderAQuestion('far', otherMap);
+export const JoinOnAnOldDraft = changedUnderAQuestion('join', {
+  ...{ ...smallSaved(2, { [EAST]: small().districts[1]!.outline }), state: 'OUT_OF_DATE' },
+  base: 'c'.repeat(64),
+});
+
+/** stage3-boundary-preview AC-10(b) ADM-11 NFR-03 D-14 G-11: a new question ends what was said. */
+export const OldRefusalGoes = plays(
+  () =>
+    smallServer(smallSaved(1, { [WEST]: apartWest }), {
+      saveBoundaryDraft: failsWith(503, 'SERVICE_UNAVAILABLE'),
+    }),
+  async (page) => {
+    const { t, text, press, answer, closed, ask, confirm, hasNot } = page;
+    await page.start(3);
+    await press('north');
+    for (const kind of ['join', 'far', 'discard'] as const) {
+      await press('save');
+      await page.alert(text('failed'));
+      if (kind === 'join') await press('join');
+      else if (kind === 'far') onMap().editing?.onMove(at(370, 2_000));
+      else await ask();
+      await page.dialog();
+      await hasNot(text('failed'));
+      await answer(t('common.cancel'));
+      await closed();
+      await hasNot(text('failed'));
+    }
+    // A note about a point goes in the same way.
+    await page.type('pointNumber', '4');
+    await press('join');
+    await page.alert(text('noNear'));
+    await ask();
+    await hasNot(text('noNear'));
+    await confirm();
+    await closed();
+    await page.said(t('admin.boundary.discard.done'));
+    await hasNot(text('noNear'));
+    await hasNot(text('failed'));
+  },
+);
+
+/** stage3-boundary-preview AC-NFR-01 NFR-01 D-14: points that are closer than a metre. */
+const closeWest = shape([0, 0], [400, 0], [399.8, 400], [399.6, 400], [0, 400]);
+export const LessThanAMetre = plays(
+  () => smallServer(small(closeWest)),
+  async (page) => {
+    const { t, names, text, press, dialog, answer, closed } = page;
+    await page.start(4);
+    await page.has(text('distanceNear'));
+    await page.type('pointNumber', '3');
+    await page.hasNot(text('distanceNear'));
+    await press('join');
+    const question = t('admin.boundary.edit.joinText', { metres: 1, districts: names[EAST] });
+    await expect((await dialog()).getByText(question)).toBeVisible();
+    await answer(t('common.cancel'));
+    await closed();
+  },
+);
+
+/** stage3-boundary-points AC-09(c) ADM-03 G-9: the new point makes it more bytes than are taken. */
+const MAX_BYTES = 262_144;
+const SOUTH = -50.1234567;
+/** Long numbers, so that the other limit, of 10,000 positions, is not reached. */
+const fullWest = (): Outline => {
+  const corners: Position[] = [
+    [-179.1234567, SOUTH],
+    [-179.1034567, SOUTH],
+  ];
+  const north = Array.from({ length: 9_900 }, (_it, index): Position => [
+    Number((-179.1034561 - index * 2e-6).toFixed(7)),
+    -50.1134567,
+  ]);
+  const of = (count: number): Outline => ({
+    type: 'MultiPolygon',
+    coordinates: [[[...corners, ...north.slice(0, count), corners[0]!]]],
+  });
+  const bytes = (count: number) =>
+    JSON.stringify({
+      ...{ version: 1, base: small().base },
+      districts: [{ districtId: WEST, outline: of(count) }],
+    }).length;
+  let count = north.length;
+  while (bytes(count) > MAX_BYTES) count -= 1;
+  return of(count);
+};
+export const TooManyBytesWithAPoint: Story = {
+  ...plays(
+    () => smallServer(small(fullWest())),
+    async (page) => {
+      const { text, press, server } = page;
+      await page.start(1);
+      onMap().editing?.onMove([-179.1234567, -50.1235567]);
+      await press('save');
+      await page.said(text('saved'));
+      await expect(sentTo(server)).toHaveLength(1);
+      const sent = JSON.stringify(sentTo(server)[0]).length;
+      await expect(sent).toBeLessThanOrEqual(MAX_BYTES);
+      await expect(sent).toBeGreaterThan(MAX_BYTES - 27);
+      await expect(
+        sentTo(server)[0]!.districts[0]!.outline.coordinates.flat(2).length,
+      ).toBeLessThan(10_000);
+      await press('add');
+      onMap().editing?.onMove([-179.1134567, -50.1236567]);
+      await page.unsaved(WEST);
+      await press('save');
+      await page.alert(text('tooLarge'));
+      await expect(sentTo(server)).toHaveLength(1);
+    },
+  ),
+  parameters: { windows: [] },
+};

@@ -17,6 +17,7 @@ const POOLS = [
     // Called for the search and for the objects nearby.
     ['geo-service/src/main.ts', 'openLimitedPool', 2, 10],
     ['geo-service/src/main.ts', 'openAdminPool', 1, 2],
+    ['geo-service/src/main.ts', 'openChangesPool', 1, 1],
     ['geo-service/src/import-main.ts', 'openImportPool', 1, 2],
     ['identity-service/src/start.ts', 'openDatabase', 1, 20],
     ['notification-service/src/app.ts', 'createPool', 2, 10],
@@ -118,6 +119,7 @@ test('stage2-facts AC-NFR-03 stage2-threshold-state AC-NFR-02 D-14 stage3-cities
   const limit = Number(/max_connections=(\d+)/.exec(compose)?.[1] ?? 100);
   const sum = POOLS.reduce((total, { times, size }) => total + times * size, BACKUP + JOB);
   assert.equal(limit, 200);
-  assert.equal(sum, 125);
+  // stage3-boundary-preview AC-NFR-02: one more for what a draft of boundaries would change.
+  assert.equal(sum, 126);
   assert.ok(sum <= limit, `${sum} of ${limit}`);
 });

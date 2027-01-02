@@ -4,9 +4,17 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { held, small, smallSaved } from './boundary-edit-story-kit.tsx';
 import { at, EAST, shape, WEST } from './boundary-example.ts';
-import { withoutUnusedButton, withoutWork } from './boundary-story-kit.tsx';
+import { changesOf, withoutUnusedButton, withoutWork } from './boundary-story-kit.tsx';
 import { begin, choose, move, unsavedIn, type Work } from './boundary-work.ts';
-import { answers, nameOf, nobody, Panel, title, type Globals } from './city-pages-story-kit.tsx';
+import {
+  answers,
+  goTo,
+  nameOf,
+  nobody,
+  Panel,
+  title,
+  type Globals,
+} from './city-pages-story-kit.tsx';
 import { api, boundaryWorks, queryClient, SESSION_CHANNEL } from './session.ts';
 import { admin, adminCityA, texts } from './story-kit.tsx';
 
@@ -37,6 +45,9 @@ const meta: Meta<typeof Panel> = {
     discard.mockReset().mockImplementation(() => Promise.resolve({ ...small(), version: 2 }));
     spyOn(api, 'getBoundaryDraft').mockImplementation(read);
     spyOn(api, 'saveBoundaryDraft').mockImplementation(save);
+    spyOn(api, 'getBoundaryChanges').mockImplementation((_id, seen) =>
+      Promise.resolve(changesOf(seen)),
+    );
     spyOn(api, 'discardBoundaryDraft').mockImplementation(discard);
     return () => {
       withoutWork();
@@ -89,7 +100,12 @@ const pageOf = (globals: Globals) => {
 const aWhile = () => new Promise((resolve) => setTimeout(resolve, 300));
 
 /** The session ends, and this person goes through the whole sign-in on the same tab. */
-async function signIn(me: StaffMe, globals: Globals, isOver: () => boolean) {
+async function signIn(
+  me: StaffMe,
+  globals: Globals,
+  isOver: () => boolean,
+  arrive = () => Promise.resolve(),
+) {
   const { t, opened } = pageOf(globals);
   spyOn(api, 'signIn').mockResolvedValue({ next: 'VERIFY' });
   spyOn(api, 'verifyTwoFactor').mockImplementation(() => {
@@ -110,6 +126,7 @@ async function signIn(me: StaffMe, globals: Globals, isOver: () => boolean) {
   await fill(t('portal.setup.code'), '123456');
   if (isOver()) return;
   await userEvent.keyboard('{Enter}');
+  await arrive();
   await opened();
   await screen.findByRole('button', { name: pageOf(globals).name('save') });
 }
@@ -302,7 +319,7 @@ export const SamePersonAgain: Story = {
     save.mockReturnValueOnce(answer.promise);
   },
   play: async ({ globals, abortSignal }) => {
-    const { press, opened } = pageOf(globals);
+    const { t, press, opened } = pageOf(globals);
     await opened();
     boundaryWorks.claim(admin.id);
     work();
@@ -314,8 +331,47 @@ export const SamePersonAgain: Story = {
     const readings = read.mock.calls.length;
     answer.refuse(conflict());
     await aWhile();
+    // stage3-boundary-preview AC-09(b): the page that was left sends nothing more. The one that is
+    // open looks what is saved, and says that this work is not.
     await expect(read).toHaveBeenCalledTimes(readings + 1);
-    await expect(save).toHaveBeenCalledTimes(2);
+    await expect(save).toHaveBeenCalledTimes(1);
+    await expect(boundaryWorks.unsaved()).toHaveLength(1);
+    await expect(await screen.findByText(t('admin.boundary.edit.failed'))).toBeVisible();
+  },
+};
+
+/** stage3-boundary-preview AC-09(b) ADM-11 D-05 G-9: what came of it is not told to somebody else. */
+export const NotToldToSomebodyElse: Story = {
+  beforeEach: () => {
+    renew();
+    save.mockReturnValue(answer.promise);
+  },
+  play: async ({ globals, abortSignal }) => {
+    const { press, opened, silent } = pageOf(globals);
+    await opened();
+    boundaryWorks.claim(admin.id);
+    work();
+    await press('save');
+    await goTo('/help');
+    answer.give(smallSaved(2, { [WEST]: savedWest }));
+    await waitFor(() => expect(boundaryWorks.left(adminCityA.id)).toBeDefined());
+    await expect(read).toHaveBeenCalledTimes(1);
+    await signIn(
+      other,
+      globals,
+      () => abortSignal.aborted,
+      async () => {
+        await title(texts(globals)('help.title'));
+        await goTo(`/cities/${adminCityA.id}/district-boundaries`);
+      },
+    );
+    if (abortSignal.aborted) return;
+    await expect(boundaryWorks.left(adminCityA.id)).toBeUndefined();
+    await aWhile();
+    await silent();
+    // It was read once more, for the page of B.
+    await expect(read).toHaveBeenCalledTimes(2);
     await expect(boundaryWorks.unsaved()).toEqual([]);
+    await expect(save).toHaveBeenCalledTimes(1);
   },
 };

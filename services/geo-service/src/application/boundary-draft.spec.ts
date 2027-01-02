@@ -45,7 +45,7 @@ function setUp(over: Partial<BoundaryFacts> = {}) {
   });
   const problems = vi.fn((shown: readonly OutlinedDistrict[]) =>
     control.finds && shown.length > 0
-      ? Promise.resolve({ total: 1, items: [problem] })
+      ? Promise.resolve({ total: 1, newTotal: 1, items: [problem] })
       : Promise.reject(unavailable()),
   );
   const store: BoundaryStore = {
@@ -98,7 +98,7 @@ test('stage3-boundary-drafts AC-01 AC-02 (the cases only) ADM-11: a city is read
   const { drafts, save } = setUp();
   expect(await drafts.read('city')).toMatchObject({
     ...{ state: 'NONE', base, facts: { version: 0, draft: [] } },
-    problems: { total: 1, items: [{ kind: 'GAP', areaM2: 400 }] },
+    problems: { total: 1, newTotal: 1, items: [{ kind: 'GAP', areaM2: 400 }] },
   });
   expect(save).not.toHaveBeenCalled();
   await expect(drafts.read('other')).rejects.toMatchObject({ status: 404 });

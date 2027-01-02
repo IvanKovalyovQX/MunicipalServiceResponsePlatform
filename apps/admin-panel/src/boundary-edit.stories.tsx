@@ -135,7 +135,7 @@ export const ChooseInADraft = choosing(() =>
 
 /** stage3-boundary-move AC-02(a) ADM-02 D-04 G-1 G-10 G-12: what the page sends, shows and says. */
 export const ByButtons = plays(
-  () => smallServer({ ...small(), problems: { total: 1, items: [GAP] } }),
+  () => smallServer({ ...small(), problems: { total: 1, newTotal: 0, items: [GAP] } }),
   async (page) => {
     const { t, canvas, server, text, press, isOff, has, hasNot, isAt, names, entries } = page;
     await page.start(3);
@@ -401,7 +401,8 @@ export const Undo = plays(
   },
 );
 
-const long = () => longNames({ ...small(), problems: { total: 2, items: [GAP, GAP] } });
+const long = () =>
+  longNames({ ...small(), problems: { total: 2, newTotal: 0, items: [GAP, GAP] } });
 /** stage3-boundary-move AC-NFR-01 NFR-03 D-10: on a phone, by keyboard, with and without a map. */
 const onAPhone = (hasMap: boolean) =>
   plays(

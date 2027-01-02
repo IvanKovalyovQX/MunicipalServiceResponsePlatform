@@ -143,9 +143,9 @@ test('stage3-boundary-drafts AC-06 (order and limit only) ADM-03 D-05: the 100 l
   });
   // The store gives the largest 100, and how many there are in all.
   const found = Array.from({ length: 100 }, (_it, index) => problem(1_001.4 + index));
-  const { total, items } = problemsOf({ total: 101, items: found });
-  expect([total, items.length, items[0]?.areaM2, items.at(-1)?.areaM2]).toEqual([
-    ...[101, 100, 1_100, 1_001],
+  const { total, newTotal, items } = problemsOf({ total: 101, newTotal: 7, items: found });
+  expect([total, newTotal, items.length, items[0]?.areaM2, items.at(-1)?.areaM2]).toEqual([
+    ...[101, 7, 100, 1_100, 1_001],
   ]);
   expect(items[0]).not.toHaveProperty('area');
   const even = [
@@ -155,7 +155,7 @@ test('stage3-boundary-drafts AC-06 (order and limit only) ADM-03 D-05: the 100 l
     problem(6, 'OVERLAP'),
   ];
   expect(
-    problemsOf({ total: 4, items: even }).items.map((it) => [
+    problemsOf({ total: 4, newTotal: 4, items: even }).items.map((it) => [
       it.areaM2,
       it.kind,
       ...it.districtIds,
@@ -168,5 +168,9 @@ test('stage3-boundary-drafts AC-06 (order and limit only) ADM-03 D-05: the 100 l
       [5, 'OVERLAP', WEST],
     ],
   ]);
-  expect(problemsOf({ total: 0, items: [] })).toEqual({ total: 0, items: [] });
+  expect(problemsOf({ total: 0, newTotal: 0, items: [] })).toEqual({
+    total: 0,
+    newTotal: 0,
+    items: [],
+  });
 });

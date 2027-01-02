@@ -184,8 +184,8 @@ Decisions, approved by the human on 2026-12-30 with the plan:
 | 12c-2b | The admin moves points of district boundaries, also without a mouse, undoes and saves | ADM-02, ADM-03, ADM-11, NFR-03 | done |
 | 12c-2c | Points of a boundary are added, removed and joined | ADM-02, ADM-03, NFR-03 | done |
 | 12c-3a | Edited borders survive later map updates and new data versions | ADM-02, ADM-04, ADM-11 | done |
-| 12c-3b | The admin sees which objects a draft moves to another district, and what prevents publishing | ADM-04, ADM-11, NFR-03 | in progress |
-| 12c-3c | The admin publishes a draft; old complaints keep their district | ADM-04, ADM-10, ADM-11 | todo |
+| 12c-3b | The admin sees which objects a draft moves to another district, and what prevents publishing | ADM-04, ADM-11, NFR-03 | done |
+| 12c-3c | The admin publishes a draft; old complaints keep their district | ADM-04, ADM-10, ADM-11 | in progress |
 | 12c-4 | Districts are added, renamed and removed; a city without districts in OpenStreetMap can be added | ADM-01, ADM-02, ADM-04, ADM-06 | todo |
 | 12d-1 | Map objects are renamed and hidden | ADM-05 | todo |
 | 12d-2 | Objects are split and merged, courtyards are added; complaint history is kept | ADM-05, MAP-03 | todo |

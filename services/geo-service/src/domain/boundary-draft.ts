@@ -33,6 +33,7 @@ export interface ExaminedOutline {
 export type DraftRefusal =
   | { readonly kind: 'no-map' }
   | { readonly kind: 'stale' }
+  | { readonly kind: 'no-draft' }
   | { readonly kind: 'out-of-date' }
   | { readonly kind: 'other-base' }
   | { readonly kind: 'wrong-districts'; readonly errors: readonly FieldError[] };
@@ -127,20 +128,23 @@ export function changedDraft(
 export const MIN_PROBLEM_M2 = 100;
 export const MAX_PROBLEMS = 100;
 export type FoundProblem = Omit<BoundaryProblem, 'areaM2'> & { readonly area: number };
-/** At most the largest `MAX_PROBLEMS` of all that were found. */
+/** At most `MAX_PROBLEMS` of all that were found: new ones first, then the largest. */
 export interface FoundProblems {
   readonly total: number;
+  /** How many of all are not on the published map. */
+  readonly newTotal: number;
   readonly items: readonly FoundProblem[];
 }
 export interface Problems {
   readonly total: number;
+  readonly newTotal: number;
   readonly items: readonly BoundaryProblem[];
 }
 
 const order = (a: string, b: string) => (a < b ? -1 : Number(a > b));
 
 /** The largest first, and how many there are in all. */
-export function problemsOf({ total, items }: FoundProblems): Problems {
+export function problemsOf({ total, newTotal, items }: FoundProblems): Problems {
   const sorted = items
     .toSorted(
       (a, b) =>
@@ -149,5 +153,5 @@ export function problemsOf({ total, items }: FoundProblems): Problems {
         order(a.districtIds.join(), b.districtIds.join()),
     )
     .map(({ area, ...problem }) => ({ ...problem, areaM2: Math.round(area) }));
-  return { total, items: sorted };
+  return { total, newTotal, items: sorted };
 }

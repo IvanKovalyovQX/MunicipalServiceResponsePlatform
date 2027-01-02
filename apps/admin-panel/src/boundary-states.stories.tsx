@@ -68,7 +68,7 @@ async function expectNothingShown({ t, canvas, hasNot }: Page) {
 
 /** stage3-boundary-page AC-05(a) ADM-03 */
 export const NoProblems: Story = {
-  args: { api: fakeBoundaries({ ...ownDraft, problems: { total: 0, items: [] } }) },
+  args: { api: fakeBoundaries({ ...ownDraft, problems: { total: 0, newTotal: 0, items: [] } }) },
   play: async (context) => {
     const { t, title, has, hasNot, entries } = open(context);
     await title();
@@ -86,7 +86,7 @@ export const ManyProblems: Story = {
     api: fakeBoundaries({
       ...ownDraft,
       problems: {
-        total: 140,
+        ...{ total: 140, newTotal: 140 },
         items: Array.from({ length: 100 }, (_it, index) => ({
           ...{ ...overlap, areaM2: 5_000 - index },
         })),

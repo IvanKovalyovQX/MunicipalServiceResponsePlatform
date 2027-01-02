@@ -3,7 +3,11 @@ import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { CallerGuard, type AccessOptions } from './api/access.ts';
-import { BOUNDARY_DRAFTS, BoundaryDraftController } from './api/boundary-draft.controller.ts';
+import {
+  BOUNDARY_CHANGES,
+  BOUNDARY_DRAFTS,
+  BoundaryDraftController,
+} from './api/boundary-draft.controller.ts';
 import { CitiesController, TILES_PUBLIC_URL } from './api/cities.controller.ts';
 import { CITY_ADMIN, CityAdminController } from './api/city-admin.controller.ts';
 import { HealthController } from './api/health.controller.ts';
@@ -11,6 +15,7 @@ import { InternalCitiesController } from './api/internal-cities.controller.ts';
 import { acceptBodies } from './api/large-body.ts';
 import { MAP_EFFECTS, MAP_UPDATES, MapUpdateController } from './api/map-update.controller.ts';
 import { ObjectsController, SEARCH_LIMITS_OPTION } from './api/objects.controller.ts';
+import type { BoundaryChanges } from './application/boundary-changes.ts';
 import type { BoundaryDrafts } from './application/boundary-draft.ts';
 import type { CityAdmin } from './application/city-admin.ts';
 import { MAP_CATALOG, type MapCatalog } from './application/map-catalog.ts';
@@ -31,6 +36,7 @@ export interface GeoAppOptions {
   readonly mapUpdates: MapUpdates;
   readonly mapEffects: MapEffects;
   readonly boundaryDrafts: BoundaryDrafts;
+  readonly boundaryChanges: BoundaryChanges;
   readonly access: AccessOptions;
 }
 
@@ -51,6 +57,7 @@ export async function createGeoApp(options: GeoAppOptions): Promise<NestExpressA
         { provide: MAP_UPDATES, useValue: options.mapUpdates },
         { provide: MAP_EFFECTS, useValue: options.mapEffects },
         { provide: BOUNDARY_DRAFTS, useValue: options.boundaryDrafts },
+        { provide: BOUNDARY_CHANGES, useValue: options.boundaryChanges },
       ],
     },
     { logger: ['error', 'warn'] },

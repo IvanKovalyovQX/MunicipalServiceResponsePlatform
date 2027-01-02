@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MSRP API
-  version: 0.27.0
+  version: 0.28.0
   description: Public API of the platform, served by api-gateway.
 servers:
   - url: /api/v1
@@ -303,6 +303,36 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '413': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /admin/cities/{cityId}/boundary-draft/changes:
+    get:
+      operationId: getBoundaryChanges
+      summary: What publishing the saved draft would change. It is counted now and not kept. Platform admin only
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: cityId, in: path, required: true, schema: { type: string, format: uuid } }
+        - name: version
+          description: Of the draft that the admin sees. Any other one is refused
+          in: query
+          required: true
+          schema: { type: integer, minimum: 0 }
+        - name: base
+          description: As in the answer that the admin sees
+          in: query
+          required: true
+          schema: { type: string, pattern: '^[0-9a-f]{64}$' }
+      responses:
+        '200':
+          description: All of it is of one moment, except the open complaints
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BoundaryChanges' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
   /admin/cities/{cityId}/categories:
@@ -2833,11 +2863,15 @@ components:
           description: Absent when it was not checked, which does not mean that there are none
           type: object
           additionalProperties: false
-          required: [total, items]
+          required: [total, newTotal, items]
           properties:
             total: { type: integer, minimum: 0 }
+            newTotal:
+              description: How many of all of them are not on the published map
+              type: integer
+              minimum: 0
             items:
-              description: The 100 largest, the largest first
+              description: At most 100, chosen new ones first and then by area. The largest first
               type: array
               items: { $ref: '#/components/schemas/BoundaryProblem' }
     BoundaryProblem:
@@ -2854,6 +2888,97 @@ components:
         areaM2: { type: integer, minimum: 100 }
         published: { description: The published map has it already, type: boolean }
         outline: { $ref: '#/components/schemas/Outline' }
+    BoundaryChanges:
+      description: What publishing a draft would change, and what prevents it
+      type: object
+      additionalProperties: false
+      required: [version, base, releaseId, moved, outside, emptiedDistrictIds]
+      properties:
+        version: { description: Of the draft, type: integer, minimum: 1 }
+        base: { type: string, pattern: '^[0-9a-f]{64}$' }
+        releaseId: { description: The published map of that moment, type: string, format: uuid }
+        moved:
+          description: Objects that would belong to another district
+          type: object
+          additionalProperties: false
+          required: [total, groups, items]
+          properties:
+            total: { type: integer, minimum: 0 }
+            groups:
+              description: One for each pair of districts
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [fromDistrictId, toDistrictId, buildings, streetSegments, areas]
+                properties:
+                  fromDistrictId: { type: string, format: uuid }
+                  toDistrictId: { type: string, format: uuid }
+                  buildings: { type: integer, minimum: 0 }
+                  streetSegments: { type: integer, minimum: 0 }
+                  areas: { type: integer, minimum: 0 }
+            items:
+              description: At most 100, the first by their Ukrainian names
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [objectId, type, title, fromDistrictId, toDistrictId, bbox]
+                properties:
+                  objectId: { type: string, format: uuid }
+                  type: { $ref: '#/components/schemas/ObjectType' }
+                  title: { $ref: '#/components/schemas/LocalizedText' }
+                  detail: { $ref: '#/components/schemas/LocalizedText' }
+                  fromDistrictId: { type: string, format: uuid }
+                  toDistrictId: { type: string, format: uuid }
+                  bbox: { $ref: '#/components/schemas/BoundingBox' }
+                  openComplaints:
+                    description: Absent when they could not be counted
+                    type: integer
+                    minimum: 0
+        outside:
+          description: Objects that would be in no district. They prevent publishing
+          type: object
+          additionalProperties: false
+          required: [total, groups, items]
+          properties:
+            total: { type: integer, minimum: 0 }
+            groups:
+              description: One for each district in which they are now
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [fromDistrictId, buildings, streetSegments, areas]
+                properties:
+                  fromDistrictId: { type: string, format: uuid }
+                  buildings: { type: integer, minimum: 0 }
+                  streetSegments: { type: integer, minimum: 0 }
+                  areas: { type: integer, minimum: 0 }
+            items:
+              description: At most 100, the first by their Ukrainian names
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [objectId, type, title, fromDistrictId, bbox]
+                properties:
+                  objectId: { type: string, format: uuid }
+                  type: { $ref: '#/components/schemas/ObjectType' }
+                  title: { $ref: '#/components/schemas/LocalizedText' }
+                  detail: { $ref: '#/components/schemas/LocalizedText' }
+                  fromDistrictId: { type: string, format: uuid }
+                  bbox: { $ref: '#/components/schemas/BoundingBox' }
+        emptiedDistrictIds:
+          description: Districts that would have no building left. They prevent publishing
+          type: array
+          items: { type: string, format: uuid }
+        openComplaints:
+          description: >-
+            On all objects that would belong to another district, as counted now. Absent when they
+            could not be counted, which does not mean that there are none
+          type: integer
+          minimum: 0
     BoundaryDraftChange:
       description: The whole draft. An empty list discards it
       type: object

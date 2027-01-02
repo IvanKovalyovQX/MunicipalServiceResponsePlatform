@@ -18,7 +18,8 @@
 }
 .about p,
 .lists p,
-.lists h2 {
+.lists h2,
+.lists h3 {
   margin: 0;
 }
 .lists {

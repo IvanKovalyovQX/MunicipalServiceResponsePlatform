@@ -12,6 +12,7 @@ import {
   WEST,
   type BoundaryCity,
 } from './fixtures/boundary-city.ts';
+import { readChanges } from './fixtures/boundary-changes.ts';
 import { rootVisitor } from './fixtures/people.ts';
 import { expect, test } from './fixtures/test.ts';
 import type { Visitor } from './fixtures/visitor.ts';
@@ -422,4 +423,34 @@ test('stage3-boundary-points AC-06 (the server only) ADM-02 ADM-03 D-14: a gap b
   const closed = await saveDraft(admin, city, { [west]: joined, [east]: other });
   expect(itemsOf(closed)).toEqual([]);
   expect(closed.draft?.districts.map((it) => it.districtId)).toEqual(sorted(west, east));
+});
+
+test('stage3-boundary-preview AC-04 (the server only) ADM-03 D-03 O-2 G-3: a place that the draft adds is counted and listed first', async () => {
+  const city = await boundaryCity(WEST, EAST);
+  const { east } = idsOf(city);
+  expect((await readDraft(admin, city)).problems).toEqual({ total: 0, newTotal: 0, items: [] });
+  const moved = { [east]: shape([block(410, 0, 390, 400)]) };
+  const draft = await saveDraft(admin, city, moved);
+  expect(draft.problems).toMatchObject({ total: 1, newTotal: 1, items: [{ published: false }] });
+  expect(await readChanges(admin, city, draft)).toMatchObject({
+    ...{ moved: { total: 0 }, outside: { total: 0 }, emptiedDistrictIds: [], openComplaints: 0 },
+  });
+
+  // 101 published places of 900 m², and a new one of 200 m².
+  const holes = Array.from({ length: 101 }, (_it, index) =>
+    block(3 + (index % 11) * 36, 3 + Math.floor(index / 11) * 36, 30, 30).toReversed(),
+  );
+  const worn = await boundaryCity(shape([block(0, 0, 400, 400), ...holes]), EAST);
+  const before = (await readDraft(admin, worn)).problems;
+  expect([before?.total, before?.newTotal, before?.items.length]).toEqual([101, 0, 100]);
+  const { problems } = await saveDraft(admin, worn, {
+    [idsOf(worn).east]: shape([block(400.5, 0, 399.5, 400)]),
+  });
+  expect([problems?.total, problems?.newTotal, problems?.items.length]).toEqual([102, 1, 100]);
+  const areas = problems!.items.map(({ areaM2 }) => areaM2);
+  expect(areas).toEqual(areas.toSorted((a, b) => b - a));
+  const fresh = problems!.items.filter(({ published }) => !published);
+  expect(fresh).toHaveLength(1);
+  expectArea(fresh[0]?.areaM2, 200);
+  expect(problems!.items.at(-1)).toEqual(fresh[0]);
 });

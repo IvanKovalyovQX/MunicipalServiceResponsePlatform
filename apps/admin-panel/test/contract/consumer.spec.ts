@@ -583,7 +583,7 @@ test.each([
     answer: {
       ...{ ...boundaries, state: 'CURRENT' },
       draft: { savedAt: date, savedByMe: boolean(false), districts: eachLike(outlined) },
-      problems: { total: integer(1), items: eachLike(gap) },
+      problems: { total: integer(1), newTotal: integer(0), items: eachLike(gap) },
     },
     result: {
       ...{ state: 'CURRENT', draft: { savedByMe: false }, problems: { total: 1 } },
@@ -612,6 +612,73 @@ test.each([
       const answer = call.run(new AdminApi(url));
       if (result) expect(await answer).toMatchObject(result);
       else await expect(answer).rejects.toMatchObject({ status: 409, code: 'VERSION_CONFLICT' });
+    });
+  },
+);
+
+const numbers = { buildings: integer(1), streetSegments: integer(0), areas: integer(0) };
+const fromDistrictId = uuid(DISTRICT);
+const toDistrictId = uuid('c4c9f7b3-1d68-4d47-9b64-a07b2f1f3e22');
+const changedObject = {
+  ...{ objectId: uuid('9a4f1e1c-3f86-4b57-8f29-0b6a0f4b6c11'), type: 'BUILDING', fromDistrictId },
+  ...{ title: name, bbox: [number(30.1), number(50.1), number(30.2), number(50.2)] },
+};
+const changesWith = (openComplaints?: ReturnType<typeof integer>) => ({
+  ...{ version: 2, base: SEEN.base, releaseId: uuid(DISTRICT) },
+  moved: {
+    ...{ total: integer(1), groups: eachLike({ fromDistrictId, toDistrictId, ...numbers }) },
+    items: eachLike({ ...changedObject, toDistrictId, ...(openComplaints && { openComplaints }) }),
+  },
+  outside: {
+    ...{ total: integer(1), groups: eachLike({ fromDistrictId, ...numbers }) },
+    items: eachLike(changedObject),
+  },
+  ...{ emptiedDistrictIds: eachLike(uuid(DISTRICT)), ...(openComplaints && { openComplaints }) },
+});
+test.each([
+  {
+    ...{ what: 'the changes of a draft', why: 'the draft moves objects', status: 200 },
+    ...{ answer: changesWith(integer(2)), openComplaints: 2 },
+  },
+  {
+    ...{ what: 'changes without complaints', status: 200, answer: changesWith() },
+    why: 'complaints on moved objects cannot be counted',
+  },
+  {
+    ...{ what: 'changes of an older draft', why: 'the draft of boundaries has changed' },
+    ...{ status: 409, answer: { code: 'VERSION_CONFLICT' } },
+  },
+  {
+    ...{ what: 'changes on other districts', why: 'the published districts have changed' },
+    status: 409,
+    answer: { code: 'CONFLICT', errors: [{ field: 'base', reason: 'INVALID' }] },
+  },
+  {
+    ...{ what: 'changes that take too long', why: 'the changes cannot be counted', status: 503 },
+    answer: { code: 'SERVICE_UNAVAILABLE' },
+  },
+])(
+  'stage3-boundary-preview AC-01 AC-03 AC-05 AC-07 AC-NFR-02 (the request and the answer) ADM-04 ADM-11: $what',
+  async ({ why, ...call }) => {
+    browser.cookie = SESSION;
+    const counted = 'openComplaints' in call ? call.openComplaints : undefined;
+    const run = (api: AdminApi) => api.getBoundaryChanges(CITY, SEEN);
+    expectRequest({
+      ...{ ...call, run, state: `${admin} and ${why}`, cookie: SESSION },
+      ...{ method: 'GET', path: `${inCity}/boundary-draft/changes` },
+      query: { version: '2', base: SEEN.base },
+    });
+    await pact.executeTest(async ({ url }) => {
+      const answer = run(new AdminApi(url));
+      if (call.status !== 200) {
+        await expect(answer).rejects.toMatchObject({ status: call.status });
+        return;
+      }
+      const found = await answer;
+      expect(found).toMatchObject({ moved: { total: 1 }, outside: { total: 1 } });
+      // What nobody could count is not zero.
+      expect(found.openComplaints).toBe(counted);
+      expect(found.moved.items[0]?.openComplaints).toBe(counted);
     });
   },
 );
@@ -650,7 +717,7 @@ const saves: readonly Save[] = [
     answer: {
       ...{ ...boundaries, version: integer(3), state: 'CURRENT' },
       draft: { savedAt: date, savedByMe: true, districts: eachLike(outlined) },
-      problems: { total: integer(0), items: [] },
+      problems: { total: integer(0), newTotal: integer(0), items: [] },
     },
     result: { version: 3, state: 'CURRENT', draft: { savedByMe: true }, problems: { total: 0 } },
   },

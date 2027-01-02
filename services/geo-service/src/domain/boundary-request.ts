@@ -132,3 +132,20 @@ export function readDraft(body: unknown): ReadDraft {
   if (!isVersion || !isBase || errors.length > 0) return { kind: 'wrong-fields', errors };
   return { kind: 'wanted', wanted: { version, base, districts: read } };
 }
+
+export type ReadWantedChanges =
+  | { readonly kind: 'wanted'; readonly wanted: { version: number; base: string } }
+  | { readonly kind: 'wrong-fields'; readonly errors: readonly FieldError[] };
+
+/** The draft and the map whose changes an admin wants to see, from the address of the request. */
+export function readWantedChanges({ version, base }: Fields): ReadWantedChanges {
+  const errors: FieldError[] = [];
+  const number = typeof version === 'string' && /^\d{1,10}$/.test(version) ? Number(version) : -1;
+  const isVersion = number >= 0 && number <= MAX_VERSION;
+  const isBase = typeof base === 'string' && BASE.test(base);
+  if (!isVersion) errors.push(faultIn('version', version));
+  if (!isBase) errors.push(faultIn('base', base));
+  return isVersion && isBase
+    ? { kind: 'wanted', wanted: { version: number, base } }
+    : { kind: 'wrong-fields', errors };
+}

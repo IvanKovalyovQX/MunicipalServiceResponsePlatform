@@ -110,11 +110,13 @@ test('AC-NFR-09 AUTH-03 STF-05: no service printed personal data or a secret', (
   const files = readdirSync(LOGS).filter((name) => name.endsWith('.log'));
   expect(files.sort()).toEqual([
     ...ANALYTICS,
+    'api-gateway-complaints.log',
     'api-gateway-lost-answer.log',
     'api-gateway.log',
     'catalog-service.log',
     'complaint-service.log',
     'geo-import.log',
+    'geo-service-complaints.log',
     'geo-service.log',
     'google-double.log',
     'identity-service.log',

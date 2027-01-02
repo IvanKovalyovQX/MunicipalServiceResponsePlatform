@@ -695,6 +695,24 @@ test('stage3-boundary-drafts AC-01 (gateway only) ADM-11 D-07: the draft of boun
   }
 });
 
+test('stage3-boundary-preview AC-08 (gateway only) ADM-11: the changes of a draft need a staff session and get their query', async () => {
+  const path = `${BOUNDARIES}/changes?version=2&base=${'a'.repeat(64)}`;
+  for (const cookie of ['', RESIDENT]) {
+    expect((await call('GET', path, { ...FORGED, cookie })).status).toBe(401);
+  }
+  calls = [];
+  const wrong = '/admin/cities/not-an-id/boundary-draft/changes';
+  expect((await call('GET', wrong, { cookie: STAFF })).status).toBe(400);
+  expect(calls).toEqual([]);
+  const res = await call('GET', path, { ...FORGED, cookie: STAFF });
+  expect([res.status, res.headers.get('cache-control')]).toEqual([200, 'no-store']);
+  expect(calls.map(({ to }) => to)).toEqual(['identity', 'geo']);
+  expect([calls[1]?.method, `${calls[1]?.path}${calls[1]?.query}`]).toEqual([
+    'GET',
+    `/api/v1${path}`,
+  ]);
+});
+
 test('stage3-boundary-drafts AC-NFR-02 (gateway only) D-09 G-7: only a saved draft may be large', async () => {
   const headers = { ...withJson, cookie: STAFF };
   const zip = (bytes: number) => new Uint8Array(gzipSync(padded(bytes)));

@@ -13,6 +13,8 @@ export const NOT_READS = [
   ...['/auth/google', '/auth/google/callback'],
   // Only a map update with a report has an answer, and the speed system has none.
   '/admin/cities/{cityId}/map-update/{updateId}/effects',
+  // Only a saved draft has an answer, and the speed system has none.
+  '/admin/cities/{cityId}/boundary-draft/changes',
 ];
 
 /** What the reads are about. All of it is in the disposable system. */

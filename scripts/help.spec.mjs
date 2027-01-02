@@ -251,7 +251,42 @@ const movingPoints = (locale) =>
     ),
   )[1];
 
-test('stage3-boundary-page AC-01 (the help only) ADM-02 DOC-04 DOC-05: the article about district boundaries is the approved text', () => {
+const previewSpec = readFileSync(
+  new URL('../docs/specs/stage3-boundary-preview/spec.md', import.meta.url),
+  'utf8',
+);
+const previewHelp = previewSpec.slice(
+  previewSpec.indexOf('### 8.3'),
+  previewSpec.indexOf('\n## 9. As built'),
+);
+/** stage3-boundary-preview 8.3: two sentences change, one goes, and there is a section more. */
+const withPreview = (locale, text) => {
+  const index = locale === 'en' ? 0 : 1;
+  const quoted = [...previewHelp.matchAll(/["«]([^"»]+?\.)["»]/g)].map(([, it]) => it);
+  // In the order of the specification: what goes, what is added, what takes the place of a sentence.
+  assert.equal(quoted.length, 6);
+  const [gone, joining, hundred] = [0, 2, 4].map((at) => quoted[at + index]);
+  const [afterJoin, oldHundred] =
+    locale === 'en'
+      ? ['After a save they stay one point.', /Of more than 100 entries the [^.]+\./]
+      : ['Після збереження це буде одна точка.', /Якщо записів понад 100, [^.]+\./];
+  const quotes = previewHelp.match(/(?:^>.*\n)+/gm);
+  const section = quotes[index].replaceAll(/^> ?/gm, '').replace(/^\*\*(.+?)\*\*\n/, '## $1\n');
+  const isBefore = locale === 'en' ? '\n## Discarding a draft\n' : '\n## Відкидання чернетки\n';
+  let result = text;
+  for (const [old, next] of [
+    [` ${gone}`, ''],
+    [afterJoin, `${afterJoin} ${joining}`],
+    [oldHundred, hundred],
+    [isBefore, `\n${section}${isBefore}`],
+  ]) {
+    assert.equal(result.split(old).length, 2, `${locale}: ${old}`);
+    result = result.replace(old, () => next);
+  }
+  return result;
+};
+
+test('stage3-boundary-page AC-01 (the help only) ADM-02 DOC-04 DOC-05, stage3-boundary-preview AC-NFR-01 (the help only): the article about district boundaries is the approved text', () => {
   for (const locale of ['uk', 'en']) {
     const [, approved] = boundaryHelp.match(
       new RegExp(
@@ -263,7 +298,7 @@ test('stage3-boundary-page AC-01 (the help only) ADM-02 DOC-04 DOC-05: the artic
     const at = approved.indexOf('\n## ') + 1;
     const moving = withPoints(locale, movingPoints(locale));
     const text = `${approved.slice(0, at)}${moving}\n${approved.slice(at)}`;
-    assert.equal(read(locale, 'district-boundaries.md'), text, locale);
+    assert.equal(read(locale, 'district-boundaries.md'), withPreview(locale, text), locale);
   }
 });
 
@@ -280,8 +315,34 @@ test('stage3-boundary-move AC-01 (the texts only) ADM-02 NFR-04: the page says w
     ['uk', ukAdmin, 3],
   ]) {
     const approved = Object.fromEntries([...rows, ...added].map((row) => [row[1], row[column]]));
-    assert.equal(Object.keys(approved).length, 82);
+    // stage3-boundary-preview 8.2 adds two, and says one better in Ukrainian.
+    for (const [, key, ...wanted] of previewTexts()) {
+      const text = wanted[column - 2];
+      if (key.startsWith('edit.') && text !== 'unchanged') approved[key.slice(5)] = text;
+    }
+    assert.equal(Object.keys(approved).length, 84);
     assert.deepEqual(texts.boundary.edit, approved, name);
+  }
+});
+
+/** stage3-boundary-preview 8.2: key, English, Ukrainian. */
+function previewTexts() {
+  const table = previewSpec.slice(previewSpec.indexOf('### 8.2'), previewSpec.indexOf('### 8.3'));
+  return [...table.matchAll(/^\| `([\w.]+)`[^|]*\| (.+?) \| (.+?) \|$/gm)];
+}
+test('stage3-boundary-preview AC-NFR-01 (the texts only) ADM-11 NFR-01: the page says what was approved, in both languages', () => {
+  const rows = previewTexts();
+  assert.equal(rows.length, 26);
+  for (const [name, { boundary }, column] of [
+    ['en', enAdmin, 2],
+    ['uk', ukAdmin, 3],
+  ]) {
+    for (const row of rows) {
+      const [group, key] = row[1].split('.');
+      if (row[column] !== 'unchanged') assert.equal(boundary[group][key], row[column], name);
+    }
+    const keys = rows.flatMap(([, it]) => (it.startsWith('changes.') ? [it.slice(8)] : []));
+    assert.deepEqual(Object.keys(boundary.changes).toSorted(), keys.toSorted());
   }
 });
 

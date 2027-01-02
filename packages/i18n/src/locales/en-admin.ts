@@ -468,10 +468,37 @@ export const enAdmin: typeof ukAdmin = {
       area: '{{area}} m²',
       published: 'already on the published map',
       none: 'No overlaps or gaps.',
-      largest: 'The {{shown}} largest of {{total}} are shown.',
+      largest: '{{shown}} of {{total}} are shown: new ones first, then the largest.',
       unchecked: 'Overlaps and gaps were not checked.',
       uncheckedOld: 'Overlaps and gaps are not checked for an out-of-date draft.',
       again: 'Check again',
+    },
+    changes: {
+      title: 'What publishing would change',
+      notIncluded: 'Your unsaved changes are not included.',
+      loading: 'Counting the objects that change district…',
+      failed:
+        'The changes could not be counted. Publishing is possible only after they are counted.',
+      again: 'Count again',
+      moved: 'Objects that change district: {{count}}',
+      none: 'No object changes district.',
+      pair: 'From: {{from}}. To: {{to}}.',
+      numbers: 'Buildings: {{buildings}}, street sections: {{streets}}, areas: {{areas}}',
+      first: 'The first {{shown}} of {{total}} by name are shown.',
+      itemComplaints: 'Open complaints: {{count}}',
+      complaints:
+        'Open complaints on objects that change district: {{count}}. They keep their district and unit.',
+      uncounted: 'Open complaints could not be counted.',
+      tryAgain: 'Try again',
+      prevents: 'What prevents publishing',
+      outside:
+        'Objects that would be in no district: {{count}}. Change the borders so that each of them is in a district.',
+      outsideFrom: 'Now in: {{district}}.',
+      emptied: '{{district}}: the district would have no buildings left.',
+      unchecked: 'Overlaps and gaps were not checked. Publishing is possible only after the check.',
+      ready: 'Nothing prevents publishing this draft.',
+      newProblems:
+        'New overlaps and gaps: {{count}}. They do not prevent publishing, but you will be asked to confirm them. In the list they are not marked "already on the published map".',
     },
     discard: {
       action: 'Discard draft',
@@ -483,6 +510,7 @@ export const enAdmin: typeof ukAdmin = {
       done: 'The draft was discarded.',
       gone: 'There is no draft any more: it was discarded.',
       changed: 'The draft has changed in the meantime. Nothing was discarded.',
+      noAnswer: 'No answer came. The draft may or may not have been discarded.',
     },
     edit: {
       title: 'Change points',
@@ -500,6 +528,7 @@ export const enAdmin: typeof ukAdmin = {
       next: 'Next point',
       nearest: 'Nearest to the middle of the map',
       distance: '{{metres}} m from the previous point',
+      distanceNear: 'less than 1 m from the previous point',
       sharedWith: 'Shared with: {{districts}}',
       notShared: 'Not shared with another district',
       zoomIn: 'Zoom in to see the points on the map.',
@@ -542,6 +571,7 @@ export const enAdmin: typeof ukAdmin = {
       tooLarge:
         'There are too many points to save in one draft. Undo the changes of some districts.',
       failed: 'The draft could not be saved. Your changes are kept.',
+      noAnswer: 'No answer came. The draft may or may not have been saved. Your changes are kept.',
       theirs: 'Another platform administrator saved the draft ({{time}}).',
       mineElsewhere: 'You saved the draft in another tab or window ({{time}}).',
       discarded: 'The draft was discarded in the meantime.',

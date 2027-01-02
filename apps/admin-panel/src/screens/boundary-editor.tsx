@@ -131,6 +131,7 @@ function PointPicker({ work, choice, map, onSelect }: PickerProps) {
     if (isPoint) pick(wanted);
   };
   const before = points[index - 1];
+  const metres = before ? metresBetween(before, at) : 0;
   const shared = sharedWith(work, choice);
   return (
     <>
@@ -181,9 +182,9 @@ function PointPicker({ work, choice, map, onSelect }: PickerProps) {
         </p>
         {before && (
           <p>
-            {t('admin.boundary.edit.distance', {
-              metres: number(Math.round(metresBetween(before, at))),
-            })}
+            {metres < 0.5
+              ? t('admin.boundary.edit.distanceNear')
+              : t('admin.boundary.edit.distance', { metres: number(Math.round(metres)) })}
           </p>
         )}
         <p>

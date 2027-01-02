@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import type { EffectBasis } from '../application/map-effects.ts';
+import { isEmptied } from '../domain/boundary-changes.ts';
 import {
   districtMarks,
   isUpToDate,
@@ -144,7 +145,8 @@ export async function countChanges(
     const isStaying = known !== null && known.isActive && (staged !== null || known.isEdited);
     const buildings = live.filter((it) => it.districtId === id && it.type === 'BUILDING');
     const kept = sum(buildings.map((it) => it.kept));
-    return isStaying && buildings.length > 0 && stagedBuildings + kept === 0;
+    const now = sum(buildings.map((it) => it.count));
+    return isStaying && isEmptied({ now, after: stagedBuildings + kept });
   });
 
   const quality = await buildReport(db, cityId);

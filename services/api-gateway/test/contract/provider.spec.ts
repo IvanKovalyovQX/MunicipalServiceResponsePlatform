@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import type {
   AdminCity,
+  BoundaryChanges,
   BoundaryDraft,
   CityMapUpdate,
   MapEffects,
@@ -225,6 +226,25 @@ const noDraft: BoundaryDraft = {
   districts: [{ ...outlined, tilesUrl: 'http://localhost:9000/map-tiles/d.pmtiles' }],
 };
 const gap = { kind: 'GAP' as const, districtIds: [districtId], areaM2: 900, published: true };
+/** What the draft would change. Without a number when nobody could count the complaints. */
+function movedObjects(openComplaints?: number): BoundaryChanges {
+  const from = { fromDistrictId: districtId, buildings: 1, streetSegments: 0, areas: 0 };
+  const toDistrictId = 'c4c9f7b3-1d68-4d47-9b64-a07b2f1f3e22';
+  const item = {
+    ...{ objectId: '9a4f1e1c-3f86-4b57-8f29-0b6a0f4b6c11', type: 'BUILDING' as const },
+    ...{ title: districtName, fromDistrictId: districtId },
+    bbox: [30.1, 50.1, 30.2, 50.2] as [number, number, number, number],
+  };
+  return {
+    ...{ version: 2, base: 'a'.repeat(64), releaseId: districtId },
+    moved: {
+      ...{ total: 1, groups: [{ ...from, toDistrictId }] },
+      items: [{ ...item, toDistrictId, ...(openComplaints !== undefined && { openComplaints }) }],
+    },
+    outside: { total: 1, groups: [from], items: [item] },
+    emptiedDistrictIds: [districtId],
+  };
+}
 /** What geo-service answers about boundaries. */
 const BOUNDARY_STATES: Record<string, [status: number, body: unknown]> = {
   'the city has a draft of boundaries': [
@@ -232,9 +252,12 @@ const BOUNDARY_STATES: Record<string, [status: number, body: unknown]> = {
     {
       ...{ ...noDraft, state: 'CURRENT' },
       draft: { savedAt: date, savedByMe: false, districts: [outlined] },
-      problems: { total: 1, items: [{ ...gap, outline: outlined.outline }] },
+      problems: { total: 1, newTotal: 0, items: [{ ...gap, outline: outlined.outline }] },
     } satisfies BoundaryDraft,
   ],
+  'the draft moves objects': [200, { ...movedObjects(2), openComplaints: 2 }],
+  'complaints on moved objects cannot be counted': [200, movedObjects()],
+  'the changes cannot be counted': [503, { code: 'SERVICE_UNAVAILABLE' }],
   'the boundaries were not checked': [200, noDraft],
   'the draft of boundaries can be discarded': [200, noDraft],
   'the draft of boundaries has changed': [409, { code: 'VERSION_CONFLICT' }],
@@ -243,7 +266,7 @@ const BOUNDARY_STATES: Record<string, [status: number, body: unknown]> = {
     {
       ...{ ...noDraft, version: 3, state: 'CURRENT' },
       draft: { savedAt: date, savedByMe: true, districts: [outlined] },
-      problems: { total: 0, items: [] },
+      problems: { total: 0, newTotal: 0, items: [] },
     } satisfies BoundaryDraft,
   ],
   'a border crosses itself and another is no area': [
@@ -272,7 +295,7 @@ const BOUNDARY_STATES: Record<string, [status: number, body: unknown]> = {
 let boundaryState = '';
 /** What geo-service answers to an admin. */
 function adminAnswer(method: string, path: string): [status: number, body: unknown] {
-  if (path.endsWith('/boundary-draft')) return BOUNDARY_STATES[boundaryState] ?? CONFLICT;
+  if (/\/boundary-draft(\/changes)?$/.test(path)) return BOUNDARY_STATES[boundaryState] ?? CONFLICT;
   return path.includes('/map-update') ? mapAnswer(path) : cityAdminAnswer(method);
 }
 

@@ -236,10 +236,16 @@ test.each([
   },
   {
     name: 'stage3-boundary-page AC-NFR-01 (texts only) ADM-02 ADM-03 NFR-01',
-    rows: approvedTexts('stage3-boundary-page', '### 4.11', 'Loading, "Try again"').filter(
-      ([use]) => use !== 'Key',
-    ),
-    atLeast: 40,
+    rows: [
+      ...approvedTexts('stage3-boundary-page', '### 4.11', 'Loading, "Try again"').filter(
+        ([use]) => use !== 'Key' && use !== '`problems.largest`',
+      ),
+      // stage3-boundary-preview AC-NFR-01 (texts only): new ones, and another `problems.largest`.
+      ...approvedTexts('stage3-boundary-preview', '### 8.2', '### 8.3').filter(([use = '']) =>
+        /^`(changes|problems|discard)\./.test(use),
+      ),
+    ],
+    atLeast: 62,
     // stage3-boundary-move 4.12 approves `edit`; `scripts/help.spec.mjs` compares it key by key.
     used: ({ admin }: Translation) =>
       texts(Object.fromEntries(Object.entries(admin.boundary).filter(([name]) => name !== 'edit'))),

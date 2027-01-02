@@ -126,10 +126,9 @@ function Refused({ editor, onShow }: Pick<BoundarySavingProps, 'editor' | 'onSho
 /** What is asked before a point goes far, or before somebody's work is lost. */
 export function BoundaryQuestion({ editor }: Pick<BoundarySavingProps, 'editor'>) {
   const { t, i18n } = useTranslation();
-  const { question, answers, ask } = editor;
+  const { question, answers, close } = editor;
   if (!question) return null;
   const { kind } = question;
-  const close = () => ask(undefined);
   // The window closes at once: how it goes is seen on the page.
   const answer = (act: () => void) => ({
     onClose: close,

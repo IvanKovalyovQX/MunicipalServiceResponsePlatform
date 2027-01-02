@@ -54,7 +54,7 @@ export interface WrongShape {
   readonly place?: Position;
 }
 export type Refusal =
-  | { readonly kind: 'tooLarge' | 'failed' }
+  | { readonly kind: 'tooLarge' | 'failed' | 'noAnswer' | 'mapChanged' }
   | { readonly kind: 'shapes'; readonly shapes: readonly WrongShape[] }
   | { readonly kind: 'other'; readonly failure: unknown };
 

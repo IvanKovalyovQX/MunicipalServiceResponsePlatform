@@ -57,8 +57,12 @@ async function published(change: (city: MapCity) => Edition = ({ first }) => fir
   await city.command(true);
   return city;
 }
-async function publishReport(city: MapCity): Promise<MapReport> {
+async function publishReport(
+  city: MapCity,
+  isReady: () => Promise<void> = () => Promise.resolve(),
+): Promise<MapReport> {
   const [id, found] = await report(admin, city.id);
+  await isReady();
   await publish(admin, city.id, id, { reviewed: true }, 202);
   expect(await ended(admin, city.id)).toMatchObject({ id, state: 'PUBLISHED' });
   return found;
@@ -113,7 +117,11 @@ test('stage3-edited-borders AC-01 ADM-02 ADM-04 D-02 O-1 G-1: a kept district th
     },
   });
   const from = (await requests()).length;
-  const found = await publishReport(city);
+  const found = await publishReport(city, async () => {
+    // Before it is published: afterwards there are none in any case.
+    const { update } = await readUpdate(admin, city.id);
+    expect([update?.state, update?.warnings ?? []]).toEqual(['READY', []]);
+  });
   const ofCity = (await askedAbout(city, from)).filter((it) => it.layer === 'buildings');
   expect(ofCity.map((it) => it.relation)).toEqual([west, relation]);
   expect(figures(found)).toEqual({ added: 1, changed: 0, hidden: 0, returned: 0 });
@@ -122,8 +130,6 @@ test('stage3-edited-borders AC-01 ADM-02 ADM-04 D-02 O-1 G-1: a kept district th
   });
   expect(inReport(found, WEST)).not.toHaveProperty('edited');
   expect(found.editedDistricts).toBe(1);
-  const { update } = await readUpdate(admin, city.id);
-  expect(update?.warnings ?? []).toEqual([]);
 
   const check = async () => {
     expect(await districtOf(city.id, EAST)).toEqual(before);

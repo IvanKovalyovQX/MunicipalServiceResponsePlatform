@@ -4,7 +4,7 @@ import { ApiError } from '@msrp/ui/http';
 import { expect, fireEvent, fn, screen, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { held, small, smallSaved } from './boundary-edit-story-kit.tsx';
 import { at, shape, WEST } from './boundary-example.ts';
-import { withoutUnusedButton, withoutWork } from './boundary-story-kit.tsx';
+import { changesOf, withoutUnusedButton, withoutWork } from './boundary-story-kit.tsx';
 import { addAfter } from './boundary-points.ts';
 import { begin, choose, move, unsavedIn } from './boundary-work.ts';
 import {
@@ -18,11 +18,12 @@ import {
   type Globals,
 } from './city-pages-story-kit.tsx';
 import { api, boundaryWorks, SESSION_CHANNEL } from './session.ts';
-import { admin, adminCityA, adminCityB, cityA, texts } from './story-kit.tsx';
+import { admin, adminCityA, adminCityB, cityA, failsWith, texts } from './story-kit.tsx';
 
 /** stage3-boundary-move AC-09 AC-10 ADM-11 D-06: the whole panel, with the unsaved work of a tab. */
 const PAGE = `/cities/${cityA.id}/district-boundaries`;
 const MOVED = at(0, 410);
+const read = fn<typeof api.getBoundaryDraft>();
 const save = fn<typeof api.saveBoundaryDraft>();
 const leave = fn<typeof api.signOut>();
 /** Requests that go to the server itself. */
@@ -42,11 +43,13 @@ const meta: Meta<typeof Panel> = {
         ]),
       open: nobody,
     })();
-    spyOn(api, 'getBoundaryDraft').mockImplementation((id) =>
-      Promise.resolve({ ...small(), cityId: id }),
-    );
+    read.mockReset().mockImplementation((id) => Promise.resolve({ ...small(), cityId: id }));
+    spyOn(api, 'getBoundaryDraft').mockImplementation(read);
     save.mockReset().mockResolvedValue(smallSaved(2, {}));
     spyOn(api, 'saveBoundaryDraft').mockImplementation(save);
+    spyOn(api, 'getBoundaryChanges').mockImplementation((_id, seen) =>
+      Promise.resolve(changesOf(seen)),
+    );
     return () => {
       withoutWork();
       showButton();
@@ -68,11 +71,13 @@ const kept = () => {
   const now = boundaryWorks.read(adminCityA.id);
   return now ? unsavedIn(now).length : 0;
 };
+const nameOfWest = (globals: Globals) =>
+  small().districts[0]!.name[globals.locale === 'en' ? 'en' : 'uk'];
 const edit = (globals: Globals) => {
   const t = texts(globals);
   const onPage = (key: 'unsaved' | 'tabOnly' | 'kept' | 'marked') =>
     t(`admin.boundary.edit.${key}`, {
-      districts: small().districts[0]!.name[globals.locale === 'en' ? 'en' : 'uk'],
+      districts: nameOfWest(globals),
     });
   const button = (key: 'undo' | 'save' | 'west' | 'add' | 'remove' | 'join') =>
     screen.findByRole('button', { name: t(`admin.boundary.edit.${key}`) });
@@ -163,8 +168,75 @@ export const BackDuringASave: Story = {
     await expect(screen.queryByText(onPage('unsaved'))).toBeNull();
     await expect(await button('save')).toHaveAttribute('aria-disabled', 'true');
     await expect(save).toHaveBeenCalledTimes(1);
+    // stage3-boundary-preview AC-09(b) ADM-11 G-9: this page says it, looks once, and says it once.
+    const saved = t('admin.boundary.edit.saved');
+    await expect(await screen.findByText(saved)).toBeVisible();
+    await expect(read).toHaveBeenCalledTimes(3);
+    await goTo('/help');
+    await goTo(PAGE);
+    await expect(await button('save')).toHaveAttribute('aria-disabled', 'true');
+    await expect(screen.queryByText(saved)).toBeNull();
+    await expect(read).toHaveBeenCalledTimes(4);
   },
 };
+
+/** stage3-boundary-preview AC-09(b) ADM-11 G-9: it is refused, before or after the return. */
+type How = 'crosses' | 'conflict';
+const refusals: Record<How, () => Promise<never>> = {
+  crosses: failsWith(400, 'VALIDATION_FAILED', {
+    errors: [{ field: 'districts.0.outline', reason: 'SELF_INTERSECTION', districtId: WEST }],
+  }),
+  conflict: failsWith(409, 'VERSION_CONFLICT'),
+};
+let refusal = held<void>();
+const refusedWhileAway = (how: How, isBack: boolean): Story => ({
+  args: { path: PAGE },
+  beforeEach: () => {
+    refusal = held<void>();
+    save.mockReset().mockImplementation(() => refusal.promise.then(refusals[how]));
+  },
+  play: async ({ globals }) => {
+    const { t, onPage, button } = edit(globals);
+    await title(t('admin.boundary.title', { city: nameOf(globals) }));
+    work();
+    await screen.findByText(onPage('unsaved'));
+    await userEvent.click(await button('save'));
+    await expect(save).toHaveBeenCalledTimes(1);
+    await goTo('/help');
+    await expect(read).toHaveBeenCalledTimes(1);
+    if (!isBack) {
+      refusal.give();
+      await waitFor(() => expect(boundaryWorks.isSaving(adminCityA.id)).toBe(false));
+      // The page that was left does not look.
+      await expect(read).toHaveBeenCalledTimes(1);
+    }
+    await goTo(PAGE);
+    await screen.findByText(onPage('unsaved'));
+    if (isBack) {
+      await expect(read).toHaveBeenCalledTimes(2);
+      await expect(await button('save')).toHaveAttribute('aria-disabled', 'true');
+      refusal.give();
+    }
+    const said = {
+      crosses: t('admin.boundary.edit.crosses', { district: nameOfWest(globals) }),
+      conflict: t('admin.boundary.edit.failed'),
+    }[how];
+    const alert = await screen.findByText(said);
+    await expect(alert.closest('[role=alert]')).not.toBeNull();
+    await expect(read).toHaveBeenCalledTimes(3);
+    await expect(screen.getByText(onPage('unsaved'))).toBeVisible();
+    await waitFor(async () => expect(await button('save')).not.toHaveAttribute('aria-disabled'));
+    await goTo('/help');
+    await goTo(PAGE);
+    await screen.findByText(onPage('unsaved'));
+    await expect(screen.queryByText(said)).toBeNull();
+    await expect(save).toHaveBeenCalledTimes(1);
+  },
+});
+export const RefusedBeforeTheReturn = refusedWhileAway('crosses', false);
+export const RefusedAfterTheReturn = refusedWhileAway('crosses', true);
+export const ConflictBeforeTheReturn = refusedWhileAway('conflict', false);
+export const ConflictAfterTheReturn = refusedWhileAway('conflict', true);
 
 const problem = (status: number, code: string) => () =>
   Promise.resolve(new Response(JSON.stringify({ code, status }), { status }));

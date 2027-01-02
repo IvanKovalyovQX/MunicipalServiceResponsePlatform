@@ -24,15 +24,15 @@ const item = {
 };
 
 test('stage3-boundary-page AC-05 AC-06 (the choice only) ADM-03 G-1: "none" is said only when the server has looked', () => {
-  const nothing = { total: 0, items: [] };
+  const nothing = { total: 0, newTotal: 0, items: [] };
   for (const draft of [none, current]) {
     expect(checkedOf(draft)).toEqual({ kind: 'not-checked' });
     expect(checkedOf({ ...draft, problems: nothing })).toEqual({ kind: 'none' });
   }
-  expect(checkedOf({ ...current, problems: { total: 1, items: [item] } })).toEqual({
+  expect(checkedOf({ ...current, problems: { total: 1, newTotal: 0, items: [item] } })).toEqual({
     ...{ kind: 'some', isCut: false },
   });
-  expect(checkedOf({ ...current, problems: { total: 140, items: [item] } })).toEqual({
+  expect(checkedOf({ ...current, problems: { total: 140, newTotal: 0, items: [item] } })).toEqual({
     ...{ kind: 'some', isCut: true },
   });
   const old: BoundaryDraft = { ...current, state: 'OUT_OF_DATE' };

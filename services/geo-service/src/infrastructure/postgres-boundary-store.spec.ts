@@ -89,7 +89,7 @@ test('stage3-boundary-drafts AC-03 AC-04 (statements only) ADM-11 G-8: a save lo
 
 test('stage3-boundary-drafts AC-09 AC-NFR-03 (statements only) ADM-11 G-6 G-8: a reading is one statement and waits for nobody', async () => {
   const { store, statements } = database();
-  const none = { total: 0, items: [] };
+  const none = { total: 0, newTotal: 0, items: [] };
   expect(await store.read(CITY, () => [district])).toEqual({ facts, problems: none });
   expect(statements.join()).not.toMatch(/FOR UPDATE|pg_advisory/);
   expect(written(statements)).toEqual([]);
@@ -144,19 +144,22 @@ test('stage3-boundary-drafts AC-NFR-03 (statements only) ADM-11: a reading that 
   await expect(store.read(CITY, () => [])).rejects.toMatchObject({ status: 503 });
 });
 
-test('stage3-boundary-page AC-05 (statements only) ADM-03 G-4: all places are counted, and the 100 largest are given', async () => {
+test('stage3-boundary-page AC-05 stage3-boundary-preview AC-04 (statements only) ADM-03 O-2 G-4: all places are counted, and 100 are given, new ones first', async () => {
   const row = { kind: 'GAP', districtIds: [WEST], area: 900.5, published: false, outline };
-  const { store, statements, values } = database(undefined, true, [{ total: 140, ...row }]);
+  const { store, statements, values } = database(undefined, true, [
+    { total: 140, newTotal: 120, ...row },
+  ]);
   const answer = await store.read(CITY, () => [district]);
-  expect(answer?.problems).toEqual({ total: 140, items: [row] });
+  expect(answer?.problems).toEqual({ total: 140, newTotal: 120, items: [row] });
   const place = statements.findIndex((it) => it.includes('ST_Union'));
   expect(values[place]?.slice(3)).toEqual([100, 100]);
   // Counted before the limit, in an order that does not depend on the plan.
   expect(statements[place]).toContain(
-    'SELECT *, (count(*) OVER ())::int AS total FROM sized WHERE area >= $4 ' +
-      'ORDER BY area DESC, kind, ids, shape LIMIT $5',
+    'SELECT *, (count(*) OVER ())::int AS total, ' +
+      '(count(*) FILTER (WHERE NOT published) OVER ())::int AS "newTotal" ' +
+      'FROM judged ORDER BY published, area DESC, kind, ids, shape LIMIT $5',
   );
-  expect(statements[place]).toMatch(/FROM largest s$/);
+  expect(statements[place]).toMatch(/FROM chosen s$/);
 });
 
 test('stage3-boundary-page AC-03 (statements only) ADM-02 G-5: the newest map is read together with the outlines', async () => {

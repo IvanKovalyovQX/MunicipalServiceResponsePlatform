@@ -13,6 +13,8 @@ import {
 } from 'react';
 import styles from '../boundary.module.css';
 import { goToHeading } from '../go-to-heading.ts';
+import type { ShownChanges } from '../boundary-changes.ts';
+import { BoundaryChangesSection } from './boundary-changes.tsx';
 import {
   BoundaryDistricts,
   BoundaryProblems,
@@ -36,6 +38,8 @@ export interface BoundaryViewProps {
   readonly map: ComponentType<BoundaryMapProps>;
   /** What is known about the draft, and what can be done with it. */
   readonly children: ReactNode;
+  /** Nothing without a saved draft on the districts of now. */
+  readonly changes: ShownChanges | undefined;
   readonly checking: boolean;
   readonly onCheck: () => void;
 }
@@ -45,17 +49,20 @@ const NONE: readonly never[] = [];
 
 /** The map with its legend, and everything that it shows in words. */
 export function BoundaryView(props: BoundaryViewProps) {
-  const { data, draft, isUnsaved, map, editing, controls, children, checking, onCheck } = props;
+  const { data, draft, isUnsaved, map, editing, controls, children, changes, checking, onCheck } =
+    props;
   const { t } = useTranslation();
   const nameOf = useNameOf();
   const [hasCanvas, setCanvas] = useState(true);
-  const [shown, setShown] = useState<{ id: number; of: BoundaryDraft; place: WantedPlace }>();
+  const [shown, setShown] = useState<{ id: number; of: object; place: WantedPlace }>();
   const [mapPlace, setMapPlace] = useState<HTMLDivElement | null>(null);
   const problems = useRef<HTMLHeadingElement>(null);
+  const counted = changes?.now.kind === 'known' ? changes.now.answer : undefined;
   // A place belongs to the answer that it came with.
-  const place = shown?.of === data ? shown.place : null;
-  const show = (next: WantedPlace) => {
-    setShown((last) => ({ id: (last?.id ?? 0) + 1, of: data, place: next }));
+  const isThere = shown !== undefined && (shown.of === data || shown.of === counted);
+  const place = isThere ? shown.place : null;
+  const showOf = (of: object) => (next: WantedPlace) => {
+    setShown((last) => ({ id: (last?.id ?? 0) + 1, of, place: next }));
     mapPlace?.scrollIntoView({ block: 'nearest' });
   };
   const hasAsked = useRef(false);
@@ -75,7 +82,7 @@ export function BoundaryView(props: BoundaryViewProps) {
     if (!hasCanvas && isLost && navigator.userActivation.hasBeenActive) goToHeading();
   }, [hasCanvas]);
   const noCanvas = useCallback(() => setCanvas(false), []);
-  const onShow = hasCanvas ? show : undefined;
+  const onShow = hasCanvas ? showOf(data) : undefined;
   return (
     <div className={styles.page}>
       <div className={styles.about}>{children}</div>
@@ -95,6 +102,12 @@ export function BoundaryView(props: BoundaryViewProps) {
           heading={problems}
           onCheck={check}
         />
+        {changes && (
+          <BoundaryChangesSection
+            {...{ data, changes, isUnsaved }}
+            onShow={hasCanvas && counted ? showOf(counted) : undefined}
+          />
+        )}
       </div>
     </div>
   );

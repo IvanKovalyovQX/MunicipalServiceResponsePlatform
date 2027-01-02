@@ -73,10 +73,12 @@ test('stage3-cities AC-01 (guard only) ADM-01 O-2: every present read and health
   }
 });
 
-test('stage3-cities AC-01 stage3-boundary-drafts AC-01 (guard only) ROLE-01 ROLE-02: only a platform admin through the gateway passes', () => {
+test('stage3-cities AC-01 stage3-boundary-drafts AC-01 stage3-boundary-preview AC-08 (guard only) ROLE-01 ROLE-02: only a platform admin through the gateway passes', () => {
   const admin = signed(staff('PLATFORM_ADMIN'));
   const routes = [CityAdminController, BoundaryDraftController].flatMap(handlersOf);
-  expect(routes.map(([name]) => name)).toEqual(['cities', 'add', 'change', 'read', 'save']);
+  expect(routes.map(([name]) => name)).toEqual([
+    ...['cities', 'add', 'change', 'read', 'readChanges', 'save'],
+  ]);
   for (const [name, handler] of routes) {
     const withToken = (assertion?: string) =>
       ask(handler, { [SERVICE_TOKEN_HEADER]: TOKEN, [ASSERTION_HEADER]: assertion });

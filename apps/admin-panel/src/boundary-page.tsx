@@ -9,7 +9,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType }
 import { Link } from 'react-router';
 import type { AdminApi } from './api.ts';
 import { LazyMap } from './boundary-map.tsx';
-import { hasNoMap, isChanged, resultOf, type DiscardResult } from './boundary.ts';
+import { hasNoMap, type DiscardResult } from './boundary.ts';
+import { discardSaved } from './boundary-tasks.ts';
 import type { BoundaryWorks } from './boundary-work.ts';
 import { BoundaryWorkspace } from './boundary-workspace.tsx';
 import { goToHeading } from './go-to-heading.ts';
@@ -23,7 +24,11 @@ import { useFocusBack } from './use-focus-back.ts';
 /** What the page needs from the server. Stories give their own. */
 export type BoundaryApi = Pick<
   AdminApi,
-  'listAdminCities' | 'getBoundaryDraft' | 'saveBoundaryDraft' | 'discardBoundaryDraft'
+  | 'listAdminCities'
+  | 'getBoundaryDraft'
+  | 'getBoundaryChanges'
+  | 'saveBoundaryDraft'
+  | 'discardBoundaryDraft'
 >;
 export interface BoundaryPageProps {
   readonly person: PersonActions;
@@ -35,10 +40,10 @@ export interface BoundaryPageProps {
   readonly works?: BoundaryWorks;
 }
 
-const KIND = { done: 'success', gone: 'info', changed: 'error' } as const;
+const KIND = { done: 'success', gone: 'info', changed: 'error', noAnswer: 'error' } as const;
 interface Said {
   readonly kind: 'success' | 'info' | 'error';
-  readonly text: `discard.${DiscardResult}` | 'edit.saved' | 'edit.samePublished';
+  readonly text: `discard.${DiscardResult | 'noAnswer'}` | 'edit.saved' | 'edit.samePublished';
 }
 
 /** ADM-02, ADM-03, ADM-11: the borders of the districts of a city, and the draft of them. */
@@ -61,14 +66,20 @@ export function BoundaryPage(props: BoundaryPageProps) {
     ...{ gcTime: 0, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false },
     queryFn: ({ signal }) => api.getBoundaryDraft(cityId, signal),
   });
-  const failure = draft.error ?? (city ? undefined : cities.error);
+  /** A reading that was given up. */
+  const [late, setLate] = useState<unknown>();
+  const readDraft = () => {
+    setLate(undefined);
+    return draft.refetch();
+  };
+  const failure = draft.error ?? late ?? (city ? undefined : cities.error);
   // While it is read again the page says that, also after an answer that it had before.
   const error = draft.isFetching && draft.error ? undefined : failure;
   const shown = toLoadable({
     // An old answer is not shown after a failed reading: nobody knows whether it is still true.
     data: !failure && city ? draft.data : undefined,
     error,
-    refetch: () => Promise.all([draft.refetch(), ...(city ? [] : [cities.refetch()])]),
+    refetch: () => Promise.all([readDraft(), ...(city ? [] : [cities.refetch()])]),
   });
   /** The answer that the open dialog is about. */
   const [asking, setAsking] = useState<BoundaryDraft>();
@@ -84,27 +95,40 @@ export function BoundaryPage(props: BoundaryPageProps) {
   const hasAsked = useRef(false);
   const reread = () => {
     hasAsked.current = true;
-    return draft.refetch();
+    return readDraft();
   };
+  const keepAnswer = (answer: BoundaryDraft) => {
+    // Only while it is open: otherwise it would not be read when the page opens again.
+    if (queryClient.getQueryState(queryKey)) queryClient.setQueryData(queryKey, answer);
+  };
+  const stopReading = (isFailure: boolean) => {
+    void queryClient.cancelQueries({ queryKey });
+    if (isFailure) setLate(new DOMException('No answer in time', 'TimeoutError'));
+  };
+  const isOpen = useRef(false);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
+  const tellDiscarded = (result: DiscardResult | 'noAnswer') =>
+    say({ kind: KIND[result], text: `discard.${result}` });
   /** Rejects when the dialog can show what is wrong. Otherwise it closes over a new reading. */
   const discard = async (seen: BoundaryDraft) => {
-    const isOwn = works.ownership();
     say();
-    let wasRefused = false;
-    try {
-      await api.discardBoundaryDraft(cityId, seen);
-    } catch (failure) {
-      if (!isOwn()) return setAsking(undefined);
-      if (!isChanged(failure)) throw failure;
-      wasRefused = true;
-    }
-    if (!isOwn()) return setAsking(undefined);
-    // The answer of a discard says nothing about overlaps and gaps.
-    if (!wasRefused) works.drop(seen.cityId);
-    const again = await reread();
-    if (!isOwn()) return setAsking(undefined);
-    const result = resultOf(wasRefused, again.error ? undefined : again.data);
-    say(result && { kind: KIND[result], text: `discard.${result}` });
+    await discardSaved(
+      {
+        ...{ api, works, city: { id: seen.cityId, name: city!.name } },
+        page: {
+          ...{ isOpen: () => isOpen.current, reread, stopReading, onAnswer: keepAnswer },
+          tell: (outcome) => {
+            if (outcome.kind === 'discarded') tellDiscarded(outcome.result);
+          },
+        },
+      },
+      seen,
+    );
     setAsking(undefined);
   };
   const check = async () => {
@@ -113,17 +137,12 @@ export function BoundaryPage(props: BoundaryPageProps) {
     await reread();
     setChecking(false);
   };
-  /** Only while it is open: otherwise it would not be read when the page opens again. */
-  const keepAnswer = (answer: BoundaryDraft) => {
-    if (queryClient.getQueryState(queryKey)) queryClient.setQueryData(queryKey, answer);
-  };
-
   useEffect(() => {
-    if (!draft.error || !hasAsked.current) return;
+    if (!(draft.error ?? late) || !hasAsked.current) return;
     hasAsked.current = false;
     // The button that asked has gone with everything else of the answer before.
     if (document.activeElement === document.body) goToHeading();
-  }, [draft.error]);
+  }, [draft.error, late]);
   const savedAs = notice.said?.text.startsWith('edit.') ? notice.id : undefined;
   useEffect(() => {
     if (savedAs === undefined) return;
@@ -169,7 +188,9 @@ export function BoundaryPage(props: BoundaryPageProps) {
             {(data) =>
               city && (
                 <BoundaryWorkspace
-                  {...{ city, data, api, works, map, checking, reread }}
+                  {...{ city, data, api, works, map, checking, reread, stopReading }}
+                  reading={draft.isFetching}
+                  onDiscarded={tellDiscarded}
                   onAct={sayNoMore}
                   onAnswer={keepAnswer}
                   onSaved={({ state }) =>

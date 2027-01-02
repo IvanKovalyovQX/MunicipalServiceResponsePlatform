@@ -51,12 +51,18 @@ const TYPE_NAMES: Readonly<Record<ObjectType, MapObject['title']>> = {
 };
 
 /** Data of an earlier import has no titles, so the address is shown in both languages. */
+export const titleOf = ({
+  title,
+  address,
+  type,
+}: Pick<ObjectRow, 'title' | 'address' | 'type'>): MapObject['title'] =>
+  title ?? (address === null ? TYPE_NAMES[type] : { uk: address, en: address });
+
 function toObject(row: ObjectRow): MapObject {
-  const { id, cityId, districtId, districtName, type, status, title, detail, address, bbox } = row;
-  const fallback = address === null ? TYPE_NAMES[type] : { uk: address, en: address };
+  const { id, cityId, districtId, districtName, type, status, detail, bbox } = row;
   // Listed one by one, so that no other column of a query reaches the public API.
   const shown = { id, cityId, districtId, districtName, type, status, detail, bbox };
-  return { ...shown, title: title ?? fallback };
+  return { ...shown, title: titleOf(row) };
 }
 
 /**

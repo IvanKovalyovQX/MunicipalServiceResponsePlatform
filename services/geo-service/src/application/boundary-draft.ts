@@ -61,12 +61,14 @@ const viewOf = (facts: BoundaryFacts, problems: FoundProblems | null): BoundaryD
 });
 const noMap = () => conflict([{ field: 'map', reason: 'REQUIRED' }]);
 
-function refused(refusal: DraftRefusal) {
+export function refused(refusal: DraftRefusal) {
   switch (refusal.kind) {
     case 'no-map':
       return noMap();
     case 'stale':
       return draftConflict();
+    case 'no-draft':
+      return conflict([{ field: 'draft', reason: 'REQUIRED' }]);
     case 'out-of-date':
       return conflict([{ field: 'draft', reason: 'INVALID' }]);
     case 'other-base':
