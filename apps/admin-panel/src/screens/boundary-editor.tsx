@@ -25,7 +25,8 @@ import {
   type Work,
 } from '../boundary-work.ts';
 import styles from '../boundary.module.css';
-import type { Editor } from '../use-boundary-editor.ts';
+import type { Editor, Event } from '../use-boundary-editor.ts';
+import { PointActions } from './boundary-points.tsx';
 
 /** What the map has to do with the controls. */
 export interface EditorMap {
@@ -42,17 +43,26 @@ export interface BoundaryEditorProps {
   readonly map?: EditorMap | undefined;
   /** A point was chosen here, so the map goes to it. */
   readonly onSelect: (work: Work) => void;
+  /** Points were added or removed, and another one is chosen. */
+  readonly onChanged: (work: Work) => void;
 }
 
-/** ADM-02, NFR-03: everything that moves points, without a mouse. */
-export function BoundaryEditor({ editor, map, onSelect }: BoundaryEditorProps) {
+/** ADM-02, NFR-03: everything that changes points, without a mouse. */
+export function BoundaryEditor({ editor, map, onSelect, onChanged }: BoundaryEditorProps) {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
-  const { work, isLocked, event, taken } = editor;
+  const { work, isLocked, event, note } = editor;
   const { choice } = work;
   const number = (value: number) => new Intl.NumberFormat(locale).format(value);
   const nameOf = (id: string) =>
     work.districts.find(({ districtId }) => districtId === id)?.name[locale] ?? '';
+  const textOf = (of: Event) =>
+    'at' in of
+      ? t(`admin.boundary.edit.${of.kind}`, {
+          longitude: formatDegrees(of.at[0], locale),
+          latitude: formatDegrees(of.at[1], locale),
+        })
+      : t(`admin.boundary.edit.${of.kind}`);
   const byName = work.districts
     .map(({ districtId }) => ({ value: districtId, label: nameOf(districtId) }))
     .toSorted((a, b) => a.label.localeCompare(b.label, locale));
@@ -86,25 +96,15 @@ export function BoundaryEditor({ editor, map, onSelect }: BoundaryEditorProps) {
           />
           <PointPicker {...{ work, choice, map, onSelect }} />
           <PointMover {...{ at: choice.at, isLocked, map }} onMove={(to) => editor.moveTo(to)} />
+          <PointActions {...{ editor }} onDone={onChanged} />
         </>
       )}
-      {taken > 0 && (
-        <Alert key={taken} kind="error">
-          {t('admin.boundary.edit.taken')}
+      {note && (
+        <Alert key={note.id} kind="error">
+          {t(`admin.boundary.edit.${note.of}`)}
         </Alert>
       )}
-      <Announcement>
-        {event && (
-          <span key={event.id}>
-            {event.of.kind === 'undone'
-              ? t('admin.boundary.edit.undone')
-              : t('admin.boundary.edit.moved', {
-                  longitude: formatDegrees(event.of.at[0], locale),
-                  latitude: formatDegrees(event.of.at[1], locale),
-                })}
-          </span>
-        )}
-      </Announcement>
+      <Announcement>{event && <span key={event.id}>{textOf(event.of)}</span>}</Announcement>
     </FieldGroup>
   );
 }

@@ -40,6 +40,7 @@ export function watchGestures(
   page: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>,
 ): () => void {
   let from: Spot | null = null;
+  let dragged: Position | null = null;
   const away = ([longitude, latitude]: Position, { x, y }: Spot) => {
     const place = map.project([longitude, latitude]);
     return Math.hypot(place.x - x, place.y - y);
@@ -67,17 +68,23 @@ export function watchGestures(
     // Otherwise the map itself would move.
     event.preventDefault();
     from = event.point;
+    dragged = now.chosen;
+  };
+  /** The keyboard may have removed the point, or chosen another one, while it was held. */
+  const isStillChosen = () => {
+    const chosen = target()?.chosen;
+    return chosen?.[0] === dragged?.[0] && chosen?.[1] === dragged?.[1];
   };
   const drag = ({ point }: Pointed) => {
     if (!from) return;
-    if (!target()?.chosen) return stop();
+    if (!target()?.chosen || !isStillChosen()) return stop();
     show(placeOf(point));
   };
   const end = ({ point }: Pointed) => {
     if (!from) return;
     const isMoved = Math.hypot(point.x - from.x, point.y - from.y) >= STILL;
     stop();
-    if (isMoved && isInside(point)) target()?.onMove(placeOf(point));
+    if (isMoved && isInside(point) && isStillChosen()) target()?.onMove(placeOf(point));
   };
   const click = ({ point }: MapMouseEvent) => {
     const now = target();

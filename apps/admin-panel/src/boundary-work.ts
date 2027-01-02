@@ -26,20 +26,28 @@ export interface Choice {
   readonly part: Part;
   readonly at: Position;
 }
-type Districts = readonly OutlinedDistrict[];
-interface Step {
+export type Districts = readonly OutlinedDistrict[];
+/**
+ * By district, the places of points that it has only for editing: a save does not need them. A point
+ * that comes to such a place later changes the border where it was before.
+ */
+export type Added = ReadonlyMap<string, ReadonlySet<string>>;
+/** The borders at one moment. */
+export interface Shown {
   readonly districts: Districts;
+  readonly added: Added;
+}
+interface Step extends Shown {
   readonly choice: Choice;
 }
 /** A save whose answer never came. It may have been stored. */
-export interface Sent {
-  readonly districts: Districts;
+export interface Sent extends Shown {
   readonly steps: readonly Step[];
   /** What the server has after it: the published outline for a district that was not sent. */
   readonly stored: Districts;
 }
 /** What a person changed on the map of one city, and the saved state on which that began. */
-export interface Work {
+export interface Work extends Shown {
   readonly cityId: string;
   readonly version: number;
   readonly base: string;
@@ -47,10 +55,8 @@ export interface Work {
   readonly published: ReadonlyMap<string, Outline>;
   /** With the points that neighbours share with it, as it is edited. */
   readonly joined: ReadonlyMap<string, Outline>;
-  readonly added: ReadonlyMap<string, ReadonlySet<string>>;
   /** As at the opening or after the last save. */
-  readonly saved: Districts;
-  readonly districts: Districts;
+  readonly saved: Shown;
   readonly steps: readonly Step[];
   readonly choice: Choice | null;
   readonly unanswered: readonly Sent[];
@@ -75,7 +81,8 @@ function indexOf(districts: Districts): ReadonlyMap<string, readonly string[]> {
 
 const outlineIn = (districts: Districts, id: string) =>
   districts.find(({ districtId }) => districtId === id)?.outline;
-const ownersIn = (districts: Districts, at: Position) => indexOf(districts).get(keyOf(at)) ?? [];
+export const ownersIn = (districts: Districts, at: Position) =>
+  indexOf(districts).get(keyOf(at)) ?? [];
 
 /** The neighbours that have this point too. */
 export const sharedWith = ({ districts }: Work, { districtId, at }: Choice): Districts => {
@@ -148,6 +155,20 @@ export type Moved =
   | { readonly kind: 'far'; readonly metres: number; readonly to: Position }
   | { readonly kind: 'moved'; readonly work: Work };
 
+/** One step further: these borders, and the point that is chosen in them. */
+export const stepTo = (work: Work, now: Shown, choice: Choice): Work => {
+  const { districts, added, choice: before } = work;
+  if (!before) return work;
+  return { ...work, ...now, choice, steps: [...work.steps, { districts, added, choice: before }] };
+};
+/** The chosen point goes there in every district that has it. */
+export function carried(districts: Districts, from: Position, to: Position): Districts {
+  const owners = ownersIn(districts, from);
+  return districts.map((it) =>
+    owners.includes(it.districtId) ? { ...it, outline: withMoved(it.outline, from, to) } : it,
+  );
+}
+
 /** Moves the chosen point in every district that has it. */
 export function move(work: Work, wanted: Position, isConfirmed = false): Moved {
   const { choice, districts } = work;
@@ -156,20 +177,8 @@ export function move(work: Work, wanted: Position, isConfirmed = false): Moved {
   if (ownersIn(districts, to).length > 0) return { kind: 'taken' };
   const metres = metresBetween(choice.at, to);
   if (metres > FAR && !isConfirmed) return { kind: 'far', metres, to };
-  const owners = ownersIn(districts, choice.at);
-  return {
-    kind: 'moved',
-    work: {
-      ...work,
-      districts: districts.map((it) =>
-        owners.includes(it.districtId)
-          ? { ...it, outline: withMoved(it.outline, choice.at, to) }
-          : it,
-      ),
-      steps: [...work.steps, { districts, choice }],
-      choice: { ...choice, at: to },
-    },
-  };
+  const now = { districts: carried(districts, choice.at, to), added: work.added };
+  return { kind: 'moved', work: stepTo(work, now, { ...choice, at: to }) };
 }
 
 export function undo(work: Work): Work {
@@ -178,29 +187,55 @@ export function undo(work: Work): Work {
   return { ...work, ...last, steps: work.steps.slice(0, -1) };
 }
 
-const bare = ({ added }: Work, { districtId, outline }: OutlinedDistrict) =>
+const bare = ({ added }: Shown, { districtId, outline }: OutlinedDistrict) =>
   withoutAdded(outline, added.get(districtId));
 
-/** The districts that are not as they were saved. */
+/** For each border that was ever shown: it is made once for one reading and one set of points. */
+const publishedOnes = new WeakMap<OutlinedDistrict, boolean>();
+/** Whether the server would keep the published border: it drops one with the same area. */
+function isPublished(work: Work, shown: Shown, it: OutlinedDistrict): boolean {
+  const before = publishedOnes.get(it);
+  if (before !== undefined) return before;
+  const [published, joined] = [work.published, work.joined].map((of) => of.get(it.districtId));
+  const own = bare(shown, it);
+  const result =
+    !published ||
+    !joined ||
+    isSameOutline(own, published) ||
+    isSameArea(own, published) ||
+    // A saved draft has the points of its neighbours as its own.
+    isSameArea(it.outline, joined);
+  publishedOnes.set(it, result);
+  return result;
+}
+
+/** The districts of which a save would store something else than what is stored now. */
 export function unsavedIn(work: Work): Districts {
   return work.districts.filter((it, index) => {
-    const before = work.saved[index]!;
-    return it !== before && !isSameOutline(bare(work, it), bare(work, before));
+    const before = work.saved.districts[index]!;
+    if (it === before) return false;
+    const [isNow, was] = [isPublished(work, work, it), isPublished(work, work.saved, before)];
+    if (isNow || was) return isNow !== was;
+    return (
+      !isSameOutline(it.outline, before.outline) &&
+      !isSameOutline(bare(work, it), bare(work.saved, before))
+    );
   });
 }
+/** The points are not those that were saved, but no border has changed. */
+export const changesNoBorder = (work: Work): boolean =>
+  unsavedIn(work).length === 0 &&
+  work.districts.some((it, index) => {
+    const before = work.saved.districts[index]!;
+    return it !== before && !isSameOutline(it.outline, before.outline);
+  });
 
 const drafts = new WeakMap<Districts, Districts>();
 /** Every district that differs from the published map, whoever changed it: a save replaces all. */
 export function draftOf(work: Work): Districts {
   const before = drafts.get(work.districts);
   if (before) return before;
-  const isPublished = (it: OutlinedDistrict) => {
-    const [published, joined] = [work.published, work.joined].map((of) => of.get(it.districtId));
-    if (!published || !joined) return true;
-    // A saved draft has the points of its neighbours as its own.
-    return isSameOutline(bare(work, it), published) || isSameArea(it.outline, joined);
-  };
-  const draft = work.districts.filter((it) => !isPublished(it));
+  const draft = work.districts.filter((it) => !isPublished(work, work, it));
   drafts.set(work.districts, draft);
   return draft;
 }
@@ -239,7 +274,8 @@ export function begin(data: BoundaryDraft, before?: Choice | null): Work {
         it.outline,
       ]),
     ),
-    ...{ added, saved: districts, districts, steps: [], choice: null, unanswered: [] },
+    ...{ districts, added, saved: { districts, added } },
+    ...{ steps: [], choice: null, unanswered: [] },
   };
   if (!before) return work;
   const isThere = pointsIn(work, before.districtId, before.part).some((it) =>
@@ -250,12 +286,12 @@ export function begin(data: BoundaryDraft, before?: Choice | null): Work {
 
 /** Before the work is sent: its answer may be lost, or come when the page is open no more. */
 export function withSent(work: Work): Work {
-  const { districts, steps, published, unanswered } = work;
+  const { districts, added, steps, published, unanswered } = work;
   const sent = new Set(draftOf(work));
   const stored = districts.map((it) =>
     sent.has(it) ? it : { ...it, outline: published.get(it.districtId) ?? it.outline },
   );
-  return { ...work, unanswered: [...unanswered, { districts, steps, stored }] };
+  return { ...work, unanswered: [...unanswered, { districts, added, steps, stored }] };
 }
 /** It was refused, so it is not what was stored. */
 export const withoutSent = (work: Work, sent: Sent): Work => ({
@@ -277,9 +313,10 @@ function isStored(data: BoundaryDraft, { stored: wanted }: Sent): boolean {
 function continued(work: Work, sent: Sent, data: BoundaryDraft): Work {
   const count = sent.steps.length;
   const isAfter = count === 0 || work.steps[count - 1] === sent.steps[count - 1];
+  const saved = { districts: sent.districts, added: sent.added };
   return {
     ...work,
-    ...{ version: data.version, hasDraft: !!data.draft, saved: sent.districts, unanswered: [] },
+    ...{ version: data.version, hasDraft: !!data.draft, saved, unanswered: [] },
     steps: isAfter ? work.steps.slice(count) : [],
   };
 }
@@ -332,6 +369,7 @@ export class BoundaryWorks {
   #owner: string | undefined;
   #works = new Map<string, { readonly work: Work; readonly name: LocalizedText }>();
   #unsaved: readonly UnsavedCity[] = [];
+  #saving = new Map<string, symbol>();
   #listeners = new Set<() => void>();
 
   /** Called with everybody who signs in. The work of another person goes. */
@@ -342,6 +380,7 @@ export class BoundaryWorks {
   clear(): void {
     this.#owner = undefined;
     this.#works.clear();
+    this.#saving.clear();
     this.#changed();
   }
   read = (cityId: string): Work | undefined => this.#works.get(cityId)?.work;
@@ -352,6 +391,19 @@ export class BoundaryWorks {
   drop(cityId: string): void {
     this.#works.delete(cityId);
     this.#changed();
+  }
+  /** Also when the page that began it was left: the one that is opened next must wait too. */
+  isSaving = (cityId: string): boolean => this.#saving.has(cityId);
+  /** Returns what ends it, and only this one. */
+  beginSaving(cityId: string): () => void {
+    const own = Symbol(cityId);
+    this.#saving.set(cityId, own);
+    this.#changed();
+    return () => {
+      if (this.#saving.get(cityId) !== own) return;
+      this.#saving.delete(cityId);
+      this.#changed();
+    };
   }
   /** The same list until something in it changes. */
   unsaved = (): readonly UnsavedCity[] => this.#unsaved;

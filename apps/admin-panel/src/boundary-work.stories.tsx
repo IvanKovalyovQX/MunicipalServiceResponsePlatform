@@ -1,9 +1,11 @@
+import type { BoundaryDraft } from '@msrp/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ApiError } from '@msrp/ui/http';
 import { expect, fireEvent, fn, screen, spyOn, userEvent, waitFor, within } from 'storybook/test';
-import { small, smallSaved } from './boundary-edit-story-kit.tsx';
+import { held, small, smallSaved } from './boundary-edit-story-kit.tsx';
 import { at, shape, WEST } from './boundary-example.ts';
 import { withoutUnusedButton, withoutWork } from './boundary-story-kit.tsx';
+import { addAfter } from './boundary-points.ts';
 import { begin, choose, move, unsavedIn } from './boundary-work.ts';
 import {
   answers,
@@ -72,7 +74,7 @@ const edit = (globals: Globals) => {
     t(`admin.boundary.edit.${key}`, {
       districts: small().districts[0]!.name[globals.locale === 'en' ? 'en' : 'uk'],
     });
-  const button = (key: 'undo' | 'save') =>
+  const button = (key: 'undo' | 'save' | 'west' | 'add' | 'remove' | 'join') =>
     screen.findByRole('button', { name: t(`admin.boundary.edit.${key}`) });
   return { t, onPage, button };
 };
@@ -105,6 +107,62 @@ export const OnOtherPages: Story = {
     await userEvent.click(await button('undo'));
     await waitFor(() => expect(warns()).toBe(false));
     await expect(save).not.toHaveBeenCalled();
+  },
+};
+
+/** stage3-boundary-points AC-03(a) ADM-02 O-5: a new point that was not moved is nothing to lose. */
+export const NothingToLose: Story = {
+  play: async ({ globals }) => {
+    const { t, onPage } = edit(globals);
+    await title(t('cities'));
+    boundaryWorks.claim(admin.id);
+    const added = addAfter(choose(begin(small()), WEST));
+    if (added.kind !== 'added') throw new Error('No point was added');
+    boundaryWorks.keep(added.work, adminCityA.name);
+    await expect(boundaryWorks.read(adminCityA.id)?.steps).toHaveLength(1);
+    await expect(screen.queryByText(onPage('marked'))).toBeNull();
+    await expect(warns()).toBe(false);
+    // The same work with a move: now there is.
+    const moved = move(added.work, at(200, -10));
+    if (moved.kind !== 'moved') throw new Error('The point was not moved');
+    boundaryWorks.keep(moved.work, adminCityA.name);
+    await expect(await screen.findByText(onPage('marked'))).toBeVisible();
+    await waitFor(() => expect(warns()).toBe(true));
+  },
+};
+
+/** stage3-boundary-points AC-10(a) ADM-11 D-07: the page is left and opened again during a save. */
+let answer = held<BoundaryDraft>();
+export const BackDuringASave: Story = {
+  args: { path: PAGE },
+  beforeEach: () => {
+    answer = held<BoundaryDraft>();
+    save.mockReset().mockReturnValue(answer.promise);
+  },
+  play: async ({ globals }) => {
+    const { t, onPage, button } = edit(globals);
+    const city = nameOf(globals);
+    await title(t('admin.boundary.title', { city }));
+    work();
+    await screen.findByText(onPage('unsaved'));
+    await userEvent.click(await button('save'));
+    await expect(save).toHaveBeenCalledTimes(1);
+    await goTo('/help');
+    await goTo(PAGE);
+    await screen.findByText(onPage('unsaved'));
+    const steps = boundaryWorks.read(adminCityA.id)?.steps;
+    for (const key of ['west', 'add', 'remove', 'join', 'undo', 'save'] as const) {
+      await expect(await button(key)).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(await button(key));
+    }
+    await expect(boundaryWorks.read(adminCityA.id)?.steps).toBe(steps);
+    await expect(document.querySelector('dialog')).toBeNull();
+    await expect(save).toHaveBeenCalledTimes(1);
+    answer.give(smallSaved(2, { [WEST]: shape([0, 0], [400, 0], [400, 400], [0, 410]) }));
+    await waitFor(async () => expect(await button('add')).not.toHaveAttribute('aria-disabled'));
+    await expect(screen.queryByText(onPage('unsaved'))).toBeNull();
+    await expect(await button('save')).toHaveAttribute('aria-disabled', 'true');
+    await expect(save).toHaveBeenCalledTimes(1);
   },
 };
 

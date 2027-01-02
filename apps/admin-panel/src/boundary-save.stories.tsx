@@ -57,7 +57,11 @@ const moveWest = async (page: EditorPage) => {
 const westOf = (change: { districts: readonly { districtId: string; outline: unknown }[] }) =>
   change.districts.find(({ districtId }) => districtId === WEST)?.outline;
 const isLocked = async ({ isOff }: EditorPage, is = true) => {
-  for (const key of ['west', 'moveHere', 'onMap', 'undo', 'save'] as const) await isOff(key, is);
+  // stage3-boundary-points AC-10(b): nor are points added, removed or joined.
+  const points = ['add', 'remove', 'join'] as const;
+  for (const key of ['west', 'moveHere', 'onMap', 'undo', 'save', ...points] as const) {
+    await isOff(key, is);
+  }
   await waitFor(() => expect(onMap().editing?.locked).toBe(is));
 };
 
@@ -387,6 +391,10 @@ const mapChanged = (state: 'CURRENT' | 'OUT_OF_DATE', how: 'save' | 'check', fie
     async (page) => {
       const { t, canvas, server, text, button, press, dialog, closed, answer: reply } = page;
       await moveWest(page);
+      if (how === 'check') {
+        await press('onMap');
+        await waitFor(() => expect(onMap().editing?.armed).toBe(true));
+      }
       const next = { ...theirs(), base: 'c'.repeat(64), state };
       server.store(state === 'OUT_OF_DATE' || how === 'check' ? unchecked(next) : next);
       if (how === 'save') await press('save');
@@ -398,14 +406,16 @@ const mapChanged = (state: 'CURRENT' | 'OUT_OF_DATE', how: 'save' | 'check', fie
       await page.alert(text('mapChanged'));
       await page.unsaved(WEST);
       // "Save draft" goes with an old map.
-      if (state === 'OUT_OF_DATE' && how === 'save') {
+      if (how === 'save') {
         await waitFor(() => expect(page.heading()).toHaveFocus());
       }
       for (const key of ['open', 'replace'] as const) {
         await expect(canvas.queryByRole('button', { name: text(key) })).toBeNull();
       }
-      if (state === 'CURRENT') await isLocked(page);
-      else await expect(canvas.queryByRole('button', { name: text('save') })).toBeNull();
+      // stage3-boundary-points AC-10(c)(e): to drop them is the only thing to do with the changes.
+      for (const key of ['undo', 'save', 'west', 'add', 'remove', 'join', 'onMap'] as const) {
+        await expect(canvas.queryByRole('button', { name: text(key) })).toBeNull();
+      }
       await expect(page.drawn(WEST)).toEqual(westMoved.coordinates[0]![0]);
 
       await press('drop');
@@ -422,11 +432,42 @@ const mapChanged = (state: 'CURRENT' | 'OUT_OF_DATE', how: 'save' | 'check', fie
       await expect(canvas.queryByText(text('mapChanged'))).toBeNull();
       await waitFor(() => expect(page.drawn(WEST)).toBeUndefined());
       await expect(sentTo(server)).toHaveLength(how === 'save' ? 1 : 0);
+      if (how !== 'check') return;
+      const now: BoundaryDraft = { ...small(), version: 9, base: next.base };
+      server.discardBoundaryDraft.mockImplementationOnce(() => Promise.resolve(server.store(now)));
+      await page.ask();
+      await page.confirm();
+      await closed();
+      await canvas.findByRole('button', { name: text('undo') });
+      await expect(onMap().editing?.armed).toBe(false);
     },
   );
 export const MapChanged = mapChanged('CURRENT', 'save');
 export const MapChangedOutOfDate = mapChanged('OUT_OF_DATE', 'save', 'draft');
 export const MapChangedFoundByCheck = mapChanged('OUT_OF_DATE', 'check');
+
+/** stage3-boundary-points AC-10(c) ADM-11 O-4: the waiting does not come back with the controls. */
+export const WaitingEndsOutOfDate = plays(
+  () => smallServer(unchecked(theirs())),
+  async (page) => {
+    const { t, canvas, server, text, press } = page;
+    await page.start(3);
+    await press('onMap');
+    await waitFor(() => expect(onMap().editing?.armed).toBe(true));
+    server.store({ ...unchecked(theirs()), state: 'OUT_OF_DATE' });
+    await userEvent.click(canvas.getByRole('button', { name: t('admin.boundary.problems.again') }));
+    await waitFor(() => expect(onMap().editing).toBeUndefined());
+    await expect(canvas.queryByRole('button', { name: text('add') })).toBeNull();
+    // A colleague has made it current again, so it is not discarded, and the point is still there.
+    server.store(theirs(7));
+    await page.ask();
+    await page.confirm();
+    await page.closed();
+    await waitFor(() => expect(onMap().editing?.chosen).toEqual(at(400, 400)));
+    await expect(onMap().editing?.armed).toBe(false);
+    await expect(canvas.queryByText(text('onMapWait'))).toBeNull();
+  },
+);
 
 /** stage3-boundary-move AC-08 ADM-11 G-2: a reading alone never changes what the work began from. */
 export const CheckKeepsVersion = plays(

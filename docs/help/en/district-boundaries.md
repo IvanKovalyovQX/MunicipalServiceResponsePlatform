@@ -13,13 +13,15 @@ The page shows the published borders as solid lines and the borders of a draft a
 
 A draft holds changed borders apart from the map. Residents and staff do not see it. A city has one draft, shared by all platform administrators.
 
-## Moving points
+## Changing points
 
 Choose a district, a part of its border and a point: by its number, with **Previous point** and **Next point**, with **Nearest to the middle of the map**, or on the map. Move it with the buttons by 1, 10 or 100 m, type its latitude and longitude, choose **Put it on the map** and click the new place, or drag the chosen point. A point that districts share moves for all of them. A point cannot be put onto another one. A move of more than 1 km asks first. **Undo** takes back one step, as far as the last save.
 
 If you move the edge of the city outwards, no buildings or streets appear there, also after a map update. The page does not tell which street a border follows: check it on the map.
 
-Points cannot yet be added or removed. A computer is easier than a phone for long borders.
+**Add a point after this one** puts a point in the middle of the side to the next point, for every district that shares the side. Move it: until then the border is the same and the point is not saved. **Remove this point** takes it out of every district that has it. A point where borders meet or split cannot be removed, and a border keeps at least three points. **Join to the nearest point of another district** moves the chosen point onto that point, if it is within 100 m, after asking you. After a save they stay one point. **Undo** takes back these steps too.
+
+A computer is easier than a phone for long borders.
 
 ## Saving
 

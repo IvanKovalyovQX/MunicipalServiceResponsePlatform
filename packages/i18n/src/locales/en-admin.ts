@@ -477,7 +477,7 @@ export const enAdmin: typeof ukAdmin = {
       changed: 'The draft has changed in the meantime. Nothing was discarded.',
     },
     edit: {
-      title: 'Move points',
+      title: 'Change points',
       outside:
         'If you move the edge of the city outwards, no buildings or streets appear there, also after a map update.',
       district: 'District',
@@ -548,6 +548,21 @@ export const enAdmin: typeof ukAdmin = {
       alsoUnsaved: 'Your unsaved changes will be lost too.',
       signOutTitle: 'Sign out?',
       signOutText: 'Unsaved changes of district boundaries will be lost: {{cities}}.',
+      add: 'Add a point after this one',
+      added: 'Point added: {{latitude}}, {{longitude}}. Move it to change the border.',
+      noRoom: 'There is no room for a new point on this side.',
+      remove: 'Remove this point',
+      removed: 'Point removed',
+      meet: 'This point was not removed: borders meet here.',
+      tooFew: 'This point was not removed: a border needs at least three points.',
+      join: 'Join to the nearest point of another district',
+      joinTitle: 'Join the points?',
+      joinText:
+        'The point moves {{metres}} m, onto a point of: {{districts}}. After a save they stay one point.',
+      joinConfirm: 'Join',
+      joined: 'Points joined',
+      noNear: 'There is no point of another district within 100 m.',
+      noChange: 'These changes do not change any border, so there is nothing to save.',
     },
   },
 };

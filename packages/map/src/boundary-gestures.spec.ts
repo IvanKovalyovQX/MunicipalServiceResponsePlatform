@@ -50,6 +50,8 @@ function setUp(more: Partial<Pick<GestureTarget, 'armed'>> = {}) {
     ...{ ...target, show, say, outside, focus, stop, left },
     zoomTo: (next: number) => (zoom = next),
     lock: () => (isOpen = false),
+    /** With the keyboard, while the other hand holds the point. */
+    choose: (next: Position) => (target.chosen = next),
   };
 }
 let map: ReturnType<typeof setUp>;
@@ -153,4 +155,18 @@ test('stage3-boundary-move AC-01 AC-03 (the rules) ADM-02: points that are not d
   expect(map.left()).toBeGreaterThan(0);
   map.stop();
   expect(map.left()).toBe(0);
+});
+
+test('stage3-boundary-points AC-04 (the rules) ADM-02 G-7: a drag moves nothing when another point was chosen meanwhile', () => {
+  for (const isSeen of [true, false]) {
+    map = setUp();
+    expect(map.say('mousedown', 10, 10)).toBe(true);
+    map.say('mousemove', 30, 30);
+    expect(map.show).toHaveBeenLastCalledWith([30, 30]);
+    map.choose(other);
+    if (isSeen) map.say('mousemove', 31, 31);
+    map.say('mouseup', 40, 40);
+    expect(map.show).toHaveBeenLastCalledWith(null);
+    expect(map.onMove).not.toHaveBeenCalled();
+  }
 });

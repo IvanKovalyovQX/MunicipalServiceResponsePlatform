@@ -59,6 +59,62 @@ export const withMoved = (outline: Outline, from: Position, to: Position): Outli
   ),
 });
 
+const isSide = ([a, b]: readonly [Position, Position], from: Position, to: Position) =>
+  (isSamePlace(a, from) && isSamePlace(b, to)) || (isSamePlace(a, to) && isSamePlace(b, from));
+/** Every ring with this side, in either direction, gets the point in it. */
+export const withInserted = (
+  outline: Outline,
+  side: readonly [Position, Position],
+  point: Position,
+): Outline => ({
+  type: 'MultiPolygon',
+  coordinates: outline.coordinates.map((area) =>
+    area.map((ring) =>
+      ring.flatMap((it, index) => {
+        const next = ring[index + 1];
+        return next && isSide(side, it, next) ? [it, point] : [it];
+      }),
+    ),
+  ),
+});
+
+/** Without the place that closes it, and without a place that follows itself. */
+const openRing = (ring: readonly Position[]) =>
+  ring.filter((it, index) => {
+    const next = ring[index + 1];
+    return next !== undefined && !isSamePlace(it, next);
+  });
+const closed = (ring: readonly Position[]) => (ring[0] ? [...ring, ring[0]] : []);
+
+/** Every ring with this point loses it. Nothing when one would keep fewer than three points. */
+export function withRemoved(outline: Outline, point: Position): Outline | undefined {
+  let isTooSmall = false;
+  const coordinates = outline.coordinates.map((area) =>
+    area.map((ring) => {
+      if (!ring.some((it) => isSamePlace(it, point))) return ring;
+      const kept = closed(ring.slice(0, -1).filter((it) => !isSamePlace(it, point)));
+      const open = openRing(kept);
+      if (new Set(open.map(keyOf)).size < 3) isTooSmall = true;
+      return closed(open);
+    }),
+  );
+  return isTooSmall ? undefined : { ...outline, coordinates };
+}
+
+/** The points before and after this one, in the first ring that has it. */
+export function besideIn(
+  outline: Outline,
+  point: Position,
+): { readonly before: Position; readonly after: Position } | undefined {
+  for (const ring of outline.coordinates.flat()) {
+    const open = ring.slice(0, -1);
+    const index = open.findIndex((it) => isSamePlace(it, point));
+    if (index < 0) continue;
+    return { before: open.at(index - 1)!, after: open[(index + 1) % open.length]! };
+  }
+  return undefined;
+}
+
 /** The sides that meet in this point: its neighbours before and after it, for each ring. */
 export function sidesAt(districts: readonly Shaped[], position: Position): Position[][] {
   const sides = new Map<string, Position[]>();
@@ -164,13 +220,33 @@ export function joinSides<T extends Shaped>(districts: readonly T[]): Joined<T> 
   return { districts: joined, added };
 }
 
-/** Without the points that `joinSides` gave it and that nothing has moved. */
+/**
+ * Without the points that it was given for editing and that change nothing. One that no longer lies
+ * between the points beside it, because these were moved, belongs to the border and stays.
+ */
 export function withoutAdded(outline: Outline, added: ReadonlySet<string> | undefined): Outline {
-  if (!added) return outline;
-  const coordinates = outline.coordinates.map((area) =>
-    area.map((ring) => ring.filter((it) => !added.has(keyOf(it)))),
-  );
-  return { ...outline, coordinates };
+  if (!added || added.size === 0) return outline;
+  const ofBorder = (it: Position) => !added.has(keyOf(it));
+  const withoutThem = (ring: Position[]): Position[] => {
+    const open = ring.slice(0, -1);
+    const first = open.findIndex(ofBorder);
+    if (first < 0) return ring;
+    // From a point of the border to itself, so that every other one has such points around it.
+    const round = [...open.slice(first), ...open.slice(0, first), open[first]!];
+    const gone = new Set<string>();
+    let from = 0;
+    for (let to = 1; to < round.length; to += 1) {
+      if (!ofBorder(round[to]!)) continue;
+      for (const it of round.slice(from + 1, to)) {
+        if (placeOnSide(it, round[from]!, round[to]!) !== null) gone.add(keyOf(it));
+      }
+      from = to;
+    }
+    if (gone.size === 0) return ring;
+    const kept = open.filter((it) => !gone.has(keyOf(it)));
+    return [...kept, kept[0]!];
+  };
+  return { ...outline, coordinates: outline.coordinates.map((area) => area.map(withoutThem)) };
 }
 
 export const isSameOutline = (a: Outline, b: Outline) =>

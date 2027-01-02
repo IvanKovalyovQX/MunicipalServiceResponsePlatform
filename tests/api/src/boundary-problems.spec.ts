@@ -362,3 +362,64 @@ test('stage3-boundary-move AC-02 AC-06 (what the server finds) ADM-02 ADM-03 G-1
   expect(itemsOf(last)).toEqual([]);
   expect(last.draft?.districts.map((it) => it.districtId)).toEqual(sorted(ids.west, ids.east));
 });
+
+test('stage3-boundary-points AC-02 (the server only) ADM-02 ADM-03 G-3: a point added on a shared side and moved is stored for both, and one that changes nothing for one of them is not', async () => {
+  const city = await boundaryCity(WEST, EAST);
+  const { west, east } = idsOf(city);
+  const westWith = (x: number, south = 0) =>
+    shape([ring([0, south], [400, 0], [x, 200], [400, 400], [0, 400])]);
+  const eastWith = (x: number) =>
+    shape([ring([400, 0], [800, 0], [800, 400], [400, 400], [x, 200])]);
+  // The control: West alone reaches into East.
+  const alone = itemsOf(await saveDraft(admin, city, { [west]: westWith(420) }));
+  expect(listed(alone)).toEqual([
+    { kind: 'OVERLAP', published: false, districtIds: sorted(west, east) },
+  ]);
+  expectArea(alone[0]?.areaM2, 4_000);
+  const both = await saveDraft(admin, city, { [west]: westWith(420), [east]: eastWith(420) });
+  expect(itemsOf(both)).toEqual([]);
+  expect(both.draft?.districts.map((it) => it.districtId)).toEqual(sorted(west, east));
+
+  // On the straight side: West has another change too, and East is as it was published.
+  const one = await saveDraft(admin, city, { [west]: westWith(400, -10), [east]: eastWith(400) });
+  expect(one.draft?.districts.map((it) => it.districtId)).toEqual([west]);
+  expect(one.draft?.districts[0]?.outline.coordinates[0]![0]).toHaveLength(6);
+  const read = await readDraft(admin, city);
+  const stillEast = read.districts.find((it) => it.districtId === east);
+  expect(stillEast?.outline.coordinates[0]![0]).toHaveLength(5);
+  expect(itemsOf(read)).toEqual([]);
+});
+
+test('stage3-boundary-points AC-04 (the server only) ADM-02 ADM-03 G-2: a shared point that is removed from both districts leaves no gap and no overlap', async () => {
+  const bentWest = shape([ring([0, 0], [400, 0], [390, 200], [400, 400], [0, 400])]);
+  const bentEast = shape([ring([400, 0], [800, 0], [800, 400], [400, 400], [390, 200])]);
+  const city = await boundaryCity(bentWest, bentEast);
+  const { west, east } = idsOf(city);
+  expect(itemsOf(await readDraft(admin, city))).toEqual([]);
+  const alone = itemsOf(await saveDraft(admin, city, { [west]: WEST }));
+  expect(listed(alone)).toEqual([
+    { kind: 'OVERLAP', published: false, districtIds: sorted(west, east) },
+  ]);
+  expectArea(alone[0]?.areaM2, 2_000);
+  const both = await saveDraft(admin, city, { [west]: WEST, [east]: EAST });
+  expect(itemsOf(both)).toEqual([]);
+  expect(both.draft?.districts.map((it) => it.districtId)).toEqual(sorted(west, east));
+});
+
+test('stage3-boundary-points AC-06 (the server only) ADM-02 ADM-03 D-14: a gap between two borders is listed no more after their points are joined', async () => {
+  // East has a point on the side that West gets.
+  const eastSide = shape([ring([400, 0], [800, 0], [800, 400], [400, 400], [400, 200])]);
+  const city = await boundaryCity(WEST, eastSide);
+  const { west, east } = idsOf(city);
+  const other = shape([ring([400, 0], [810, 0], [800, 400], [400, 400], [400, 200])]);
+  const apart = shape([ring([0, 0], [400, 0], [370, 400], [0, 400])]);
+  const open = itemsOf(await saveDraft(admin, city, { [west]: apart, [east]: other }));
+  expect(listed(open)).toEqual([
+    { kind: 'GAP', published: false, districtIds: sorted(west, east) },
+  ]);
+  expectArea(open[0]?.areaM2, 6_000);
+  const joined = shape([ring([0, -10], [400, 0], [400, 200], [400, 400], [0, 400])]);
+  const closed = await saveDraft(admin, city, { [west]: joined, [east]: other });
+  expect(itemsOf(closed)).toEqual([]);
+  expect(closed.draft?.districts.map((it) => it.districtId)).toEqual(sorted(west, east));
+});

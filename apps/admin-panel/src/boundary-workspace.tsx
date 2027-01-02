@@ -23,6 +23,7 @@ export interface BoundaryWorkspaceProps extends EditorInput {
 /** The button that opened each window. */
 const OPENERS = {
   far: 'moveHere',
+  join: 'join',
   remove: 'save',
   open: 'open',
   replace: 'replace',
@@ -36,9 +37,10 @@ export function BoundaryWorkspace(props: BoundaryWorkspaceProps) {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.language);
   const editor = useBoundaryEditor(props);
-  const { work, unsaved, conflict, isLocked, saving, question, keep, moveTo } = editor;
+  const { work, unsaved, conflict, isLocked, saving, question, choose, moveTo } = editor;
   const isUnsaved = unsaved.length > 0;
-  const canEdit = data.state !== 'OUT_OF_DATE';
+  // On other districts nothing can be saved any more, so nothing is changed either.
+  const canEdit = data.state !== 'OUT_OF_DATE' && conflict?.kind !== 'map-changed';
   const timeOf = (time: string) => formatTime(time, city.timezone, locale);
   const namesOf = (list: readonly { readonly name: typeof city.name }[]) =>
     list.map(({ name }) => name[locale]).join(', ');
@@ -48,12 +50,15 @@ export function BoundaryWorkspace(props: BoundaryWorkspaceProps) {
   const [middle, setMiddle] = useState<(() => Position) | null>(null);
   const [wantsPlace, setWantsPlace] = useState(false);
   // For good: it must not wait again when the save is over.
-  if (wantsPlace && isLocked) setWantsPlace(false);
+  if (wantsPlace && (isLocked || !canEdit)) setWantsPlace(false);
   const isArmed = wantsPlace && !isLocked && work.choice !== null;
-  const select = (next: Work) => {
-    keep(next);
+  const show = (now: Work) => {
     setWantsPlace(false);
-    if (next.choice) setLookAt({ at: next.choice.at });
+    if (now.choice) setLookAt({ at: now.choice.at });
+  };
+  const select = (next: Work) => {
+    choose(next);
+    show(next);
   };
 
   useFocusBack(question && { label: t(`admin.boundary.edit.${OPENERS[question.kind]}`) });
@@ -79,7 +84,7 @@ export function BoundaryWorkspace(props: BoundaryWorkspaceProps) {
   const editing: BoundaryEditing | undefined = canEdit
     ? {
         ...{ points, chosen, sides, lookAt, armed: isArmed, locked: isLocked },
-        onChoose: (at) => keep(choosePoint(work, at)),
+        onChoose: (at) => choose(choosePoint(work, at)),
         onMove: (to) => {
           setWantsPlace(false);
           moveTo(to);
@@ -103,6 +108,7 @@ export function BoundaryWorkspace(props: BoundaryWorkspaceProps) {
                   hasCanvas ? { arePointsShown, middle, isArmed, onArm: setWantsPlace } : undefined
                 }
                 onSelect={select}
+                onChanged={show}
               />
             )}
             {(canEdit || conflict) && (
@@ -110,8 +116,7 @@ export function BoundaryWorkspace(props: BoundaryWorkspaceProps) {
                 {...{ editor, canEdit, timeOf, onShow }}
                 onUndo={() => {
                   const before = editor.undoStep();
-                  setWantsPlace(false);
-                  if (before?.choice) setLookAt({ at: before.choice.at });
+                  if (before) show(before);
                 }}
               />
             )}

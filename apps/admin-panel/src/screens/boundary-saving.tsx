@@ -4,6 +4,7 @@ import { Actions, Alert, Button, Stack } from '@msrp/ui';
 import { problemText } from '@msrp/ui/app';
 import { areaAround } from '../boundary.ts';
 import styles from '../boundary.module.css';
+import { changesNoBorder } from '../boundary-work.ts';
 import type { Editor } from '../use-boundary-editor.ts';
 import type { WantedPlace } from './boundary-lists.tsx';
 import { ConfirmDialog } from './confirm-dialog.tsx';
@@ -49,6 +50,7 @@ export function BoundarySaving({ editor, canEdit, timeOf, onUndo, onShow }: Boun
           </Actions>
         </div>
       )}
+      {canEdit && changesNoBorder(work) && <p>{t('admin.boundary.edit.noChange')}</p>}
       <Refused {...{ editor, onShow }} />
       {conflict && (
         <>
@@ -143,6 +145,20 @@ export function BoundaryQuestion({ editor }: Pick<BoundarySavingProps, 'editor'>
         text={t('admin.boundary.edit.farText')}
         confirm={t('admin.boundary.edit.farConfirm')}
         {...answer(() => answers.far(question.to))}
+      />
+    );
+  }
+  if (kind === 'join') {
+    const { metres, districts } = question.target;
+    return (
+      <ConfirmDialog
+        title={t('admin.boundary.edit.joinTitle')}
+        text={t('admin.boundary.edit.joinText', {
+          metres: Math.ceil(metres),
+          districts: districts.map(({ name }) => name[toLocale(i18n.language)]).join(', '),
+        })}
+        confirm={t('admin.boundary.edit.joinConfirm')}
+        {...answer(() => answers.join(question.target))}
       />
     );
   }

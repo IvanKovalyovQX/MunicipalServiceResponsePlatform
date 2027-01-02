@@ -2,6 +2,7 @@ import type { BoundaryDraft, BoundaryProblem } from '@msrp/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, userEvent, waitFor } from 'storybook/test';
 import {
+  longNames,
   openEditor,
   sentTo,
   small,
@@ -400,18 +401,7 @@ export const Undo = plays(
   },
 );
 
-const LONG = {
-  uk: 'Староконстантинопільськопереяславськохмельницький район міста',
-  en: 'Northwesternsuperextraordinarilyunbrokennameofa District City',
-};
-const long = () => ({
-  ...small(),
-  districts: small().districts.map((it, index) => ({
-    ...it,
-    name: { uk: `${LONG.uk} ${index}`, en: `${LONG.en} ${index}` },
-  })),
-  problems: { total: 2, items: [GAP, GAP] },
-});
+const long = () => longNames({ ...small(), problems: { total: 2, items: [GAP, GAP] } });
 /** stage3-boundary-move AC-NFR-01 NFR-03 D-10: on a phone, by keyboard, with and without a map. */
 const onAPhone = (hasMap: boolean) =>
   plays(

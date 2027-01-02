@@ -224,6 +224,24 @@ const moveSpec = readFileSync(
   new URL('../docs/specs/stage3-boundary-move/spec.md', import.meta.url),
   'utf8',
 );
+const pointsSpec = readFileSync(
+  new URL('../docs/specs/stage3-boundary-points/spec.md', import.meta.url),
+  'utf8',
+);
+/** stage3-boundary-points 8.2: what the heading becomes, and what takes the place of a paragraph. */
+const withPoints = (locale, text) => {
+  const part = pointsSpec.slice(pointsSpec.indexOf(`In \`docs/help/${locale}/`));
+  const [, heading, renamed, old] = part
+    .match(
+      /heading "(.+?)" to "(.+?)", and replace "(.+?)" with:|rename "(.+?)" to "(.+?)", and replace "(.+?)" with:/,
+    )
+    .filter((it) => it !== undefined);
+  const [, body] = part.match(/```markdown\n(.+?)```/s);
+  const result = text.replace(`## ${heading}\n`, `## ${renamed}\n`).replace(`${old}\n`, () => body);
+  assert.ok(result.includes(`## ${renamed}\n`) && result.includes(body), locale);
+  assert.ok(!result.includes(heading) && !result.includes(old), locale);
+  return result;
+};
 /** The sections about moving points, saving and unsaved changes. */
 const movingPoints = (locale) =>
   moveSpec.match(
@@ -243,7 +261,8 @@ test('stage3-boundary-page AC-01 (the help only) ADM-02 DOC-04 DOC-05: the artic
     );
     // stage3-boundary-move 9.2 adds sections after the introduction.
     const at = approved.indexOf('\n## ') + 1;
-    const text = `${approved.slice(0, at)}${movingPoints(locale)}\n${approved.slice(at)}`;
+    const moving = withPoints(locale, movingPoints(locale));
+    const text = `${approved.slice(0, at)}${moving}\n${approved.slice(at)}`;
     assert.equal(read(locale, 'district-boundaries.md'), text, locale);
   }
 });
@@ -252,11 +271,16 @@ test('stage3-boundary-move AC-01 (the texts only) ADM-02 NFR-04: the page says w
   const table = moveSpec.slice(moveSpec.indexOf('### 4.12.'), moveSpec.indexOf('## 5.'));
   const rows = [...table.matchAll(/^\| `(\w+)` \| (.+?) \| (.+?) \|$/gm)];
   assert.equal(rows.length, 68);
+  // stage3-boundary-points 4.9 changes the title and adds the others.
+  const later = pointsSpec.slice(pointsSpec.indexOf('### 4.9.'), pointsSpec.indexOf('## 5.'));
+  const added = [...later.matchAll(/^\| `(\w+)` +\| (.+?) +\| (.+?) +\|$/gm)];
+  assert.equal(added.length, 15);
   for (const [name, texts, column] of [
     ['en', enAdmin, 2],
     ['uk', ukAdmin, 3],
   ]) {
-    const approved = Object.fromEntries(rows.map((row) => [row[1], row[column]]));
+    const approved = Object.fromEntries([...rows, ...added].map((row) => [row[1], row[column]]));
+    assert.equal(Object.keys(approved).length, 82);
     assert.deepEqual(texts.boundary.edit, approved, name);
   }
 });

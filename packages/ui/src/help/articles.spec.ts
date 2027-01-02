@@ -167,6 +167,9 @@ test('stage3-boundary-page AC-01 (the article only) ADM-02 DOC-05: its names in 
     // stage3-boundary-move 9.2: how points are moved and saved.
     const { previous, next, nearest, onMap, undo, save, open, replace } = admin.boundary.edit;
     named.push(previous, next, nearest, onMap, undo, save, open, replace);
+    // stage3-boundary-points 8.2
+    const { add, remove, join } = admin.boundary.edit;
+    named.push(add, remove, join);
     if (locale === 'en') named.push(auth.signOut);
     expect(new Set(boldIn(blocks))).toEqual(new Set(named));
   }

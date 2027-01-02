@@ -15,6 +15,19 @@ export const smallServer = (start = small(), over: Parameters<typeof fakeBoundar
   fakeBoundaries(start, over);
 export type Server = ReturnType<typeof fakeBoundaries>;
 
+const LONG = {
+  uk: 'Староконстантинопільськопереяславськохмельницький район міста',
+  en: 'Northwesternsuperextraordinarilyunbrokennameofa District City',
+};
+/** Every district with a name of 60 characters and more. */
+export const longNames = (data: BoundaryDraft): BoundaryDraft => ({
+  ...data,
+  districts: data.districts.map((it, index) => ({
+    ...it,
+    name: { uk: `${LONG.uk} ${index}`, en: `${LONG.en} ${index}` },
+  })),
+});
+
 const edit = 'admin.boundary.edit';
 type Key = keyof (typeof resources)['uk']['translation']['admin']['boundary']['edit'];
 const [WEST_NAME, EAST_NAME] = cityOf().districts.map(({ name }) => name);
@@ -57,6 +70,11 @@ export function openEditor(context: Parameters<typeof open>[0]) {
   /** Said to screen readers, in a region that was there before. */
   const said = async (what: string) =>
     expect((await canvas.findByText(what)).closest('[role=status]')).not.toBeNull();
+  /** With its button in the keyboard's hands, which then stays there. */
+  const byKey = async (key: Key) => {
+    button(key).focus();
+    await userEvent.keyboard('{Enter}');
+  };
   const saidMoved = ([longitude, latitude]: Position) =>
     said(
       t(`${edit}.moved`, {
@@ -81,7 +99,7 @@ export function openEditor(context: Parameters<typeof open>[0]) {
   return {
     ...page,
     ...{ names, text, button, press, field, type, isOff, chooseDistrict, point, isAt, start },
-    ...{ said, saidMoved, unsaved, alert, heading, answer, drawn, timeOf },
+    ...{ byKey, said, saidMoved, unsaved, alert, heading, answer, drawn, timeOf },
   };
 }
 export type EditorPage = ReturnType<typeof openEditor>;
